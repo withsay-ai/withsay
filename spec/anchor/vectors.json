@@ -1,0 +1,688 @@
+{
+  "label": "synthetic-seed",
+  "source": "the public description of the Rekor v1 read API and RFC 6962; no call to any log",
+  "not_established": [
+    "that a live log serves these shapes",
+    "that the public instance accepts the posted entry"
+  ],
+  "cases": [
+    {
+      "name": "honest",
+      "what": "every read agrees with what was sent",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [],
+        "result": "verified"
+      }
+    },
+    {
+      "name": "wrong_proof",
+      "what": "an inclusion proof whose first hash is not the sibling",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"0909090909090909090909090909090909090909090909090909090909090909\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"0909090909090909090909090909090909090909090909090909090909090909\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "inclusion_proof"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "wrong_key",
+      "what": "the checkpoint, timestamp and tree head signed by a key that is not the one given",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"rCp+nfaoBRFr2azTz/7tHXUv+9VzILocSJFsWZqZdweyp1CizHbSU+RmHNV79cmaxt/aoig7cLpa7AXdRr/HDQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 LXUO0qBkPXCnH8JRWShxh17LHBOttl2gdLblSLsuDFB4XJLTiZbog0X9ZcQliGTUAAxJ4ID2mJkDUm+rvXRkJGZEoQE=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"rCp+nfaoBRFr2azTz/7tHXUv+9VzILocSJFsWZqZdweyp1CizHbSU+RmHNV79cmaxt/aoig7cLpa7AXdRr/HDQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 LXUO0qBkPXCnH8JRWShxh17LHBOttl2gdLblSLsuDFB4XJLTiZbog0X9ZcQliGTUAAxJ4ID2mJkDUm+rvXRkJGZEoQE=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 LXUO0qBkPXCnH8JRWShxh17LHBOttl2gdLblSLsuDFB4XJLTiZbog0X9ZcQliGTUAAxJ4ID2mJkDUm+rvXRkJGZEoQE=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "entry_checkpoint_signature",
+          "signed_entry_timestamp",
+          "tree_head_signature"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "other_content",
+      "what": "a valid entry for a different digest, answered for this uuid",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef54b8a1e22a7bf097ccc772fceb5802dff7fd3def3b8bbfd747d6bc98feb00c84\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiI4Q05MQklMVDB1c0RKRm5vUDVMSEg5WDA1SVBIN2twc0o5cDlZSkVsWDB1U1FpYTZXR3hKVmtBSWhHejlyZ2pYT0t5MEx3WmpneGhxVXBRaWZLUkQ4UT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":5,\"verification\":{\"signedEntryTimestamp\":\"M0mZVrBnRqBq0wikGxcvWXWGX7ALSm6pcPTpTMbBRi5BWffB7tjIFTC0CiLhD+4hV+r503n64hg9VaKrvXhIDQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\nAYSLGcsf6DHxEWTCLxDna+wY3O+AQGd9zrc1LaEX+rY=\\n\\n— rekor.test - 1 IDutlO0aFFLxj6GcuIoRaFCi+D3qKSR2jcf46TG7q59NX5Ivt7eHWeqnXNveql+xrnNIzBq3Xvg/xUZZGQxIhoeguQA=\\n\",\"hashes\":[\"4f35212d12f9ad2036492c95f1fe79baf4ec7bd9bef3dffa7579f2293ff546a4\",\"9bcd51240af4005168f033121ba85be5a6ed4f0e6a5fac262066729b8fbfdecb\"],\"logIndex\":5,\"rootHash\":\"01848b19cb1fe831f11164c22f10e76bec18dcef8040677dceb7352da117fab6\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef54b8a1e22a7bf097ccc772fceb5802dff7fd3def3b8bbfd747d6bc98feb00c84\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiI4Q05MQklMVDB1c0RKRm5vUDVMSEg5WDA1SVBIN2twc0o5cDlZSkVsWDB1U1FpYTZXR3hKVmtBSWhHejlyZ2pYT0t5MEx3WmpneGhxVXBRaWZLUkQ4UT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":5,\"verification\":{\"signedEntryTimestamp\":\"M0mZVrBnRqBq0wikGxcvWXWGX7ALSm6pcPTpTMbBRi5BWffB7tjIFTC0CiLhD+4hV+r503n64hg9VaKrvXhIDQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\nAYSLGcsf6DHxEWTCLxDna+wY3O+AQGd9zrc1LaEX+rY=\\n\\n— rekor.test - 1 IDutlO0aFFLxj6GcuIoRaFCi+D3qKSR2jcf46TG7q59NX5Ivt7eHWeqnXNveql+xrnNIzBq3Xvg/xUZZGQxIhoeguQA=\\n\",\"hashes\":[\"4f35212d12f9ad2036492c95f1fe79baf4ec7bd9bef3dffa7579f2293ff546a4\",\"9bcd51240af4005168f033121ba85be5a6ed4f0e6a5fac262066729b8fbfdecb\"],\"logIndex\":5,\"rootHash\":\"01848b19cb1fe831f11164c22f10e76bec18dcef8040677dceb7352da117fab6\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"01848b19cb1fe831f11164c22f10e76bec18dcef8040677dceb7352da117fab6\",\"signedTreeHead\":\"rekor.test - 1\\n6\\nAYSLGcsf6DHxEWTCLxDna+wY3O+AQGd9zrc1LaEX+rY=\\n\\n— rekor.test - 1 IDutlO0aFFLxj6GcuIoRaFCi+D3qKSR2jcf46TG7q59NX5Ivt7eHWeqnXNveql+xrnNIzBq3Xvg/xUZZGQxIhoeguQA=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "by_uuid_answers_the_request",
+          "body_matches_submitted",
+          "agrees_with_post"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "stale_head",
+      "what": "a signed tree head of 3 entries for an entry whose tree has 6",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"a104faabf66513e4fdb6f51c6569c89a29f33206dd761fd735b708a52d935a0d\",\"signedTreeHead\":\"rekor.test - 1\\n3\\noQT6q/ZlE+T9tvUcZWnIminzMgbddh/XNbcIpS2TWg0=\\n\\n— rekor.test - 1 IDutlEphHe55mkqtTa8mwpMB+fxpFLCURM651QGV7oueJeqhHa3r0GBj91dphVc205XOc1diX0aqO6nnbyuzZc2sXA4=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":3,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "tree_head_not_stale"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "truncated_response",
+      "what": "the response by uuid ended before its declared length",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}",
+        "by_uuid_error": "response ended before its declared length"
+      },
+      "expect": {
+        "failed": [
+          "by_uuid_fetched"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "truncated_body_field",
+      "what": "the stored body cut to half its length in both reads",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "by_uuid_key_is_leaf_hash",
+          "body_matches_submitted",
+          "agrees_with_post",
+          "inclusion_proof",
+          "signed_entry_timestamp"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "timestamp_tampered",
+      "what": "one bit changed in the signed entry timestamp",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KeDO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KeDO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "signed_entry_timestamp"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "index_disagrees",
+      "what": "lookup by index returns a different valid entry",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdefa70475f917e29df83aef6a7ad51792fe1016f99630415b3d586f38556078e491\":{\"body\":\"eyJvdGhlciI6ImVudHJ5In0=\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":2,\"verification\":{\"signedEntryTimestamp\":\"zuN/rnJocNFoAVtKz50kb30d9taiyrv0Wh8fk0akoXh78N6Lxag7Zi9mmRtW+QMFv3sb//Gip8nNjcu+yoJ+Dw==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\nh6lhNPH4kU9WS/boY9Ts2IgfwSefDSctW1WNc2RSykU=\\n\\n— rekor.test - 1 IDutlKX0pWXWupp8KDE6OQmGy4Ydo0dm1E2f0jl2LUDG0iqAMKc2OPdoTCjsS4nPnoxghg0tNoQS7Af8p2UR8Ke6GAA=\\n\",\"hashes\":[\"583c7dfb7b3055d99465544032a571e10a134b1b6f769422bbb71fd7fa167a5d\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":2,\"rootHash\":\"87a96134f1f8914f564bf6e863d4ecd8881fc1279f0d272d5b558d736452ca45\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "by_index_same_entry"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "head_root_forked",
+      "what": "a signed tree head of the same size with another root",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"816de6607d605a62d832a769dcff3bf931346d5f7d34b7d07d3b883c4aaef6d6\",\"signedTreeHead\":\"rekor.test - 1\\n6\\ngW3mYH1gWmLYMqdp3P87+TE0bV99NLfQfTuIPEqu9tY=\\n\\n— rekor.test - 1 IDutlB+td7sPHPKxjrkGcrK4Vi9dW/SWYSOpSEO/VQ6y+IdO4b7hF1R+HK8LWCyqgnuOqZQlnylaizoVp/gS40aK6gg=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [
+          "tree_head_root"
+        ],
+        "result": "refused"
+      }
+    },
+    {
+      "name": "head_larger_than_proof",
+      "what": "a signed tree head of 8 entries; no consistency proof, so not all checks run",
+      "log_key_spki_b64": "MCowBQYDK2VwAyEAGX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"5e3dc044c49e00e0a435a277126d8a4e1fced3d0b1f781686df24139ac528a4b\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"KODO04LiXGiVKRmXhAkPWZgG7RMdcWZQ1MUwpYfNdc/iYFfyuV5KzSv6DddBYvQ1J/5YzRsalJLfGrj1JZ5bAQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"f3bd260626472bb9c6d885c542664fa1efe09c1b29ed6a9cb960cb6dcbbf8539\",\"signedTreeHead\":\"rekor.test - 1\\n8\\n870mBiZHK7nG2IXFQmZPoe/gnBsp7WqcuWDLbcu/hTk=\\n\\n— rekor.test - 1 IDutlP3bY748iULsDMUkQCLAeMGtYtPpvbCQj+TaCTQJ64P5LlDwTX4Yz73mmXoIzrKpniarZ3p3QpszZ033AkFuDgc=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":8,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [],
+        "result": "incomplete"
+      }
+    },
+    {
+      "name": "ecdsa_timestamp",
+      "what": "a signed entry timestamp under an ECDSA P-256 key; the note signatures are not read for that key type",
+      "key_type": "ecdsa-p256",
+      "implementations": [
+        "node"
+      ],
+      "log_key_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE942QbP7T9ZRtAWL9HBrUdg4xM82663xNbZ6Z7BjBR+D/IuHSCdLGPCK6kTvYH+7c+voKHV3+FwmKPpkIb1kgRA==",
+      "uuid": "471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346",
+      "request": {
+        "hashedRekordRequestV002": {
+          "digest": "vR4JiDO2auyaswhp5HbCFCImbUIbp2F8hhaHjqqvsNNWMnFUZBhdyM475OH9btJ91rr41/1KRiEly+ZLktB5RQ==",
+          "signature": {
+            "content": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg==",
+            "verifier": {
+              "publicKey": {
+                "rawBytes": "MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+              },
+              "keyDetails": "PKIX_ED25519_PH"
+            }
+          }
+        }
+      },
+      "posted": {
+        "logIndex": "3",
+        "logId": {
+          "keyId": "Xj3ARMSeAOCkNaJ3Em2KTh/O09Cx94FobfJBOaxSiks="
+        },
+        "kindVersion": {
+          "kind": "hashedrekord",
+          "version": "0.0.2"
+        },
+        "integratedTime": "0",
+        "inclusionProof": {
+          "logIndex": "3",
+          "rootHash": "3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=",
+          "treeSize": "6",
+          "hashes": [
+            "/PCmxwDdE+J0tvuo3uqN2bJuTu3eNJVxfKyECMnFF38=",
+            "ogv5p8wtyKCPX0FacbGfasQnurVNJO7IaLXTEDRJlTo=",
+            "S4wSntFMziwIz8Z2bbf4zbEztfaYuN49WJDqf/fwqNE="
+          ],
+          "checkpoint": {
+            "envelope": "rekor.test - 1\n6\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\n\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\n"
+          }
+        },
+        "canonicalizedBody": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19"
+      },
+      "fetched": {
+        "by_uuid": "{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"b4339d3f52fe1bd0fb0c2aff8d34dd9e9ee2776eb0569d15d2b9fbdf479d1e50\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"MEQCICVw73DHk3oltmR9fdMuPyaJ4FXtsdb0daeRPVoYphGcAiAa0VNmYGazHlB9nzS3UuDmY57KHFQmTyFF9MuzyPhGGQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}",
+        "by_index": "[{\"0123456789abcdef471c49ed780e7a32cc01619c92e51d85c6991b0cda91ded662666c2c0e5ba346\":{\"body\":\"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl81MTIiLCJkaWdlc3QiOiJ2UjRKaURPMmF1eWFzd2hwNUhiQ0ZDSW1iVUlicDJGOGhoYUhqcXF2c05OV01uRlVaQmhkeU00NzVPSDlidEo5MXJyNDEvMUtSaUVseStaTGt0QjVSUT09In0sInNpZ25hdHVyZSI6eyJjb250ZW50IjoiV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2xwYVdscGFXbHBhV2c9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VEMjU1MTlfUEgiLCJwdWJsaWNLZXkiOnsicmF3Qnl0ZXMiOiJNQ293QlFZREsyVndBeUVBNmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0ifX19fX19\",\"integratedTime\":1700000000,\"logID\":\"b4339d3f52fe1bd0fb0c2aff8d34dd9e9ee2776eb0569d15d2b9fbdf479d1e50\",\"logIndex\":3,\"verification\":{\"signedEntryTimestamp\":\"MEQCICVw73DHk3oltmR9fdMuPyaJ4FXtsdb0daeRPVoYphGcAiAa0VNmYGazHlB9nzS3UuDmY57KHFQmTyFF9MuzyPhGGQ==\",\"inclusionProof\":{\"checkpoint\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"hashes\":[\"fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f\",\"a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a\",\"4b8c129ed14cce2c08cfc6766db7f8cdb133b5f698b8de3d5890ea7ff7f0a8d1\"],\"logIndex\":3,\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"treeSize\":6}}}}]",
+        "tree_head": "{\"rootHash\":\"dd49c838b71ad685c0f7f1afc0ccd06cb953a3738d76e868fe0e5e3f515672af\",\"signedTreeHead\":\"rekor.test - 1\\n6\\n3UnIOLca1oXA9/GvwMzQbLlTo3ONduho/g5eP1FWcq8=\\n\\n— rekor.test - 1 IDutlLcAH3AGtX5GeWXwupxcx8hJADu+/+676VfIZwzWHM17TxJmrO3Vu0Ctf+xjYo8OTEjaZbKg7VWcSkiVxPzw5wk=\\n\",\"treeID\":\"0123456789abcdef\",\"treeSize\":6,\"inactiveShards\":[]}"
+      },
+      "expect": {
+        "failed": [],
+        "result": "incomplete"
+      }
+    }
+  ]
+}

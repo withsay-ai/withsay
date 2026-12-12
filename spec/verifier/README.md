@@ -43,3 +43,20 @@ A result states what the check did with the bytes it was given. It says nothing 
 - Steps 3 and 4 are `skipped` here, so on a fixture where the Rust check reports them `failed`, only steps 1 and 2 are
   comparable. The test compares steps 1 and 2, `trust`, `checkpoint`, `uncovered_tail` and `result`.
 - The ledger vectors name step 4 for `dropped-entry`; this verifier reports step 3 only (the graph rebuild is not implemented here).
+
+## Anchor readback (`anchor.mjs`)
+
+`anchor.mjs` is a second reader of the Rekor readback record that `withsay anchor submit` and `withsay anchor readback`
+store as `.withsay/anchors/rekor/<size>.readback.json`. It shares no code with `crates/withsay-ledger/src/readback.rs`.
+
+```
+node spec/verifier/anchor.mjs RECORD.json
+node --test spec/verifier/anchor.test.mjs
+```
+
+It re-runs the checks on the replies as the record holds them: the RFC 6962 inclusion proof, the signed entry timestamp
+(Ed25519, or ECDSA P-256 over SHA-256), the C2SP checkpoint notes (Ed25519 keys; another key type is `not_checked`),
+the uuid and body against the request, and the lookup by index against the lookup by uuid. It does not check the
+entry's own Ed25519ph signature, because `node:crypto` has no prehashed Ed25519; the Rust check does. Exit 0 for
+`verified`, 4 for `refused` or `incomplete`, 64 on a usage error. It is tested against `spec/anchor/vectors.json`, the
+file the Rust unit test reads too. `ci.yml` runs only `verify.test.mjs`, so `anchor.test.mjs` is not wired into CI.

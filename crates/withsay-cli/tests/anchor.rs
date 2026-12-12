@@ -2,6 +2,7 @@
 //! loopback fake: no test touches the network or a real remote.
 
 mod common;
+mod support;
 use base64::prelude::*;
 use common::*;
 use serde_json::{Value, json};
@@ -436,4 +437,307 @@ fn rekor_not_anchored_and_bad_against() {
     assert!(stdout(&out).contains("not anchored"));
     let out = e.run(&repo, &["verify", "--against", "s3"], None);
     assert_eq!(out.status.code(), Some(64));
+}
+
+// ---------------------------------------------------------------- anchor submit and readback
+
+fn log_signer(seed: u8) -> Signer {
+    Signer::from_seed([seed; 32])
+}
+
+/// User config: `ledger.rekor_key` for `key_seed`, and `rekor_url` set to `url` so that a command
+/// which read it would reach the stand-in.
+fn submit_config(e: &Env, key_seed: u8, url: &str) {
+    user_config(
+        e,
+        &format!(
+            "[ledger]\nrekor_url = \"{url}\"\nrekor_key = \"{}\"\n",
+            BASE64_STANDARD.encode(log_signer(key_seed).public().0)
+        ),
+    );
+}
+
+fn record(repo: &Path) -> Value {
+    let p = repo.join(format!(
+        ".withsay/anchors/rekor/{}.readback.json",
+        last_size(repo)
+    ));
+    serde_json::from_slice(&std::fs::read(&p).unwrap_or_else(|_| panic!("no record at {p:?}")))
+        .unwrap()
+}
+
+fn failed(rec: &Value) -> Vec<String> {
+    rec["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["status"] == "fail")
+        .map(|c| c["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Runs `node spec/verifier/anchor.mjs` on the record; None when node cannot be started.
+fn node_failed(repo: &Path) -> Option<(i32, Vec<String>)> {
+    let rec = repo.join(format!(
+        ".withsay/anchors/rekor/{}.readback.json",
+        last_size(repo)
+    ));
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../spec/verifier/anchor.mjs");
+    let out = std::process::Command::new("node")
+        .arg(script)
+        .arg(rec)
+        .output()
+        .ok()?;
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    Some((out.status.code()?, failed(&v)))
+}
+
+#[test]
+fn submit_refuses_before_any_connection() {
+    let e = Env::new();
+    let repo = e.fixture();
+    e.init(&repo);
+    receipt(&e, &repo, "pushed to origin/main");
+    let s = support::StandIn::start(repo.join(".withsay"), log_signer(42), None);
+    // The config names the stand-in as rekor_url: a command that fell back to it would connect.
+    submit_config(&e, 42, &s.url());
+    let try_it = |args: &[&str]| {
+        let o = e.run(&repo, args, None);
+        assert_eq!(o.status.code(), Some(64), "{args:?}: {}", err(&o));
+        err(&o)
+    };
+    let m = try_it(&["anchor", "submit"]);
+    assert!(m.contains("--i-understand-this-publishes"), "{m}");
+    let m = try_it(&["anchor", "submit", "--i-understand-this-publishes"]);
+    assert!(m.contains("no default log"), "{m}");
+    let url = s.url();
+    // The flag alone, without a flagged URL, and a URL alone.
+    try_it(&["anchor", "submit", "--rekor-url", &url]);
+    try_it(&[
+        "anchor",
+        "submit",
+        "--rekor-url",
+        "",
+        "--i-understand-this-publishes",
+    ]);
+    let m = try_it(&[
+        "anchor",
+        "submit",
+        "--rekor-url",
+        "http://rekor.example.invalid",
+        "--i-understand-this-publishes",
+    ]);
+    assert!(m.contains("https://"), "{m}");
+    try_it(&[
+        "anchor",
+        "submit",
+        "--rekor-url",
+        "ftp://127.0.0.1",
+        "--i-understand-this-publishes",
+    ]);
+    try_it(&["anchor", "readback"]);
+    // No log key: the readback has nothing to hold the log to.
+    user_config(&e, "[ledger]\n");
+    let m = try_it(&[
+        "anchor",
+        "submit",
+        "--rekor-url",
+        &url,
+        "--i-understand-this-publishes",
+    ]);
+    assert!(m.contains("ledger.rekor_key"), "{m}");
+    assert_eq!(s.requests(), Vec::<String>::new(), "a request was made");
+    assert!(!repo.join(".withsay/anchors/rekor").exists());
+}
+
+#[test]
+fn submit_and_readback_hold_against_the_honest_stand_in() {
+    let e = Env::new();
+    let repo = e.fixture();
+    e.init(&repo);
+    receipt(&e, &repo, "pushed to origin/main");
+    let s = support::StandIn::start(repo.join(".withsay"), log_signer(42), None);
+    submit_config(&e, 42, "http://127.0.0.1:9");
+    let url = s.url();
+    let go = [
+        "anchor",
+        "submit",
+        "--rekor-url",
+        &url,
+        "--i-understand-this-publishes",
+    ];
+    let out = e.run(&repo, &go, None);
+    assert_eq!(out.status.code(), Some(0), "{}{}", stdout(&out), err(&out));
+    let text = stdout(&out);
+    assert!(text.contains("readback: verified"), "{text}");
+    assert!(!text.contains("fail "), "{text}");
+    let size = last_size(&repo);
+    assert!(
+        repo.join(format!(".withsay/anchors/rekor/{size}.json"))
+            .exists()
+    );
+
+    // The requests: one POST, then the three reads, the uuid being the hex leaf hash.
+    let seen = s.requests();
+    assert_eq!(seen.len(), 4, "{seen:?}");
+    assert_eq!(seen[0], "POST /api/v2/log/entries");
+    assert!(seen[1].starts_with("GET /api/v1/log/entries/"), "{seen:?}");
+    assert_eq!(seen[1].len(), "GET /api/v1/log/entries/".len() + 64);
+    assert_eq!(seen[2], "GET /api/v1/log/entries?logIndex=3");
+    assert_eq!(seen[3], "GET /api/v1/log");
+
+    let rec = record(&repo);
+    assert_eq!(rec["result"], "verified");
+    assert_eq!(rec["scope"]["host_class"], "loopback");
+    assert!(
+        rec["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["status"] == "ok")
+    );
+    assert!(!rec["not_established"].as_array().unwrap().is_empty());
+    // A second Node reader of the stored record agrees.
+    if let Some((code, f)) = node_failed(&repo) {
+        assert_eq!((code, f), (0, Vec::<String>::new()));
+    }
+
+    // Submitting again is refused and sends nothing; readback re-reads and holds.
+    let out = e.run(&repo, &go, None);
+    assert_eq!(out.status.code(), Some(64), "{}", err(&out));
+    assert!(err(&out).contains("already stored"), "{}", err(&out));
+    assert_eq!(s.requests().len(), 4);
+    let out = e.run(&repo, &["anchor", "readback", "--rekor-url", &url], None);
+    assert_eq!(out.status.code(), Some(0), "{}{}", stdout(&out), err(&out));
+    assert_eq!(s.requests().len(), 7);
+    // The readback record does not disturb `verify --against rekor`.
+    let out = e.run(&repo, &["verify", "--against", "rekor"], None);
+    assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+}
+
+/// Each way the stand-in can lie, and the checks that must refuse it (and only those).
+#[test]
+fn readback_refuses_every_lying_stand_in() {
+    use support::Lie::*;
+    let cases: [(&str, Option<support::Lie>, u8, &[&str]); 11] = [
+        ("wrong proof", Some(WrongProof), 42, &["inclusion_proof"]),
+        (
+            "wrong key",
+            Some(WrongKey),
+            42,
+            &[
+                "entry_checkpoint_signature",
+                "signed_entry_timestamp",
+                "tree_head_signature",
+            ],
+        ),
+        (
+            "entry for different content",
+            Some(OtherContent),
+            42,
+            &[
+                "by_uuid_answers_the_request",
+                "body_matches_submitted",
+                "agrees_with_post",
+            ],
+        ),
+        (
+            "stale tree head",
+            Some(StaleHead),
+            42,
+            &["tree_head_not_stale"],
+        ),
+        ("truncated reply", Some(Truncated), 42, &["by_uuid_fetched"]),
+        (
+            "truncated body",
+            Some(TruncatedBody),
+            42,
+            &[
+                "by_uuid_key_is_leaf_hash",
+                "body_matches_submitted",
+                "agrees_with_post",
+                "inclusion_proof",
+                "signed_entry_timestamp",
+            ],
+        ),
+        (
+            "timestamp tampered",
+            Some(TimestampTampered),
+            42,
+            &["signed_entry_timestamp"],
+        ),
+        (
+            "index lookup disagrees",
+            Some(IndexDisagrees),
+            42,
+            &["by_index_same_entry"],
+        ),
+        (
+            "forked tree head",
+            Some(HeadRootForked),
+            42,
+            &["tree_head_root"],
+        ),
+        // Honest log, but the key the operator gave is not its key.
+        (
+            "key given is not the log's",
+            None,
+            7,
+            &[
+                "posted_entry",
+                "entry_checkpoint_signature",
+                "signed_entry_timestamp",
+                "log_id",
+                "tree_head_signature",
+            ],
+        ),
+        // Control: the same table row shape with nothing wrong holds.
+        ("control", None, 42, &[]),
+    ];
+    for (name, lie, key_seed, want) in cases {
+        let e = Env::new();
+        let repo = e.fixture();
+        e.init(&repo);
+        receipt(&e, &repo, "pushed to origin/main");
+        let s = support::StandIn::start(repo.join(".withsay"), log_signer(42), lie);
+        submit_config(&e, key_seed, "http://127.0.0.1:9");
+        let url = s.url();
+        let out = e.run(
+            &repo,
+            &[
+                "anchor",
+                "submit",
+                "--rekor-url",
+                &url,
+                "--i-understand-this-publishes",
+            ],
+            None,
+        );
+        let said = format!("{name}: {}{}", stdout(&out), err(&out));
+        let rec = record(&repo);
+        assert_eq!(failed(&rec), want, "{said}");
+        if want.is_empty() {
+            assert_eq!(out.status.code(), Some(0), "{said}");
+            assert_eq!(rec["result"], "verified", "{said}");
+            continue;
+        }
+        assert_eq!(out.status.code(), Some(4), "{said}");
+        assert_eq!(rec["result"], "refused", "{said}");
+        assert!(stdout(&out).contains("readback: refused"), "{said}");
+        assert!(!stdout(&out).contains("readback: verified"), "{said}");
+        // The entry the log returned is kept even though it was refused.
+        assert!(
+            repo.join(format!(".withsay/anchors/rekor/{}.json", last_size(&repo)))
+                .exists()
+        );
+        // The Node reader of the same record names the same failed checks.
+        if let Some((code, f)) = node_failed(&repo) {
+            let want_node: Vec<String> = want
+                .iter()
+                .filter(|n| **n != "posted_entry")
+                .map(|s| s.to_string())
+                .collect();
+            assert_eq!((code, f), (4, want_node), "{said}");
+        }
+    }
 }

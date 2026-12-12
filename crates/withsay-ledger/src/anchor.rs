@@ -231,7 +231,7 @@ pub fn check_rekor(
 
 /// Rekor's checkpoint is a C2SP signed note: `origin\nsize\nroot\n[extensions]\n\n— name sig\n…`.
 /// (u) assumes an Ed25519 log key and the C2SP key id; ECDSA log keys are not supported.
-fn check_rekor_checkpoint(
+pub(crate) fn check_rekor_checkpoint(
     env: &str,
     size: u64,
     root: &Hash,

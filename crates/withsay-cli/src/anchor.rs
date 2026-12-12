@@ -2,6 +2,7 @@
 //!
 //! (u) Rekor: the SHA-512 digest with `PKIX_ED25519_PH`, and acceptance by the public instance, are
 //! not confirmed against a real Rekor.
+use crate::AnchorCmd;
 use crate::cmd::{Ctx, Fail, Out, internal, load, usage};
 use crate::pipeline::withsay_dir;
 use serde_json::{Value, json};
@@ -13,7 +14,8 @@ use withsay_ledger::anchor::{
     ANCHOR_REF, check_rekor, check_remote, newest_rekor_entry, parse_rekor_key, rekor_entry_path,
     rekor_request,
 };
-use withsay_ledger::{Checkpoint, Signer, VerifyReport};
+use withsay_ledger::readback::{self, Check, Input, Status};
+use withsay_ledger::{Checkpoint, PublicKey, Signer, VerifyReport};
 
 const LOCAL: Duration = Duration::from_secs(10);
 const NETWORK: Duration = Duration::from_secs(60);
@@ -145,6 +147,36 @@ fn anchor_commit(repo: &Path, dir: &Path, text: &str, size: u64) -> Result<bool,
     Ok(true)
 }
 
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(REKOR_TIMEOUT))
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .build()
+        .new_agent()
+}
+
+/// A5: `POST <url>/api/v2/log/entries`; the response text for a 2xx status.
+fn post_entry(url: &str, request: &Value) -> Result<String, Fail> {
+    let endpoint = format!("{}/api/v2/log/entries", url.trim_end_matches('/'));
+    let mut resp = agent()
+        .post(&endpoint)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .send(request.to_string().as_str())
+        .map_err(|e| internal(format!("rekor: {e}")))?;
+    let status = resp.status();
+    let text = resp
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| internal(format!("rekor: {e}")))?;
+    if !status.is_success() {
+        let msg: String = text.chars().take(300).collect();
+        return Err(internal(format!("rekor: status {status}: {}", msg.trim())));
+    }
+    Ok(text)
+}
+
 /// A5: submits the latest checkpoint note to Rekor v2 and stores the entry whole.
 fn rekor(
     ctx: &Ctx,
@@ -163,30 +195,8 @@ fn rekor(
         return Ok(());
     }
     let signer = Signer::load(&paths.key_dir).map_err(internal)?;
-    let note = latest.note_text();
-    let body = rekor_request(&note, &signer).to_string();
-    let endpoint = format!("{}/api/v2/log/entries", url.trim_end_matches('/'));
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(REKOR_TIMEOUT))
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .build()
-        .new_agent();
-    let mut resp = agent
-        .post(&endpoint)
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json")
-        .send(body.as_str())
-        .map_err(|e| internal(format!("rekor: {e}")))?;
-    let status = resp.status();
-    let text = resp
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| internal(format!("rekor: {e}")))?;
-    if !status.is_success() {
-        let msg: String = text.chars().take(300).collect();
-        return Err(internal(format!("rekor: status {status}: {}", msg.trim())));
-    }
+    let body = rekor_request(&latest.note_text(), &signer);
+    let text = post_entry(url, &body)?;
     // Rekor v2 has no lookup API: the stored entry is the only copy, so keep it even if it fails the check.
     std::fs::create_dir_all(out.parent().unwrap_or(dir)).map_err(internal)?;
     let tmp = out.with_extension("json.tmp");
@@ -212,6 +222,258 @@ fn rekor(
         out.display()
     ));
     Ok(())
+}
+
+// ---------------------------------------------------------------- anchor submit, anchor readback
+
+pub(crate) fn dispatch(ctx: &Ctx, sub: Option<AnchorCmd>) -> Out {
+    match sub {
+        None => run(ctx),
+        Some(AnchorCmd::Submit {
+            rekor_url,
+            i_understand_this_publishes,
+        }) => submit(ctx, rekor_url.as_deref(), i_understand_this_publishes),
+        Some(AnchorCmd::Readback { rekor_url }) => readback_cmd(ctx, rekor_url.as_deref()),
+    }
+}
+
+/// The log's address from `--rekor-url` only: no default and no config fallback. Plain http is
+/// accepted for a loopback host (a local stand-in) and nowhere else. Returns the URL and whether
+/// its host is loopback.
+fn log_url(url: Option<&str>) -> Result<(String, bool), Fail> {
+    let url = url
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+        .ok_or_else(|| usage("--rekor-url is required: there is no default log"))?;
+    let (secure, rest) = match (url.strip_prefix("https://"), url.strip_prefix("http://")) {
+        (Some(r), _) => (true, r),
+        (_, Some(r)) => (false, r),
+        _ => return Err(usage("--rekor-url must start with https:// or http://")),
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
+        return Err(usage("--rekor-url needs a host and no user name"));
+    }
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None => authority.split(':').next().unwrap_or_default(),
+    };
+    let loopback = matches!(host, "127.0.0.1" | "localhost" | "::1");
+    if !secure && !loopback {
+        return Err(usage(
+            "--rekor-url must be https:// unless the host is loopback",
+        ));
+    }
+    Ok((url.trim_end_matches('/').to_string(), loopback))
+}
+
+/// The log key from the user config: the readback checks the log against a key the caller holds.
+fn log_key(cfg: &withsay_core::LedgerCfg) -> Result<PublicKey, Fail> {
+    let k = cfg.rekor_key.as_deref().ok_or_else(|| {
+        usage(
+            "ledger.rekor_key is not set (user config): the readback checks the log against a key you obtained from its operator",
+        )
+    })?;
+    parse_rekor_key(k).map_err(usage)
+}
+
+fn submit(ctx: &Ctx, url: Option<&str>, ack: bool) -> Out {
+    // Everything that can refuse is checked before any socket opens.
+    if !ack {
+        return Err(usage(
+            "anchor submit sends a hash and a signature to the log at --rekor-url and the log keeps them; add --i-understand-this-publishes to go ahead",
+        ));
+    }
+    let (base, loopback) = log_url(url)?;
+    let paths = ctx.paths()?;
+    let dir =
+        withsay_dir(&paths).ok_or_else(|| usage("no .withsay here: run withsay init first"))?;
+    let cfg = load(&paths, &ctx.env, &Flags::default())?.config.ledger;
+    let key = log_key(&cfg)?;
+    let text = std::fs::read_to_string(dir.join("log").join("checkpoints.txt"))
+        .map_err(|e| internal(format!("checkpoints.txt: {e}")))?;
+    let Some((latest, _, _)) = Checkpoint::parse_all(&text).map_err(internal)?.pop() else {
+        ctx.say("nothing to send: no checkpoint yet");
+        return Ok(exit::OK);
+    };
+    let out = rekor_entry_path(&dir, latest.size);
+    if out.exists() {
+        return Err(usage(format!(
+            "an entry for size {} is already stored at {}; to read it back run `withsay anchor readback --rekor-url URL`",
+            latest.size,
+            out.display()
+        )));
+    }
+    let signer = Signer::load(&paths.key_dir).map_err(internal)?;
+    let request = rekor_request(&latest.note_text(), &signer);
+    let reply = post_entry(&base, &request)?;
+    // The reply is the only copy of the entry, so it is kept whether or not it checks.
+    std::fs::create_dir_all(out.parent().unwrap_or(&dir)).map_err(internal)?;
+    let tmp = out.with_extension("json.tmp");
+    std::fs::write(&tmp, &reply)
+        .and_then(|_| std::fs::rename(&tmp, &out))
+        .map_err(internal)?;
+    ctx.say(&format!(
+        "rekor: sent size {} to {base} · stored {}",
+        latest.size,
+        out.display()
+    ));
+    let at = Read {
+        base: &base,
+        loopback,
+        key: &key,
+        ledger_key: &signer.public(),
+        latest: &latest,
+        request: &request,
+        entry: &reply,
+    };
+    read_back(ctx, &dir, &at)
+}
+
+fn readback_cmd(ctx: &Ctx, url: Option<&str>) -> Out {
+    let (base, loopback) = log_url(url)?;
+    let paths = ctx.paths()?;
+    let dir =
+        withsay_dir(&paths).ok_or_else(|| usage("no .withsay here: run withsay init first"))?;
+    let cfg = load(&paths, &ctx.env, &Flags::default())?.config.ledger;
+    let key = log_key(&cfg)?;
+    let Some((size, path)) = newest_rekor_entry(&dir) else {
+        return Err(usage("no stored Rekor entry: nothing to read back"));
+    };
+    let entry =
+        std::fs::read_to_string(&path).map_err(|e| internal(format!("{}: {e}", path.display())))?;
+    let cps = std::fs::read_to_string(dir.join("log").join("checkpoints.txt"))
+        .map_err(|e| internal(format!("checkpoints.txt: {e}")))?;
+    let latest = Checkpoint::parse_all(&cps)
+        .map_err(internal)?
+        .into_iter()
+        .map(|c| c.0)
+        .find(|c| c.size == size)
+        .ok_or_else(|| internal(format!("no local checkpoint of size {size}")))?;
+    // Ed25519 signatures are deterministic: the request is rebuilt exactly.
+    let signer = Signer::load(&paths.key_dir).map_err(internal)?;
+    let request = rekor_request(&latest.note_text(), &signer);
+    let at = Read {
+        base: &base,
+        loopback,
+        key: &key,
+        ledger_key: &signer.public(),
+        latest: &latest,
+        request: &request,
+        entry: &entry,
+    };
+    read_back(ctx, &dir, &at)
+}
+
+fn http_get(url: &str) -> Result<String, String> {
+    let mut resp = agent()
+        .get(url)
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|e| format!("request failed: {e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("status {status}"));
+    }
+    resp.body_mut()
+        .read_to_string()
+        .map_err(|e| format!("reading the response failed: {e}"))
+}
+
+/// What a readback needs: the log, its key, and what was sent and stored.
+struct Read<'a> {
+    base: &'a str,
+    loopback: bool,
+    key: &'a PublicKey,
+    ledger_key: &'a PublicKey,
+    latest: &'a Checkpoint,
+    request: &'a Value,
+    entry: &'a str,
+}
+
+/// Asks the log for the entry by uuid and by log index and for its signed tree head, checks each
+/// reply against the request, the stored entry and the log key, writes the record, prints the
+/// checks. Exit 0 only when every check holds.
+fn read_back(ctx: &Ctx, dir: &Path, at: &Read) -> Out {
+    let uuid = readback::uuid_for(at.entry.as_bytes()).map_err(internal)?;
+    let entry: Value = serde_json::from_str(at.entry).map_err(internal)?;
+    let p = &entry["inclusionProof"]["logIndex"];
+    let index = p
+        .as_u64()
+        .or_else(|| p.as_str().and_then(|s| s.parse().ok()))
+        .ok_or_else(|| internal("the stored entry has no log index"))?;
+    let base = at.base;
+    let by_uuid = http_get(&format!("{base}/api/v1/log/entries/{uuid}"));
+    let by_index = http_get(&format!("{base}/api/v1/log/entries?logIndex={index}"));
+    let head = http_get(&format!("{base}/api/v1/log"));
+    let input = Input {
+        request: at.request,
+        posted: at.entry.as_bytes(),
+        log_key: at.key,
+        uuid: &uuid,
+        by_uuid: by_uuid.as_deref().map_err(String::as_str),
+        by_index: by_index.as_deref().map_err(String::as_str),
+        head: head.as_deref().map_err(String::as_str),
+    };
+    // The stored entry on its own, offline as `verify --against rekor` reads it, here with the log key.
+    let posted = check_rekor(
+        at.entry.as_bytes(),
+        std::slice::from_ref(at.latest),
+        std::slice::from_ref(at.ledger_key),
+        Some(at.key),
+    );
+    let mut checks = vec![match posted {
+        Ok(s) => Check {
+            name: "posted_entry",
+            status: Status::Ok,
+            detail: format!(
+                "the stored entry anchors size {} at log index {} of a tree of {}",
+                s.size, s.log_index, s.tree_size
+            ),
+        },
+        Err(e) => Check {
+            name: "posted_entry",
+            status: Status::Fail,
+            detail: e,
+        },
+    }];
+    checks.extend(readback::readback(&input));
+    let result = readback::result(&checks);
+    let scope = json!({
+        "endpoint": base,
+        "host_class": if at.loopback { "loopback" } else { "other" },
+        "log_key_source": "ledger.rekor_key, given by the operator",
+        "size": at.latest.size,
+    });
+    let record = readback::record(&input, &checks, result, scope);
+    let path = rekor_entry_path(dir, at.latest.size).with_extension("readback.json");
+    let tmp = path.with_extension("json.tmp");
+    let pretty = serde_json::to_string_pretty(&record).map_err(internal)?;
+    std::fs::write(&tmp, pretty)
+        .and_then(|_| std::fs::rename(&tmp, &path))
+        .map_err(internal)?;
+    if ctx.g.json {
+        ctx.say(&record.to_string());
+    } else {
+        ctx.say(&format!("readback: {base} · size {}", at.latest.size));
+        for c in &checks {
+            ctx.say(&format!(
+                "  {:<11} {} · {}",
+                c.status.as_str(),
+                c.name,
+                c.detail
+            ));
+        }
+        ctx.say(&format!(
+            "readback: {result} · record {} · re-check with node spec/verifier/anchor.mjs",
+            path.display()
+        ));
+    }
+    Ok(if result == "verified" {
+        exit::OK
+    } else {
+        exit::VERIFY_FAILED
+    })
 }
 
 // ---------------------------------------------------------------- verify --against
