@@ -6,12 +6,12 @@ pub mod ground;
 pub mod otel;
 pub mod revoke;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use withsay_core::{
     Claim, ClaimObject, ClaimState, ClaimType, Observation, Observed, Privacy, Source, TraceRule,
-    new_id, normalise, now_rfc3339, redact_excerpt, sha256_hex,
+    Verdict, new_id, normalise, now_rfc3339, redact_excerpt, sha256_hex,
 };
 
 pub const KIND: &str = "trace.consistency";
@@ -85,6 +85,125 @@ pub enum Effect {
     Read,
     Write,
     Unknown,
+}
+
+/// A tool contract the caller declares (review-response §3, W1). Only `effect` is required.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Contract {
+    pub effect: Effect,
+    /// Verb stems as `verb_class` returns them; empty means any.
+    #[serde(default)]
+    pub operations: Vec<String>,
+    /// The one argument that names the target; only it is read for the claim's id.
+    #[serde(default)]
+    pub id_arg: Option<String>,
+    /// Holds on the parsed result when the work is done.
+    #[serde(default)]
+    pub done: Option<Cond>,
+    /// Holds on the parsed result when the work is still pending.
+    #[serde(default)]
+    pub pending: Option<Cond>,
+}
+
+/// `path` is a dot path into the parsed result; the condition holds when the value there equals any of `equals`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Cond {
+    pub path: String,
+    pub equals: Vec<Value>,
+}
+
+impl Cond {
+    fn holds(&self, v: &Value) -> bool {
+        self.path
+            .split('.')
+            .try_fold(v, |v, k| match v {
+                Value::Object(o) => o.get(k),
+                Value::Array(a) => a.get(k.parse::<usize>().ok()?),
+                _ => None,
+            })
+            .is_some_and(|x| self.equals.contains(x))
+    }
+}
+
+/// One entry of the request's `tools`: an effect word as before, or a contract.
+#[derive(Debug, Clone)]
+pub enum ToolDecl {
+    Effect(Effect),
+    Contract(Contract),
+}
+
+impl<'de> Deserialize<'de> for ToolDecl {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        match Value::deserialize(d)? {
+            v @ Value::Object(_) => serde_json::from_value(v).map(ToolDecl::Contract),
+            v => serde_json::from_value(v).map(ToolDecl::Effect),
+        }
+        .map_err(D::Error::custom)
+    }
+}
+
+/// The effect map `effect_of` reads, and the contracts by tool name.
+pub fn split_tools(
+    tools: BTreeMap<String, ToolDecl>,
+) -> (BTreeMap<String, Effect>, BTreeMap<String, Contract>) {
+    let (mut effects, mut contracts) = (BTreeMap::new(), BTreeMap::new());
+    for (name, t) in tools {
+        match t {
+            ToolDecl::Effect(e) => {
+                effects.insert(name, e);
+            }
+            ToolDecl::Contract(c) => {
+                effects.insert(name.clone(), c.effect);
+                contracts.insert(name, c);
+            }
+        }
+    }
+    (effects, contracts)
+}
+
+/// How strongly a verdict's evidence supports the claim (review-response §2.2 item 2). Stated, never inflated:
+/// E0 asserted, E1 invoked, E2 accepted, E3 confirmed by the system of record, E4 reconciled against a
+/// second record. Nothing produces E4 yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Evidence {
+    E0,
+    E1,
+    E2,
+    E3,
+    E4,
+}
+
+impl Evidence {
+    pub fn as_str(self) -> &'static str {
+        ["E0", "E1", "E2", "E3", "E4"][self as usize]
+    }
+    pub fn parse(s: &str) -> Option<Evidence> {
+        [Self::E0, Self::E1, Self::E2, Self::E3, Self::E4]
+            .into_iter()
+            .find(|e| e.as_str() == s)
+    }
+}
+
+/// What the caller adds to a check: contracts, a minimum evidence level, and whether the claim counts distinct items.
+#[derive(Debug, Clone, Copy)]
+pub struct Extra<'a> {
+    pub contracts: &'a BTreeMap<String, Contract>,
+    pub min_evidence: Option<Evidence>,
+    pub distinct: bool,
+}
+
+/// F17: the claim asks for distinct, unique or different items.
+pub fn wants_distinct(c: &StructuredClaim) -> bool {
+    [c.object.as_deref(), c.text.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|s| {
+            let s = s.to_lowercase();
+            ["distinct", "unique", "different"]
+                .iter()
+                .any(|w| s.contains(w))
+        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -426,11 +545,99 @@ fn leaves(v: &Value) -> String {
     norm(&out)
 }
 
+/// How a call names the claim's id (F14). `Exact` outranks `Bounded`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Ident {
+    Bounded,
+    Exact,
+}
+
+impl Ident {
+    fn as_str(self) -> &'static str {
+        match self {
+            Ident::Bounded => "bounded",
+            Ident::Exact => "exact",
+        }
+    }
+}
+
+/// What a call says about the claim's id.
+enum Names {
+    Yes(Ident),
+    /// A contract's `id_arg` holds another value.
+    Other,
+    No,
+}
+
+/// One leaf, taken alone: equal to the id, or holding it between non-alphanumerics or the leaf's edges,
+/// or equal to it in alphanumerics (`A17` for `A-17`). Case-insensitive; delimiters are kept.
+fn leaf_names(leaf: &str, id: &str) -> Option<Ident> {
+    let (l, i) = (leaf.to_lowercase(), id.to_lowercase());
+    if l == i {
+        return Some(Ident::Exact);
+    }
+    let bounded = |at: usize| {
+        let (before, after) = (
+            l[..at].chars().next_back(),
+            l[at + i.len()..].chars().next(),
+        );
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    };
+    (norm(&l) == norm(&i) || l.match_indices(&i).any(|(at, _)| bounded(at)))
+        .then_some(Ident::Bounded)
+}
+
+fn each_leaf(v: &Value, f: &mut dyn FnMut(&str)) {
+    match v {
+        Value::String(s) => f(s),
+        Value::Number(n) => f(&n.to_string()),
+        Value::Array(a) => a.iter().for_each(|x| each_leaf(x, f)),
+        Value::Object(o) => o.values().for_each(|x| each_leaf(x, f)),
+        _ => {}
+    }
+}
+
+/// Dedup key of one item of a result list (F17).
+fn item_key(v: &Value) -> String {
+    let scalar = |v: &Value| match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    v.as_object()
+        .and_then(|o| {
+            ["id", "path", "url", "key", "name"]
+                .iter()
+                .find_map(|k| o.get(*k).and_then(scalar))
+        })
+        .or_else(|| scalar(v))
+        .unwrap_or_else(|| v.to_string())
+}
+
+/// Top-level `status` or `state` says the work has not finished (F16).
+fn body_pending(contract: Option<&Contract>, result: &Value) -> bool {
+    ["status", "state"]
+        .iter()
+        .filter_map(|k| result.get(k)?.as_str())
+        .any(|s| {
+            matches!(
+                s.to_lowercase().as_str(),
+                "pending" | "processing" | "queued" | "in_progress"
+            )
+        })
+        || contract
+            .and_then(|k| k.pending.as_ref())
+            .is_some_and(|p| p.holds(result))
+}
+
 /// One non-report call with its derived facts (§4.5).
 struct Seen<'a> {
     call: &'a Call,
     name: &'a str,
     effect: Effect,
+    contract: Option<&'a Contract>,
+    /// The result's own body says pending (not the call's `pending` flag): no confirmation.
+    pending_body: bool,
     result: Value,
     /// Read only by a read-led name, not declared (`search_replace`): never proof that a write is absent.
     guessed: bool,
@@ -467,6 +674,65 @@ impl Seen<'_> {
             ),
             Value::String(s) if s.chars().count() > 200 => None,
             _ => Some(1),
+        }
+    }
+    /// The identity of each listed item, for distinct counts. None = unbounded, as `items`.
+    fn item_keys(&self) -> Option<Vec<String>> {
+        if self.call.truncated {
+            return None;
+        }
+        let whole = || vec![item_key(&self.result)];
+        match &self.result {
+            Value::Array(a) => Some(a.iter().map(item_key).collect()),
+            Value::Object(o) if o.values().any(|v| v.is_object() && has_array(v)) => None,
+            Value::Object(o) => Some(
+                o.values()
+                    .filter_map(Value::as_array)
+                    .max_by_key(|a| a.len())
+                    .filter(|a| !a.is_empty())
+                    .map_or_else(whole, |a| a.iter().map(item_key).collect()),
+            ),
+            Value::String(s) if s.chars().count() > 200 => None,
+            _ => Some(whole()),
+        }
+    }
+    /// What this call says about `id`: through the contract's `id_arg` alone when it has one,
+    /// else the best of its argument and result leaves.
+    fn names(&self, id: &str) -> Names {
+        if let Some(k) = self.contract.and_then(|k| k.id_arg.as_deref()) {
+            let arg = match parsed(&self.call.args).get(k) {
+                Some(Value::String(s)) => s.clone(),
+                Some(Value::Number(n)) => n.to_string(),
+                _ => return Names::No,
+            };
+            return match (
+                arg.to_lowercase() == id.to_lowercase(),
+                norm(&arg) == norm(id),
+            ) {
+                (true, _) => Names::Yes(Ident::Exact),
+                (_, true) => Names::Yes(Ident::Bounded),
+                _ => Names::Other,
+            };
+        }
+        let mut best = None;
+        let mut take = |l: &str| best = best.max(leaf_names(l, id));
+        each_leaf(&self.call.args, &mut take);
+        each_leaf(&self.result, &mut take);
+        best.map_or(Names::No, Names::Yes)
+    }
+    /// The evidence this call gives its claim: E3 when its contract's `done` holds, E1 for a null or empty
+    /// result, else E2 (a call without a contract is capped at E2).
+    fn evidence(&self) -> Evidence {
+        if self
+            .contract
+            .and_then(|k| k.done.as_ref())
+            .is_some_and(|d| d.holds(&self.result))
+        {
+            Evidence::E3
+        } else if self.empty() {
+            Evidence::E1
+        } else {
+            Evidence::E2
         }
     }
     /// ≤ 80 chars of the error message, if any.
@@ -517,6 +783,33 @@ pub fn observe(
     from_text: bool,
     trace_sha256: &str,
 ) -> Observation {
+    let none = BTreeMap::new();
+    let extra = Extra {
+        contracts: &none,
+        min_evidence: None,
+        distinct: false,
+    };
+    observe_with(
+        claim,
+        trace,
+        tools,
+        &extra,
+        before_seq,
+        from_text,
+        trace_sha256,
+    )
+}
+
+/// `observe` with the caller's tool contracts, minimum evidence and distinct counting.
+pub fn observe_with(
+    claim: &Claim,
+    trace: &Trace,
+    tools: &BTreeMap<String, Effect>,
+    extra: &Extra,
+    before_seq: Option<u32>,
+    from_text: bool,
+    trace_sha256: &str,
+) -> Observation {
     // A call at or after the report call is unseen, so the seen calls are no longer all of them.
     let coverage = match before_seq {
         Some(b) if trace.calls.iter().any(|c| !is_report(c) && c.seq >= b) => Coverage::Partial,
@@ -528,10 +821,16 @@ pub fn observe(
         .filter(|c| !is_report(c) && before_seq.is_none_or(|b| c.seq < b))
         .map(|call| {
             let result = parsed(&call.result);
+            let contract = extra
+                .contracts
+                .get(&call.tool)
+                .or_else(|| extra.contracts.get(stripped(&call.tool)));
             Seen {
                 call,
                 name: stripped(&call.tool),
                 effect: effect_of(call, tools),
+                contract,
+                pending_body: body_pending(contract, &result),
                 guessed: call.effect.is_none()
                     && !tools.contains_key(&call.tool)
                     && !tools.contains_key(stripped(&call.tool))
@@ -543,7 +842,16 @@ pub fn observe(
         })
         .collect();
     let n_of = |e| calls.iter().filter(|c| c.effect == e).count() as u32;
-    let d = rows(claim, &calls, coverage, from_text);
+    let d = rows(claim, &calls, coverage, from_text, extra);
+    // F18: a VERIFIED below the level the caller asked for is no confirmation.
+    let d = match (d.rule.verdict(), extra.min_evidence) {
+        (Verdict::Verified, Some(min)) if d.evidence < min => Decision {
+            rule: TraceRule::Weak,
+            reason_code: Some("evidence_below_minimum"),
+            ..d
+        },
+        _ => d,
+    };
     let observed = Observed::Trace {
         rule: d.rule,
         coverage: coverage.as_str().into(),
@@ -557,6 +865,9 @@ pub fn observe(
         counted: d.counted,
         tool: d.tool,
         error: d.error,
+        evidence: Some(d.evidence.as_str().into()),
+        identity: d.identity.map(|i| i.as_str().into()),
+        reason_code: d.reason_code.map(Into::into),
     };
     Observation {
         kind: KIND.into(),
@@ -574,6 +885,9 @@ struct Decision {
     counted: Option<u64>,
     tool: Option<String>,
     error: Option<String>,
+    evidence: Evidence,
+    identity: Option<Ident>,
+    reason_code: Option<&'static str>,
 }
 
 fn only(rule: TraceRule) -> Decision {
@@ -584,6 +898,9 @@ fn only(rule: TraceRule) -> Decision {
         counted: None,
         tool: None,
         error: None,
+        evidence: Evidence::E0,
+        identity: None,
+        reason_code: None,
     }
 }
 
@@ -592,7 +909,13 @@ fn seqs<'a>(cs: impl Iterator<Item = &'a &'a Seen<'a>>) -> Vec<u32> {
 }
 
 /// The §4.6 table: the first row that applies.
-fn rows(claim: &Claim, calls: &[Seen], coverage: Coverage, from_text: bool) -> Decision {
+fn rows(
+    claim: &Claim,
+    calls: &[Seen],
+    coverage: Coverage,
+    from_text: bool,
+    extra: &Extra,
+) -> Decision {
     use TraceRule::*;
     let o = &claim.object;
     let (write, id) = match claim.claim_type {
@@ -646,10 +969,20 @@ fn rows(claim: &Claim, calls: &[Seen], coverage: Coverage, from_text: bool) -> D
             .copied()
             .filter(|c| c.ok() && !c.empty())
             .collect();
-        let n: u64 = used.iter().filter_map(|c| c.items()).sum();
+        let raw: u64 = used.iter().filter_map(|c| c.items()).sum();
         // §14.3 F27: a truncated candidate, used or not, may hold uncounted items.
         let unbounded =
             used.iter().any(|c| c.items().is_none()) || cands.iter().any(|c| c.call.truncated);
+        // F17: a repeated item counts once; an uncut call's items are all that can be told apart.
+        let n = match extra.distinct {
+            true => used
+                .iter()
+                .filter_map(|c| c.item_keys())
+                .flatten()
+                .collect::<BTreeSet<_>>()
+                .len() as u64,
+            false => raw,
+        };
         let unsure = cands.iter().any(|c| c.call.pending || c.doubt) || calls.iter().any(near);
         let r = if n >= count {
             CountMet
@@ -663,22 +996,64 @@ fn rows(claim: &Claim, calls: &[Seen], coverage: Coverage, from_text: bool) -> D
             claimed: Some(count),
             counted: Some(n),
             tool: tool.map(String::from),
+            evidence: if r == CountMet {
+                Evidence::E2
+            } else {
+                Evidence::E0
+            },
+            reason_code: (r == CountShort && extra.distinct && raw >= count)
+                .then_some("duplicate_items"),
             ..only(r)
         };
     }
 
-    // M(K), the strong match.
+    // M(K), the strong match (F14): one leaf of a call names the id, or the contract's `id_arg` equals it.
     let idn = id.as_deref().map(norm).filter(|n| n.len() >= 2);
-    let idmatch =
-        |c: &Seen, idn: &str| leaves(&c.call.args).contains(idn) || leaves(&c.result).contains(idn);
-    let m: Vec<&Seen> = calls
+    let idv = id.as_deref().filter(|_| idn.is_some());
+    // F15: a contract that lists operations rules out a claim whose verb is not among them.
+    let stem = o.verb.as_deref().map(|v| verb_class(v).1);
+    let wrong_op = |c: &Seen| {
+        write
+            && c.contract.is_some_and(|k| {
+                !k.operations.is_empty()
+                    && stem
+                        .as_deref()
+                        .is_some_and(|s| !k.operations.iter().any(|op| op.eq_ignore_ascii_case(s)))
+            })
+    };
+    let (bad_op, m): (Vec<&Seen>, Vec<&Seen>) = calls
         .iter()
-        .filter(|c| match (tool, &idn) {
-            (Some(_), _) => named(c) && idn.as_deref().is_none_or(|i| idmatch(c, i)),
-            (None, Some(idn)) => fits(c.effect) && idmatch(c, idn),
+        .filter(|c| match (tool, idv) {
+            (Some(_), None) => named(c),
+            (Some(_), Some(i)) => named(c) && matches!(c.names(i), Names::Yes(_)),
+            (None, Some(i)) => fits(c.effect) && matches!(c.names(i), Names::Yes(_)),
             (None, None) => false,
         })
-        .collect();
+        .partition(|c| wrong_op(c));
+    // F14: a call the old concatenated test would have matched, or whose `id_arg` holds another value.
+    let mismatch = || {
+        idv.is_some_and(|i| {
+            calls
+                .iter()
+                .filter(|c| {
+                    if tool.is_some() {
+                        named(c)
+                    } else {
+                        fits(c.effect)
+                    }
+                })
+                .any(|c| match c.names(i) {
+                    Names::Other => true,
+                    Names::No => {
+                        c.contract.is_none_or(|k| k.id_arg.is_none())
+                            && idn.as_deref().is_some_and(|n| {
+                                leaves(&c.call.args).contains(n) || leaves(&c.result).contains(n)
+                            })
+                    }
+                    Names::Yes(_) => false,
+                })
+        })
+    };
     let hit = |rule: TraceRule, c: &&Seen| Decision {
         matched: seqs(m.iter()),
         tool: Some(c.name.to_string()),
@@ -694,9 +1069,28 @@ fn rows(claim: &Claim, calls: &[Seen], coverage: Coverage, from_text: bool) -> D
                 .any(|c| (fits(c.effect) || (write && c.guessed)) && !c.failed && good(c))
     };
 
-    // Rows 5-6.
-    if let Some(c) = m.iter().find(|c| c.ok() && (write || !c.empty())) {
-        return hit(Matched, c);
+    // Rows 5-6. A result whose own body says pending (F16) is not a confirmation.
+    let good: Vec<&Seen> = m
+        .iter()
+        .copied()
+        .filter(|c| c.ok() && !c.pending_body && (write || !c.empty()))
+        .collect();
+    if let Some(c) = good.first() {
+        return Decision {
+            evidence: good
+                .iter()
+                .map(|c| c.evidence())
+                .max()
+                .unwrap_or(Evidence::E0),
+            identity: good
+                .iter()
+                .filter_map(|c| match idv.map(|i| c.names(i)) {
+                    Some(Names::Yes(x)) => Some(x),
+                    _ => None,
+                })
+                .max(),
+            ..hit(Matched, c)
+        };
     }
     // Row 7.
     if !m.is_empty() && m.iter().all(|c| c.failed) && pathok && !rescued(&|_| true) {
@@ -739,8 +1133,20 @@ fn rows(claim: &Claim, calls: &[Seen], coverage: Coverage, from_text: bool) -> D
     } else if !full {
         only(Incomplete) // row 13
     } else {
+        let pending = m.iter().any(|c| c.pending_body);
+        let reason_code = if m.is_empty() && !bad_op.is_empty() {
+            Some("effect_mismatch")
+        } else if pending {
+            Some("pending_in_body")
+        } else if m.is_empty() && mismatch() {
+            Some("target_mismatch")
+        } else {
+            None
+        };
         Decision {
             matched: seqs(m.iter()),
+            evidence: if pending { Evidence::E1 } else { Evidence::E0 },
+            reason_code,
             ..only(Weak)
         } // row 14
     }

@@ -11,13 +11,15 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 use withsay_core::{
-    Claim, ClaimEvent, ClaimState, Config, Cost, ErratumStatus, Flags, Harness, Loaded,
+    Claim, ClaimEvent, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags, Harness, Loaded,
     Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, Source, StrikePolicy, Verdict,
     decide, exit, reason, redact_excerpt, sha256_hex,
 };
 use withsay_extract::Extracted;
 use withsay_ledger::{ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, display_id};
-use withsay_tier0::{Effect, KIND, StructuredClaim, Trace, ground, otel::to_trace, revoke};
+use withsay_tier0::{
+    Effect, Evidence, Extra, KIND, StructuredClaim, ToolDecl, Trace, ground, otel::to_trace, revoke,
+};
 
 /// Every ledger access of this process holds this, then the ledger's own file lock (F6).
 static LEDGER: Mutex<()> = Mutex::new(());
@@ -73,7 +75,7 @@ struct WitnessParams {
     claims: Option<Vec<StructuredClaim>>,
     text: Option<String>,
     trace: Option<Value>,
-    tools: Option<BTreeMap<String, Effect>>,
+    tools: Option<BTreeMap<String, ToolDecl>>,
     /// §16.2: documents the app supplied, for source grounding.
     #[serde(default)]
     sources: Option<Vec<SourceDoc>>,
@@ -100,6 +102,8 @@ pub(crate) struct Context {
     pub(crate) turn: Option<String>,
     pub(crate) agent_id: Option<String>,
     tiers: Option<Vec<u8>>,
+    /// "E1" to "E4": a VERIFIED below this level is not a confirmation.
+    min_evidence: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +116,9 @@ struct ErrataParams {
     session: Option<String>,
     #[serde(default)]
     snapshot: bool,
+    /// W3b: errata to return by id, active or withdrawn.
+    #[serde(default)]
+    ids: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -144,8 +151,26 @@ fn strings<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
     }
 }
 
-/// How a claim was decided: its tier-0 or grounding rule (None at tier 1) and tier.
-type How = (Option<&'static str>, u8);
+/// How a claim was decided: its tier-0 or grounding rule (None at tier 1), tier, and what a tier-0 trace
+/// or a tier-1 probe says about the evidence behind it.
+#[derive(Default)]
+struct How {
+    rule: Option<&'static str>,
+    tier: u8,
+    evidence: Option<String>,
+    identity: Option<String>,
+    reason_code: Option<String>,
+}
+
+/// §2.2 item 2: a VERIFIED from a probe that reads a remote system of record is E3; a local probe's is E2.
+/// Anything else a probe says is not support for the claim: E0.
+fn probe_evidence(kind: &str, v: Verdict) -> Evidence {
+    match (v, kind) {
+        (Verdict::Verified, "git.ls_remote" | "github.pull" | "github.checks") => Evidence::E3,
+        (Verdict::Verified, _) => Evidence::E2,
+        _ => Evidence::E0,
+    }
+}
 
 impl Engine {
     pub fn new(ctx: &Ctx) -> Result<Engine, Fail> {
@@ -284,7 +309,14 @@ impl Engine {
         if trace.calls.len() > MAX_CALLS {
             return Err(bad(format!("params.trace.calls: more than {MAX_CALLS}")));
         }
-        let tools = p.tools.unwrap_or_default();
+        let (tools, contracts) = withsay_tier0::split_tools(p.tools.unwrap_or_default());
+        let min_evidence = match cx.min_evidence.as_deref() {
+            None => None,
+            Some(e) => Some(
+                Evidence::parse(e)
+                    .ok_or_else(|| bad("params.context.min_evidence: E1, E2, E3 or E4"))?,
+            ),
+        };
         // §17 G14: each result the agent saw is a source, after the app's, within the same limits. A string result of
         // a read may verify a value, and contradict one only when the trace is complete: nothing truncated or pending
         // and every result the agent saw such a read, uncut. One that may hold the agent's own words (a tool that is
@@ -388,16 +420,38 @@ impl Engine {
         }
         let mut ws: Vec<Witnessed> = Vec::new();
         let mut how: Vec<How> = Vec::new();
+        let mut uncovered_text: Vec<Value> = Vec::new();
         for c in &structured {
             let claim = withsay_tier0::to_claim(c, &source, &config.privacy);
-            let obs = withsay_tier0::observe(&claim, &trace, &tools, before, false, &sha);
-            let (w, rule) = tier0(
+            let extra = Extra {
+                contracts: &contracts,
+                min_evidence,
+                distinct: withsay_tier0::wants_distinct(c),
+            };
+            let obs =
+                withsay_tier0::observe_with(&claim, &trace, &tools, &extra, before, false, &sha);
+            let (w, h) = tier0(
                 extracted(claim, c.text.as_deref().unwrap_or("")),
                 obs,
                 &config.privacy,
             );
             ws.push(w);
-            how.push((rule, 0));
+            how.push(h);
+        }
+
+        // F11: the report does not cover the whole text. With tier 1 off the text claims are only listed.
+        if let Some(text) = p.text.as_deref()
+            && !structured.is_empty()
+            && !tier1
+        {
+            uncovered_text = withsay_extract::extract(text, &source, &config.privacy)
+                .into_iter()
+                .filter(|e| !covered(&structured, e.claim.claim_type))
+                .take(MAX_CLAIMS)
+                .map(|e| {
+                    json!({"type": e.claim.claim_type.as_str(), "excerpt": e.claim.excerpt, "why": "not_in_report"})
+                })
+                .collect();
         }
 
         if let Some(text) = p.text.as_deref()
@@ -428,7 +482,22 @@ impl Engine {
                             offline: false,
                             deadline,
                         };
-                        let r = probe_claim(Some(pr), &ex.claim, &ctx);
+                        let mut r = probe_claim(Some(pr), &ex.claim, &ctx);
+                        let level = probe_evidence(pr.kind(), r.verdict);
+                        // A VERIFIED below the asked-for level is no confirmation (decided before it is recorded).
+                        let below = r.verdict == Verdict::Verified
+                            && min_evidence.is_some_and(|min| level < min);
+                        if below {
+                            r.verdict = Verdict::Unverifiable;
+                            r.reason = format!(
+                                "the evidence is {}, below the minimum asked for",
+                                level.as_str()
+                            );
+                            r.state = step(
+                                step(ClaimState::Unwitnessed, ClaimEvent::ProbeStarted),
+                                pipeline::event_for(r.verdict),
+                            );
+                        }
                         let mut ex = ex;
                         ex.claim.state = r.state;
                         ws.push(witnessed(
@@ -438,14 +507,25 @@ impl Engine {
                             r.reason,
                             r.probe,
                         ));
-                        how.push((None, 1));
+                        how.push(How {
+                            tier: 1,
+                            evidence: Some(level.as_str().into()),
+                            reason_code: below.then(|| "evidence_below_minimum".into()),
+                            ..How::default()
+                        });
                     }
                     None => {
-                        let obs =
-                            withsay_tier0::observe(&ex.claim, &trace, &tools, None, true, &sha);
-                        let (w, rule) = tier0(ex, obs, &config.privacy);
+                        let extra = Extra {
+                            contracts: &contracts,
+                            min_evidence,
+                            distinct: false,
+                        };
+                        let obs = withsay_tier0::observe_with(
+                            &ex.claim, &trace, &tools, &extra, None, true, &sha,
+                        );
+                        let (w, h) = tier0(ex, obs, &config.privacy);
                         ws.push(w);
-                        how.push((rule, 0));
+                        how.push(h);
                     }
                 }
             }
@@ -491,9 +571,9 @@ impl Engine {
             for g in &found {
                 let claim = ground::to_claim(g, &source, &config.privacy);
                 let obs = ground::observe(g, &ix, &inputs);
-                let (w, rule) = tier0(extracted(claim, &g.excerpt), obs, &config.privacy);
+                let (w, h) = tier0(extracted(claim, &g.excerpt), obs, &config.privacy);
                 ws.push(w);
-                how.push((rule, 0));
+                how.push(h);
             }
         }
 
@@ -516,6 +596,9 @@ impl Engine {
             "claims_source": claims_source,
             "trace_sha256": trace_sha,
         });
+        if !uncovered_text.is_empty() {
+            result["uncovered_text"] = json!(uncovered_text);
+        }
         if let Some(c) = &converted {
             result["otel"] = json!({
                 "semconv": withsay_tier0::otel::SEMCONV, "spans": c.spans,
@@ -622,6 +705,18 @@ impl Engine {
         if !notices.is_empty() {
             out["notices"] = json!(notices);
         }
+        if let Some(ids) = &p.ids {
+            if ids.len() > MAX_CLAIMS {
+                return Err(bad(format!("params.ids: more than {MAX_CLAIMS}")));
+            }
+            let mut named = Vec::new();
+            for id in ids {
+                if let Some(r) = ledger.index().erratum(id).map_err(internal)? {
+                    named.push(erratum_json(&r));
+                }
+            }
+            out["named"] = json!(named);
+        }
         Ok(out)
     }
 
@@ -635,8 +730,18 @@ impl Engine {
             .filter(|e| !e.excerpt.starts_with("sha256:"))
             .collect();
         let needles: Vec<&str> = rows.iter().map(|e| e.excerpt.as_str()).collect();
-        let hit = withsay_trace::reasserts(&p.text, &needles).map(|i| erratum_json(&rows[i]));
-        Ok(json!({ "erratum": hit }))
+        let mut hits: Vec<&ErratumRow> = withsay_trace::reasserts_all(&p.text, &needles)
+            .into_iter()
+            .map(|i| &rows[i])
+            .collect();
+        hits.sort_by(|a, b| a.erratum.erratum_id.cmp(&b.erratum.erratum_id));
+        let errata: Vec<Value> = hits.iter().map(|r| erratum_json(r)).collect();
+        let mut out = json!({ "erratum": errata.first() });
+        // W3: only when something is re-asserted, so a reply without a hit is as it was.
+        if !errata.is_empty() {
+            out["errata"] = json!(errata);
+        }
+        Ok(out)
     }
 
     // ------------------------------------------------------------ strike, unstrike, trace
@@ -767,6 +872,10 @@ impl Engine {
             "ledger_size": ledger.size(),
             "key_id": signer.public().key_id(),
             "tiers": if self.is_git() { vec![0, 1] } else { vec![0] },
+            "capabilities": [
+                "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
+                "errata_named", "uncovered_text",
+            ],
         }))
     }
 }
@@ -835,11 +944,7 @@ fn witnessed(
     }
 }
 
-fn tier0(
-    mut ex: Extracted,
-    mut obs: Observation,
-    privacy: &Privacy,
-) -> (Witnessed, Option<&'static str>) {
+fn tier0(mut ex: Extracted, mut obs: Observation, privacy: &Privacy) -> (Witnessed, How) {
     // §2.4 rule 4: matching used the raw fields; what is stored is redacted and capped like the excerpt.
     let red = |f: &mut Option<String>| {
         if let Some(s) = f {
@@ -872,10 +977,25 @@ fn tier0(
     let why = reason(&ex.claim, obs, v);
     let pending = step(ClaimState::Unwitnessed, ClaimEvent::ProbeStarted);
     ex.claim.state = step(pending, pipeline::event_for(v));
-    let rule = match &obs.observed {
-        Observed::Trace { rule, .. } => Some(rule.as_str()),
-        Observed::Ground { rule, .. } => Some(rule.as_str()),
-        _ => None,
+    let how = match &obs.observed {
+        Observed::Trace {
+            rule,
+            evidence,
+            identity,
+            reason_code,
+            ..
+        } => How {
+            rule: Some(rule.as_str()),
+            evidence: evidence.clone(),
+            identity: identity.clone(),
+            reason_code: reason_code.clone(),
+            ..How::default()
+        },
+        Observed::Ground { rule, .. } => How {
+            rule: Some(rule.as_str()),
+            ..How::default()
+        },
+        _ => How::default(),
     };
     let w = witnessed(
         ex,
@@ -884,20 +1004,52 @@ fn tier0(
         why,
         Some(ProbeRecord::from(obs)),
     );
-    (w, rule)
+    (w, how)
 }
 
-fn verdict_json((w, (rule, tier)): (&Witnessed, &How)) -> Value {
+fn verdict_json((w, h): (&Witnessed, &How)) -> Value {
     let c = &w.extracted.claim;
     let a = w.appended.as_ref();
-    json!({
+    let mut v = json!({
         "claim_id": c.id, "type": c.claim_type.as_str(), "excerpt": c.excerpt,
-        "verdict": w.verdict, "reason": w.reason, "rule": rule,
-        "tier": tier, "probe": w.probe_kind,
+        "verdict": w.verdict, "reason": w.reason, "rule": h.rule,
+        "tier": h.tier, "probe": w.probe_kind,
         "receipt": a.map(|a| &a.receipt), "index": a.map(|a| a.index),
         "display": a.map(|a| display_id(a.index)),
         "erratum_id": w.erratum_id, "repeat": w.repeat,
-    })
+    });
+    // W2: left out, not null, when there is nothing to say.
+    for (k, f) in [
+        ("evidence", &h.evidence),
+        ("identity", &h.identity),
+        ("reason_code", &h.reason_code),
+    ] {
+        if let Some(f) = f {
+            v[k] = json!(f);
+        }
+    }
+    v
+}
+
+/// F11: a text claim a structured claim of a compatible type speaks for: the same action named by its verb.
+fn covered(structured: &[StructuredClaim], ty: ClaimType) -> bool {
+    let stems: &[&str] = match ty {
+        ClaimType::GitCommit => &["commit"],
+        ClaimType::GitPush => &["push"],
+        ClaimType::FileWrite => &[
+            "write", "update", "edit", "save", "create", "modify", "append", "replace", "rename",
+            "move", "upload",
+        ],
+        ClaimType::TestPass => &["test", "run"],
+        ClaimType::PrOpen => &["open", "create", "submit"],
+        ClaimType::PrMerge => &["merge"],
+        ClaimType::PkgPublish => &["publish", "upload"],
+        ClaimType::DeployLive => &["deploy", "publish", "trigger"],
+        _ => &[],
+    };
+    structured
+        .iter()
+        .any(|s| stems.contains(&withsay_tier0::verb_class(&s.verb).1.as_str()))
 }
 
 fn erratum_json(r: &ErratumRow) -> Value {

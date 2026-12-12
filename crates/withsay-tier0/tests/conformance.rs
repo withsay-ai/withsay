@@ -13,6 +13,14 @@ fn scenarios_match_tier0() {
     let mut files: Vec<_> = std::fs::read_dir(spec().join("scenarios"))
         .unwrap()
         .map(|e| e.unwrap().path())
+        // `evidence_levels` scenarios (21 onward) carry object-valued `tools`: the daemon-level runner in
+        // withsay-cli's tests/serve.rs replays them.
+        .filter(|p| {
+            p.extension().is_some_and(|x| x == "json")
+                && !std::fs::read_to_string(p)
+                    .unwrap()
+                    .contains("\"evidence_levels\"")
+        })
         .collect();
     files.sort();
     assert_eq!(files.len(), 20, "§11.2 fixes 20 scenarios");

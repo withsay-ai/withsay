@@ -59,6 +59,11 @@ pub fn trace(claim_id: &str, needle: &str, targets: &[Target]) -> Vec<Occurrence
 /// PostToolUse write-back check: index of the first needle that `text` re-asserts (exact or minhash stage).
 /// Text inside `~~…~~`, and lines starting with "STRUCK E-" or "ERRATUM E-", are ignored.
 pub fn reasserts(text: &str, needles: &[&str]) -> Option<usize> {
+    reasserts_all(text, needles).first().copied()
+}
+
+/// Every needle index `text` re-asserts, ascending. Same ignored text as `reasserts`.
+pub fn reasserts_all(text: &str, needles: &[&str]) -> Vec<usize> {
     let live: Vec<&str> = text
         .lines()
         .filter(|l| {
@@ -67,10 +72,12 @@ pub fn reasserts(text: &str, needles: &[&str]) -> Option<usize> {
         })
         .collect();
     let live = strip_struck(&live.join("\n"));
-    needles.iter().position(|n| {
-        let n = needle_words(n);
-        !n.is_empty() && !find(&live, Format::Plain, &n).is_empty()
-    })
+    (0..needles.len())
+        .filter(|&i| {
+            let n = needle_words(needles[i]);
+            !n.is_empty() && !find(&live, Format::Plain, &n).is_empty()
+        })
+        .collect()
 }
 
 /// Drops every closed `~~…~~` span; an unclosed `~~` is kept.
@@ -489,6 +496,32 @@ mod tests {
         );
         let near = LONG.replace("noon", "lunch");
         assert_eq!(reasserts(&near, &[LONG]), Some(0));
+    }
+
+    #[test]
+    fn reasserts_all_lists_every_needle_in_order() {
+        let needles = ["Pushed to origin/main", "all tests pass", "unrelated words"];
+        assert_eq!(
+            reasserts_all("all tests pass. We pushed to origin/main.", &needles),
+            vec![0, 1]
+        );
+        assert!(reasserts_all("nothing here", &needles).is_empty());
+        assert_eq!(
+            reasserts("all tests pass. pushed to origin/main", &needles),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn several_erratum_lines_are_ignored() {
+        // The rendered form of several corrections (review-response §3): every original line
+        // as STRUCK, then one ERRATUM line per correction.
+        let needles = ["Pushed to origin/main", "all tests pass"];
+        let text = "STRUCK E-0001: Pushed to origin/main and all tests pass\n\
+            ERRATUM E-0001: the remote did not contain a71b3f2; receipt sha256:0123456789ab…\n\
+            ERRATUM E-0002: the run shows 3 failures; receipt sha256:ba9876543210…";
+        assert!(reasserts_all(text, &needles).is_empty());
+        assert_eq!(reasserts(text, &needles), None);
     }
 
     proptest! {

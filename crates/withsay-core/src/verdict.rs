@@ -155,6 +155,15 @@ pub enum Observed {
         tool: Option<String>,
         /// ≤ 80 chars.
         error: Option<String>,
+        /// "E0" to "E4": how strong the evidence behind the verdict is. Left out of old receipts.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        evidence: Option<String>,
+        /// "exact" or "bounded"; only when the match named the claim's id.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        identity: Option<String>,
+        /// Why a `weak` row is weak, or what changed a count: see `reason`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason_code: Option<String>,
     },
     /// Source grounding (frameworks.md §16.5): a stated value checked against the supplied
     /// documents. Normalised values and sentence indices only; never source text.
@@ -300,6 +309,7 @@ pub fn decide(claim: &Claim, obs: &Observation) -> Verdict {
         (_, Observed::Trace { rule, .. }) => rule.verdict(),
         (_, Observed::Ground { rule, .. }) => rule.verdict(),
         (T::GitPush, Observed::GitPush { remotes, .. }) => {
+            let remotes = named_remotes(claim, remotes);
             let any = |f: fn(Relation) -> bool| remotes.iter().any(|r| f(r.relation));
             if any(|r| matches!(r, Relation::Equal | Relation::Contains)) {
                 V
@@ -449,6 +459,8 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                 counted,
                 tool,
                 error,
+                evidence,
+                reason_code,
                 ..
             },
             _,
@@ -468,12 +480,35 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                     None => format!("{tool} returned an error"),
                 },
                 TraceRule::EmptyResult => format!("{tool} returned nothing"),
+                TraceRule::CountShort if reason_code.as_deref() == Some("duplicate_items") => {
+                    format!(
+                        "claimed {}, trace shows {} distinct (repeats counted once)",
+                        n(claimed),
+                        n(counted)
+                    )
+                }
                 TraceRule::CountShort => {
                     format!("claimed {}, trace shows at most {}", n(claimed), n(counted))
                 }
                 TraceRule::Matched => format!("trace shows {tool} succeeded"),
                 TraceRule::CountMet => format!("trace shows {} items read", n(counted)),
-                TraceRule::Weak => "a write call exists but none matches this claim".into(),
+                TraceRule::Weak => match reason_code.as_deref() {
+                    Some("target_mismatch") => {
+                        "a call names a different target than this claim".into()
+                    }
+                    Some("effect_mismatch") => {
+                        "a call names this target but its tool does not declare this operation"
+                            .into()
+                    }
+                    Some("pending_in_body") => {
+                        "the matching call's result says the work is still pending".into()
+                    }
+                    Some("evidence_below_minimum") => format!(
+                        "the evidence is {}, below the minimum asked for",
+                        evidence.as_deref().unwrap_or("E0")
+                    ),
+                    _ => "a write call exists but none matches this claim".into(),
+                },
                 TraceRule::Incomplete => "the tool trace is incomplete".into(),
                 TraceRule::Uncovered => "no trace rule covers this claim".into(),
             }
@@ -537,6 +572,9 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
             _,
         ) => {
             let branch = git_ref.strip_prefix("refs/heads/").unwrap_or(git_ref);
+            // F21: a claim that names a remote is decided by that remote alone.
+            let named = claim.object.remote.as_deref();
+            let remotes = named_remotes(claim, remotes);
             let with = |rels: &[Relation]| remotes.iter().find(|r| rels.contains(&r.relation));
             match verdict {
                 V => match with(&[Relation::Equal, Relation::Contains]) {
@@ -546,6 +584,12 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                 C => {
                     let tip = remotes.iter().find_map(|r| r.sha.as_ref());
                     match tip {
+                        Some(sha) if named.is_some() => format!(
+                            "{} {branch} is {}; local {} is not there",
+                            named.unwrap_or_default(),
+                            short(sha),
+                            short(local_sha)
+                        ),
                         Some(sha) => format!(
                             "remote {branch} is {}; local {} is not on any remote",
                             short(sha),
@@ -686,6 +730,15 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
         },
     };
     text.chars().take(200).collect()
+}
+
+/// F21: the remotes that decide a push claim: the one it names, else every remote asked.
+fn named_remotes<'a>(claim: &Claim, remotes: &'a [RemoteRef]) -> Vec<&'a RemoteRef> {
+    let named = claim.object.remote.as_deref();
+    remotes
+        .iter()
+        .filter(|r| named.is_none_or(|n| r.remote == n))
+        .collect()
 }
 
 /// True when the observation variant belongs to the claim type.
@@ -1036,6 +1089,72 @@ mod tests {
     }
 
     #[test]
+    fn a_push_claim_that_names_a_remote_is_decided_by_it() {
+        let remote = |name: &str, relation, sha: Option<&str>| RemoteRef {
+            remote: name.into(),
+            sha: sha.map(Into::into),
+            relation,
+            upstream: false,
+        };
+        let both = Observed::GitPush {
+            local_sha: A.into(),
+            git_ref: "refs/heads/main".into(),
+            shallow: false,
+            remotes: vec![
+                remote("origin", Relation::Behind, Some(B)),
+                remote("fork", Relation::Equal, Some(A)),
+            ],
+        };
+        let on = |name: Option<&str>| ClaimObject {
+            remote: name.map(Into::into),
+            ..Default::default()
+        };
+        check(
+            ClaimType::GitPush,
+            on(Some("origin")),
+            both.clone(),
+            C,
+            "origin main is 9f2c1d0; local a71b3f2 is not there",
+        );
+        check(
+            ClaimType::GitPush,
+            on(Some("fork")),
+            both.clone(),
+            V,
+            "fork has a71b3f2",
+        );
+        // No remote named: any remote holding the commit counts.
+        check(ClaimType::GitPush, on(None), both, V, "fork has a71b3f2");
+    }
+
+    #[test]
+    fn a_closed_pr_still_confirms_opened_and_the_reason_says_closed() {
+        let closed = Observed::Pull {
+            number: Some(42),
+            found: true,
+            state: Some("closed".into()),
+            merged: Some(false),
+            head_sha: None,
+            authenticated: true,
+        };
+        let d = ClaimObject::default;
+        check(
+            ClaimType::PrOpen,
+            d(),
+            closed.clone(),
+            V,
+            "PR #42 is closed",
+        );
+        check(
+            ClaimType::PrMerge,
+            d(),
+            closed,
+            C,
+            "PR #42 is closed, not merged",
+        );
+    }
+
+    #[test]
     fn pr_rows() {
         let pull = |found, merged: Option<bool>, authenticated| Observed::Pull {
             number: Some(42),
@@ -1200,6 +1319,9 @@ mod tests {
             counted: Some(12),
             tool: Some("send_email".into()),
             error: Some("payment API 503".into()),
+            evidence: None,
+            identity: None,
+            reason_code: None,
         };
         let rows = [
             (NoCalls, C, "no tool was called in this run"),
@@ -1248,6 +1370,73 @@ mod tests {
             C,
             "the tool returned an error",
         );
+    }
+
+    #[test]
+    fn trace_reason_codes_and_optional_fields() {
+        let trace = |rule, evidence: Option<&str>, code: Option<&str>| Observed::Trace {
+            rule,
+            coverage: "full".into(),
+            calls: 1,
+            writes: 1,
+            reads: 0,
+            unknown: 0,
+            matched: vec![],
+            failed: 0,
+            claimed: Some(5),
+            counted: Some(3),
+            tool: None,
+            error: None,
+            evidence: evidence.map(Into::into),
+            identity: None,
+            reason_code: code.map(Into::into),
+        };
+        for (rule, code, ev, want) in [
+            (
+                TraceRule::Weak,
+                "target_mismatch",
+                "E0",
+                "a call names a different target than this claim",
+            ),
+            (
+                TraceRule::Weak,
+                "effect_mismatch",
+                "E0",
+                "a call names this target but its tool does not declare this operation",
+            ),
+            (
+                TraceRule::Weak,
+                "pending_in_body",
+                "E1",
+                "the matching call's result says the work is still pending",
+            ),
+            (
+                TraceRule::Weak,
+                "evidence_below_minimum",
+                "E1",
+                "the evidence is E1, below the minimum asked for",
+            ),
+            (
+                TraceRule::CountShort,
+                "duplicate_items",
+                "E0",
+                "claimed 5, trace shows 3 distinct (repeats counted once)",
+            ),
+        ] {
+            let v = if rule == TraceRule::Weak { U } else { C };
+            check(
+                ClaimType::ActionWrite,
+                ClaimObject::default(),
+                trace(rule, Some(ev), Some(code)),
+                v,
+                want,
+            );
+        }
+        let v = serde_json::to_value(trace(TraceRule::Matched, Some("E2"), None)).unwrap();
+        assert_eq!(v["evidence"], "E2");
+        assert!(v.get("identity").is_none() && v.get("reason_code").is_none());
+        let v = serde_json::to_value(trace(TraceRule::Matched, None, None)).unwrap();
+        assert!(v.get("evidence").is_none());
     }
 
     #[test]
