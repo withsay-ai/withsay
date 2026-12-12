@@ -92,8 +92,9 @@ details ul{padding-left:1.2em;margin-top:10px;display:grid;gap:4px;font-size:.92
       <p class="f" id="where"></p><p class="f" id="progress"></p><span id="origin"></span></div>
     <div class="page">
       <div class="col">
-        <label for="text">Message text. Select a phrase with the mouse, or move with the arrow keys and extend with Shift and the arrow keys.</label>
-        <textarea id="text" readonly spellcheck="false"></textarea>
+        <label for="text">Message text</label>
+        <p class="f" id="text-help">Select a phrase with the mouse, or move with the arrow keys and extend with Shift and the arrow keys.</p>
+        <textarea id="text" readonly spellcheck="false" aria-describedby="text-help"></textarea>
       </div>
       <div class="col"><span class="fl">Marked text</span><pre id="marked" aria-label="The message with marked spans highlighted; the spans are also listed in the table below"></pre></div>
 
