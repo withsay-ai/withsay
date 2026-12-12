@@ -25,7 +25,7 @@ const NOT_REACHED: [&str; 12] = [
     "answers already delivered",
     "paraphrased, summarised or translated derivatives without a tag or a declared link",
     "embeddings outside the registered channels",
-    "stores, files and namespaces not passed to the plan",
+    "stores, files and namespaces not given to the plan",
     "backups, snapshots, replicas and git history",
     "logs, traces and exports written before the withholding",
     "other machines, clones and tenants",
@@ -694,7 +694,7 @@ fn cli_plan_apply_verify_restore() {
         "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
     );
     assert!(
-        text.contains("would be withheld") && text.contains("stores: none passed"),
+        text.contains("would be withheld") && text.contains("stores: none given"),
         "{text}"
     );
     assert_eq!(fx.read("notes/a.md"), format!("before. {M0} after.\n"));

@@ -3046,7 +3046,7 @@ fn plan_text(v: &View, plan: &Value) -> String {
             s_of(&o["found_by"]),
         );
     }
-    out += "stores: none passed\n";
+    out += "stores: none given\n";
     out + &print_lists(v, plan)
 }
 

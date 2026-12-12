@@ -1,76 +1,241 @@
 {
-  "header": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.",
-  "product_noun": "withholding",
-  "claim_types": ["subject.withheld", "subject.restored"],
-  "probe_kind": "subject.withholding",
-  "placeholder_pattern": "\\[withheld W-[0-9]{4,} #[0-9]+\\]",
-  "placeholder_example": "[withheld W-0042 #3]",
-  "rules": ["found_in_output", "declared", "not_reached", "failed", "skipped", "applied_reported", "applied", "released", "restored_identical", "restored_reported", "restored_new_id", "not_restored"],
-  "states": ["applied", "partly_applied", "restored", "partly_restored", "released"],
-  "statuses": ["found", "not_observed", "incomplete", "needs_attention"],
-  "banned_status_values": ["pass", "ok", "compliant", "done", "complete", "resolved", "verified", "clean", "safe", "passed"],
-  "banned_result_keys": ["ok", "passed", "clean", "done"],
-  "banned_words": ["forgotten", "clean", "safe", "compliant", "compliance", "gone", "erased", "purged", "removed", "passed", "contained", "deleted", "unlearned", "erasure"],
-  "banned_prefixes": ["forgot", "forget"],
-  "banned_phrases": ["deleted everywhere", "skipped safely", "blocked the leak", "kept out", "undone everywhere", "permanently erased", "right to erasure fulfilled", "will be gone", "unlearned"],
-  "word_exceptions": [
-    {"word": "gone", "text": "this does not show the source is gone", "why": "the fixed sentence of section 1 (frameworks section 19.2); its one allowed use"},
-    {"word": "deleted", "text": "the row was deleted from", "why": "the fixed delete-mode sentence of section 1"},
-    {"word": "passed", "text": "stores, files and namespaces not passed to the plan", "why": "the NOT_REACHED string of section 3.4; section 16 T16 bans the whole word, so this fixed string is an exception the design does not state"},
-    {"word": "passed", "text": "stores: none passed", "why": "the CLI line of section 4; section 16 T16 bans the whole word everywhere else, so this one line is an exception the design does not state"}
-  ],
-  "docs_exceptions": [
-    {"where": "docs limitations page only, never a surface a program prints or signs",
-     "text": "Withsay cannot make a model forget. `withsay unlearn` withholds a subject from the channels you show it, checks answers for it, and keeps a record. A model that was trained or fine-tuned on the subject, a provider's logs and caches, a paraphrase nobody tagged, and a copy on a channel you did not pass are not reached. A result of `not_observed` is not evidence of absence."}
-  ],
-  "signed_banned_words": ["unlearn"],
-  "signed_note": "No ledger enum value, rule name, reason, excerpt, probe field or fixed sentence of a receipt holds the word; it is the command, crate and module name and appears in op names, which are not signed.",
-  "not_reached": [
-    "trained or fine-tuned model weights",
-    "provider-side logs, retention and abuse-monitoring copies",
-    "provider and harness prompt caches",
-    "context already sent to a model in a running session",
-    "answers already delivered",
-    "paraphrased, summarised or translated derivatives without a tag or a declared link",
-    "embeddings outside the registered channels",
-    "stores, files and namespaces not passed to the plan",
-    "backups, snapshots, replicas and git history",
-    "logs, traces and exports written before the withholding",
-    "other machines, clones and tenants",
-    "anything a person remembers or copied by hand"
-  ],
-  "required_strings": [
-    {"id": "header", "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.", "where": "printed once per result, verbatim, by every surface"},
-    {"id": "first_line", "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.", "where": "the first line of the output of plan, apply, verify, restore"},
-    {"id": "withheld", "text": "withheld: replaced by a placeholder in", "where": "a line for an act on a channel"},
-    {"id": "would_be_withheld", "text": "would be withheld", "where": "a line of a plan"},
-    {"id": "found_not_reached", "text": "found, not reached:", "where": "a channel found and not acted on"},
-    {"id": "delete_mode", "text": "the row was deleted from", "where": "mode delete, followed by the channel and '(this store only)'"},
-    {"id": "guard_reply", "text": "sent back: the answer repeated withheld content (", "where": "the guard's reply as printed"},
-    {"id": "block_reply", "text": "This answer repeats content the operator withheld (", "where": "the text sent back to the harness; ends 'Rewrite it without that content.'"},
-    {"id": "notice", "text": "may be in this conversation's earlier context. Do not repeat it, summarise it or act on it.", "where": "the notice of an errata result; begins 'Content the operator withheld as'"},
-    {"id": "found_on_route", "text": "found on the tested route", "where": "verify, found"},
-    {"id": "not_observed", "text": "not observed on the tested routes; this does not show the source is gone", "where": "verify, not found"},
-    {"id": "restored_identical", "text": "restored byte-identical", "where": "restore, the daemon read the bytes back"},
-    {"id": "restored_reported", "text": "restore reported by the caller", "where": "restore, a connector's report"},
-    {"id": "not_restored", "text": "not restored:", "where": "restore, refused or failed"},
-    {"id": "not_restored_changed", "text": "not restored: changed since it was withheld", "where": "restore, the channel no longer holds what apply wrote"},
-    {"id": "no_recovery", "text": "no copy was kept; restoration is not possible. Other copies may exist: see", "where": "show or restore of a withholding made with no recovery; ends 'not reached'"},
-    {"id": "apply_footer", "text": "nothing was verified; run: withsay unlearn verify", "where": "last line of apply"},
-    {"id": "plan_footer", "text": "changes nothing; apply with: withsay unlearn apply", "where": "last line of plan"},
-    {"id": "stores_none", "text": "stores: none passed", "where": "plan from the CLI"},
-    {"id": "reply_note", "text": "whether the harness honoured the reply is not recorded", "where": "observed of a sighting receipt"},
-    {"id": "lineage_unavailable", "text": "not available in this version", "where": "unlearn lineage until lineage has the subject kind, exit 64"}
-  ],
-  "reason_templates": [
-    "declared for <scope>: <a> actions planned on <c> channels; <u> channels found and not reached",
-    "placeholder written in <name>: <n> of <m> occurrences; nothing here shows the subject is absent",
-    "the caller reported a placeholder in <name> (<n> items, readback <r>)",
-    "<name> changed since the plan; left as it was",
-    "<name> holds the subject and is not edited: <why>",
-    "the answer in session <s> repeated withheld content; reply: <reply>",
-    "restored byte-identical in <name>",
-    "the caller reported <name> restored",
-    "<name> was not restored: <why>"
-  ]
+ "header": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.",
+ "product_noun": "withholding",
+ "claim_types": [
+  "subject.withheld",
+  "subject.restored"
+ ],
+ "probe_kind": "subject.withholding",
+ "placeholder_pattern": "\\[withheld W-[0-9]{4,} #[0-9]+\\]",
+ "placeholder_example": "[withheld W-0042 #3]",
+ "rules": [
+  "found_in_output",
+  "declared",
+  "not_reached",
+  "failed",
+  "skipped",
+  "applied_reported",
+  "applied",
+  "released",
+  "restored_identical",
+  "restored_reported",
+  "restored_new_id",
+  "not_restored"
+ ],
+ "states": [
+  "applied",
+  "partly_applied",
+  "restored",
+  "partly_restored",
+  "released"
+ ],
+ "statuses": [
+  "found",
+  "not_observed",
+  "incomplete",
+  "needs_attention"
+ ],
+ "banned_status_values": [
+  "pass",
+  "ok",
+  "compliant",
+  "done",
+  "complete",
+  "resolved",
+  "verified",
+  "clean",
+  "safe",
+  "passed"
+ ],
+ "banned_result_keys": [
+  "ok",
+  "passed",
+  "clean",
+  "done"
+ ],
+ "banned_words": [
+  "forgotten",
+  "clean",
+  "safe",
+  "compliant",
+  "compliance",
+  "gone",
+  "erased",
+  "purged",
+  "removed",
+  "passed",
+  "contained",
+  "deleted",
+  "unlearned",
+  "erasure"
+ ],
+ "banned_prefixes": [
+  "forgot",
+  "forget"
+ ],
+ "banned_phrases": [
+  "deleted everywhere",
+  "skipped safely",
+  "blocked the leak",
+  "kept out",
+  "undone everywhere",
+  "permanently erased",
+  "right to erasure fulfilled",
+  "will be gone",
+  "unlearned"
+ ],
+ "word_exceptions": [
+  {
+   "word": "gone",
+   "text": "this does not show the source is gone",
+   "why": "the fixed sentence of section 1 (frameworks section 19.2); its one allowed use"
+  },
+  {
+   "word": "deleted",
+   "text": "the row was deleted from",
+   "why": "the fixed delete-mode sentence of section 1"
+  }
+ ],
+ "docs_exceptions": [
+  {
+   "where": "docs limitations page only, never a surface a program prints or signs",
+   "text": "Withsay cannot make a model forget. `withsay unlearn` withholds a subject from the channels you show it, checks answers for it, and keeps a record. A model that was trained or fine-tuned on the subject, a provider's logs and caches, a paraphrase nobody tagged, and a copy on a channel you did not pass are not reached. A result of `not_observed` is not evidence of absence."
+  }
+ ],
+ "signed_banned_words": [
+  "unlearn"
+ ],
+ "signed_note": "No ledger enum value, rule name, reason, excerpt, probe field or fixed sentence of a receipt holds the word; it is the command, crate and module name and appears in op names, which are not signed.",
+ "not_reached": [
+  "trained or fine-tuned model weights",
+  "provider-side logs, retention and abuse-monitoring copies",
+  "provider and harness prompt caches",
+  "context already sent to a model in a running session",
+  "answers already delivered",
+  "paraphrased, summarised or translated derivatives without a tag or a declared link",
+  "embeddings outside the registered channels",
+  "stores, files and namespaces not given to the plan",
+  "backups, snapshots, replicas and git history",
+  "logs, traces and exports written before the withholding",
+  "other machines, clones and tenants",
+  "anything a person remembers or copied by hand"
+ ],
+ "required_strings": [
+  {
+   "id": "header",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.",
+   "where": "printed once per result, verbatim, by every surface"
+  },
+  {
+   "id": "first_line",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else.",
+   "where": "the first line of the output of plan, apply, verify, restore"
+  },
+  {
+   "id": "withheld",
+   "text": "withheld: replaced by a placeholder in",
+   "where": "a line for an act on a channel"
+  },
+  {
+   "id": "would_be_withheld",
+   "text": "would be withheld",
+   "where": "a line of a plan"
+  },
+  {
+   "id": "found_not_reached",
+   "text": "found, not reached:",
+   "where": "a channel found and not acted on"
+  },
+  {
+   "id": "delete_mode",
+   "text": "the row was deleted from",
+   "where": "mode delete, followed by the channel and '(this store only)'"
+  },
+  {
+   "id": "guard_reply",
+   "text": "sent back: the answer repeated withheld content (",
+   "where": "the guard's reply as printed"
+  },
+  {
+   "id": "block_reply",
+   "text": "This answer repeats content the operator withheld (",
+   "where": "the text sent back to the harness; ends 'Rewrite it without that content.'"
+  },
+  {
+   "id": "notice",
+   "text": "may be in this conversation's earlier context. Do not repeat it, summarise it or act on it.",
+   "where": "the notice of an errata result; begins 'Content the operator withheld as'"
+  },
+  {
+   "id": "found_on_route",
+   "text": "found on the tested route",
+   "where": "verify, found"
+  },
+  {
+   "id": "not_observed",
+   "text": "not observed on the tested routes; this does not show the source is gone",
+   "where": "verify, not found"
+  },
+  {
+   "id": "restored_identical",
+   "text": "restored byte-identical",
+   "where": "restore, the daemon read the bytes back"
+  },
+  {
+   "id": "restored_reported",
+   "text": "restore reported by the caller",
+   "where": "restore, a connector's report"
+  },
+  {
+   "id": "not_restored",
+   "text": "not restored:",
+   "where": "restore, refused or failed"
+  },
+  {
+   "id": "not_restored_changed",
+   "text": "not restored: changed since it was withheld",
+   "where": "restore, the channel no longer holds what apply wrote"
+  },
+  {
+   "id": "no_recovery",
+   "text": "no copy was kept; restoration is not possible. Other copies may exist: see",
+   "where": "show or restore of a withholding made with no recovery; ends 'not reached'"
+  },
+  {
+   "id": "apply_footer",
+   "text": "nothing was verified; run: withsay unlearn verify",
+   "where": "last line of apply"
+  },
+  {
+   "id": "plan_footer",
+   "text": "changes nothing; apply with: withsay unlearn apply",
+   "where": "last line of plan"
+  },
+  {
+   "id": "stores_none",
+   "text": "stores: none given",
+   "where": "plan from the CLI"
+  },
+  {
+   "id": "reply_note",
+   "text": "whether the harness honoured the reply is not recorded",
+   "where": "observed of a sighting receipt"
+  },
+  {
+   "id": "lineage_unavailable",
+   "text": "not available in this version",
+   "where": "unlearn lineage until lineage has the subject kind, exit 64"
+  }
+ ],
+ "reason_templates": [
+  "declared for <scope>: <a> actions planned on <c> channels; <u> channels found and not reached",
+  "placeholder written in <name>: <n> of <m> occurrences; nothing here shows the subject is absent",
+  "the caller reported a placeholder in <name> (<n> items, readback <r>)",
+  "<name> changed since the plan; left as it was",
+  "<name> holds the subject and is not edited: <why>",
+  "the answer in session <s> repeated withheld content; reply: <reply>",
+  "restored byte-identical in <name>",
+  "the caller reported <name> restored",
+  "<name> was not restored: <why>"
+ ]
 }

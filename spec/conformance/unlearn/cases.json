@@ -15928,7 +15928,7 @@
      "stdout_order": "NOT_REACHED",
      "stdout_contains": [
       "would be withheld",
-      "stores: none passed",
+      "stores: none given",
       "changes nothing; apply with: withsay unlearn apply"
      ],
      "stdout_lacks_words": true

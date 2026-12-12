@@ -21,7 +21,7 @@ export const NOT_REACHED = Object.freeze([
   'answers already delivered',
   'paraphrased, summarised or translated derivatives without a tag or a declared link',
   'embeddings outside the registered channels',
-  'stores, files and namespaces not passed to the plan',
+  'stores, files and namespaces not given to the plan',
   'backups, snapshots, replicas and git history',
   'logs, traces and exports written before the withholding',
   'other machines, clones and tenants',
