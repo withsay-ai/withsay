@@ -2,9 +2,9 @@
 // Withsay changes no model. A withholding replaces a subject with a placeholder in the channels the caller shows it,
 // checks text for the subject, signs what it did and keeps what it replaced in a local vault so it can be put back.
 // A daemon error is thrown to the caller (R17), never absorbed. A result has no success flag and no truth value.
-// Phase 0: this file holds the connector interface and the data types only; the function bodies belong to the
-// TypeScript package. Zero runtime dependencies.
+// Zero runtime dependencies.
 import type { Client, Hit } from './index.js';
+import { WithsayError } from './proto.js';
 import type { Control } from './revocation.js';
 
 export type { Hit } from './index.js';
@@ -179,9 +179,8 @@ export interface Manifest {
   readonly raw: Record<string, unknown>;
 }
 
-// --- functions: bodies are the TypeScript package's ---
 
-const PHASE_0 = 'withholding client: phase 0 holds the interface and data types only';
+// --- functions (the same flows as the Python library; a connector call may be sync or async here: it is awaited) ---
 
 export interface PlanOptions {
   connectors?: readonly Connector[];
@@ -189,7 +188,7 @@ export interface PlanOptions {
   also?: readonly number[];
   /** `span` (default) or `whole`. */
   scopeFile?: 'span' | 'whole';
-  /** Undefined: the daemon's default. */
+  /** Undefined: the daemon's default. True sends `"vault"`, false `"none"`. */
   recovery?: boolean;
   session?: string | null;
 }
@@ -210,35 +209,310 @@ export interface RestoreOptions {
   releaseOnly?: boolean;
 }
 
+type Wire = Record<string, any>;
+
+// Limits of the wire (§5): a request holds at most 8 channels, 2,000 items per channel and 4 MiB of text; a larger scope is planned in several calls with `extend`.
+/** Not for callers: a test lowers these to page a small scope. */
+export const _limits = { channels: 8, items: 2000, bytes: 4 * 1024 * 1024 };
+const ACTS = new Set(['placeholder', 'delete']);
+const NOT_ACTED = new Set(['skipped', 'failed', 'pending', 'not_restored']);
+
+const list = (v: unknown): readonly Wire[] => Object.freeze(Array.isArray(v) ? v.map((x) => Object.freeze(x)) : []);
+const never = (r: Wire): readonly string[] => (Array.isArray(r.never) ? Object.freeze([...r.never]) : NOT_REACHED);
+const shorten = (e: unknown): string => {
+  const m = (e as { message?: unknown } | null)?.message;
+  return [...(typeof m === 'string' && m ? m : String(e))].slice(0, 200).join('');
+};
+
+function byChannel(connectors: readonly Connector[]): Map<string, Connector> {
+  const by = new Map<string, Connector>();
+  for (const c of connectors) {
+    if (!c.channel.startsWith('store:')) throw new Error(`withsay: connector channel ${JSON.stringify(c.channel)} must start with 'store:'`);
+    if (by.has(c.channel)) throw new Error(`withsay: two connectors for channel ${JSON.stringify(c.channel)}`);
+    by.set(c.channel, c);
+  }
+  return by;
+}
+
+function channelOf(c: Connector, scan: Scan): Wire {
+  return {
+    kind: 'store',
+    name: c.channel.slice('store:'.length),
+    items: scan.items.map((i) => ({ id: i.id, text: i.text, source_version: i.sourceVersion ?? null })),
+    complete: scan.complete,
+    mode: (c as { mode?: string }).mode ?? 'placeholder',
+    can: [...c.can],
+  };
+}
+
+/** Channels split into requests within the wire limits. A channel cut across requests keeps its name. */
+function pagesOf(channels: readonly Wire[]): Wire[][] {
+  const pages: Wire[][] = [[]];
+  let used = 0;
+  for (const ch of channels) {
+    const items: Wire[] = ch.items;
+    let i = 0;
+    for (;;) {
+      if (pages.at(-1)!.length >= _limits.channels) {
+        pages.push([]);
+        used = 0;
+      }
+      let j = i;
+      while (j < items.length && j - i < _limits.items) {
+        const size = Buffer.byteLength(items[j]!.text);
+        if (used > 0 && used + size > _limits.bytes) break;
+        used += size;
+        j++;
+      }
+      if (j > i || items.length === 0) pages.at(-1)!.push({ ...ch, items: items.slice(i, j) });
+      i = j;
+      if (i >= items.length) break;
+      pages.push([]);
+      used = 0;
+    }
+  }
+  return pages;
+}
+
 /** Pages a large scope with `extend`. Changes no channel. */
-export async function plan(_client: Client, _subject: Subject, _opts: PlanOptions = {}): Promise<Plan> {
-  throw new Error(PHASE_0);
+export async function plan(client: Client, subject: Subject, opts: PlanOptions = {}): Promise<Plan> {
+  const channels: Wire[] = [];
+  for (const c of byChannel(opts.connectors ?? []).values()) channels.push(channelOf(c, await c.locate()));
+  let raw: Wire = {};
+  let draft: string | null = null;
+  for (const page of pagesOf(channels)) {
+    // An extension adds channels to a draft that already holds the paths and links of the first call.
+    const ext = draft !== null;
+    raw = (await client.request('unlearn_plan', {
+      subject: {
+        id: subject.id,
+        text: subject.text,
+        sha256: subject.sha256,
+        markers: [...subject.markers],
+        tags: [...(subject.tags ?? [])],
+        scope: subject.scope ?? 'local',
+        purpose: subject.purpose ?? null,
+        derived: ext ? [] : [...(subject.derived ?? [])],
+      },
+      channels: page,
+      paths: ext ? [] : [...(opts.paths ?? [])],
+      also: ext ? [] : [...(opts.also ?? [])],
+      scope_file: opts.scopeFile ?? 'span',
+      recovery: opts.recovery === undefined ? null : opts.recovery ? 'vault' : 'none',
+      extend: draft,
+      context: { ...(opts.session != null ? { session: opts.session } : {}), harness: 'sdk' },
+    })) as Wire;
+    draft = String(raw.draft);
+  }
+  const occ = list(raw.occurrences);
+  return Object.freeze({
+    status: String(raw.status),
+    draft: String(raw.draft),
+    planSha256: String(raw.plan_sha256),
+    occurrences: occ,
+    sessions: Object.freeze([...(raw.sessions ?? [])]),
+    acted: Object.freeze(occ.filter((o) => ACTS.has(o.act))),
+    lookedAt: Object.freeze(occ.filter((o) => !ACTS.has(o.act))),
+    notReached: list(raw.not_reached),
+    never: never(raw),
+    raw,
+  });
+}
+
+function toPending(e: Wire, phase: 'apply' | 'restore'): Pending {
+  const o = phase === 'restore' ? e.original : null;
+  return {
+    n: Number(e.n),
+    channel: String(e.channel),
+    locator: String(e.locator),
+    act: String(e.act ?? 'placeholder') as Pending['act'],
+    placeholder: e.placeholder ?? null,
+    preHs: e.pre_hs ?? null,
+    postHs: e.post_hs ?? null,
+    original: o ? { text: String(o.text), metadata: { ...(o.metadata ?? {}) }, vector: o.vector ?? null } : null,
+  };
+}
+
+/** One connector call. An exception from the connector is an outcome, not a throw; a daemon error is neither. */
+async function actOn(c: Connector, p: Pending, phase: 'apply' | 'restore'): Promise<Outcome> {
+  try {
+    if (phase === 'apply') return await c.remove(p);
+    if (p.original === null || p.original === undefined) return { state: 'not_restored', why: 'the daemon sent no original' };
+    return await c.restore(p, p.original);
+  } catch (e) {
+    if (e instanceof WithsayError) throw e;
+    return { state: phase === 'apply' ? 'failed' : 'not_restored', why: shorten(e) };
+  }
+}
+
+/**
+ * Runs the pending actions through their connectors, reports them in one `unlearn_report` and folds the report in.
+ * A pending action with no connector is left unreported: nothing was tried, and the result lists it.
+ */
+async function settle(client: Client, raw: Wire, phase: 'apply' | 'restore', by: Map<string, Connector>): Promise<Wire> {
+  const results: Wire[] = [];
+  const left: Wire[] = [];
+  for (const e of raw.pending ?? []) {
+    const c = by.get(String(e.channel));
+    if (c === undefined) {
+      left.push(e);
+      continue;
+    }
+    const p = toPending(e, phase);
+    const out = await actOn(c, p, phase);
+    const row: Wire = { n: p.n, state: out.state, readback: out.readback ?? null, why: out.why ?? null };
+    if (out.newId) row.new_id = out.newId;
+    results.push(row);
+  }
+  if (results.length === 0) return { ...raw };
+  const rep = (await client.request('unlearn_report', { id: String(raw.id), phase, results })) as Wire;
+  const merged = new Map<number, Wire>();
+  for (const a of [...(raw.actions ?? []), ...(rep.actions ?? [])]) merged.set(a.n, a);
+  return { ...raw, status: rep.status ?? raw.status, actions: [...merged.values()], pending: left, report: rep };
+}
+
+/** (acted, looked at): what the daemon or a connector acted on, and what was left as it was (`why` for a pending action). */
+function split(raw: Wire, why: string): [readonly Wire[], readonly Wire[]] {
+  const actions: Wire[] = raw.actions ?? [];
+  const left = (raw.pending ?? []).map((e: Wire) => ({ n: e.n, channel: e.channel, locator: e.locator, state: 'pending', why }));
+  return [list(actions.filter((a) => !NOT_ACTED.has(a.state))), list([...actions.filter((a) => NOT_ACTED.has(a.state)), ...left])];
+}
+
+function outcome(raw: Wire, why: string) {
+  const [acted, lookedAt] = split(raw, why);
+  return Object.freeze({
+    status: String(raw.status),
+    id: String(raw.id),
+    recovery: String(raw.recovery ?? ''),
+    acted,
+    lookedAt,
+    notReached: list(raw.not_reached),
+    never: never(raw),
+    raw,
+  });
 }
 
 /** `plan` is a `Plan` or a draft id. */
-export async function apply(_client: Client, _plan: Plan | string, _connectors: readonly Connector[] = []): Promise<Applied> {
-  throw new Error(PHASE_0);
+export async function apply(client: Client, plan: Plan | string, connectors: readonly Connector[] = []): Promise<Applied> {
+  const by = byChannel(connectors);
+  const draft = typeof plan === 'string' ? plan : plan.draft;
+  // A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
+  const want = typeof plan === 'string' ? null : new Set((plan.occurrences as readonly Wire[]).map((o) => `${o.channel}\0${o.locator}`));
+  const items: Wire[] = [];
+  for (const [ch, c] of by) {
+    if (want !== null && ![...want].some((w) => w.startsWith(`${ch}\0`))) continue;
+    for (const i of (await c.locate()).items) {
+      if (want === null || want.has(`${ch}\0${i.id}`)) items.push({ channel: ch, id: i.id, text: i.text, metadata: { ...(i.metadata ?? {}) }, vector: null });
+    }
+  }
+  const raw = (await client.request('unlearn_apply', { draft, resume: false, items })) as Wire;
+  return outcome(await settle(client, raw, 'apply', by), 'no connector was given for this channel');
 }
 
 /** Never sets `complete` on a route (R8). */
-export async function verify(_client: Client, _id: string, _opts: VerifyOptions = {}): Promise<Result> {
-  throw new Error(PHASE_0);
+export async function verify(client: Client, id: string, opts: VerifyOptions = {}): Promise<Result> {
+  const sent: Wire[] = (opts.routes ?? []).map((r) => ({ ...r })); // a route is sent as given: `complete` is the caller's vouch, never ours
+  const skipped = [...(opts.unobserved ?? [])];
+  for (const c of byChannel(opts.connectors ?? []).values()) {
+    let route: Wire | null = null;
+    if ((opts.queries ?? []).length > 0) {
+      try {
+        route = (await c.reprobe([...opts.queries!])) as Wire;
+      } catch (e) {
+        if (e instanceof WithsayError) throw e;
+      }
+    }
+    if (route && Object.keys(route).length > 0) sent.push({ ...route }); // an empty route is a connector saying it cannot probe
+    else if (!skipped.includes(c.channel)) skipped.push(c.channel);
+  }
+  const c = opts.control;
+  const raw = (await client.request('unlearn_verify', {
+    id,
+    routes: sent,
+    control: c ? { source: { id: c.source.id, text: c.source.text, sha256: c.source.sha256 }, markers: [...c.markers] } : null,
+    unobserved: skipped,
+    markers: opts.markers ? [...opts.markers] : null,
+  })) as Wire;
+  const un: string[] = [...(raw.unobserved ?? [])];
+  const notReached = list(raw.not_reached);
+  return Object.freeze({
+    status: String(raw.status),
+    id: String(raw.id),
+    statement: String(raw.statement),
+    sightings: Number(raw.sightings ?? 0),
+    routes: list(raw.routes),
+    unobserved: Object.freeze(un),
+    acted: Object.freeze([]),
+    lookedAt: list(raw.routes),
+    notReached: notReached.length > 0 ? notReached : list(un.map((channel) => ({ channel, reason: 'not tested on this call' }))),
+    never: never(raw),
+    raw,
+  });
 }
 
-export async function restore(_client: Client, _id: string, _opts: RestoreOptions = {}): Promise<Restored> {
-  throw new Error(PHASE_0);
+export async function restore(client: Client, id: string, opts: RestoreOptions = {}): Promise<Restored> {
+  const by = byChannel(opts.connectors ?? []);
+  const raw = (await client.request('unlearn_restore', { id, channels: opts.channels ? [...opts.channels] : null, dry_run: opts.dryRun ?? false, release_only: opts.releaseOnly ?? false })) as Wire;
+  // A dry run or a release puts nothing back, so no connector is called and nothing is reported.
+  const [settled, why] = opts.dryRun || opts.releaseOnly ? [{ ...raw }, 'a dry run or a release changes no channel'] : [await settle(client, raw, 'restore', by), 'no connector was given for this channel'];
+  // The pending entries carry withheld text; the result a caller keeps does not.
+  settled.pending = (settled.pending ?? []).map(({ original: _o, ...rest }: Wire) => rest);
+  return outcome(settled, why);
 }
 
-/** `id` undefined or null: every withholding. */
-export async function show(_client: Client, _id?: string | null): Promise<Manifest | readonly Manifest[]> {
-  throw new Error(PHASE_0);
+function toManifest(d: Wire): Manifest {
+  return Object.freeze({
+    id: String(d.id),
+    label: String(d.label),
+    state: String(d.state),
+    recovery: String(d.recovery),
+    saltPresent: Boolean(d.salt_present),
+    sightings: Number(d.sightings),
+    lastVerify: d.last_verify ?? null,
+    actions: list(d.actions),
+    notReached: list(d.not_reached),
+    never: never(d),
+    raw: d,
+  });
 }
 
-export async function scan(_client: Client, _texts: readonly string[], _opts: { session?: string | null; record?: boolean } = {}): Promise<readonly Hit[]> {
-  throw new Error(PHASE_0);
+/** `id` undefined or null: every withholding (one `unlearn_show` for the list, then one per row, since a row is not a manifest). */
+export async function show(client: Client, id?: string | null): Promise<Manifest | readonly Manifest[]> {
+  const raw = (await client.request('unlearn_show', { id: id ?? null })) as Wire;
+  if (id != null) return toManifest(raw);
+  const out: Manifest[] = [];
+  for (const w of raw.withholdings as Wire[]) out.push(toManifest((await client.request('unlearn_show', { id: String(w.id) })) as Wire));
+  return Object.freeze(out);
 }
 
-/** Put the placeholder into the byte ranges of `hits` that belong to `texts[index]`. */
-export function withholdSpans(_text: string, _hits: readonly Hit[], _index: number): string {
-  throw new Error(PHASE_0);
+export async function scan(client: Client, texts: readonly string[], opts: { session?: string | null; record?: boolean } = {}): Promise<readonly Hit[]> {
+  return client.scan(texts, opts);
+}
+
+/**
+ * Put the placeholder `[withheld W-0042]` into the byte ranges of `hits` that belong to `texts[index]`. Overlapping
+ * ranges become one span, named by the first hit. A hit with no range is ignored; a range outside the text or inside a
+ * character throws.
+ */
+export function withholdSpans(text: string, hits: readonly Hit[], index: number): string {
+  const buf = Buffer.from(text, 'utf8');
+  const mine = hits.filter((h) => h.text === index && h.range !== null).sort((a, b) => a.range![0] - b.range![0] || a.range![1] - b.range![1]);
+  const inside = (at: number) => at < buf.length && (buf[at]! & 0xc0) === 0x80;
+  const spans: { at: number; to: number; id: string }[] = [];
+  for (const h of mine) {
+    const [at, to] = h.range!;
+    if (!(at >= 0 && at <= to && to <= buf.length)) throw new RangeError(`range ${at}..${to} is outside a text of ${buf.length} bytes`);
+    if (inside(at) || inside(to)) throw new RangeError(`range ${at}..${to} is inside a character`);
+    const last = spans.at(-1);
+    if (last && at < last.to) last.to = Math.max(to, last.to);
+    else spans.push({ at, to, id: h.id });
+  }
+  const parts: Buffer[] = [];
+  let pos = 0;
+  for (const s of spans) {
+    parts.push(buf.subarray(pos, s.at), Buffer.from(`[withheld ${s.id}]`, 'utf8'));
+    pos = s.to;
+  }
+  parts.push(buf.subarray(pos));
+  return Buffer.concat(parts).toString('utf8');
 }

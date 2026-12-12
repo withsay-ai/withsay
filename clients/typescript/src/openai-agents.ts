@@ -28,7 +28,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import type { Agent, AgentInputItem, OutputGuardrail, RunContext, Runner, RunResult, Session } from '@openai/agents';
+import type { Agent, AgentInputItem, CallModelInputFilter, OutputGuardrail, RunContext, Runner, RunResult, Session } from '@openai/agents';
 import {
   Client,
   failOpen,
@@ -41,6 +41,7 @@ import {
   WithsayError,
   WitnessResult,
 } from './index.js';
+import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 
 const sdk = await import('@openai/agents').catch((e: unknown): never => {
   throw new Error('withsay/openai-agents needs the optional peer dependency @openai/agents: npm install @openai/agents', { cause: e });
@@ -64,6 +65,10 @@ export interface Options {
   tools?: Record<string, 'read' | 'write'>;
   /** Outside runVerified: the session has history from before withsay was attached (the trace is partial). */
   resumed?: boolean;
+  /** `block` (also the default) sends an answer that repeats withheld content back; `report` and `off` do not (`off` also drops the notices). */
+  withheld?: WithheldMode | null;
+  /** Under `runVerified` with no Runner of yours: replace withheld spans in each model call's input. On your own Runner, pass `withholdInput(opts)` as its `callModelInputFilter`. Default false. */
+  withholdContext?: boolean;
 }
 
 interface State {
@@ -72,6 +77,7 @@ interface State {
   tiers: readonly number[];
   tools: Record<string, 'read' | 'write'> | undefined;
   strict: boolean;
+  withheld: WithheldMode | null | undefined;
   errataScope: 'session' | 'all';
   onExhausted: 'allow' | 'raise';
   turn: string | null;
@@ -101,6 +107,7 @@ export const toolError = (_ctx: unknown, err: unknown): string => `ERROR: ${err 
 
 function state(opts: Options): State {
   if (opts.errataScope !== undefined && !['session', 'all'].includes(opts.errataScope)) throw new Error('withsay: errataScope must be "session" or "all"');
+  checkMode(opts.withheld);
   if (opts.onExhausted !== undefined && !['allow', 'raise'].includes(opts.onExhausted)) throw new Error('withsay: onExhausted must be "allow" or "raise"');
   // Earlier calls unseen, or every unlabelled conversation pooled in one trace: never claim full coverage.
   if (opts.resumed || opts.session === undefined) recorderFor(opts.session ?? 'default').markPartial();
@@ -110,6 +117,7 @@ function state(opts: Options): State {
     tiers: opts.tiers ?? [0],
     tools: opts.tools,
     strict: opts.strict ?? false,
+    withheld: opts.withheld,
     errataScope: opts.errataScope ?? 'session',
     onExhausted: opts.onExhausted ?? 'allow',
     turn: null,
@@ -143,7 +151,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
   record(rec, items);
   let result: WitnessResult;
   try {
-    result = await st.client.witness({
+    result = gateResult(await st.client.witness({
       text: typeof output === 'string' ? output : JSON.stringify(output),
       trace: rec.snapshot(),
       tools: st.tools,
@@ -151,7 +159,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
       session: st.session,
       turn: st.turn,
       tiers: st.tiers,
-    });
+    }), st.withheld);
   } catch (e) {
     failOpen(e, st.strict);
     return PASS;
@@ -182,10 +190,49 @@ export function withErrata(instructions: string | Instructions, opts: Options = 
     const st = bound.getStore() ?? own;
     try {
       const errata = await st.client.errata(st.errataScope === 'session' ? st.session : null);
-      return errata.text ? `${base}\n\n${errata.text}` : base;
+      const text = injectedText(errata, st.withheld);
+      return text ? `${base}\n\n${text}` : base;
     } catch (e) {
       failOpen(e, st.strict);
       return base;
+    }
+  };
+}
+
+/** The text slots of one input item: a string or `text` parts of `content`, and a string or `{type: 'text', text}` `output`. */
+function slots(item: any, texts: string[], sets: ((v: string) => void)[]): void {
+  for (const key of ['content', 'output']) {
+    const v = item[key];
+    if (typeof v === 'string') {
+      texts.push(v);
+      sets.push((x) => (item[key] = x));
+    } else if (Array.isArray(v)) {
+      for (const p of v) if (p !== null && typeof p === 'object' && typeof p.text === 'string') (texts.push(p.text), sets.push((x) => (p.text = x)));
+    } else if (v !== null && typeof v === 'object' && typeof v.text === 'string') {
+      texts.push(v.text);
+      sets.push((x) => (v.text = x));
+    }
+  }
+}
+
+/**
+ * `callModelInputFilter` that replaces withheld spans in the input items of each model call (not in `instructions`).
+ * `runVerified` installs it on its own Runner when `withholdContext` is set; with your own Runner pass it there.
+ */
+export function withholdInput(opts: Options = {}): CallModelInputFilter {
+  const own = state(opts);
+  return async ({ modelData }) => {
+    const st = bound.getStore() ?? own;
+    try {
+      const input = structuredClone(modelData.input);
+      const texts: string[] = [];
+      const sets: ((v: string) => void)[] = [];
+      for (const item of input) slots(item, texts, sets);
+      (await scrub(st.client, texts, st.session)).forEach((v, i) => sets[i]!(v));
+      return { ...modelData, input };
+    } catch (e) {
+      failOpen(e, st.strict);
+      return modelData;
     }
   };
 }
@@ -218,7 +265,7 @@ export async function runVerified(
   const st = state({ ...opts, session: await session.getSessionId() });
   st.turn = randomUUID();
   if (!recorders.has(st.session) && (await session.getItems(1)).length > 0) recorderFor(st.session).markPartial(); // earlier history
-  const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD] });
+  const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD], ...(opts.withholdContext ? { callModelInputFilter: withholdInput({ ...opts, session: st.session }) } : {}) });
   const start = opts.runner ? agent.clone({ outputGuardrails: [...agent.outputGuardrails, RUN_GUARD] }) : agent;
   const runOpts: Record<string, unknown> = { session };
   if (opts.context !== undefined) runOpts.context = opts.context;
