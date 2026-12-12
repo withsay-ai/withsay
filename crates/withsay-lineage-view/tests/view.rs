@@ -4,7 +4,9 @@ use std::fs;
 use withsay_lineage::{
     Chain, Class, Doc, EdgeKind, Failure, Stage, Standing, Status, TimeBasis, VerifyState,
 };
-use withsay_lineage_view::{CUTS, VIEWER_CSS, VIEWER_JS, esc, strings as s, to_html, to_svg};
+use withsay_lineage_view::{
+    CUTS, FONT_FACES, VIEWER_CSS, VIEWER_JS, esc, page_css, strings as s, to_html, to_svg,
+};
 
 const NAMES: [&str; 5] = [
     "claim-struck",
@@ -210,29 +212,34 @@ fn csp_hashes_are_those_of_the_inline_bytes() {
     let html = to_html(&load("claim-struck"));
     let csp = withsay_lineage_view::csp();
     assert!(csp.contains(&format!("script-src {}", hash(VIEWER_JS.as_bytes()))));
-    assert!(csp.contains(&format!("style-src {}", hash(VIEWER_CSS.as_bytes()))));
+    assert!(csp.contains(&format!("style-src {}", hash(page_css().as_bytes()))));
     assert!(csp.starts_with("default-src 'none'; "));
-    assert!(csp.ends_with("img-src data:; base-uri 'none'; form-action 'none'"));
+    assert!(csp.ends_with("img-src data:; font-src data:; base-uri 'none'; form-action 'none'"));
     // the CSP meta is the first element of <head>, and the inline bytes are exactly the embedded files
     assert!(html.contains("<head><meta http-equiv=\"Content-Security-Policy\""));
-    assert!(html.contains(&format!("<style>{VIEWER_CSS}</style>")));
+    assert!(html.contains(&format!("<style>{}</style>", page_css())));
+    assert!(page_css().ends_with(VIEWER_CSS));
     assert!(html.contains(&format!("<script>{VIEWER_JS}</script>")));
 }
 
 #[test]
 fn t5_static_page_is_complete_without_script() {
+    use withsay_lineage::NodeKind;
     for n in NAMES {
         let d = load(n);
         let html = to_html(&d);
-        for id in [
+        let overview = d.nodes.is_empty();
+        let mut ids = vec![
             "wl-header",
             "wl-graph",
             "wl-outline",
-            "wl-story",
-            "wl-evidence",
-            "wl-edges",
             "wl-details",
-        ] {
+            "wl-footer",
+        ];
+        if !overview {
+            ids.extend(["wl-story", "wl-evidence", "wl-edges"]);
+        }
+        for id in ids {
             assert!(html.contains(&format!("id=\"{id}\"")), "{n}: {id}");
         }
         assert!(
@@ -242,20 +249,34 @@ fn t5_static_page_is_complete_without_script() {
         for c in s::COMMANDS {
             assert!(html.contains(c), "{n}: {c}");
         }
-        // everything is visible by default: nothing the static page needs is `hidden`
-        let t = tags(&html);
-        for (name, attrs) in &t {
+        // everything is visible by default: only the script's own controls are `hidden`
+        for (name, attrs) in &tags(&html) {
             if attrs.iter().any(|a| a == "hidden") {
-                assert!(
-                    ["div", "aside", "p", "section"].contains(&name.as_str()),
-                    "{n}: <{name}> is hidden"
-                );
+                assert_eq!(name, "button", "{n}: <{name}> is hidden");
             }
         }
-        assert!(
-            html.matches("data-node=\"").count() >= d.nodes.len() * 2,
-            "{n}: svg node and outline button per node"
-        );
+        // every item of the trail is a row, and the outline lists every item
+        for (k, node) in d.nodes.iter().enumerate() {
+            if node.kind == NodeKind::Gap {
+                continue;
+            }
+            assert!(
+                html.contains(&format!("data-node=\"{k}\" aria-label=\"")),
+                "{n}: trail row {k}"
+            );
+            assert!(
+                html.contains(&format!("<li class=\"orow\" data-node=\"{k}\">"))
+                    || html.contains(&format!("<li class=\"orow slip\" data-node=\"{k}\">")),
+                "{n}: outline row {k}"
+            );
+        }
+        // all three views are in the page; the script alone hides two of them
+        for v in ["v-trail", "v-outline", "v-evidence"] {
+            assert!(
+                html.contains(&format!(" {v}\"")) || html.contains(&format!("{v} ")),
+                "{n}: {v}"
+            );
+        }
         assert_eq!(
             html.matches("<li data-step=").count(),
             d.story.len(),
@@ -269,6 +290,8 @@ fn t5_static_page_is_complete_without_script() {
         if !d.subjects.is_empty() {
             assert!(html.contains("id=\"wl-subjects\""));
         }
+        // no view is hidden by the markup itself (the script does that with a root attribute)
+        assert!(html.contains("<html lang=\"en\">"));
     }
 }
 
@@ -557,7 +580,15 @@ fn t6_structure_of_every_fixture() {
                     assert!(!bad, "{n} {label}: attribute {a} on <{name}>");
                 }
             }
-            assert!(!out.contains("url("), "{n} {label}: url(");
+            // the only `url(` is a font embedded as a data: URI, and only in the html
+            let without = out.replace("url(data:font/woff2;base64,", "");
+            assert!(!without.contains("url("), "{n} {label}: url(");
+            let fonts = out.matches("url(data:font/woff2;base64,").count();
+            assert_eq!(
+                fonts,
+                if label == "html" { FONT_FACES } else { 0 },
+                "{n} {label}: fonts"
+            );
         }
         // the svg is well-formed enough to start with an XML declaration and one root
         assert!(svg.starts_with("<?xml") && svg.trim_end().ends_with("</svg>"));
@@ -571,7 +602,9 @@ fn t6_structure_of_every_fixture() {
 
 #[test]
 fn t6_assets_hold_no_markup_or_remote_loads() {
-    for (name, a) in [("viewer.js", VIEWER_JS), ("viewer.css", VIEWER_CSS)] {
+    // the one constant that has to name a URL: the SVG namespace, for createElementNS
+    let js = VIEWER_JS.replace("'http://www.w3.org/2000/svg'", "");
+    for (name, a) in [("viewer.js", js.as_str()), ("viewer.css", VIEWER_CSS)] {
         for bad in [
             "</script", "<script", "<style", "</style", "http", "url(", "@import", "srcset",
         ] {
@@ -616,6 +649,44 @@ fn t6_viewer_js_has_no_banned_token() {
     ];
     for b in banned {
         assert!(!VIEWER_JS.contains(b), "viewer.js holds banned token {b}");
+    }
+    // setAttribute only ever gets a constant name from the allowed set
+    let mut rest = VIEWER_JS;
+    while let Some(i) = rest.find("setAttribute(") {
+        rest = &rest[i + "setAttribute(".len()..];
+        let name = rest.split(',').next().unwrap().trim();
+        if let Some(lit) = name.strip_prefix('\'') {
+            let lit = lit.trim_end_matches('\'');
+            let ok = [
+                "class",
+                "type",
+                "tabindex",
+                "transform",
+                "value",
+                "d",
+                "x",
+                "y",
+                "width",
+                "height",
+                "viewBox",
+            ]
+            .contains(&lit)
+                || lit.starts_with("aria-")
+                || lit.starts_with("data-");
+            assert!(ok, "setAttribute of {lit}");
+        } else {
+            // the one computed name: the geometry helper, whose keys are constants checked below
+            assert!(
+                name == "a" || name == "'class'",
+                "setAttribute with a computed name: {name}"
+            );
+        }
+    }
+    for key in ["onclick", "onload", "innerText", "href", "src", "style"] {
+        assert!(
+            !VIEWER_JS.contains(&format!("setAttribute('{key}'")),
+            "setAttribute of {key}"
+        );
     }
     // `.href=` / `.src=` / `location=` without the spaces are just as bad
     for b in [
@@ -665,36 +736,57 @@ fn t7_no_network_strings() {
 // ---------------------------------------------------------------------------------------------
 
 #[test]
-fn t9_outline_and_svg_structure() {
+fn t9_trail_outline_and_svg_structure() {
+    use withsay_lineage::NodeKind;
     for n in NAMES {
         let d = load(n);
         let html = to_html(&d);
-        let mut at = 0;
+        let svg = to_svg(&d);
         for (k, node) in d.nodes.iter().enumerate() {
-            let marker = format!("<button type=\"button\" id=\"ob-{k}\"");
-            let i = html[at..]
-                .find(&marker)
-                .unwrap_or_else(|| panic!("{n}: outline button {k} in order"))
-                + at;
-            let tag_end = i + html[i..].find('>').unwrap();
-            let tag = &html[i..tag_end];
-            let a = tag.find("aria-label=\"").unwrap() + "aria-label=\"".len();
-            let name = &tag[a..a + tag[a..].find('"').unwrap()];
+            if node.kind == NodeKind::Gap {
+                // a gap is a line on the column's slip; the drawing keeps one titled node for it
+                continue;
+            }
+            let marker = format!("data-node=\"{k}\" aria-label=\"");
+            let i = html.find(&marker).unwrap_or_else(|| panic!("{n}: row {k}")) + marker.len();
+            let name = &html[i..i + html[i..].find('"').unwrap()];
             assert!(
                 name.contains(s::standing_words(node.standing)),
-                "{n}: name of button {k} lacks its standing: {name}"
+                "{n}: name of row {k} lacks its standing: {name}"
             );
-            assert!(name.contains(s::stage_words(node.stage)));
-            at = tag_end;
+            assert!(
+                name.contains(&format!("ledger #{}", node.seq)),
+                "{n}: {name}"
+            );
+        }
+        for k in 0..d.nodes.len() {
             let g = format!("<g id=\"n-{k}\" data-node=\"{k}\"");
-            let gi = html.find(&g).unwrap_or_else(|| panic!("{n}: svg node {k}"));
-            let after = &html[gi..];
+            let gi = svg.find(&g).unwrap_or_else(|| panic!("{n}: svg node {k}"));
+            let after = &svg[gi..];
             assert!(
                 after[after.find('>').unwrap() + 1..].starts_with("<title>"),
                 "{n}: node {k} has a title"
             );
         }
-        assert_eq!(html.matches("class=\"ob\"").count(), d.nodes.len());
+        // every control in the trail has a name, and every stack says what it holds
+        for (name, _) in tags(&html) {
+            assert!(
+                !["img", "a", "form"].contains(&name.as_str()),
+                "{n}: <{name}>"
+            );
+        }
+        assert!(
+            html.matches("<summary class=\"rw stk").count()
+                == html.matches("<details class=\"stkd\"").count()
+        );
+        // landmarks: one banner, one main, one footer
+        for l in [
+            "<header class=\"top\">",
+            "<main id=\"wl-main\"",
+            "<footer id=\"wl-footer\">",
+        ] {
+            assert_eq!(html.matches(l).count(), 1, "{n}: {l}");
+        }
         // heading levels never skip
         let mut prev = 0;
         for (name, _) in tags(&html) {
@@ -751,15 +843,18 @@ fn theme_blocks() -> (
     std::collections::BTreeMap<String, String>,
     std::collections::BTreeMap<String, String>,
 ) {
-    let light = &VIEWER_CSS[VIEWER_CSS.find(":root{").unwrap()..];
-    let light = &light[..light.find('}').unwrap()];
-    let dm = VIEWER_CSS.find(":root:not([data-theme=light]){").unwrap();
-    let dark_media = &VIEWER_CSS[dm..];
-    let dark_media = &dark_media[..dark_media.find('}').unwrap()];
-    let dt = VIEWER_CSS.find(":root[data-theme=dark]{").unwrap();
-    let dark_toggle = &VIEWER_CSS[dt..];
-    let dark_toggle = &dark_toggle[..dark_toggle.find('}').unwrap()];
-    (vars(light), vars(dark_media), vars(dark_toggle))
+    let block = |sel: &str| {
+        let i = VIEWER_CSS
+            .find(sel)
+            .unwrap_or_else(|| panic!("css has {sel}"));
+        let b = &VIEWER_CSS[i..];
+        vars(&b[..b.find('}').unwrap()])
+    };
+    (
+        block(":root{"),
+        block(":root:not([data-theme=\"light\"]){"),
+        block(":root[data-theme=\"dark\"]{"),
+    )
 }
 
 #[test]
@@ -772,38 +867,45 @@ fn t9_contrast_in_both_themes() {
     );
     for (theme, v) in [("light", &light), ("dark", &dark_toggle)] {
         for bg in ["paper", "sheet"] {
-            for fg in ["ink", "mute", "verm", "blue"] {
+            // small text: ink, mute, carbon blue, and the text vermilion (the strike vermilion is not for text)
+            for fg in ["ink", "mute", "verm-t", "blue"] {
                 let c = contrast(&v[fg], &v[bg]);
                 assert!(c >= 4.5, "{theme}: text {fg} on {bg} is {c:.2}");
             }
-        }
-        for fg in ["ink", "mute", "verm", "blue"] {
-            for bg in ["paper", "sheet"] {
+            // lines and large display
+            for fg in ["ink", "mute", "verm", "blue"] {
                 assert!(
                     contrast(&v[fg], &v[bg]) >= 3.0,
                     "{theme}: outline {fg} on {bg}"
                 );
             }
         }
-        // the story highlight and the struck fill carry ink text
+        // ink on an inverted row, paper on ink
         assert!(
-            contrast(&v["ink"], &v["yel"]) >= 4.5,
-            "{theme}: ink on the highlight"
+            contrast(&v["paper"], &v["ink"]) >= 4.5,
+            "{theme}: paper on ink"
         );
+    }
+    // errata slips carry a fixed ink in both themes
+    for (theme, v) in [("light", &light), ("dark", &dark_toggle)] {
+        let on = &light["on-yel"];
+        assert!(contrast(on, &v["yel"]) >= 4.5, "{theme}: ink on the slip");
     }
     // the standalone svg uses the light palette as presentation attributes
     let svg = to_svg(&load("claim-struck"));
     for c in [
-        "#1c1b19", "#fffdf8", "#f7f4ee", "#5d584d", "#1f4fb5", "#b5301a", "#f2dd7e",
+        "#15171A", "#FCFCF8", "#F5F5F0", "#565B63", "#23408E", "#D7381E", "#B42C15", "#EFE3A6",
     ] {
         assert!(svg.contains(c), "svg palette {c}");
     }
     assert_eq!(
         (light["ink"].as_str(), light["paper"].as_str()),
-        ("#1c1b19", "#f7f4ee")
+        ("#15171A", "#F5F5F0")
     );
-    assert_eq!(light["sheet"], "#fffdf8");
-    assert_eq!(light["verm"], "#b5301a");
+    assert_eq!(light["sheet"], "#FCFCF8");
+    assert_eq!(light["verm"], "#D7381E");
+    assert_eq!(light["verm-t"], "#B42C15");
+    assert_eq!(dark_toggle["paper"], "#101214");
 }
 
 #[test]
@@ -845,19 +947,39 @@ fn t9_no_green_is_defined() {
 }
 
 #[test]
-fn css_respects_motion_and_forced_colors() {
-    assert!(VIEWER_CSS.contains("prefers-reduced-motion"));
-    assert!(VIEWER_CSS.contains("forced-colors"));
+fn css_has_forced_colors_print_and_reduced_motion() {
+    assert!(VIEWER_CSS.contains("@media (forced-colors:active)"));
     assert!(VIEWER_CSS.contains("@media print"));
-    // transitions only exist inside the no-preference query
-    let t = VIEWER_CSS.find("transition").unwrap();
-    assert!(
-        VIEWER_CSS[..t]
-            .rfind("prefers-reduced-motion:no-preference")
-            .is_some()
-    );
-    assert!(VIEWER_CSS.matches("transition").count() == 1);
-    assert!(!VIEWER_CSS.contains("animation"));
+    // reduced motion shows every end state at once: no animation, no transition
+    let i = VIEWER_CSS
+        .find("@media (prefers-reduced-motion:reduce)")
+        .expect("reduced-motion block");
+    let block = &VIEWER_CSS[i..i + VIEWER_CSS[i..].find("\n").unwrap()];
+    assert!(block.contains("animation:none!important"));
+    assert!(block.contains("transition:none!important"));
+}
+
+#[test]
+fn logo_animation_uses_the_brand_timings() {
+    // brand 06: the w draws in 550 ms, the slash in 220 ms, the strike in 240 ms, a stamp lands in 140 ms
+    let rule = |sel: &str| {
+        let i = VIEWER_CSS
+            .find(sel)
+            .unwrap_or_else(|| panic!("css has {sel}"));
+        VIEWER_CSS[i..i + VIEWER_CSS[i..].find('}').unwrap()].to_string()
+    };
+    assert!(rule(".brand.go .mw{").contains("animation:dash 550ms"));
+    assert!(rule(".brand.go .sk{").contains("animation:dash 220ms"));
+    assert!(rule(".brand.go .wm b::after{").contains("animation:draw 240ms"));
+    assert!(rule(".cover.struck .ln::after{").contains("animation:draw2 240ms"));
+    assert!(rule(".cover .stamp.big{").contains("animation:land 140ms"));
+    assert!(rule(".cover .stamp.big{").contains("cubic-bezier(.3,1.5,.6,1)"));
+    // the symbol is drawn by two paths that carry a path length, so a dash offset can draw them
+    let html = to_html(&load("claim-struck"));
+    assert!(html.contains("class=\"brand go\""));
+    assert_eq!(html.matches("pathLength=\"1\"").count(), 2);
+    // with the end state as the plain state, `animation: none` is all reduced motion needs
+    assert!(VIEWER_CSS.contains(".sym .mw,.sym .sk{stroke-dasharray:1;stroke-dashoffset:0}"));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -984,8 +1106,63 @@ fn t12_wording() {
         s::DETAILS,
         s::FOOTER_LABEL,
         s::LEGEND_ALARM,
+        s::READ_FIRST,
+        s::READ_FIRST_TEXT,
+        s::TRAIL,
+        s::TRAIL_SUB,
+        s::TRAIL_SUB_STATIC,
+        s::HOW_TO_READ,
+        s::HOW_LEAD,
+        s::HOW_JS,
+        s::HOW_JS_STORY,
+        s::HOW_STATIC,
+        s::NOTHING_HERE,
+        s::NOT_IN_LEDGER,
+        s::RECEIPT_DETAILS,
+        s::EVIDENCE_LEAD,
+        s::WALKTHROUGH,
+        s::TAB_TRAIL,
+        s::TAB_OUTLINE,
+        s::TAB_EVIDENCE,
+        s::THEME_BUTTON,
+        s::BRAND_TAG,
+        s::BRAND_LABEL,
     ] {
         check_words(t, t);
+    }
+    for (_, w, m) in s::LEGEND_TAGS {
+        check_words(w, w);
+        check_words(m, m);
+    }
+    for code in [
+        "block_not_recorded",
+        "inject_not_recorded",
+        "refusal_not_recorded",
+        "store_strike_not_recorded",
+        "undo_result_not_recorded",
+        "no_occurrences",
+        "files_not_reread",
+        "no_check",
+        "never_observed",
+        "other_ledgers",
+    ] {
+        for signed_only in [false, true] {
+            check_words(code, s::gap_short(code, signed_only).expect("a short line"));
+        }
+    }
+    for k in [
+        NodeKind::Occurrence,
+        NodeKind::Verdict,
+        NodeKind::Check,
+        NodeKind::Use,
+        NodeKind::Route,
+        NodeKind::Claim,
+        NodeKind::Session,
+        NodeKind::Location,
+        NodeKind::Source,
+        NodeKind::Act,
+    ] {
+        check_words("plural", &s::plural(k));
     }
     for c in s::COMMANDS {
         check_words(c, c);
@@ -1016,6 +1193,12 @@ fn t12_wording() {
     ] {
         check_words("stage", s::stage_words(st));
         check_words("stage", s::stage_question(st));
+        let (a, b) = s::trail_stage(st);
+        check_words("trail stage", a);
+        check_words("trail stage", b);
+        let (a, b) = s::outline_stage(st);
+        check_words("outline stage", a);
+        check_words("outline stage", b);
     }
     for c in [Class::Signed, Class::Declared, Class::Local, Class::None] {
         check_words("class", s::class_words(c));
@@ -1091,8 +1274,10 @@ fn t12_wording() {
     }
     // the page says what it is
     let html = visible_text(&to_html(&load("claim-struck")));
-    assert!(html.contains("what this ledger recorded"));
     assert!(html.contains("An empty space is not evidence of absence."));
+    assert!(html.contains("An empty space is not evidence that nothing happened."));
+    let svg = visible_text(&to_svg(&load("claim-struck")));
+    assert!(svg.contains("what this ledger recorded"));
 }
 
 #[test]
@@ -1104,6 +1289,7 @@ fn t12_no_public_item_named_ok_passed_or_clean() {
         "layout.rs",
         "svg.rs",
         "html.rs",
+        "fonts.rs",
     ] {
         let src = fs::read_to_string(format!("{}/src/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         for line in src.lines() {
@@ -1161,4 +1347,302 @@ fn redacted_pages_say_so() {
 fn unused_class_import_guard() {
     // keeps the imports above honest if a test is removed
     let _ = (Class::None, Status::Overview);
+}
+
+// ---------------------------------------------------------------------------------------------
+// brand compliance (website/brand.html), over the generated page and its stylesheet
+// ---------------------------------------------------------------------------------------------
+
+/// (selector, body) of every style rule, at-rules flattened (`@media` bodies are read, `@keyframes` steps too).
+fn css_rules(css: &str) -> Vec<(String, String)> {
+    fn walk(css: &str, out: &mut Vec<(String, String)>) {
+        let b: Vec<char> = css.chars().collect();
+        let mut i = 0;
+        while i < b.len() {
+            let start = i;
+            while i < b.len() && b[i] != '{' && b[i] != ';' {
+                i += 1;
+            }
+            if i >= b.len() {
+                break;
+            }
+            if b[i] == ';' {
+                i += 1;
+                continue;
+            }
+            let sel: String = b[start..i].iter().collect();
+            let (mut depth, body_start) = (1, i + 1);
+            i += 1;
+            while i < b.len() && depth > 0 {
+                match b[i] {
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    _ => {}
+                }
+                i += 1;
+            }
+            let body: String = b[body_start..i - 1].iter().collect();
+            if sel.trim_start().starts_with('@') && !sel.contains("@font-face") {
+                walk(&body, out);
+            } else {
+                out.push((sel.trim().to_string(), body));
+            }
+        }
+    }
+    let mut out = vec![];
+    walk(css, &mut out);
+    out
+}
+
+#[test]
+fn brand_css_rules() {
+    let rules = css_rules(VIEWER_CSS);
+    assert!(rules.len() > 150, "{} rules read", rules.len());
+    for (sel, body) in &rules {
+        for decl in body.split(';') {
+            let Some((prop, val)) = decl.split_once(':') else {
+                continue;
+            };
+            let (prop, val) = (prop.trim(), val.trim());
+            // radius 0 everywhere
+            if prop.starts_with("border") && prop.contains("radius") {
+                assert!(val == "0", "{sel}: {prop}:{val}");
+            }
+            // no shadows, blur, gradients, tints or transparency, no opacity at all
+            for bad in [
+                "box-shadow",
+                "text-shadow",
+                "filter",
+                "backdrop-filter",
+                "opacity",
+                "mix-blend-mode",
+            ] {
+                assert_ne!(prop, bad, "{sel}: {prop}");
+            }
+            for bad in [
+                "gradient",
+                "rgba",
+                "hsla",
+                "transparent",
+                "color-mix",
+                "blur(",
+            ] {
+                assert!(!val.contains(bad), "{sel}: {prop}:{val}");
+            }
+            // vermilion never on a button, never as a link colour
+            if sel.contains(".btn")
+                || sel.starts_with("button")
+                || sel.contains(".seg")
+                || sel == "a"
+            {
+                assert!(!val.contains("--verm"), "{sel}: vermilion on a control");
+            }
+            // capitals only in mono labels and stamps: an uppercase transform sits beside the mono face or in a stamp
+            if prop == "text-transform" && val == "uppercase" {
+                assert!(
+                    body.contains("var(--mono)")
+                        || sel.contains("stamp")
+                        || sel.contains(".tg")
+                        || sel.contains(".go"),
+                    "{sel}: uppercase outside a mono label"
+                );
+            }
+        }
+    }
+    // focus: a 3 px carbon-blue outline, 3 px away
+    assert!(
+        VIEWER_CSS.contains(":focus-visible{outline:3px solid var(--blue);outline-offset:3px}")
+    );
+    // the brand font stacks, exactly
+    assert!(VIEWER_CSS.contains(
+        "--sans:\"Libre Franklin\",\"Franklin Gothic Medium\",\"Helvetica Neue\",Arial,sans-serif"
+    ));
+    assert!(
+        VIEWER_CSS.contains("--mono:\"Sometype Mono\",\"SFMono-Regular\",Menlo,Consolas,monospace")
+    );
+    // radius, shadows and fades are not even named in the page's svg
+    for n in NAMES {
+        let svg = to_svg(&load(n));
+        for bad in [
+            "rx=",
+            "ry=",
+            "opacity",
+            "filter",
+            "shadow",
+            "transparent",
+            "Gradient",
+        ] {
+            assert!(!svg.contains(bad), "{n} svg: {bad}");
+        }
+    }
+}
+
+#[test]
+fn brand_colours_are_the_five_plus_supporting_and_documented_dark_values() {
+    let allowed: std::collections::BTreeSet<&str> = [
+        // paper, ink, carbon blue, vermilion, duplicate yellow
+        "#F5F5F0", "#15171A", "#23408E", "#D7381E", "#EFE3A6",
+        // sheet, rule, mute, text vermilion
+        "#FCFCF8", "#C9CCC4", "#565B63", "#B42C15",
+        // dark: ground, sheet, text, rule, mute, blue, vermilion, text vermilion, yellow
+        "#101214", "#171A1D", "#E8E8E2", "#3A3D42", "#A3A8AF", "#8FA9F5", "#FF5A3C", "#FF7C64",
+        "#E6CF6A",
+    ]
+    .into_iter()
+    .collect();
+    for n in NAMES {
+        let d = load(n);
+        let html = to_html(&d);
+        // every colour literal outside the base64 payloads: the stylesheet, the svg, the markup
+        for (label, text) in [
+            ("css", page_css().to_string()),
+            ("svg", to_svg(&d)),
+            ("html", strip_raw(&html)),
+        ] {
+            for bad in ["rgb(", "rgba(", "hsl(", "hsla("] {
+                assert!(!text.contains(bad), "{n} {label}: {bad}");
+            }
+            let b = text.as_bytes();
+            for i in 0..b.len().saturating_sub(6) {
+                if b[i] == b'#' && text[i + 1..i + 7].chars().all(|c| c.is_ascii_hexdigit()) {
+                    let c = text[i..i + 7].to_uppercase();
+                    assert!(allowed.contains(c.as_str()), "{n} {label}: colour {c}");
+                }
+            }
+        }
+    }
+    // and none of the five is missing from the light palette
+    let (light, _, dark) = theme_blocks();
+    for k in [
+        "paper", "ink", "blue", "verm", "yel", "sheet", "rule", "mute", "verm-t",
+    ] {
+        assert!(allowed.contains(light[k].to_uppercase().as_str()), "{k}");
+        assert!(
+            allowed.contains(dark[k].to_uppercase().as_str()),
+            "dark {k}"
+        );
+    }
+}
+
+#[test]
+fn brand_fonts_load_from_data_uris_only() {
+    let csp = withsay_lineage_view::csp();
+    let directives: Vec<&str> = csp.split("; ").collect();
+    assert_eq!(directives.len(), 7, "{csp}");
+    for (name, value) in [
+        ("default-src", "'none'"),
+        ("img-src", "data:"),
+        ("font-src", "data:"),
+        ("base-uri", "'none'"),
+        ("form-action", "'none'"),
+    ] {
+        assert!(
+            directives.contains(&format!("{name} {value}").as_str()),
+            "{name}"
+        );
+    }
+    assert!(
+        directives
+            .iter()
+            .any(|d| d.starts_with("script-src 'sha256-"))
+    );
+    assert!(
+        directives
+            .iter()
+            .any(|d| d.starts_with("style-src 'sha256-"))
+    );
+    for n in NAMES {
+        let html = to_html(&load(n));
+        let css = &html[html.find("<style>").unwrap()..html.find("</style>").unwrap()];
+        assert_eq!(css.matches("@font-face").count(), FONT_FACES, "{n}");
+        assert_eq!(css.matches("src:url(").count(), FONT_FACES, "{n}");
+        assert_eq!(
+            css.matches("url(data:font/woff2;base64,").count(),
+            FONT_FACES,
+            "{n}"
+        );
+        assert!(!css.contains("local("), "{n}");
+        // each embedded file really is a woff2 font
+        let mut rest = css;
+        while let Some(i) = rest.find("base64,") {
+            rest = &rest[i + 7..];
+            let b64 = &rest[..rest.find(')').unwrap()];
+            use base64::{Engine, engine::general_purpose::STANDARD};
+            let raw = STANDARD.decode(b64).expect("valid base64");
+            assert_eq!(&raw[..4], b"wOF2", "{n}: not a woff2 file");
+        }
+        // and the whole file stays one offline document
+        assert!(!html.contains("<link"), "{n}");
+    }
+}
+
+#[test]
+fn brand_visible_text_has_none_of_the_banned_words() {
+    // the brand voice list, whole words, over the text a reader sees in every page and drawing
+    let banned = [
+        "forgotten",
+        "clean",
+        "safe",
+        "compliant",
+        "compliance",
+        "gone",
+        "erased",
+        "purged",
+        "removed",
+        "passed",
+    ];
+    for n in NAMES {
+        let d = load(n);
+        for (label, text) in [
+            ("html", visible_text(&to_html(&d))),
+            ("svg", visible_text(&to_svg(&d))),
+        ] {
+            let text = text
+                .replace("this does not show the source is gone", "")
+                .replace("embeddings of the withdrawn text", "");
+            let w = words(&text);
+            for b in banned {
+                assert!(!w.iter().any(|x| x == b), "{n} {label}: {b}");
+            }
+            assert!(
+                !text.to_lowercase().contains("deleted everywhere"),
+                "{n} {label}"
+            );
+        }
+    }
+}
+
+#[test]
+fn brand_page_voice_and_motion_hooks() {
+    let html = to_html(&load("claim-struck"));
+    // Withsay.ai capitalised in prose; the logo's wordmark is lowercase
+    assert!(html.contains("Withsay.ai changes no model and deletes nothing."));
+    assert!(html.contains("with<b>say</b><i>.ai</i>"));
+    // the stamp lands, the strike draws: classes the stylesheet animates
+    assert!(html.contains("class=\"cover struck\""));
+    assert!(html.contains("stamp big c\">STRUCK<"));
+    // buttons are never vermilion and every primary action is 40px tall
+    assert!(
+        VIEWER_CSS.contains(".btn{display:inline-flex;align-items:center;gap:8px;min-height:40px")
+    );
+}
+
+#[test]
+fn fonts_are_licensed_and_noticed() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    for f in ["OFL-lf.txt", "OFL-sm.txt"] {
+        let t = fs::read_to_string(format!("{root}/assets/fonts/{f}")).unwrap();
+        assert!(t.contains("SIL OPEN FONT LICENSE Version 1.1"), "{f}");
+        // no Reserved Font Name is declared by either project, so the subsets keep the family names
+        assert!(
+            !t.lines()
+                .take(3)
+                .any(|l| l.contains("with Reserved Font Name")),
+            "{f}"
+        );
+    }
+    let notice = fs::read_to_string(format!("{root}/../../NOTICE")).unwrap();
+    for want in ["Libre Franklin", "Sometype Mono", "SIL Open Font License"] {
+        assert!(notice.contains(want), "NOTICE names {want}");
+    }
 }

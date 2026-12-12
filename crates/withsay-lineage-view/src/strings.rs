@@ -57,12 +57,14 @@ pub const READ_FIRST: &str = "Read this first";
 pub const READ_FIRST_TEXT: &str = "Withsay.ai changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence that nothing happened.";
 pub const TRAIL: &str = "The trail";
 pub const TRAIL_SUB: &str = "Five stages, left to right. Click any item to follow it.";
-pub const TRAIL_SUB_STATIC: &str = "Five stages, left to right. The outline and the evidence follow below.";
+pub const TRAIL_SUB_STATIC: &str =
+    "Five stages, left to right. The outline and the evidence follow below.";
 pub const HOW_TO_READ: &str = "How to read this";
 pub const HOW_LEAD: &str = "Each column is a stage. ";
 pub const HOW_JS: &str = "Click an item to see what led to it and what came of it";
 pub const HOW_JS_STORY: &str = ", or play the walkthrough.";
-pub const HOW_STATIC: &str = "Read each column from top to bottom. The walkthrough is listed under Evidence.";
+pub const HOW_STATIC: &str =
+    "Read each column from top to bottom. The walkthrough is listed under Evidence.";
 pub const NOTHING_HERE: &str = "Nothing recorded here.";
 pub const NOT_IN_LEDGER: &str = "Not in the ledger";
 pub const RECEIPT_DETAILS: &str = "Receipt details";
@@ -89,11 +91,23 @@ pub fn trail_stage(s: Stage) -> (&'static str, &'static str) {
 /// (title, line under it) for the outline.
 pub fn outline_stage(s: Stage) -> (&'static str, &'static str) {
     match s {
-        Stage::Origin => ("Where it entered", "The session, source or claim this started from."),
+        Stage::Origin => (
+            "Where it entered",
+            "The session, source or claim this started from.",
+        ),
         Stage::Found => ("Where it was seen", "Places it turned up."),
-        Stage::Action => ("What was done", "Checks, corrections and strikes the ledger recorded."),
-        Stage::Output => ("At the output", "What the ledger recorded about blocks, injections, refusals and edits."),
-        Stage::Now => ("Where it stands", "The newest recorded state, and what nothing has looked at."),
+        Stage::Action => (
+            "What was done",
+            "Checks, corrections and strikes the ledger recorded.",
+        ),
+        Stage::Output => (
+            "At the output",
+            "What the ledger recorded about blocks, injections, refusals and edits.",
+        ),
+        Stage::Now => (
+            "Where it stands",
+            "The newest recorded state, and what nothing has looked at.",
+        ),
     }
 }
 

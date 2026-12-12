@@ -13,849 +13,915 @@ expression: normalised(&to_html(&d))
 <style>[viewer.css]</style>
 </head>
 <body>
-<header id="wl-header">
-<h1>Lineage <span class="sub">what this ledger recorded</span>
-</h1>
-<p class="subj">
-<span class="tagk">source</span> <strong>pricing-agreement@561ee41b253f</strong> <span class="tagk">status: found</span>
-</p>
-<p id="wl-statement" class="stmt">found on a tested route at the newest check</p>
-<p id="wl-asof" class="stmt" hidden>
-</p>
-<p class="counts">recorded (signed) 7 · declared 5 · derived summary 1 · not observed 2 · not tested 1 · not recorded 2</p>
-<p class="vline">ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</p>
-<p class="win">window: whole ledger · node cap 400</p>
-<p class="fixed">Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
-<p class="unsigned">This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
-<ul class="cmds">
-<li>
-<code>withsay verify</code>
-</li>
-<li>
-<code>withsay lineage SUBJECT --bundle DIR</code>
-</li>
-<li>
-<code>withsay lineage --check-bundle DIR</code>
-</li>
-</ul>
-<details class="legend">
-<summary>Legend</summary>
-<svg class="wl-legend" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 108" width="1244" height="108" aria-hidden="true" focusable="false">
-<text class="lg" x="24" y="12" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">Legend</text>
-<rect class="bx" x="24" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">solid: recorded (signed)</text>
-<rect class="bx" x="424" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="427" y="27" width="30" height="12" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<text x="470" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">double: declared</text>
-<rect class="bx" x="824" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="870" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dashed: unsigned</text>
-<rect class="bx open" x="24" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<text x="70" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dotted: not observed</text>
-<rect class="bx open" x="424" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<circle class="dt" cx="431" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="445" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="459" cy="59" r="1" fill="#5d584d"/>
-<text x="470" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dots: checked, nothing decided</text>
-<rect class="bx open" x="824" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<line class="ht" x1="834" y1="52" x2="824" y2="62" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="844" y1="52" x2="826" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="854" y1="52" x2="836" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="56" x2="846" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="66" x2="856" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<text x="870" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">hatch: not tested</text>
-<rect class="hit" x="24" y="80" width="36" height="18" fill="transparent" stroke="none"/>
-<path class="bk" d="M32 80 L24 80 L24 98 L32 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M52 80 L60 80 L60 98 L52 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">brackets: not recorded</text>
-<rect class="bx st" x="430" y="86" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx st" x="427" y="83" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx" x="424" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="470" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">stack: not shown</text>
-<rect class="bx" x="824" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
-<text x="870" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">heavy outline: CONTRADICTED, or found on a tested route</text>
+<header class="top">
+<div class="wrap">
+<button type="button" id="wl-brand" class="brand go" disabled>
+<svg class="sym" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<path class="mw" d="M5 15 14 46 23 23 32 46 41 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="miter" stroke-miterlimit="2" pathLength="1"/>
+<path class="sk" d="M45.5 60 59.5 4" stroke-width="6.5" pathLength="1"/>
 </svg>
-</details>
+<span class="wm">with<b>say</b>
+<i>.ai</i>
+</span>
+<span class="wm-tag">lineage</span>
+</button>
+<div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
+<button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
+<button type="button" class="btn" data-view="outline" aria-pressed="false">Outline</button>
+<button type="button" class="btn" data-view="evidence" aria-pressed="false">Evidence</button>
+</div>
+<div class="tools jsonly">
+<button type="button" id="wl-theme" class="btn">Light / dark</button>
+</div>
+</div>
 </header>
-<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+<main id="wl-main" class="wrap">
+<section id="wl-header" class="cover struck" aria-labelledby="wl-title">
+<div class="claimline">
+<h1 id="wl-title">
+<span class="ln">pricing-agreement@561ee41b253f</span>
+</h1>
+<span class="stamp big c">FOUND</span>
+</div>
+<p id="wl-statement" class="lead">found on a tested route at the newest check.</p>
+<dl class="meta">
+<div>
+<dt class="fl">Ledger entries</dt>
+<dd>24</dd>
+</div>
+<div>
+<dt class="fl">Signatures and chain</dt>
+<dd class="ok">check out</dd>
+</div>
+<div>
+<dt class="fl">After newest checkpoint</dt>
+<dd>3</dd>
+</div>
+<div>
+<dt class="fl">External anchor</dt>
+<dd>none</dd>
+</div>
+</dl>
 </section>
+<div class="note">
+<span class="fl">Read this first</span>
+<span>Withsay.ai changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence that nothing happened.</span>
+</div>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
-<div class="wl-body">
-<nav id="wl-nav" aria-label="Outline">
-<h2>Outline</h2>
-<div id="wl-outline">
-<ol class="og">
-<li class="gh" data-seq="4">
-<h3>At ledger position #4</h3>
-<ol>
-<li id="o-0" class="on s-recorded k-claim">
-<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin loyalty discount is 15% fact.value, recorded (signed), receipt #4, chain verified">
-<span class="os">origin</span> <span class="ol">loyalty discount is 15%</span> <span class="ot">fact.value</span>
+<section id="wl-trail" class="sec v-trail" aria-labelledby="wl-trail-h">
+<div class="sechead">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t" id="wl-trail-h">The trail</h2>
+<p>
+<span class="jsonly">Five stages, left to right. Click any item to follow it.</span>
+<span class="nojs">Five stages, left to right. The outline and the evidence follow below.</span>
+</p>
+</aside>
+<div class="reader" id="wl-details">
+<div class="rtxt" id="wl-rtxt">
+<span class="fl">How to read this</span>
+<p class="big">Each column is a stage. <em class="jsonly">Click an item to see what led to it and what came of it, or play the walkthrough.</em>
+<em class="nojs">Read each column from top to bottom. The walkthrough is listed under Evidence.</em>
+</p>
+</div>
+<div class="rctl jsonly">
+<button type="button" class="btn p" id="wl-play">Play walkthrough</button>
+<button type="button" class="btn" id="wl-prev" hidden>Back</button>
+<button type="button" class="btn p" id="wl-next" hidden>Next</button>
+<button type="button" class="btn" id="wl-auto" hidden>Auto-play</button>
+<button type="button" class="btn" id="wl-exit" hidden>Exit</button>
+<button type="button" class="btn" id="wl-clear" hidden>Clear</button>
+</div>
+</div>
+</div>
+<div class="trailscroll">
+<div class="trail" id="wl-graph">
+<section class="colw" data-stage="origin" aria-labelledby="wl-col-0">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-0">
+<span>1</span>Started</h3>
+<p>Session, source or claim</p>
+</div>
+<button type="button" class="rw" data-node="0" aria-label="loyalty discount is 15%. recorded (signed), ledger #4" disabled>
+<span class="rk">claim · #4</span>
+<span class="rt">loyalty discount is 15%</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
 </button>
+<button type="button" class="rw" data-node="1" aria-label="claude_code session sess-a1. declared, ledger #4" disabled>
+<span class="rk">session · #4</span>
+<span class="rt">claude_code session sess-a1</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="2" aria-label="pricing-agreement@561ee41b253f. recorded (signed), ledger #4" disabled>
+<span class="rk">source · #4</span>
+<span class="rt">pricing-agreement@561ee41b253f</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="4" aria-label="the discount applies to annual plans. recorded (signed), ledger #6" disabled>
+<span class="rk">claim · #6</span>
+<span class="rt">the discount applies to annual plans</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="5" aria-label="claude_code session sess-b2. declared, ledger #6" disabled>
+<span class="rk">session · #6</span>
+<span class="rt">claude_code session sess-b2</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="7" aria-label="declared withdrawn for t-001, effective 2026-12-10. declared, ledger #9" disabled>
+<span class="rk">declaration · #9</span>
+<span class="rt">declared withdrawn for t-001, effective 2026-12-10</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="found" aria-labelledby="wl-col-1">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-1">
+<span>2</span>Turned up</h3>
+<p>Places it was seen</p>
+</div>
+<button type="button" class="rw" data-node="3" aria-label="VERIFIED at #4: found in the supplied source. VERIFIED, recorded (signed), ledger #4" disabled>
+<span class="rk">use · #4</span>
+<span class="rt">VERIFIED at #4: found in the supplied source</span>
+<span class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="6" aria-label="VERIFIED at #6: found in the supplied source. VERIFIED, recorded (signed), ledger #6" disabled>
+<span class="rk">use · #6</span>
+<span class="rt">VERIFIED at #6: found in the supplied source</span>
+<span class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="8" aria-label="route retrieval. declared, ledger #9" disabled>
+<span class="rk">route · #9</span>
+<span class="rt">route retrieval</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="12" aria-label="route resume. declared, ledger #16" disabled>
+<span class="rk">route · #16</span>
+<span class="rt">route resume</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="action" aria-labelledby="wl-col-2">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-2">
+<span>3</span>Checked</h3>
+<p>Checks and corrections</p>
+</div>
+<button type="button" class="rw" data-node="9" aria-label="#9 on retrieval: not_observed. UNWITNESSED, not observed, ledger #9" disabled>
+<span class="rk">check · #9</span>
+<span class="rt">#9 on retrieval: not_observed</span>
+<span class="rf">
+<span class="stamp s">UNWITNESSED</span>
+<span class="tg m">NOT OBSERVED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="10" aria-label="#13 on retrieval: control_found. VERIFIED, recorded (signed), ledger #13" disabled>
+<span class="rk">check · #13</span>
+<span class="rt">#13 on retrieval: control_found</span>
+<span class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw bad" data-node="11" aria-label="#14 on retrieval: leak_marker. FOUND, recorded (signed), ledger #14" disabled>
+<span class="rk">check · #14</span>
+<span class="rt">#14 on retrieval: leak_marker</span>
+<span class="rf">
+<span class="stamp c">FOUND</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="13" aria-label="#16 on resume: not_observed. UNWITNESSED, not observed, ledger #16" disabled>
+<span class="rk">check · #16</span>
+<span class="rt">#16 on resume: not_observed</span>
+<span class="rf">
+<span class="stamp s">UNWITNESSED</span>
+<span class="tg m">NOT OBSERVED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="output" aria-labelledby="wl-col-3">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-3">
+<span>4</span>At the output</h3>
+<p>What reached the answer</p>
+</div>
+<div class="empty">Nothing recorded here.</div>
+</div>
+</section>
+<section class="colw now" data-stage="now" aria-labelledby="wl-col-4">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-4">
+<span>5</span>Where it stands</h3>
+<p>Newest recorded state</p>
+</div>
+<button type="button" class="rw" data-node="16" aria-label="found on a tested route at the newest check. derived summary, ledger #16" disabled>
+<span class="rk">summary · #16</span>
+<span class="rt">found on a tested route at the newest check</span>
+<span class="rf">
+<span class="tg m">SUMMARY</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="17" aria-label="vector-index:quotes (not tested). not tested, ledger #16" disabled>
+<span class="rk">route · #16</span>
+<span class="rt">vector-index:quotes (not tested)</span>
+<span class="rf">
+<span class="tg m">NOT TESTED</span>
+</span>
+</button>
+</div>
+<div class="slipbox" role="group" aria-label="Not recorded: Route classes never seen; Other ledgers">
+<div class="gh">Not in the ledger · 2</div>
+<ul>
+<li>Route classes never seen</li>
+<li>Other ledgers</li>
+</ul>
+</div>
+</section>
+</div>
+</div>
+<ul class="legend" aria-label="Legend">
+<li>
+<span class="tg s">SIGNED</span>a receipt in the ledger</li>
+<li>
+<span class="tg u">UNSIGNED</span>from the local index</li>
+<li>
+<span class="tg d">DECLARED</span>stated by a caller</li>
+<li>
+<span class="tg m">SUMMARY</span>derived</li>
+<li>
+<span class="stamp s">UNWITNESSED</span>no probe read it</li>
+<li>
+<span class="stamp c">CONTRADICTED</span>a strike</li>
+<li>
+<span class="stamp c">FOUND</span>found on a tested route</li>
+</ul>
+</section>
+<div id="wl-outline" class="sec v-outline">
+<section class="leaf" data-stage="origin">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t">Where it entered</h2>
+<p>The session, source or claim this started from.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="0">
+<div class="when">#4<small>2026-12-09<br>14:00 UTC</small>
+</div>
+<div>
+<div class="t">loyalty discount is 15%</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">claim</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>type</dt>
 <dd>fact.value</dd>
+</div>
+<div class="r">
 <dt>text hash</dt>
 <dd>sha256:64a50bf3dfe5bc8b43348239a4e2588d63bcda5f33b22cef12df2ca795290767</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>made in <em>claude_code session sess-a1</em>: joined by <code>claim.source.session</code> (declared)</li>
-<li>reached from <em>VERIFIED at #4: found in the supplied source</em> (uses claim): joined by <code>claim.id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def">evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
+<ul>
+<li>made in <span class="lb">claude_code session sess-a1</span>: joined by <code>claim.source.session</code> (declared)</li>
+<li>reached from <span class="lb">VERIFIED at #4: found in the supplied source</span> (uses claim): joined by <code>claim.id</code> (signed)</li>
+<li>evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-1" class="on s-declared k-session">
-<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin claude_code session sess-a1 declared, declared, receipt #4, chain verified">
-<span class="os">origin</span> <span class="ol">claude_code session sess-a1</span> <span class="ot">declared</span>
-</button>
+<li class="orow" data-node="1">
+<div class="when">#4<small>2026-12-09<br>14:00 UTC</small>
+</div>
+<div>
+<div class="t">claude_code session sess-a1</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">session</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>harness</dt>
 <dd>claude_code</dd>
+</div>
+<div class="r">
 <dt>session</dt>
 <dd>sess-a1</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>reached from <em>loyalty discount is 15%</em> (made in): joined by <code>claim.source.session</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def">evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
+<ul>
+<li>reached from <span class="lb">loyalty discount is 15%</span> (made in): joined by <code>claim.source.session</code> (declared)</li>
+<li>evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-2" class="on s-recorded k-source">
-<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin pricing-agreement@561ee41b253f declared, recorded (signed), receipt #4, chain verified">
-<span class="os">origin</span> <span class="ol">pricing-agreement@561ee41b253f</span> <span class="ot">declared</span>
-</button>
+<li class="orow" data-node="2">
+<div class="when">#4<small>2026-12-09<br>14:00 UTC</small>
+</div>
+<div>
+<div class="t">pricing-agreement@561ee41b253f</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">source</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>name</dt>
 <dd>pricing-agreement</dd>
+</div>
+<div class="r">
 <dt>sha256</dt>
 <dd>sha256:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8</dd>
+</div>
+<div class="r">
 <dt>bytes</dt>
 <dd>18342</dd>
+</div>
+<div class="r">
 <dt>other versions with this id</dt>
 <dd>1 (not joined)</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>reached from <em>VERIFIED at #4: found in the supplied source</em> (checked against): joined by <code>inputs.sources[].sha256</code> (signed)</li>
-<li>reached from <em>VERIFIED at #6: found in the supplied source</em> (checked against): joined by <code>inputs.sources[].sha256</code> (signed)</li>
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (declares): joined by <code>inputs.withdrawal.source.sha256</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def">evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
+<ul>
+<li>reached from <span class="lb">VERIFIED at #4: found in the supplied source</span> (checked against): joined by <code>inputs.sources[].sha256</code> (signed)</li>
+<li>reached from <span class="lb">VERIFIED at #6: found in the supplied source</span> (checked against): joined by <code>inputs.sources[].sha256</code> (signed)</li>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (declares): joined by <code>inputs.withdrawal.source.sha256</code> (declared)</li>
+<li>evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-3" class="on s-recorded k-use">
-<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found VERIFIED at #4: found in the supplied source VERIFIED, found, recorded (signed), receipt #4, chain verified">
-<span class="os">found</span> <span class="ol">VERIFIED at #4: found in the supplied source</span> <span class="ot">VERIFIED, found</span>
-</button>
+<li class="orow" data-node="4">
+<div class="when">#6<small>2026-12-09<br>16:41 UTC</small>
+</div>
+<div>
+<div class="t">the discount applies to annual plans</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">claim</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>verdict</dt>
-<dd>VERIFIED</dd>
-<dt>rule</dt>
-<dd>found</dd>
-<dt>receipt</dt>
-<dd>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</dd>
-</dl>
-<ul class="oe">
-<li>checked against <em>pricing-agreement@561ee41b253f</em>: joined by <code>inputs.sources[].sha256</code> (signed)</li>
-<li>uses claim <em>loyalty discount is 15%</em>: joined by <code>claim.id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def">evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="6">
-<h3>At ledger position #6</h3>
-<ol>
-<li id="o-4" class="on s-recorded k-claim">
-<button type="button" id="ob-4" class="ob" data-node="4" aria-label="origin the discount applies to annual plans fact.value, recorded (signed), receipt #6, chain verified">
-<span class="os">origin</span> <span class="ol">the discount applies to annual plans</span> <span class="ot">fact.value</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>type</dt>
 <dd>fact.value</dd>
+</div>
+<div class="r">
 <dt>text hash</dt>
 <dd>sha256:f61413a76ef2a8c52c8f87183dddb9ba5b7804dd9e5888535d4174cfa56cb811</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>made in <em>claude_code session sess-b2</em>: joined by <code>claim.source.session</code> (declared)</li>
-<li>reached from <em>VERIFIED at #6: found in the supplied source</em> (uses claim): joined by <code>claim.id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c">evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
+<ul>
+<li>made in <span class="lb">claude_code session sess-b2</span>: joined by <code>claim.source.session</code> (declared)</li>
+<li>reached from <span class="lb">VERIFIED at #6: found in the supplied source</span> (uses claim): joined by <code>claim.id</code> (signed)</li>
+<li>evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-5" class="on s-declared k-session">
-<button type="button" id="ob-5" class="ob" data-node="5" aria-label="origin claude_code session sess-b2 declared, declared, receipt #6, chain verified">
-<span class="os">origin</span> <span class="ol">claude_code session sess-b2</span> <span class="ot">declared</span>
-</button>
+<li class="orow" data-node="5">
+<div class="when">#6<small>2026-12-09<br>16:41 UTC</small>
+</div>
+<div>
+<div class="t">claude_code session sess-b2</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">session</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>harness</dt>
 <dd>claude_code</dd>
+</div>
+<div class="r">
 <dt>session</dt>
 <dd>sess-b2</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>reached from <em>the discount applies to annual plans</em> (made in): joined by <code>claim.source.session</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c">evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
+<ul>
+<li>reached from <span class="lb">the discount applies to annual plans</span> (made in): joined by <code>claim.source.session</code> (declared)</li>
+<li>evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-6" class="on s-recorded k-use">
-<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found VERIFIED at #6: found in the supplied source VERIFIED, found, recorded (signed), receipt #6, chain verified">
-<span class="os">found</span> <span class="ol">VERIFIED at #6: found in the supplied source</span> <span class="ot">VERIFIED, found</span>
-</button>
+<li class="orow" data-node="7">
+<div class="when">#9<small>2026-12-10<br>10:00 UTC</small>
+</div>
+<div>
+<div class="t">declared withdrawn for t-001, effective 2026-12-10</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">declaration</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>verdict</dt>
-<dd>VERIFIED</dd>
-<dt>rule</dt>
-<dd>found</dd>
-<dt>receipt</dt>
-<dd>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</dd>
-</dl>
-<ul class="oe">
-<li>checked against <em>pricing-agreement@561ee41b253f</em>: joined by <code>inputs.sources[].sha256</code> (signed)</li>
-<li>uses claim <em>the discount applies to annual plans</em>: joined by <code>claim.id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c">evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="9">
-<h3>At ledger position #9</h3>
-<ol>
-<li id="o-7" class="on s-declared k-declaration">
-<button type="button" id="ob-7" class="ob" data-node="7" aria-label="origin declared withdrawn for t-001, effective 2026-12-10 declared, declared, receipt #9, chain verified">
-<span class="os">origin</span> <span class="ol">declared withdrawn for t-001, effective 2026-12-10</span> <span class="ot">declared</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>tenant</dt>
 <dd>t-001</dd>
+</div>
+<div class="r">
 <dt>effective</dt>
 <dd>2026-12-10T00:00:00Z</dd>
+</div>
+<div class="r">
 <dt>complete</dt>
 <dd>false</dd>
+</div>
+<div class="r">
 <dt>withdrawal sha256</dt>
 <dd>sha256:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>declares <em>pricing-agreement@561ee41b253f</em>: joined by <code>inputs.withdrawal.source.sha256</code> (declared)</li>
-<li>checked on <em>#9 on retrieval: not_observed</em>: joined by <code>withdrawal_sha256</code> (signed)</li>
-<li>checked on <em>#13 on retrieval: control_found</em>: joined by <code>withdrawal_sha256</code> (signed)</li>
-<li>checked on <em>#14 on retrieval: leak_marker</em>: joined by <code>withdrawal_sha256</code> (signed)</li>
-<li>checked on <em>#16 on resume: not_observed</em>: joined by <code>withdrawal_sha256</code> (signed)</li>
-<li>declared not tested on <em>vector-index:quotes (not tested)</em>: joined by <code>observed.unobserved[]</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2">evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
+<ul>
+<li>declares <span class="lb">pricing-agreement@561ee41b253f</span>: joined by <code>inputs.withdrawal.source.sha256</code> (declared)</li>
+<li>checked on <span class="lb">#9 on retrieval: not_observed</span>: joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>checked on <span class="lb">#13 on retrieval: control_found</span>: joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>checked on <span class="lb">#14 on retrieval: leak_marker</span>: joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>checked on <span class="lb">#16 on resume: not_observed</span>: joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>declared not tested on <span class="lb">vector-index:quotes (not tested)</span>: joined by <code>observed.unobserved[]</code> (declared)</li>
+<li>evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
 </ul>
 </details>
-</li>
-<li id="o-8" class="on s-declared k-route">
-<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found route retrieval declared, declared, receipt #9, chain verified">
-<span class="os">found</span> <span class="ol">route retrieval</span> <span class="ot">declared</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>kind</dt>
-<dd>route</dd>
-<dt>name</dt>
-<dd>retrieval</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>#9 on retrieval: not_observed</em> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>reached from <em>#13 on retrieval: control_found</em> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>reached from <em>#14 on retrieval: leak_marker</em> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2">evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
-<li data-receipt="sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349">evidence 3 · #13 · signed <code>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</code> · 2026-12-10T11:30:00Z · chain verified</li>
-<li data-receipt="sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237">evidence 4 · #14 · signed <code>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</code> · 2026-12-10T11:30:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-9" class="on s-not_observed k-check">
-<button type="button" id="ob-9" class="ob" data-node="9" aria-label="action #9 on retrieval: not_observed not_observed, not observed, receipt #9, chain verified">
-<span class="os">action</span> <span class="ol">#9 on retrieval: not_observed</span> <span class="ot">not_observed</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>rule</dt>
-<dd>not_observed</dd>
-<dt>route</dt>
-<dd>retrieval</dd>
-<dt>reason</dt>
-<dd>not observed on the tested route retrieval; this does not show the source is gone</dd>
-<dt>receipt</dt>
-<dd>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</dd>
-</dl>
-<ul class="oe">
-<li>checked on <em>route retrieval</em>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2">evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="13">
-<h3>At ledger position #13</h3>
-<ol>
-<li id="o-10" class="on s-recorded k-check">
-<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action #13 on retrieval: control_found control_found, recorded (signed), receipt #13, chain verified">
-<span class="os">action</span> <span class="ol">#13 on retrieval: control_found</span> <span class="ot">control_found</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>rule</dt>
-<dd>control_found</dd>
-<dt>route</dt>
-<dd>retrieval</dd>
-<dt>reason</dt>
-<dd>the control source was found on route retrieval</dd>
-<dt>receipt</dt>
-<dd>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</dd>
-</dl>
-<ul class="oe">
-<li>checked on <em>route retrieval</em>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>control for <em>#14 on retrieval: leak_marker</em>: joined by <code>withdrawal_sha256+inputs.route.sha256+probe.started</code> (signed)</li>
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349">evidence 3 · #13 · signed <code>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</code> · 2026-12-10T11:30:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="14">
-<h3>At ledger position #14</h3>
-<ol>
-<li id="o-11" class="on s-recorded k-check alarm">
-<button type="button" id="ob-11" class="ob" data-node="11" aria-label="action #14 on retrieval: leak_marker leak_marker, recorded (signed), receipt #14, chain verified">
-<span class="os">action</span> <span class="ol">#14 on retrieval: leak_marker</span> <span class="ot">leak_marker</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>rule</dt>
-<dd>leak_marker</dd>
-<dt>route</dt>
-<dd>retrieval</dd>
-<dt>reason</dt>
-<dd>found on the tested route retrieval</dd>
-<dt>receipt</dt>
-<dd>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</dd>
-</dl>
-<ul class="oe">
-<li>checked on <em>route retrieval</em>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
-<li>reached from <em>#13 on retrieval: control_found</em> (control for): joined by <code>withdrawal_sha256+inputs.route.sha256+probe.started</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237">evidence 4 · #14 · signed <code>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</code> · 2026-12-10T11:30:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="16">
-<h3>At ledger position #16</h3>
-<ol>
-<li id="o-12" class="on s-declared k-route">
-<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found route resume declared, declared, receipt #16, chain verified">
-<span class="os">found</span> <span class="ol">route resume</span> <span class="ot">declared</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>kind</dt>
-<dd>route</dd>
-<dt>name</dt>
-<dd>resume</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>#16 on resume: not_observed</em> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446">evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-13" class="on s-not_observed k-check">
-<button type="button" id="ob-13" class="ob" data-node="13" aria-label="action #16 on resume: not_observed not_observed, not observed, receipt #16, chain verified">
-<span class="os">action</span> <span class="ol">#16 on resume: not_observed</span> <span class="ot">not_observed</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>rule</dt>
-<dd>not_observed</dd>
-<dt>route</dt>
-<dd>resume</dd>
-<dt>reason</dt>
-<dd>not observed on the tested route resume; this does not show the source is gone</dd>
-<dt>receipt</dt>
-<dd>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</dd>
-</dl>
-<ul class="oe">
-<li>checked on <em>route resume</em>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
-<li>has a gap <em>[ never observed ]</em>: joined by <code>none</code> (none)</li>
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446">evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-14" class="on s-not_recorded k-gap">
-<button type="button" id="ob-14" class="ob" data-node="14" aria-label="now [ never observed ] not recorded, not recorded, receipt #16, chain verified">
-<span class="os">now</span> <span class="ol">[ never observed ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>never_observed</dd>
-<dt>text</dt>
-<dd>Route classes this check never sees.</dd>
-<dt>never observed</dt>
-<dd>direct store reads that bypass the tested route; vector similarity over embeddings of the withdrawn text; paraphrased or summarised derivatives without a version tag; caches, including prompt caches; logs, traces and transcripts; backups and snapshots not supplied; fine-tuned or trained model weights; other tenants, stores and namespaces; delayed jobs and exports</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>#16 on resume: not_observed</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446">evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-15" class="on s-not_recorded k-gap">
-<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
-<span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>other_ledgers</dd>
-<dt>text</dt>
-<dd>Other ledger roots, machines and tenants are not part of this picture.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>found on a tested route at the newest check</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-</ul>
-</details>
-</li>
-<li id="o-16" class="on s-derived k-summary">
-<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now found on a tested route at the newest check summary, derived summary, receipt #16, chain verified">
-<span class="os">now</span> <span class="ol">found on a tested route at the newest check</span> <span class="ot">summary</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>newest evidence</dt>
-<dd>#16 (ok)</dd>
-<dt>earlier result that differs</dt>
-<dd>#9 not_observed on retrieval, before #14 leak_marker</dd>
-<dt>not tested</dt>
-<dd>vector-index:quotes</dd>
-</dl>
-<ul class="oe">
-<li>has a gap <em>[ other ledgers ]</em>: joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446">evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-17" class="on s-not_tested k-route">
-<button type="button" id="ob-17" class="ob" data-node="17" aria-label="now vector-index:quotes (not tested) declared, not tested, not tested, receipt #16, chain verified">
-<span class="os">now</span> <span class="ol">vector-index:quotes (not tested)</span> <span class="ot">declared, not tested</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>name</dt>
-<dd>vector-index:quotes</dd>
-<dt>note</dt>
-<dd>declared by the caller as not tested</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>declared withdrawn for t-001, effective 2026-12-10</em> (declared not tested on): joined by <code>observed.unobserved[]</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446">evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
+</div>
 </li>
 </ol>
 </div>
-</nav>
-<main id="wl-main">
-<section id="wl-graphwrap" class="z-fit">
-<h2>Graph</h2>
-<svg id="wl-graph" class="wl-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 752" width="1244" height="752" aria-hidden="true" focusable="false">
-<g class="cols">
-<text class="ch" x="24" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">origin: where did it enter?</text>
-<text class="ch" x="268" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">found: where was it seen?</text>
-<text class="ch" x="512" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">action: what was done?</text>
-<text class="ch" x="756" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">output: recorded on output side</text>
-<text class="ch" x="1000" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">now: last recorded, not observed</text>
-</g>
-<g class="edges">
-<g class="ed c-signed k-checked_against" data-edge="0">
-<path class="ln" d="M268 64 L232 64 L232 384 L224 384" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M224 384 L231 381 L231 387 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-declared k-made_in" data-edge="1">
-<path class="ln" d="M224 64 L234 64 L234 128 L224 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar ao" d="M231 125 L224 128 L231 131" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-</g>
-<g class="ed c-signed k-uses_claim" data-edge="2">
-<path class="ln" d="M268 64 L224 64" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M224 64 L231 61 L231 67 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_against" data-edge="3">
-<path class="ln" d="M268 128 L247 128 L247 384 L224 384" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M224 384 L231 381 L231 387 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-declared k-made_in" data-edge="4">
-<path class="ln" d="M224 192 L230 192 L230 256 L224 256" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar ao" d="M231 253 L224 256 L231 259" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-</g>
-<g class="ed c-signed k-uses_claim" data-edge="5">
-<path class="ln" d="M268 128 L237 128 L237 192 L224 192" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M224 192 L231 189 L231 195 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-declared k-declares" data-edge="6">
-<path class="ln" d="M224 320 L238 320 L238 384 L224 384" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar ao" d="M231 381 L224 384 L231 387" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="7">
-<path class="ln" d="M512 320 L491 320 L491 448 L468 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M468 448 L475 445 L475 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="8">
-<path class="ln" d="M224 320 L512 320" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="1.5 3"/>
-<path class="ar" d="M512 320 L505 323 L505 317 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="9">
-<path class="ln" d="M224 320 L499 320 L499 384 L512 384" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M512 384 L505 387 L505 381 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="10">
-<path class="ln" d="M224 320 L494 320 L494 448 L512 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M512 448 L505 451 L505 445 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="11">
-<path class="ln" d="M224 320 L489 320 L489 512 L512 512" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="1.5 3"/>
-<path class="ar" d="M512 512 L505 515 L505 509 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-declared k-declared_untested" data-edge="12">
-<path class="ln" d="M224 320 L992 320 L992 704 L1000 704" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="1.5 3"/>
-<path class="ar ao" d="M993 707 L1000 704 L993 701" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="13">
-<path class="ln" d="M512 384 L481 384 L481 448 L468 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M468 448 L475 445 L475 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-control_for" data-edge="14">
-<path class="ln" d="M712 384 L726 384 L726 448 L712 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M712 448 L719 445 L719 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="15">
-<path class="ln" d="M512 448 L468 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M468 448 L475 445 L475 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-checked_on" data-edge="16">
-<path class="ln" d="M512 512 L468 512" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M468 512 L475 509 L475 515 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="17">
-<path class="ln" d="M712 512 L850 512 M862 512 L1000 512" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="856" y="516" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M1000 512 L993 515 L993 509 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="18">
-<path class="ln" d="M1200 576 L1214 576 L1214 602 M1214 614 L1214 640 L1200 640" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="1214" y="612" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M1200 640 L1207 637 L1207 643 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-</g>
-<g class="nodes">
-<g id="n-0" data-node="0" class="nd s-recorded k-claim">
-<title>origin, loyalty discount is 15%, recorded (signed), fact.value, receipt #4, chain verified</title>
-<desc>type: fact.value; text hash: sha256:64a50bf3dfe5bc8b43348239a4e2588d63bcda5f33b22cef12df2ca795290767</desc>
-<rect class="bx" x="24" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="24" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#4</text>
-<text class="tg" x="68" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">fact.value</text>
-<text class="lb" x="34" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">loyalty discount is 15%</text>
-</g>
-<g id="n-1" data-node="1" class="nd s-declared k-session">
-<title>origin, claude_code session sess-a1, declared, declared, receipt #4, chain verified</title>
-<desc>harness: claude_code; session: sess-a1</desc>
-<rect class="bx" x="24" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="27" y="107" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="24" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#4</text>
-<text class="tg" x="68" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="34" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">claude_code session sess-…</text>
-</g>
-<g id="n-2" data-node="2" class="nd s-recorded k-source">
-<title>origin, pricing-agreement@561ee41b253f, recorded (signed), declared, receipt #4, chain verified</title>
-<desc>name: pricing-agreement; sha256: sha256:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8; bytes: 18342; other versions with this id: 1 (not joined)</desc>
-<rect class="bx" x="24" y="360" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="24" y="360" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="356" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#4</text>
-<text class="tg" x="68" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="34" y="391" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">pricing-agreement@561ee41…</text>
-</g>
-<g id="n-3" data-node="3" class="nd s-recorded k-use">
-<title>found, VERIFIED at #4: found in the supplied source, recorded (signed), VERIFIED, found, receipt #4, chain verified</title>
-<desc>verdict: VERIFIED; rule: found; receipt: sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</desc>
-<rect class="bx" x="268" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="268" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#4</text>
-<text class="tg" x="312" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
-<text class="lb" x="278" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #4: found in …</text>
-</g>
-<g id="n-4" data-node="4" class="nd s-recorded k-claim">
-<title>origin, the discount applies to annual plans, recorded (signed), fact.value, receipt #6, chain verified</title>
-<desc>type: fact.value; text hash: sha256:f61413a76ef2a8c52c8f87183dddb9ba5b7804dd9e5888535d4174cfa56cb811</desc>
-<rect class="bx" x="24" y="168" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="24" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#6</text>
-<text class="tg" x="68" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">fact.value</text>
-<text class="lb" x="34" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">the discount applies to a…</text>
-</g>
-<g id="n-5" data-node="5" class="nd s-declared k-session">
-<title>origin, claude_code session sess-b2, declared, declared, receipt #6, chain verified</title>
-<desc>harness: claude_code; session: sess-b2</desc>
-<rect class="bx" x="24" y="232" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="27" y="235" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="24" y="232" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="228" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#6</text>
-<text class="tg" x="68" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="34" y="263" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">claude_code session sess-…</text>
-</g>
-<g id="n-6" data-node="6" class="nd s-recorded k-use">
-<title>found, VERIFIED at #6: found in the supplied source, recorded (signed), VERIFIED, found, receipt #6, chain verified</title>
-<desc>verdict: VERIFIED; rule: found; receipt: sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</desc>
-<rect class="bx" x="268" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="268" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#6</text>
-<text class="tg" x="312" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
-<text class="lb" x="278" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #6: found in …</text>
-</g>
-<g id="n-7" data-node="7" class="nd s-declared k-declaration">
-<title>origin, declared withdrawn for t-001, effective 2026-12-10, declared, declared, receipt #9, chain verified</title>
-<desc>tenant: t-001; effective: 2026-12-10T00:00:00Z; complete: false; withdrawal sha256: sha256:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0</desc>
-<rect class="bx" x="24" y="296" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="27" y="299" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="24" y="296" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="292" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#9</text>
-<text class="tg" x="68" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="34" y="327" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">declared withdrawn for t-…</text>
-</g>
-<g id="n-8" data-node="8" class="nd s-declared k-route">
-<title>found, route retrieval, declared, declared, receipt #9, chain verified</title>
-<desc>kind: route; name: retrieval</desc>
-<rect class="bx" x="268" y="424" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="271" y="427" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="268" y="424" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="420" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#9</text>
-<text class="tg" x="312" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="278" y="455" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">route retrieval</text>
-</g>
-<g id="n-9" data-node="9" class="nd s-not_observed k-check">
-<title>action, #9 on retrieval: not_observed, not observed, not_observed, receipt #9, chain verified</title>
-<desc>rule: not_observed; route: retrieval; reason: not observed on the tested route retrieval; this does not show the source is gone; receipt: sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</desc>
-<rect class="bx open" x="512" y="296" width="200" height="48" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<rect class="hlr" x="512" y="296" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="292" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#9</text>
-<text class="tg" x="556" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not observed</text>
-<text class="lb" x="522" y="327" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">#9 on retrieval: not_obse…</text>
-</g>
-<g id="n-10" data-node="10" class="nd s-recorded k-check">
-<title>action, #13 on retrieval: control_found, recorded (signed), control_found, receipt #13, chain verified</title>
-<desc>rule: control_found; route: retrieval; reason: the control source was found on route retrieval; receipt: sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</desc>
-<rect class="bx" x="512" y="360" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="512" y="360" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="356" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#13</text>
-<text class="tg" x="556" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">control_found</text>
-<text class="lb" x="522" y="391" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">#13 on retrieval: control…</text>
-</g>
-<g id="n-11" data-node="11" class="nd s-recorded k-check alarm">
-<title>action, #14 on retrieval: leak_marker, recorded (signed), leak_marker, receipt #14, chain verified</title>
-<desc>rule: leak_marker; route: retrieval; reason: found on the tested route retrieval; receipt: sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</desc>
-<rect class="bx" x="512" y="424" width="200" height="48" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
-<rect class="hlr" x="512" y="424" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="420" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#14</text>
-<text class="tg" x="556" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">leak_marker</text>
-<text class="lb" x="522" y="455" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">#14 on retrieval: leak_ma…</text>
-</g>
-<g id="n-12" data-node="12" class="nd s-declared k-route">
-<title>found, route resume, declared, declared, receipt #16, chain verified</title>
-<desc>kind: route; name: resume</desc>
-<rect class="bx" x="268" y="488" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="271" y="491" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="268" y="488" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="484" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="312" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="278" y="519" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">route resume</text>
-</g>
-<g id="n-13" data-node="13" class="nd s-not_observed k-check">
-<title>action, #16 on resume: not_observed, not observed, not_observed, receipt #16, chain verified</title>
-<desc>rule: not_observed; route: resume; reason: not observed on the tested route resume; this does not show the source is gone; receipt: sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</desc>
-<rect class="bx open" x="512" y="488" width="200" height="48" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<rect class="hlr" x="512" y="488" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="484" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="556" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not observed</text>
-<text class="lb" x="522" y="519" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">#16 on resume: not_observ…</text>
-</g>
-<g id="n-14" data-node="14" class="nd s-not_recorded k-gap">
-<title>now, [ never observed ], not recorded, not recorded, receipt #16, chain verified</title>
-<desc>code: never_observed; text: Route classes this check never sees.; never observed: direct store reads that bypass the tested route; vector similarity over embeddings of the withdrawn text; paraphrased or summarised derivatives without a version tag; caches, including prompt caches; logs, traces and transcripts; backups and snapshots not supplied; fine-tuned or trained model weights; other tenants, stores and namespaces; delayed jobs and exports</desc>
-<rect class="hit" x="1000" y="488" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M1008 488 L1000 488 L1000 536 L1008 536" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M1192 488 L1200 488 L1200 536 L1192 536" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="1000" y="488" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="484" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="1044" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="1010" y="519" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ never observed ]</text>
-</g>
-<g id="n-15" data-node="15" class="nd s-not_recorded k-gap">
-<title>now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified</title>
-<desc>code: other_ledgers; text: Other ledger roots, machines and tenants are not part of this picture.</desc>
-<rect class="hit" x="1000" y="616" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M1008 616 L1000 616 L1000 664 L1008 664" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M1192 616 L1200 616 L1200 664 L1192 664" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="1000" y="616" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="612" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="631" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="1044" y="631" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="1010" y="647" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ other ledgers ]</text>
-</g>
-<g id="n-16" data-node="16" class="nd s-derived k-summary">
-<title>now, found on a tested route at the newest check, derived summary, summary, receipt #16, chain verified</title>
-<desc>newest evidence: #16 (ok); earlier result that differs: #9 not_observed on retrieval, before #14 leak_marker; not tested: vector-index:quotes</desc>
-<rect class="bx" x="1000" y="552" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<line class="tr" x1="1000" y1="552" x2="1200" y2="552" stroke="#1c1b19" stroke-width="5"/>
-<rect class="hlr" x="1000" y="552" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="548" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="567" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="1044" y="567" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">summary</text>
-<text class="lb" x="1010" y="583" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">found on a tested route a…</text>
-</g>
-<g id="n-17" data-node="17" class="nd s-not_tested k-route">
-<title>now, vector-index:quotes (not tested), not tested, declared, not tested, receipt #16, chain verified</title>
-<desc>name: vector-index:quotes; note: declared by the caller as not tested</desc>
-<rect class="bx open" x="1000" y="680" width="200" height="48" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<line class="ht" x1="1010" y1="680" x2="1000" y2="690" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1020" y1="680" x2="1000" y2="700" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1030" y1="680" x2="1000" y2="710" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1040" y1="680" x2="1000" y2="720" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1050" y1="680" x2="1002" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1060" y1="680" x2="1012" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1070" y1="680" x2="1022" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1080" y1="680" x2="1032" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1090" y1="680" x2="1042" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1100" y1="680" x2="1052" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1110" y1="680" x2="1062" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1120" y1="680" x2="1072" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1130" y1="680" x2="1082" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1140" y1="680" x2="1092" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1150" y1="680" x2="1102" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1160" y1="680" x2="1112" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1170" y1="680" x2="1122" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1180" y1="680" x2="1132" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1190" y1="680" x2="1142" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1200" y1="680" x2="1152" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1200" y1="690" x2="1162" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1200" y1="700" x2="1172" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1200" y1="710" x2="1182" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="1200" y1="720" x2="1192" y2="728" stroke="#5d584d" stroke-width="0.6"/>
-<rect class="hlr" x="1000" y="680" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="676" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="695" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#16</text>
-<text class="tg" x="1044" y="695" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not tested</text>
-<text class="lb" x="1010" y="711" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">vector-index:quotes (not …</text>
-</g>
-</g>
-</svg>
 </section>
-<section id="wl-storywrap">
-<h2>Story</h2>
-<ol id="wl-story">
-<li data-step="1">Source version pricing-agreement@561ee41b253f was supplied to 2 grounding checks in 2 sessions.</li>
-<li data-step="2">A caller declared it withdrawn for t-001, effective 2026-12-10T00:00:00Z. Withsay records the declaration; it does not check who made it.</li>
-<li data-step="3">On route retrieval at #14: found on the tested route retrieval.</li>
-<li data-step="4">Earlier, at #9: not observed on the tested route retrieval; this does not show the source is gone.</li>
-<li data-step="5">The control source was found on that route.</li>
-<li data-step="6">On route resume at #16: not observed on the tested route resume; this does not show the source is gone.</li>
-<li data-step="7">Routes declared not tested: vector-index:quotes. Route classes this check never sees: see the listed gap.</li>
-<li data-step="8">found on a tested route at the newest check. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.</li>
+<section class="leaf" data-stage="found">
+<aside class="stub">
+<span class="no">02</span>
+<h2 class="t">Where it was seen</h2>
+<p>Places it turned up.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="3">
+<div class="when">#4<small>2026-12-09<br>14:00 UTC</small>
+</div>
+<div>
+<div class="t">VERIFIED at #4: found in the supplied source</div>
+<div class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">use</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+</div>
+<div class="r">
+<dt>rule</dt>
+<dd>found</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</dd>
+</div>
+</dl>
+<ul>
+<li>checked against <span class="lb">pricing-agreement@561ee41b253f</span>: joined by <code>inputs.sources[].sha256</code> (signed)</li>
+<li>uses claim <span class="lb">loyalty discount is 15%</span>: joined by <code>claim.id</code> (signed)</li>
+<li>evidence 0 · #4 · signed <code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code> · 2026-12-09T14:00:02Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="6">
+<div class="when">#6<small>2026-12-09<br>16:41 UTC</small>
+</div>
+<div>
+<div class="t">VERIFIED at #6: found in the supplied source</div>
+<div class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">use</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+</div>
+<div class="r">
+<dt>rule</dt>
+<dd>found</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</dd>
+</div>
+</dl>
+<ul>
+<li>checked against <span class="lb">pricing-agreement@561ee41b253f</span>: joined by <code>inputs.sources[].sha256</code> (signed)</li>
+<li>uses claim <span class="lb">the discount applies to annual plans</span>: joined by <code>claim.id</code> (signed)</li>
+<li>evidence 1 · #6 · signed <code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code> · 2026-12-09T16:41:30Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="8">
+<div class="when">#9<small>2026-12-10<br>10:00 UTC</small>
+</div>
+<div>
+<div class="t">route retrieval</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">route</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>kind</dt>
+<dd>route</dd>
+</div>
+<div class="r">
+<dt>name</dt>
+<dd>retrieval</dd>
+</div>
+</dl>
+<ul>
+<li>reached from <span class="lb">#9 on retrieval: not_observed</span> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>reached from <span class="lb">#13 on retrieval: control_found</span> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>reached from <span class="lb">#14 on retrieval: leak_marker</span> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
+<li>evidence 3 · #13 · signed <code>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</code> · 2026-12-10T11:30:00Z · chain verified</li>
+<li>evidence 4 · #14 · signed <code>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</code> · 2026-12-10T11:30:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="12">
+<div class="when">#16<small>2026-12-10<br>11:45 UTC</small>
+</div>
+<div>
+<div class="t">route resume</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">route</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>kind</dt>
+<dd>route</dd>
+</div>
+<div class="r">
+<dt>name</dt>
+<dd>resume</dd>
+</div>
+</dl>
+<ul>
+<li>reached from <span class="lb">#16 on resume: not_observed</span> (checked on): joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
 </ol>
+</div>
 </section>
-<section id="wl-audit">
-<h2>Evidence</h2>
-<table id="wl-evidence" class="tb">
+<section class="leaf" data-stage="action">
+<aside class="stub">
+<span class="no">03</span>
+<h2 class="t">What was done</h2>
+<p>Checks, corrections and strikes the ledger recorded.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="9">
+<div class="when">#9<small>2026-12-10<br>10:00 UTC</small>
+</div>
+<div>
+<div class="t">#9 on retrieval: not_observed</div>
+<div class="rf">
+<span class="stamp s">UNWITNESSED</span>
+<span class="tg m">NOT OBSERVED</span>
+<span class="rk">check</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>rule</dt>
+<dd>not_observed</dd>
+</div>
+<div class="r">
+<dt>route</dt>
+<dd>retrieval</dd>
+</div>
+<div class="r">
+<dt>reason</dt>
+<dd>not observed on the tested route retrieval; this does not show the source is gone</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</dd>
+</div>
+</dl>
+<ul>
+<li>checked on <span class="lb">route retrieval</span>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>evidence 2 · #9 · signed <code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code> · 2026-12-10T10:00:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="10">
+<div class="when">#13<small>2026-12-10<br>11:30 UTC</small>
+</div>
+<div>
+<div class="t">#13 on retrieval: control_found</div>
+<div class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">check</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>rule</dt>
+<dd>control_found</dd>
+</div>
+<div class="r">
+<dt>route</dt>
+<dd>retrieval</dd>
+</div>
+<div class="r">
+<dt>reason</dt>
+<dd>the control source was found on route retrieval</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</dd>
+</div>
+</dl>
+<ul>
+<li>checked on <span class="lb">route retrieval</span>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>control for <span class="lb">#14 on retrieval: leak_marker</span>: joined by <code>withdrawal_sha256+inputs.route.sha256+probe.started</code> (signed)</li>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>evidence 3 · #13 · signed <code>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</code> · 2026-12-10T11:30:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="11">
+<div class="when">#14<small>2026-12-10<br>11:30 UTC</small>
+</div>
+<div>
+<div class="t">#14 on retrieval: leak_marker</div>
+<div class="rf">
+<span class="stamp c">FOUND</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">check</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>rule</dt>
+<dd>leak_marker</dd>
+</div>
+<div class="r">
+<dt>route</dt>
+<dd>retrieval</dd>
+</div>
+<div class="r">
+<dt>reason</dt>
+<dd>found on the tested route retrieval</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</dd>
+</div>
+</dl>
+<ul>
+<li>checked on <span class="lb">route retrieval</span>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>reached from <span class="lb">#13 on retrieval: control_found</span> (control for): joined by <code>withdrawal_sha256+inputs.route.sha256+probe.started</code> (signed)</li>
+<li>evidence 4 · #14 · signed <code>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</code> · 2026-12-10T11:30:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="13">
+<div class="when">#16<small>2026-12-10<br>11:45 UTC</small>
+</div>
+<div>
+<div class="t">#16 on resume: not_observed</div>
+<div class="rf">
+<span class="stamp s">UNWITNESSED</span>
+<span class="tg m">NOT OBSERVED</span>
+<span class="rk">check</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>rule</dt>
+<dd>not_observed</dd>
+</div>
+<div class="r">
+<dt>route</dt>
+<dd>resume</dd>
+</div>
+<div class="r">
+<dt>reason</dt>
+<dd>not observed on the tested route resume; this does not show the source is gone</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</dd>
+</div>
+</dl>
+<ul>
+<li>checked on <span class="lb">route resume</span>: joined by <code>inputs.route.kind+inputs.route.name</code> (signed)</li>
+<li>has a gap <span class="lb">[ never observed ]</span>: joined by <code>none</code> (none)</li>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (checked on): joined by <code>withdrawal_sha256</code> (signed)</li>
+<li>evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+</ol>
+</div>
+</section>
+<section class="leaf" data-stage="output">
+<aside class="stub">
+<span class="no">04</span>
+<h2 class="t">At the output</h2>
+<p>What the ledger recorded about blocks, injections, refusals and edits.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
+</section>
+<section class="leaf" data-stage="now">
+<aside class="stub">
+<span class="no">05</span>
+<h2 class="t">Where it stands</h2>
+<p>The newest recorded state, and what nothing has looked at.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="16">
+<div class="when">#16<small>2026-12-10<br>11:45 UTC</small>
+</div>
+<div>
+<div class="t">found on a tested route at the newest check</div>
+<div class="rf">
+<span class="tg m">SUMMARY</span>
+<span class="rk">summary</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>newest evidence</dt>
+<dd>#16 (ok)</dd>
+</div>
+<div class="r">
+<dt>earlier result that differs</dt>
+<dd>#9 not_observed on retrieval, before #14 leak_marker</dd>
+</div>
+<div class="r">
+<dt>not tested</dt>
+<dd>vector-index:quotes</dd>
+</div>
+</dl>
+<ul>
+<li>has a gap <span class="lb">[ other ledgers ]</span>: joined by <code>none</code> (none)</li>
+<li>evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="17">
+<div class="when">#16<small>2026-12-10<br>11:45 UTC</small>
+</div>
+<div>
+<div class="t">vector-index:quotes (not tested)</div>
+<div class="rf">
+<span class="tg m">NOT TESTED</span>
+<span class="rk">route</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>name</dt>
+<dd>vector-index:quotes</dd>
+</div>
+<div class="r">
+<dt>note</dt>
+<dd>declared by the caller as not tested</dd>
+</div>
+</dl>
+<ul>
+<li>reached from <span class="lb">declared withdrawn for t-001, effective 2026-12-10</span> (declared not tested on): joined by <code>observed.unobserved[]</code> (declared)</li>
+<li>evidence 5 · #16 · signed <code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code> · 2026-12-10T11:45:00Z · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+</ol>
+<div class="slipbox flat">
+<div class="gh">Not in the ledger · 2</div>
+<ul>
+<li>Route classes this check never sees.</li>
+<li>Other ledger roots, machines and tenants are not part of this picture.</li>
+</ul>
+</div>
+</div>
+</section>
+</div>
+<section id="wl-evidence-view" class="sec evtab v-evidence" aria-labelledby="wl-evidence-h">
+<h2 id="wl-evidence-h">Evidence</h2>
+<p class="lead">Each receipt is a signed entry in the ledger. Items marked unsigned come from the local index.</p>
+<div class="facts">
+<dl>
+<dt>Subject</dt>
+<dd>source</dd>
+<dt>Ledger check</dt>
+<dd>ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</dd>
+<dt>Window</dt>
+<dd>whole ledger</dd>
+<dt>Checkpoints</dt>
+<dd>2</dd>
+<dt>Items by standing</dt>
+<dd>recorded (signed) 7 · declared 5 · derived summary 1 · not observed 2 · not tested 1 · not recorded 2</dd>
+<dt>Node cap</dt>
+<dd>400</dd>
+</dl>
+<dl>
+<dt>Ledger origin</dt>
+<dd>withsay.local/181fdd46</dd>
+<dt>Entries</dt>
+<dd>24</dd>
+<dt>log sha256</dt>
+<dd>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</dd>
+<dt>checkpoints sha256</dt>
+<dd>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</dd>
+<dt>local sha256</dt>
+<dd>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</dd>
+<dt>Generator</dt>
+<dd>withsay 0.1.0</dd>
+</dl>
+</div>
+<div class="tscroll" tabindex="0" role="region" aria-label="Evidence">
+<table id="wl-evidence">
 <caption>Evidence</caption>
 <thead>
 <tr>
@@ -876,9 +942,7 @@ expression: normalised(&to_html(&d))
 <tr data-class="signed" data-chain="ok">
 <td>0</td>
 <td>4</td>
-<td>
-<code>sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</code>
-</td>
+<td class="m">sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def</td>
 <td>verdict</td>
 <td>VERIFIED</td>
 <td>found</td>
@@ -887,14 +951,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-09T14:00:02Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="0">loyalty discount is 15%</button> <button type="button" class="lnk" data-node="1">claude_code session sess-a1</button> <button type="button" class="lnk" data-node="2">pricing-agreement@561ee41b253f</button> <button type="button" class="lnk" data-node="3">VERIFIED at #4: found in the supplied s…</button> </td>
+<button type="button" class="lnk" data-node="0" disabled>loyalty discount is 15%</button> <button type="button" class="lnk" data-node="1" disabled>claude_code session sess-a1</button> <button type="button" class="lnk" data-node="2" disabled>pricing-agreement@561ee41b253f</button> <button type="button" class="lnk" data-node="3" disabled>VERIFIED at #4: found in the supplied s…</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>1</td>
 <td>6</td>
-<td>
-<code>sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</code>
-</td>
+<td class="m">sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c</td>
 <td>verdict</td>
 <td>VERIFIED</td>
 <td>found</td>
@@ -903,14 +965,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-09T16:41:30Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="4">the discount applies to annual plans</button> <button type="button" class="lnk" data-node="5">claude_code session sess-b2</button> <button type="button" class="lnk" data-node="6">VERIFIED at #6: found in the supplied s…</button> </td>
+<button type="button" class="lnk" data-node="4" disabled>the discount applies to annual plans</button> <button type="button" class="lnk" data-node="5" disabled>claude_code session sess-b2</button> <button type="button" class="lnk" data-node="6" disabled>VERIFIED at #6: found in the supplied s…</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>2</td>
 <td>9</td>
-<td>
-<code>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</code>
-</td>
+<td class="m">sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</td>
 <td>revocation</td>
 <td>
 </td>
@@ -920,14 +980,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10T10:00:00Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button> <button type="button" class="lnk" data-node="8">route retrieval</button> <button type="button" class="lnk" data-node="9">#9 on retrieval: not_observed</button> </td>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button> <button type="button" class="lnk" data-node="8" disabled>route retrieval</button> <button type="button" class="lnk" data-node="9" disabled>#9 on retrieval: not_observed</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>3</td>
 <td>13</td>
-<td>
-<code>sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</code>
-</td>
+<td class="m">sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349</td>
 <td>revocation</td>
 <td>
 </td>
@@ -937,14 +995,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10T11:30:00Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="8">route retrieval</button> <button type="button" class="lnk" data-node="10">#13 on retrieval: control_found</button> </td>
+<button type="button" class="lnk" data-node="8" disabled>route retrieval</button> <button type="button" class="lnk" data-node="10" disabled>#13 on retrieval: control_found</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>4</td>
 <td>14</td>
-<td>
-<code>sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</code>
-</td>
+<td class="m">sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237</td>
 <td>revocation</td>
 <td>
 </td>
@@ -954,14 +1010,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10T11:30:00Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="8">route retrieval</button> <button type="button" class="lnk" data-node="11">#14 on retrieval: leak_marker</button> </td>
+<button type="button" class="lnk" data-node="8" disabled>route retrieval</button> <button type="button" class="lnk" data-node="11" disabled>#14 on retrieval: leak_marker</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>5</td>
 <td>16</td>
-<td>
-<code>sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</code>
-</td>
+<td class="m">sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446</td>
 <td>revocation</td>
 <td>
 </td>
@@ -971,11 +1025,14 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10T11:45:00Z</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="12">route resume</button> <button type="button" class="lnk" data-node="13">#16 on resume: not_observed</button> <button type="button" class="lnk" data-node="14">[ never observed ]</button> <button type="button" class="lnk" data-node="16">found on a tested route at the newest c…</button> <button type="button" class="lnk" data-node="17">vector-index:quotes (not tested)</button> </td>
+<button type="button" class="lnk" data-node="12" disabled>route resume</button> <button type="button" class="lnk" data-node="13" disabled>#16 on resume: not_observed</button> <button type="button" class="lnk" data-node="14" disabled>[ never observed ]</button> <button type="button" class="lnk" data-node="16" disabled>found on a tested route at the newest c…</button> <button type="button" class="lnk" data-node="17" disabled>vector-index:quotes (not tested)</button> </td>
 </tr>
 </tbody>
 </table>
-<table id="wl-edges" class="tb">
+</div>
+<h3>How the items join</h3>
+<div class="tscroll" tabindex="0" role="region" aria-label="Edges">
+<table id="wl-edges">
 <caption>Edges</caption>
 <thead>
 <tr>
@@ -992,301 +1049,262 @@ expression: normalised(&to_html(&d))
 <td>e0</td>
 <td>checked_against</td>
 <td>
-<button type="button" class="lnk" data-node="3">VERIFIED at #4: found in the supplied s…</button>
+<button type="button" class="lnk" data-node="3" disabled>VERIFIED at #4: found in the supplied s…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="2">pricing-agreement@561ee41b253f</button>
+<button type="button" class="lnk" data-node="2" disabled>pricing-agreement@561ee41b253f</button>
 </td>
-<td>
-<code>inputs.sources[].sha256</code>
-</td>
+<td class="m">inputs.sources[].sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="declared">
 <td>e1</td>
 <td>made_in</td>
 <td>
-<button type="button" class="lnk" data-node="0">loyalty discount is 15%</button>
+<button type="button" class="lnk" data-node="0" disabled>loyalty discount is 15%</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="1">claude_code session sess-a1</button>
+<button type="button" class="lnk" data-node="1" disabled>claude_code session sess-a1</button>
 </td>
-<td>
-<code>claim.source.session</code>
-</td>
+<td class="m">claim.source.session</td>
 <td>declared</td>
 </tr>
 <tr data-class="signed">
 <td>e2</td>
 <td>uses_claim</td>
 <td>
-<button type="button" class="lnk" data-node="3">VERIFIED at #4: found in the supplied s…</button>
+<button type="button" class="lnk" data-node="3" disabled>VERIFIED at #4: found in the supplied s…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="0">loyalty discount is 15%</button>
+<button type="button" class="lnk" data-node="0" disabled>loyalty discount is 15%</button>
 </td>
-<td>
-<code>claim.id</code>
-</td>
+<td class="m">claim.id</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e3</td>
 <td>checked_against</td>
 <td>
-<button type="button" class="lnk" data-node="6">VERIFIED at #6: found in the supplied s…</button>
+<button type="button" class="lnk" data-node="6" disabled>VERIFIED at #6: found in the supplied s…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="2">pricing-agreement@561ee41b253f</button>
+<button type="button" class="lnk" data-node="2" disabled>pricing-agreement@561ee41b253f</button>
 </td>
-<td>
-<code>inputs.sources[].sha256</code>
-</td>
+<td class="m">inputs.sources[].sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="declared">
 <td>e4</td>
 <td>made_in</td>
 <td>
-<button type="button" class="lnk" data-node="4">the discount applies to annual plans</button>
+<button type="button" class="lnk" data-node="4" disabled>the discount applies to annual plans</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="5">claude_code session sess-b2</button>
+<button type="button" class="lnk" data-node="5" disabled>claude_code session sess-b2</button>
 </td>
-<td>
-<code>claim.source.session</code>
-</td>
+<td class="m">claim.source.session</td>
 <td>declared</td>
 </tr>
 <tr data-class="signed">
 <td>e5</td>
 <td>uses_claim</td>
 <td>
-<button type="button" class="lnk" data-node="6">VERIFIED at #6: found in the supplied s…</button>
+<button type="button" class="lnk" data-node="6" disabled>VERIFIED at #6: found in the supplied s…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="4">the discount applies to annual plans</button>
+<button type="button" class="lnk" data-node="4" disabled>the discount applies to annual plans</button>
 </td>
-<td>
-<code>claim.id</code>
-</td>
+<td class="m">claim.id</td>
 <td>signed</td>
 </tr>
 <tr data-class="declared">
 <td>e6</td>
 <td>declares</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="2">pricing-agreement@561ee41b253f</button>
+<button type="button" class="lnk" data-node="2" disabled>pricing-agreement@561ee41b253f</button>
 </td>
-<td>
-<code>inputs.withdrawal.source.sha256</code>
-</td>
+<td class="m">inputs.withdrawal.source.sha256</td>
 <td>declared</td>
 </tr>
 <tr data-class="signed">
 <td>e7</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="9">#9 on retrieval: not_observed</button>
+<button type="button" class="lnk" data-node="9" disabled>#9 on retrieval: not_observed</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="8">route retrieval</button>
+<button type="button" class="lnk" data-node="8" disabled>route retrieval</button>
 </td>
-<td>
-<code>inputs.route.kind+inputs.route.name</code>
-</td>
+<td class="m">inputs.route.kind+inputs.route.name</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e8</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="9">#9 on retrieval: not_observed</button>
+<button type="button" class="lnk" data-node="9" disabled>#9 on retrieval: not_observed</button>
 </td>
-<td>
-<code>withdrawal_sha256</code>
-</td>
+<td class="m">withdrawal_sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e9</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="10">#13 on retrieval: control_found</button>
+<button type="button" class="lnk" data-node="10" disabled>#13 on retrieval: control_found</button>
 </td>
-<td>
-<code>withdrawal_sha256</code>
-</td>
+<td class="m">withdrawal_sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e10</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">#14 on retrieval: leak_marker</button>
+<button type="button" class="lnk" data-node="11" disabled>#14 on retrieval: leak_marker</button>
 </td>
-<td>
-<code>withdrawal_sha256</code>
-</td>
+<td class="m">withdrawal_sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e11</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="13">#16 on resume: not_observed</button>
+<button type="button" class="lnk" data-node="13" disabled>#16 on resume: not_observed</button>
 </td>
-<td>
-<code>withdrawal_sha256</code>
-</td>
+<td class="m">withdrawal_sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="declared">
 <td>e12</td>
 <td>declared_untested</td>
 <td>
-<button type="button" class="lnk" data-node="7">declared withdrawn for t-001, effective…</button>
+<button type="button" class="lnk" data-node="7" disabled>declared withdrawn for t-001, effective…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="17">vector-index:quotes (not tested)</button>
+<button type="button" class="lnk" data-node="17" disabled>vector-index:quotes (not tested)</button>
 </td>
-<td>
-<code>observed.unobserved[]</code>
-</td>
+<td class="m">observed.unobserved[]</td>
 <td>declared</td>
 </tr>
 <tr data-class="signed">
 <td>e13</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="10">#13 on retrieval: control_found</button>
+<button type="button" class="lnk" data-node="10" disabled>#13 on retrieval: control_found</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="8">route retrieval</button>
+<button type="button" class="lnk" data-node="8" disabled>route retrieval</button>
 </td>
-<td>
-<code>inputs.route.kind+inputs.route.name</code>
-</td>
+<td class="m">inputs.route.kind+inputs.route.name</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e14</td>
 <td>control_for</td>
 <td>
-<button type="button" class="lnk" data-node="10">#13 on retrieval: control_found</button>
+<button type="button" class="lnk" data-node="10" disabled>#13 on retrieval: control_found</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">#14 on retrieval: leak_marker</button>
+<button type="button" class="lnk" data-node="11" disabled>#14 on retrieval: leak_marker</button>
 </td>
-<td>
-<code>withdrawal_sha256+inputs.route.sha256+probe.started</code>
-</td>
+<td class="m">withdrawal_sha256+inputs.route.sha256+probe.started</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e15</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="11">#14 on retrieval: leak_marker</button>
+<button type="button" class="lnk" data-node="11" disabled>#14 on retrieval: leak_marker</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="8">route retrieval</button>
+<button type="button" class="lnk" data-node="8" disabled>route retrieval</button>
 </td>
-<td>
-<code>inputs.route.kind+inputs.route.name</code>
-</td>
+<td class="m">inputs.route.kind+inputs.route.name</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e16</td>
 <td>checked_on</td>
 <td>
-<button type="button" class="lnk" data-node="13">#16 on resume: not_observed</button>
+<button type="button" class="lnk" data-node="13" disabled>#16 on resume: not_observed</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="12">route resume</button>
+<button type="button" class="lnk" data-node="12" disabled>route resume</button>
 </td>
-<td>
-<code>inputs.route.kind+inputs.route.name</code>
-</td>
+<td class="m">inputs.route.kind+inputs.route.name</td>
 <td>signed</td>
 </tr>
 <tr data-class="none">
 <td>e17</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="13">#16 on resume: not_observed</button>
+<button type="button" class="lnk" data-node="13" disabled>#16 on resume: not_observed</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="14">[ never observed ]</button>
+<button type="button" class="lnk" data-node="14" disabled>[ never observed ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="none">
 <td>e18</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="16">found on a tested route at the newest c…</button>
+<button type="button" class="lnk" data-node="16" disabled>found on a tested route at the newest c…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="15">[ other ledgers ]</button>
+<button type="button" class="lnk" data-node="15" disabled>[ other ledgers ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 </tbody>
 </table>
+</div>
+<h3>The walkthrough, as a list</h3>
+<ol id="wl-story" class="story">
+<li data-step="1">Source version pricing-agreement@561ee41b253f was supplied to 2 grounding checks in 2 sessions.</li>
+<li data-step="2">A caller declared it withdrawn for t-001, effective 2026-12-10T00:00:00Z. Withsay records the declaration; it does not check who made it.</li>
+<li data-step="3">On route retrieval at #14: found on the tested route retrieval.</li>
+<li data-step="4">Earlier, at #9: not observed on the tested route retrieval; this does not show the source is gone.</li>
+<li data-step="5">The control source was found on that route.</li>
+<li data-step="6">On route resume at #16: not observed on the tested route resume; this does not show the source is gone.</li>
+<li data-step="7">Routes declared not tested: vector-index:quotes. Route classes this check never sees: see the listed gap.</li>
+<li data-step="8">found on a tested route at the newest check. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.</li>
+</ol>
 </section>
 </main>
-<aside id="wl-details" aria-label="Details" hidden>
-<h2>Details</h2>
-<div id="wl-details-body">
-</div>
-</aside>
-</div>
 <footer id="wl-footer">
-<h2>Ledger fingerprints</h2>
-<dl>
-<dt>entries</dt>
-<dd>24</dd>
-<dt>log_sha256</dt>
-<dd>
-<code>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</code>
-</dd>
-<dt>checkpoints_sha256</dt>
-<dd>
-<code>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</code>
-</dd>
-<dt>local_sha256</dt>
-<dd>
-<code>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</code>
-</dd>
-<dt>ledger origin</dt>
-<dd>withsay.local/181fdd46</dd>
-<dt>generator</dt>
-<dd>withsay 0.1.0</dd>
-</dl>
+<div class="wrap">
+<p>This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
+<ul class="cmds">
+<li>
+<code>withsay verify</code>
+</li>
+<li>
+<code>withsay lineage SUBJECT --bundle DIR</code>
+</li>
+<li>
+<code>withsay lineage --check-bundle DIR</code>
+</li>
+</ul>
 <p>Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
+</div>
 </footer>
 <script type="application/json" id="withsay-lineage">{"schema":"withsay-lineage/1","generator":"withsay 0.1.0","subject":{"kind":"source","id":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","label":"pricing-agreement@561ee41b253f","query":"source:sha256:561ee41b253f"},"input":{"origin":"withsay.local/181fdd46","entries":24,"log_sha256":"836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213","checkpoints_sha256":"e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1","local_sha256":"25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6","since":null,"signed_only":false,"redacted":false,"redacted_by":null,"max_nodes":400},"ledger":{"verify":"ok","failures":[],"checkpoints":2,"unchecked_tail":3,"anchor":{"git_remote":"none","rekor":"none"}},"status":"found","statement":"found on a tested route at the newest check","nodes":[{"id":"claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A","kind":"claim","stage":"origin","standing":"recorded","seq":4,"row":1,"label":"loyalty discount is 15%","tags":["fact.value"],"fields":[["type","fact.value"],["text hash","sha256:64a50bf3dfe5bc8b43348239a4e2588d63bcda5f33b22cef12df2ca795290767"]],"evidence":[0]},{"id":"session:claude_code:sess-a1","kind":"session","stage":"origin","standing":"declared","seq":4,"row":2,"label":"claude_code session sess-a1","tags":["declared"],"fields":[["harness","claude_code"],["session","sess-a1"]],"evidence":[0]},{"id":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","kind":"source","stage":"origin","standing":"recorded","seq":4,"row":6,"label":"pricing-agreement@561ee41b253f","tags":["declared"],"fields":[["name","pricing-agreement"],["sha256","sha256:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8"],["bytes","18342"],["other versions with this id","1 (not joined)"]],"evidence":[0]},{"id":"use:4","kind":"use","stage":"found","standing":"recorded","seq":4,"row":1,"label":"VERIFIED at #4: found in the supplied source","tags":["VERIFIED","found"],"fields":[["verdict","VERIFIED"],["rule","found"],["receipt","sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def"]],"evidence":[0]},{"id":"claim:01JF3MA7D5E9F1G3H5J7K9M2N4","kind":"claim","stage":"origin","standing":"recorded","seq":6,"row":3,"label":"the discount applies to annual plans","tags":["fact.value"],"fields":[["type","fact.value"],["text hash","sha256:f61413a76ef2a8c52c8f87183dddb9ba5b7804dd9e5888535d4174cfa56cb811"]],"evidence":[1]},{"id":"session:claude_code:sess-b2","kind":"session","stage":"origin","standing":"declared","seq":6,"row":4,"label":"claude_code session sess-b2","tags":["declared"],"fields":[["harness","claude_code"],["session","sess-b2"]],"evidence":[1]},{"id":"use:6","kind":"use","stage":"found","standing":"recorded","seq":6,"row":2,"label":"VERIFIED at #6: found in the supplied source","tags":["VERIFIED","found"],"fields":[["verdict","VERIFIED"],["rule","found"],["receipt","sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c"]],"evidence":[1]},{"id":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","kind":"declaration","stage":"origin","standing":"declared","seq":9,"row":5,"label":"declared withdrawn for t-001, effective 2026-12-10","tags":["declared"],"fields":[["tenant","t-001"],["effective","2026-12-10T00:00:00Z"],["complete","false"],["withdrawal sha256","sha256:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0"]],"evidence":[2]},{"id":"route:e2f3548b8b0dce4d","kind":"route","stage":"found","standing":"declared","seq":9,"row":7,"label":"route retrieval","tags":["declared"],"fields":[["kind","route"],["name","retrieval"]],"evidence":[2,3,4]},{"id":"check:9","kind":"check","stage":"action","standing":"not_observed","seq":9,"row":5,"label":"#9 on retrieval: not_observed","tags":["not_observed"],"fields":[["rule","not_observed"],["route","retrieval"],["reason","not observed on the tested route retrieval; this does not show the source is gone"],["receipt","sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2"]],"evidence":[2]},{"id":"check:13","kind":"check","stage":"action","standing":"recorded","seq":13,"row":6,"label":"#13 on retrieval: control_found","tags":["control_found"],"fields":[["rule","control_found"],["route","retrieval"],["reason","the control source was found on route retrieval"],["receipt","sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349"]],"evidence":[3]},{"id":"check:14","kind":"check","stage":"action","standing":"recorded","seq":14,"row":7,"label":"#14 on retrieval: leak_marker","tags":["leak_marker"],"fields":[["rule","leak_marker"],["route","retrieval"],["reason","found on the tested route retrieval"],["receipt","sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237"]],"evidence":[4]},{"id":"route:20661097e228af16","kind":"route","stage":"found","standing":"declared","seq":16,"row":8,"label":"route resume","tags":["declared"],"fields":[["kind","route"],["name","resume"]],"evidence":[5]},{"id":"check:16","kind":"check","stage":"action","standing":"not_observed","seq":16,"row":8,"label":"#16 on resume: not_observed","tags":["not_observed"],"fields":[["rule","not_observed"],["route","resume"],["reason","not observed on the tested route resume; this does not show the source is gone"],["receipt","sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446"]],"evidence":[5]},{"id":"gap:never_observed:check:16","kind":"gap","stage":"now","standing":"not_recorded","seq":16,"row":8,"label":"[ never observed ]","tags":["not recorded"],"fields":[["code","never_observed"],["text","Route classes this check never sees."],["never observed","direct store reads that bypass the tested route; vector similarity over embeddings of the withdrawn text; paraphrased or summarised derivatives without a version tag; caches, including prompt caches; logs, traces and transcripts; backups and snapshots not supplied; fine-tuned or trained model weights; other tenants, stores and namespaces; delayed jobs and exports"]],"evidence":[5]},{"id":"gap:other_ledgers","kind":"gap","stage":"now","standing":"not_recorded","seq":16,"row":10,"label":"[ other ledgers ]","tags":["not recorded"],"fields":[["code","other_ledgers"],["text","Other ledger roots, machines and tenants are not part of this picture."]],"evidence":[]},{"id":"now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","kind":"summary","stage":"now","standing":"derived","seq":16,"row":9,"label":"found on a tested route at the newest check","tags":["summary"],"fields":[["newest evidence","#16 (ok)"],["earlier result that differs","#9 not_observed on retrieval, before #14 leak_marker"],["not tested","vector-index:quotes"]],"evidence":[5]},{"id":"route:363b3b4d7930213c","kind":"route","stage":"now","standing":"not_tested","seq":16,"row":11,"label":"vector-index:quotes (not tested)","tags":["declared","not tested"],"fields":[["name","vector-index:quotes"],["note","declared by the caller as not tested"]],"evidence":[5]}],"edges":[{"id":"e0","kind":"checked_against","from":"use:4","to":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","basis":"inputs.sources[].sha256","class":"signed"},{"id":"e1","kind":"made_in","from":"claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A","to":"session:claude_code:sess-a1","basis":"claim.source.session","class":"declared"},{"id":"e2","kind":"uses_claim","from":"use:4","to":"claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A","basis":"claim.id","class":"signed"},{"id":"e3","kind":"checked_against","from":"use:6","to":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","basis":"inputs.sources[].sha256","class":"signed"},{"id":"e4","kind":"made_in","from":"claim:01JF3MA7D5E9F1G3H5J7K9M2N4","to":"session:claude_code:sess-b2","basis":"claim.source.session","class":"declared"},{"id":"e5","kind":"uses_claim","from":"use:6","to":"claim:01JF3MA7D5E9F1G3H5J7K9M2N4","basis":"claim.id","class":"signed"},{"id":"e6","kind":"declares","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","basis":"inputs.withdrawal.source.sha256","class":"declared"},{"id":"e7","kind":"checked_on","from":"check:9","to":"route:e2f3548b8b0dce4d","basis":"inputs.route.kind+inputs.route.name","class":"signed"},{"id":"e8","kind":"checked_on","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"check:9","basis":"withdrawal_sha256","class":"signed"},{"id":"e9","kind":"checked_on","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"check:13","basis":"withdrawal_sha256","class":"signed"},{"id":"e10","kind":"checked_on","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"check:14","basis":"withdrawal_sha256","class":"signed"},{"id":"e11","kind":"checked_on","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"check:16","basis":"withdrawal_sha256","class":"signed"},{"id":"e12","kind":"declared_untested","from":"decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0","to":"route:363b3b4d7930213c","basis":"observed.unobserved[]","class":"declared"},{"id":"e13","kind":"checked_on","from":"check:13","to":"route:e2f3548b8b0dce4d","basis":"inputs.route.kind+inputs.route.name","class":"signed"},{"id":"e14","kind":"control_for","from":"check:13","to":"check:14","basis":"withdrawal_sha256+inputs.route.sha256+probe.started","class":"signed"},{"id":"e15","kind":"checked_on","from":"check:14","to":"route:e2f3548b8b0dce4d","basis":"inputs.route.kind+inputs.route.name","class":"signed"},{"id":"e16","kind":"checked_on","from":"check:16","to":"route:20661097e228af16","basis":"inputs.route.kind+inputs.route.name","class":"signed"},{"id":"e17","kind":"gap","from":"check:16","to":"gap:never_observed:check:16","basis":"none","class":"none"},{"id":"e18","kind":"gap","from":"now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","to":"gap:other_ledgers","basis":"none","class":"none"}],"evidence":[{"n":0,"class":"signed","index":4,"receipt":"sha256:9bf922d8ee39a15df6c2b0081aa0f508601a13287fc31a902aa34eccbf835def","kind":"verdict","time":"2026-12-09T14:00:02Z","time_basis":"probe","chain":"ok"},{"n":1,"class":"signed","index":6,"receipt":"sha256:1f88814ff1d5f5300396ba391fd12fc9e46cea4f68d1e70b3b219ab3dbcd480c","kind":"verdict","time":"2026-12-09T16:41:30Z","time_basis":"probe","chain":"ok"},{"n":2,"class":"signed","index":9,"receipt":"sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2","kind":"revocation","time":"2026-12-10T10:00:00Z","time_basis":"probe","chain":"ok"},{"n":3,"class":"signed","index":13,"receipt":"sha256:63e81058f8e39f0b6551e2876b87c8cac05df6a6b3888f3fa18858c11b48a349","kind":"revocation","time":"2026-12-10T11:30:00Z","time_basis":"probe","chain":"ok"},{"n":4,"class":"signed","index":14,"receipt":"sha256:b27e6eebf85812aa8d6bb982bd60fe21acdee1dd1252e3a02bff48e7d11be237","kind":"revocation","time":"2026-12-10T11:30:00Z","time_basis":"probe","chain":"ok"},{"n":5,"class":"signed","index":16,"receipt":"sha256:4ce306d785e156ecce175d1c1693c2c72599eed1ce7e90dfcca7214e65ef2446","kind":"revocation","time":"2026-12-10T11:45:00Z","time_basis":"probe","chain":"ok"}],"story":[{"n":1,"text":"Source version pricing-agreement@561ee41b253f was supplied to 2 grounding checks in 2 sessions.","nodes":["source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","use:4","use:6"]},{"n":2,"text":"A caller declared it withdrawn for t-001, effective 2026-12-10T00:00:00Z. Withsay records the declaration; it does not check who made it.","nodes":["decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0"]},{"n":3,"text":"On route retrieval at #14: found on the tested route retrieval.","nodes":["check:14","route:e2f3548b8b0dce4d"]},{"n":4,"text":"Earlier, at #9: not observed on the tested route retrieval; this does not show the source is gone.","nodes":["check:9"]},{"n":5,"text":"The control source was found on that route.","nodes":["check:13"]},{"n":6,"text":"On route resume at #16: not observed on the tested route resume; this does not show the source is gone.","nodes":["check:16","route:20661097e228af16"]},{"n":7,"text":"Routes declared not tested: vector-index:quotes. Route classes this check never sees: see the listed gap.","nodes":["route:363b3b4d7930213c","gap:never_observed:check:16"]},{"n":8,"text":"found on a tested route at the newest check. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.","nodes":["now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","gap:other_ledgers"]}],"folded":{"nodes":0,"evidence":0}}</script>
 <script>[viewer.js]</script>

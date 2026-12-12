@@ -13,783 +13,724 @@ expression: normalised(&to_html(&d))
 <style>[viewer.css]</style>
 </head>
 <body>
-<header id="wl-header">
-<h1>Lineage <span class="sub">what this ledger recorded</span>
-</h1>
-<p class="subj">
-<span class="tagk">claim</span> <strong>claim #1</strong> <span class="tagk">status: struck</span>
-</p>
-<p id="wl-statement" class="stmt">struck at 2 signed locations; erratum active</p>
-<p id="wl-asof" class="stmt" hidden>
-</p>
-<p class="counts">recorded (signed) 7 · declared 1 · unsigned (local index) 2 · derived summary 1 · not recorded 6</p>
-<p class="vline">ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</p>
-<p class="win">window: whole ledger · node cap 400</p>
-<p class="win">redacted because the ledger's configuration does not store excerpts. Labels are enum values, ordinals and hashes only. A redacted hash still lets a holder confirm a guessed short text.</p>
-<p class="fixed">Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
-<p class="unsigned">This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
-<ul class="cmds">
-<li>
-<code>withsay verify</code>
-</li>
-<li>
-<code>withsay lineage SUBJECT --bundle DIR</code>
-</li>
-<li>
-<code>withsay lineage --check-bundle DIR</code>
-</li>
-</ul>
-<details class="legend">
-<summary>Legend</summary>
-<svg class="wl-legend" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 108" width="1244" height="108" aria-hidden="true" focusable="false">
-<text class="lg" x="24" y="12" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">Legend</text>
-<rect class="bx" x="24" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">solid: recorded (signed)</text>
-<rect class="bx" x="424" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="427" y="27" width="30" height="12" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<text x="470" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">double: declared</text>
-<rect class="bx" x="824" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="870" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dashed: unsigned</text>
-<rect class="bx open" x="24" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<text x="70" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dotted: not observed</text>
-<rect class="bx open" x="424" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<circle class="dt" cx="431" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="445" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="459" cy="59" r="1" fill="#5d584d"/>
-<text x="470" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dots: checked, nothing decided</text>
-<rect class="bx open" x="824" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<line class="ht" x1="834" y1="52" x2="824" y2="62" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="844" y1="52" x2="826" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="854" y1="52" x2="836" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="56" x2="846" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="66" x2="856" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<text x="870" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">hatch: not tested</text>
-<rect class="hit" x="24" y="80" width="36" height="18" fill="transparent" stroke="none"/>
-<path class="bk" d="M32 80 L24 80 L24 98 L32 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M52 80 L60 80 L60 98 L52 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">brackets: not recorded</text>
-<rect class="bx st" x="430" y="86" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx st" x="427" y="83" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx" x="424" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="470" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">stack: not shown</text>
-<rect class="bx" x="824" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
-<text x="870" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">heavy outline: CONTRADICTED, or found on a tested route</text>
+<header class="top">
+<div class="wrap">
+<button type="button" id="wl-brand" class="brand go" disabled>
+<svg class="sym" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<path class="mw" d="M5 15 14 46 23 23 32 46 41 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="miter" stroke-miterlimit="2" pathLength="1"/>
+<path class="sk" d="M45.5 60 59.5 4" stroke-width="6.5" pathLength="1"/>
 </svg>
-</details>
+<span class="wm">with<b>say</b>
+<i>.ai</i>
+</span>
+<span class="wm-tag">lineage</span>
+</button>
+<div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
+<button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
+<button type="button" class="btn" data-view="outline" aria-pressed="false">Outline</button>
+<button type="button" class="btn" data-view="evidence" aria-pressed="false">Evidence</button>
+</div>
+<div class="tools jsonly">
+<button type="button" id="wl-theme" class="btn">Light / dark</button>
+</div>
+</div>
 </header>
-<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+<main id="wl-main" class="wrap">
+<section id="wl-header" class="cover struck" aria-labelledby="wl-title">
+<div class="claimline">
+<h1 id="wl-title">
+<span class="ln">claim #1</span>
+</h1>
+<span class="stamp big c">STRUCK</span>
+</div>
+<p id="wl-statement" class="lead">struck at 2 signed locations; erratum active.</p>
+<dl class="meta">
+<div>
+<dt class="fl">Ledger entries</dt>
+<dd>24</dd>
+</div>
+<div>
+<dt class="fl">Signatures and chain</dt>
+<dd class="ok">check out</dd>
+</div>
+<div>
+<dt class="fl">After newest checkpoint</dt>
+<dd>3</dd>
+</div>
+<div>
+<dt class="fl">External anchor</dt>
+<dd>none</dd>
+</div>
+<div>
+<dt class="fl">Redacted</dt>
+<dd>labels and hashes only</dd>
+</div>
+</dl>
 </section>
+<div class="note">
+<span class="fl">Read this first</span>
+<span>Withsay.ai changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence that nothing happened.</span>
+</div>
+<div class="note">
+<span class="fl">Redacted</span>
+<span>redacted because the ledger's configuration does not store excerpts. Labels are enum values, ordinals and hashes only. A redacted hash still lets a holder confirm a guessed short text.</span>
+</div>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
-<div class="wl-body">
-<nav id="wl-nav" aria-label="Outline">
-<h2>Outline</h2>
-<div id="wl-outline">
-<ol class="og">
-<li class="gh" data-seq="0">
-<h3>At ledger position #0</h3>
-<ol>
-<li id="o-0" class="on s-recorded k-claim">
-<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin claim #1 git.push, recorded (signed), receipt #0, chain verified">
-<span class="os">origin</span> <span class="ol">claim #1</span> <span class="ot">git.push</span>
+<section id="wl-trail" class="sec v-trail" aria-labelledby="wl-trail-h">
+<div class="sechead">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t" id="wl-trail-h">The trail</h2>
+<p>
+<span class="jsonly">Five stages, left to right. Click any item to follow it.</span>
+<span class="nojs">Five stages, left to right. The outline and the evidence follow below.</span>
+</p>
+</aside>
+<div class="reader" id="wl-details">
+<div class="rtxt" id="wl-rtxt">
+<span class="fl">How to read this</span>
+<p class="big">Each column is a stage. <em class="jsonly">Click an item to see what led to it and what came of it, or play the walkthrough.</em>
+<em class="nojs">Read each column from top to bottom. The walkthrough is listed under Evidence.</em>
+</p>
+</div>
+<div class="rctl jsonly">
+<button type="button" class="btn p" id="wl-play">Play walkthrough</button>
+<button type="button" class="btn" id="wl-prev" hidden>Back</button>
+<button type="button" class="btn p" id="wl-next" hidden>Next</button>
+<button type="button" class="btn" id="wl-auto" hidden>Auto-play</button>
+<button type="button" class="btn" id="wl-exit" hidden>Exit</button>
+<button type="button" class="btn" id="wl-clear" hidden>Clear</button>
+</div>
+</div>
+</div>
+<div class="trailscroll">
+<div class="trail" id="wl-graph">
+<section class="colw" data-stage="origin" aria-labelledby="wl-col-0">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-0">
+<span>1</span>Started</h3>
+<p>Session, source or claim</p>
+</div>
+<button type="button" class="rw" data-node="0" aria-label="claim #1. recorded (signed), ledger #0" disabled>
+<span class="rk">claim · #0</span>
+<span class="rt">claim #1</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
 </button>
+<button type="button" class="rw" data-node="1" aria-label="session #1. declared, ledger #0" disabled>
+<span class="rk">session · #0</span>
+<span class="rt">session #1</span>
+<span class="rf">
+<span class="tg d">DECLARED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="found" aria-labelledby="wl-col-1">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-1">
+<span>2</span>Turned up</h3>
+<p>Places it was seen</p>
+</div>
+<button type="button" class="rw" data-node="4" aria-label="file #2. unsigned (local index), ledger #1" disabled>
+<span class="rk">occurrence · #1</span>
+<span class="rt">file #2</span>
+<span class="rf">
+<span class="tg u">UNSIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="5" aria-label="file #1. unsigned (local index), ledger #1" disabled>
+<span class="rk">occurrence · #1</span>
+<span class="rt">file #1</span>
+<span class="rf">
+<span class="tg u">UNSIGNED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="action" aria-labelledby="wl-col-2">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-2">
+<span>3</span>Checked</h3>
+<p>Checks and corrections</p>
+</div>
+<button type="button" class="rw bad" data-node="2" aria-label="CONTRADICTED at #0. CONTRADICTED, recorded (signed), ledger #0" disabled>
+<span class="rk">verdict · #0</span>
+<span class="rt">CONTRADICTED at #0</span>
+<span class="rf">
+<span class="stamp c">CONTRADICTED</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw slip" data-node="6" aria-label="erratum #1 active. recorded (signed), ledger #1" disabled>
+<span class="rk">erratum · #1</span>
+<span class="rt">erratum #1 active</span>
+<span class="rf">
+<span class="tg d">ERRATUM</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="10" aria-label="struck at 2 locations (signed). recorded (signed), ledger #2" disabled>
+<span class="rk">act · #2</span>
+<span class="rt">struck at 2 locations (signed)</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+</div>
+</section>
+<section class="colw" data-stage="output" aria-labelledby="wl-col-3">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-3">
+<span>4</span>At the output</h3>
+<p>What reached the answer</p>
+</div>
+<button type="button" class="rw" data-node="12" aria-label="file #1. recorded (signed), ledger #2" disabled>
+<span class="rk">location · #2</span>
+<span class="rt">file #1</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="13" aria-label="file #2. recorded (signed), ledger #2" disabled>
+<span class="rk">location · #2</span>
+<span class="rt">file #2</span>
+<span class="rf">
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+<button type="button" class="rw" data-node="14" aria-label="VERIFIED at #3 in a later session. VERIFIED, recorded (signed), ledger #3" disabled>
+<span class="rk">verdict · #3</span>
+<span class="rt">VERIFIED at #3 in a later session</span>
+<span class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+</span>
+</button>
+</div>
+<div class="slipbox" role="group" aria-label="Not recorded: Was the answer sent back?; Was the correction shown later?; Was a write-back refused?; Memory-store strikes; Files not re-read since">
+<div class="gh">Not in the ledger · 5</div>
+<ul>
+<li>Was the answer sent back?</li>
+<li>Was the correction shown later?</li>
+<li>Was a write-back refused?</li>
+<li>Memory-store strikes</li>
+<li>Files not re-read since</li>
+</ul>
+</div>
+</section>
+<section class="colw now" data-stage="now" aria-labelledby="wl-col-4">
+<div class="col">
+<div class="ch">
+<h3 id="wl-col-4">
+<span>5</span>Where it stands</h3>
+<p>Newest recorded state</p>
+</div>
+<button type="button" class="rw" data-node="16" aria-label="struck at 2 signed locations; erratum active. derived summary, ledger #3" disabled>
+<span class="rk">summary · #3</span>
+<span class="rt">struck at 2 signed locations; erratum active</span>
+<span class="rf">
+<span class="tg m">SUMMARY</span>
+</span>
+</button>
+</div>
+<div class="slipbox" role="group" aria-label="Not recorded: Other ledgers">
+<div class="gh">Not in the ledger · 1</div>
+<ul>
+<li>Other ledgers</li>
+</ul>
+</div>
+</section>
+</div>
+</div>
+<ul class="legend" aria-label="Legend">
+<li>
+<span class="tg s">SIGNED</span>a receipt in the ledger</li>
+<li>
+<span class="tg u">UNSIGNED</span>from the local index</li>
+<li>
+<span class="tg d">DECLARED</span>stated by a caller</li>
+<li>
+<span class="tg m">SUMMARY</span>derived</li>
+<li>
+<span class="stamp s">UNWITNESSED</span>no probe read it</li>
+<li>
+<span class="stamp c">CONTRADICTED</span>a strike</li>
+<li>
+<span class="stamp c">FOUND</span>found on a tested route</li>
+</ul>
+</section>
+<div id="wl-outline" class="sec v-outline">
+<section class="leaf" data-stage="origin">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t">Where it entered</h2>
+<p>The session, source or claim this started from.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="0">
+<div class="when">#0<small>2026-12-10</small>
+</div>
+<div>
+<div class="t">claim #1</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">claim</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>type</dt>
 <dd>git.push</dd>
+</div>
+<div class="r">
 <dt>text hash</dt>
 <dd>sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>has a gap <em>[ block not recorded ]</em>: joined by <code>none</code> (none)</li>
-<li>judged by <em>CONTRADICTED at #0</em>: joined by <code>claim.id</code> (signed)</li>
-<li>made in <em>session #1</em>: joined by <code>claim.source.session</code> (declared)</li>
-<li>found at <em>file #2</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
-<li>found at <em>file #1</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b">evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
+<ul>
+<li>has a gap <span class="lb">[ block not recorded ]</span>: joined by <code>none</code> (none)</li>
+<li>judged by <span class="lb">CONTRADICTED at #0</span>: joined by <code>claim.id</code> (signed)</li>
+<li>made in <span class="lb">session #1</span>: joined by <code>claim.source.session</code> (declared)</li>
+<li>found at <span class="lb">file #2</span>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <span class="lb">file #1</span>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-1" class="on s-declared k-session">
-<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin session #1 declared, declared, receipt #0, chain verified">
-<span class="os">origin</span> <span class="ol">session #1</span> <span class="ot">declared</span>
-</button>
+<li class="orow" data-node="1">
+<div class="when">#0<small>2026-12-10</small>
+</div>
+<div>
+<div class="t">session #1</div>
+<div class="rf">
+<span class="tg d">DECLARED</span>
+<span class="rk">session</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>harness</dt>
 <dd>claude_code</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>reached from <em>claim #1</em> (made in): joined by <code>claim.source.session</code> (declared)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b">evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
+<ul>
+<li>reached from <span class="lb">claim #1</span> (made in): joined by <code>claim.source.session</code> (declared)</li>
+<li>evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
 </ul>
 </details>
-</li>
-<li id="o-2" class="on s-recorded k-verdict alarm">
-<button type="button" id="ob-2" class="ob" data-node="2" aria-label="action CONTRADICTED at #0 CONTRADICTED, recorded (signed), receipt #0, chain verified">
-<span class="os">action</span> <span class="ol">CONTRADICTED at #0</span> <span class="ot">CONTRADICTED</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>verdict</dt>
-<dd>CONTRADICTED</dd>
-<dt>rule</dt>
-<dd>ref_not_found</dd>
-<dt>receipt</dt>
-<dd>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</dd>
-</dl>
-<ul class="oe">
-<li>corrected by <em>erratum #1 active</em>: joined by <code>erratum.receipt</code> (signed)</li>
-<li>same text hash seen again in <em>VERIFIED at #3 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
-<li>reached from <em>claim #1</em> (judged by): joined by <code>claim.id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b">evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-3" class="on s-not_recorded k-gap">
-<button type="button" id="ob-3" class="ob" data-node="3" aria-label="output [ block not recorded ] not recorded, not recorded, receipt #0, chain verified">
-<span class="os">output</span> <span class="ol">[ block not recorded ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>block_not_recorded</dd>
-<dt>text</dt>
-<dd>Whether a hook or adapter sent this answer back is not recorded in the ledger.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>claim #1</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b">evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
-</ul>
-</details>
+</div>
 </li>
 </ol>
-</li>
-<li class="gh" data-seq="1">
-<h3>At ledger position #1</h3>
+</div>
+</section>
+<section class="leaf" data-stage="found">
+<aside class="stub">
+<span class="no">02</span>
+<h2 class="t">Where it was seen</h2>
+<p>Places it turned up.</p>
+</aside>
+<div class="leafbody">
 <ol>
-<li id="o-4" class="on s-local k-occurrence">
-<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found file #2 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
-<span class="os">found</span> <span class="ol">file #2</span> <span class="ot">memory, unsigned</span>
-</button>
+<li class="orow" data-node="4">
+<div class="when">#1<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">file #2</div>
+<div class="rf">
+<span class="tg u">UNSIGNED</span>
+<span class="rk">occurrence</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>artifact kind</dt>
 <dd>memory</dd>
+</div>
+<div class="r">
 <dt>locator</dt>
 <dd>file #2</dd>
+</div>
+<div class="r">
 <dt>stage</dt>
 <dd>exact</dd>
+</div>
+<div class="r">
 <dt>first seen</dt>
 <dd>2026-12-10</dd>
+</div>
+<div class="r">
 <dt>placed</dt>
 <dd>placed by an unsigned clock</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
-<li>same place as <em>file #2</em>: joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
-<li>reached from <em>claim #1</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
-</ul>
-<ul class="ov">
+<ul>
+<li>has a gap <span class="lb">[ files not reread ]</span>: joined by <code>none</code> (none)</li>
+<li>same place as <span class="lb">file #2</span>: joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
+<li>reached from <span class="lb">claim #1</span> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
 <li>evidence 5 · no index · unsigned (local) · 2026-12-10 (derived time) · unsigned</li>
 </ul>
 </details>
+</div>
 </li>
-<li id="o-5" class="on s-local k-occurrence">
-<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found file #1 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
-<span class="os">found</span> <span class="ol">file #1</span> <span class="ot">memory, unsigned</span>
-</button>
+<li class="orow" data-node="5">
+<div class="when">#1<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">file #1</div>
+<div class="rf">
+<span class="tg u">UNSIGNED</span>
+<span class="rk">occurrence</span>
+</div>
 <details class="od">
-<summary>Details</summary>
-<dl class="of">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
 <dt>artifact kind</dt>
 <dd>memory</dd>
+</div>
+<div class="r">
 <dt>locator</dt>
 <dd>file #1</dd>
+</div>
+<div class="r">
 <dt>stage</dt>
 <dd>exact</dd>
+</div>
+<div class="r">
 <dt>first seen</dt>
 <dd>2026-12-10</dd>
+</div>
+<div class="r">
 <dt>placed</dt>
 <dd>placed by an unsigned clock</dd>
+</div>
 </dl>
-<ul class="oe">
-<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
-<li>same place as <em>file #1</em>: joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
-<li>reached from <em>claim #1</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
-</ul>
-<ul class="ov">
+<ul>
+<li>has a gap <span class="lb">[ files not reread ]</span>: joined by <code>none</code> (none)</li>
+<li>same place as <span class="lb">file #1</span>: joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
+<li>reached from <span class="lb">claim #1</span> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
 <li>evidence 4 · no index · unsigned (local) · 2026-12-10 (derived time) · unsigned</li>
 </ul>
 </details>
-</li>
-<li id="o-6" class="on s-recorded k-erratum">
-<button type="button" id="ob-6" class="ob" data-node="6" aria-label="action erratum #1 active create, active, recorded (signed), receipt #1, chain verified">
-<span class="os">action</span> <span class="ol">erratum #1 active</span> <span class="ot">create, active</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>status</dt>
-<dd>active</dd>
-<dt>cites</dt>
-<dd>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</dd>
-</dl>
-<ul class="oe">
-<li>has a gap <em>[ inject not recorded ]</em>: joined by <code>none</code> (none)</li>
-<li>has a gap <em>[ refusal not recorded ]</em>: joined by <code>none</code> (none)</li>
-<li>has a gap <em>[ store strike not recorded ]</em>: joined by <code>none</code> (none)</li>
-<li>acted through <em>struck at 2 locations (signed)</em>: joined by <code>erratum.erratum_id</code> (signed)</li>
-<li>reached from <em>CONTRADICTED at #0</em> (corrected by): joined by <code>erratum.receipt</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96">evidence 1 · #1 · signed <code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-7" class="on s-not_recorded k-gap">
-<button type="button" id="ob-7" class="ob" data-node="7" aria-label="output [ inject not recorded ] not recorded, not recorded, receipt #1, chain verified">
-<span class="os">output</span> <span class="ol">[ inject not recorded ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>inject_not_recorded</dd>
-<dt>text</dt>
-<dd>Whether this erratum was shown to a later session is not recorded in the ledger.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>erratum #1 active</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96">evidence 1 · #1 · signed <code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-8" class="on s-not_recorded k-gap">
-<button type="button" id="ob-8" class="ob" data-node="8" aria-label="output [ refusal not recorded ] not recorded, not recorded, receipt #1, chain verified">
-<span class="os">output</span> <span class="ol">[ refusal not recorded ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>refusal_not_recorded</dd>
-<dt>text</dt>
-<dd>Whether a write-back of this text was refused is not recorded in the ledger.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>erratum #1 active</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96">evidence 1 · #1 · signed <code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-9" class="on s-not_recorded k-gap">
-<button type="button" id="ob-9" class="ob" data-node="9" aria-label="output [ store strike not recorded ] not recorded, not recorded, receipt #1, chain verified">
-<span class="os">output</span> <span class="ol">[ store strike not recorded ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>store_strike_not_recorded</dd>
-<dt>text</dt>
-<dd>Strikes inside a memory store are kept in the store&#39;s own metadata, not in this ledger.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>erratum #1 active</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96">evidence 1 · #1 · signed <code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="2">
-<h3>At ledger position #2</h3>
-<ol>
-<li id="o-10" class="on s-recorded k-act">
-<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action struck at 2 locations (signed) strike, recorded (signed), receipt #2, chain verified">
-<span class="os">action</span> <span class="ol">struck at 2 locations (signed)</span> <span class="ot">strike</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>locations</dt>
-<dd>2</dd>
-</dl>
-<ul class="oe">
-<li>struck at <em>file #1</em>: joined by <code>locations[]</code> (signed)</li>
-<li>struck at <em>file #2</em>: joined by <code>locations[]</code> (signed)</li>
-<li>reached from <em>erratum #1 active</em> (acted through): joined by <code>erratum.erratum_id</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f">evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-11" class="on s-not_recorded k-gap">
-<button type="button" id="ob-11" class="ob" data-node="11" aria-label="output [ files not reread ] not recorded, not recorded, no receipt, chain verified">
-<span class="os">output</span> <span class="ol">[ files not reread ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>files_not_reread</dd>
-<dt>text</dt>
-<dd>Files were not re-read; they may have changed since.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>file #2</em> (has a gap): joined by <code>none</code> (none)</li>
-<li>reached from <em>file #1</em> (has a gap): joined by <code>none</code> (none)</li>
-<li>reached from <em>file #1</em> (has a gap): joined by <code>none</code> (none)</li>
-<li>reached from <em>file #2</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-</ul>
-</details>
-</li>
-<li id="o-12" class="on s-recorded k-location">
-<button type="button" id="ob-12" class="ob" data-node="12" aria-label="output file #1 strike, recorded (signed), receipt #2, chain verified">
-<span class="os">output</span> <span class="ol">file #1</span> <span class="ot">strike</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>path</dt>
-<dd>file #1</dd>
-<dt>pre sha256</dt>
-<dd>sha256:a8539e4c67ec85cc351f579241b881dfe59736c1d6a4fb254af787012b561440</dd>
-<dt>post sha256</dt>
-<dd>sha256:84412c25f5a054f0f66e130075724a8c8d0365a62461309f0454c8993bde6296</dd>
-</dl>
-<ul class="oe">
-<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
-<li>reached from <em>file #1</em> (same place as): joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
-<li>reached from <em>struck at 2 locations (signed)</em> (struck at): joined by <code>locations[]</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f">evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-13" class="on s-recorded k-location">
-<button type="button" id="ob-13" class="ob" data-node="13" aria-label="output file #2 strike, recorded (signed), receipt #2, chain verified">
-<span class="os">output</span> <span class="ol">file #2</span> <span class="ot">strike</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>path</dt>
-<dd>file #2</dd>
-<dt>pre sha256</dt>
-<dd>sha256:d884b328056ffc0a71e6e6cc0d30a336c252732d7c6a9381330a4ba462418c75</dd>
-<dt>post sha256</dt>
-<dd>sha256:0c99c0ff97ab9d918039af1f390708ea1e0a32feed5c43469328fe2b559c9260</dd>
-</dl>
-<ul class="oe">
-<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
-<li>reached from <em>file #2</em> (same place as): joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
-<li>reached from <em>struck at 2 locations (signed)</em> (struck at): joined by <code>locations[]</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f">evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
-</li>
-<li class="gh" data-seq="3">
-<h3>At ledger position #3</h3>
-<ol>
-<li id="o-14" class="on s-recorded k-verdict">
-<button type="button" id="ob-14" class="ob" data-node="14" aria-label="output VERIFIED at #3 in a later session VERIFIED, same text hash, recorded (signed), receipt #3, chain verified">
-<span class="os">output</span> <span class="ol">VERIFIED at #3 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>verdict</dt>
-<dd>VERIFIED</dd>
-<dt>receipt</dt>
-<dd>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>CONTRADICTED at #0</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03">evidence 3 · #3 · signed <code>sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</code> · 2026-12-11 · chain verified</li>
-</ul>
-</details>
-</li>
-<li id="o-15" class="on s-not_recorded k-gap">
-<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
-<span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>code</dt>
-<dd>other_ledgers</dd>
-<dt>text</dt>
-<dd>Other ledger roots, machines and tenants are not part of this picture.</dd>
-</dl>
-<ul class="oe">
-<li>reached from <em>struck at 2 signed locations; erratum active</em> (has a gap): joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-</ul>
-</details>
-</li>
-<li id="o-16" class="on s-derived k-summary">
-<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now struck at 2 signed locations; erratum active summary, derived summary, receipt #3, chain verified">
-<span class="os">now</span> <span class="ol">struck at 2 signed locations; erratum active</span> <span class="ot">summary</span>
-</button>
-<details class="od">
-<summary>Details</summary>
-<dl class="of">
-<dt>newest evidence</dt>
-<dd>#0 (ok)</dd>
-<dt>not recorded</dt>
-<dd>block, injection, refusal, store strike</dd>
-</dl>
-<ul class="oe">
-<li>has a gap <em>[ other ledgers ]</em>: joined by <code>none</code> (none)</li>
-</ul>
-<ul class="ov">
-<li data-receipt="sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03">evidence 3 · #3 · signed <code>sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</code> · 2026-12-11 · chain verified</li>
-</ul>
-</details>
-</li>
-</ol>
+</div>
 </li>
 </ol>
 </div>
-</nav>
-<main id="wl-main">
-<section id="wl-graphwrap" class="z-fit">
-<h2>Graph</h2>
-<svg id="wl-graph" class="wl-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 560" width="1244" height="560" aria-hidden="true" focusable="false">
-<g class="cols">
-<text class="ch" x="24" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">origin: where did it enter?</text>
-<text class="ch" x="268" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">found: where was it seen?</text>
-<text class="ch" x="512" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">action: what was done?</text>
-<text class="ch" x="756" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">output: recorded on output side</text>
-<text class="ch" x="1000" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">now: last recorded, not observed</text>
-</g>
-<g class="edges">
-<g class="ed c-none k-gap" data-edge="0">
-<path class="ln" d="M224 64 L484 64 M496 64 L756 64" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="490" y="68" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 64 L749 67 L749 61 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-judged" data-edge="1">
-<path class="ln" d="M224 64 L512 64" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M512 64 L505 67 L505 61 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-declared k-made_in" data-edge="2">
-<path class="ln" d="M224 64 L238 64 L238 128 L224 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar ao" d="M231 125 L224 128 L231 131" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-</g>
-<g class="ed c-signed k-corrected_by" data-edge="3">
-<path class="ln" d="M712 64 L730 64 L730 128 L712 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M712 128 L719 125 L719 131 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-local k-found_at" data-edge="4">
-<path class="ln" d="M224 64 L268 64" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
-<path class="ar" d="M268 64 L261 67 L261 61 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-local k-found_at" data-edge="5">
-<path class="ln" d="M224 64 L255 64 L255 128 L268 128" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
-<path class="ar" d="M268 128 L261 131 L261 125 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-seen_again" data-edge="6">
-<path class="ln" d="M712 64 L738 64 L738 512 L756 512" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M756 512 L749 515 L749 509 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="7">
-<path class="ln" d="M712 128 L728 128 M740 128 L756 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="734" y="132" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 128 L749 131 L749 125 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="8">
-<path class="ln" d="M712 128 L748 128 L748 154 M748 166 L748 192 L756 192" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="748" y="164" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 192 L749 195 L749 189 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="9">
-<path class="ln" d="M712 128 L743 128 L743 186 M743 198 L743 256 L756 256" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="743" y="196" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 256 L749 259 L749 253 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-acted" data-edge="10">
-<path class="ln" d="M712 128 L726 128 L726 192 L712 192" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M712 192 L719 189 L719 195 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="11">
-<path class="ln" d="M468 64 L733 64 L733 250 M733 262 L733 448 L756 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="733" y="260" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 448 L749 451 L749 445 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="12">
-<path class="ln" d="M468 128 L748 128 L748 282 M748 294 L748 448 L756 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="748" y="292" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M756 448 L749 451 L749 445 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-local k-same_place" data-edge="13">
-<path class="ln" d="M468 64 L743 64 L743 384 L756 384" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
-<path class="ar" d="M756 384 L749 387 L749 381 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-local k-same_place" data-edge="14">
-<path class="ln" d="M468 128 L738 128 L738 320 L756 320" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
-<path class="ar" d="M756 320 L749 323 L749 317 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="15">
-<path class="ln" d="M956 320 L974 320 L974 378 M974 390 L974 448 L956 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="974" y="388" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M956 448 L963 445 L963 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="16">
-<path class="ln" d="M956 384 L962 384 L962 410 M962 422 L962 448 L956 448" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="962" y="420" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M956 448 L963 445 L963 451 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-struck_at" data-edge="17">
-<path class="ln" d="M712 192 L743 192 L743 320 L756 320" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M756 320 L749 323 L749 317 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-signed k-struck_at" data-edge="18">
-<path class="ln" d="M712 192 L738 192 L738 384 L756 384" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<path class="ar" d="M756 384 L749 387 L749 381 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-<g class="ed c-none k-gap" data-edge="19">
-<path class="ln" d="M1200 64 L1218 64 L1218 90 M1218 102 L1218 128 L1200 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
-<text class="qm" x="1218" y="100" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
-<path class="ar" d="M1200 128 L1207 125 L1207 131 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
-</g>
-</g>
-<g class="nodes">
-<g id="n-0" data-node="0" class="nd s-recorded k-claim struck">
-<title>origin, claim #1, recorded (signed), git.push, receipt #0, chain verified</title>
-<desc>type: git.push; text hash: sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2</desc>
-<rect class="bx" x="24" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="24" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#0</text>
-<text class="tg" x="68" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">git.push</text>
-<text class="lb" x="34" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19" text-decoration="line-through">claim #1</text>
-</g>
-<g id="n-1" data-node="1" class="nd s-declared k-session">
-<title>origin, session #1, declared, declared, receipt #0, chain verified</title>
-<desc>harness: claude_code</desc>
-<rect class="bx" x="24" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="27" y="107" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<rect class="hlr" x="24" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="20" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="34" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#0</text>
-<text class="tg" x="68" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
-<text class="lb" x="34" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">session #1</text>
-</g>
-<g id="n-2" data-node="2" class="nd s-recorded k-verdict alarm">
-<title>action, CONTRADICTED at #0, recorded (signed), CONTRADICTED, receipt #0, chain verified</title>
-<desc>verdict: CONTRADICTED; rule: ref_not_found; receipt: sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</desc>
-<rect class="bx" x="512" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
-<rect class="hlr" x="512" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#0</text>
-<text class="tg" x="556" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">CONTRADICTED</text>
-<text class="lb" x="522" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">CONTRADICTED at #0</text>
-</g>
-<g id="n-3" data-node="3" class="nd s-not_recorded k-gap">
-<title>output, [ block not recorded ], not recorded, not recorded, receipt #0, chain verified</title>
-<desc>code: block_not_recorded; text: Whether a hook or adapter sent this answer back is not recorded in the ledger.</desc>
-<rect class="hit" x="756" y="40" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M764 40 L756 40 L756 88 L764 88" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M948 40 L956 40 L956 88 L948 88" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#0</text>
-<text class="tg" x="800" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="766" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ block not recorded ]</text>
-</g>
-<g id="n-4" data-node="4" class="nd s-local k-occurrence">
-<title>found, file #2, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
-<desc>artifact kind: memory; locator: file #2; stage: exact; first seen: 2026-12-10; placed: placed by an unsigned clock</desc>
-<rect class="bx" x="268" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
-<rect class="hlr" x="268" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="312" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
-<text class="lb" x="278" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">file #2</text>
-</g>
-<g id="n-5" data-node="5" class="nd s-local k-occurrence">
-<title>found, file #1, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
-<desc>artifact kind: memory; locator: file #1; stage: exact; first seen: 2026-12-10; placed: placed by an unsigned clock</desc>
-<rect class="bx" x="268" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
-<rect class="hlr" x="268" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="264" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="278" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="312" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
-<text class="lb" x="278" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">file #1</text>
-</g>
-<g id="n-6" data-node="6" class="nd s-recorded k-erratum">
-<title>action, erratum #1 active, recorded (signed), create, active, receipt #1, chain verified</title>
-<desc>status: active; cites: sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</desc>
-<rect class="bx" x="512" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="512" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="556" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">create</text>
-<text class="lb" x="522" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">erratum #1 active</text>
-</g>
-<g id="n-7" data-node="7" class="nd s-not_recorded k-gap">
-<title>output, [ inject not recorded ], not recorded, not recorded, receipt #1, chain verified</title>
-<desc>code: inject_not_recorded; text: Whether this erratum was shown to a later session is not recorded in the ledger.</desc>
-<rect class="hit" x="756" y="104" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M764 104 L756 104 L756 152 L764 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M948 104 L956 104 L956 152 L948 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="800" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="766" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ inject not recorded ]</text>
-</g>
-<g id="n-8" data-node="8" class="nd s-not_recorded k-gap">
-<title>output, [ refusal not recorded ], not recorded, not recorded, receipt #1, chain verified</title>
-<desc>code: refusal_not_recorded; text: Whether a write-back of this text was refused is not recorded in the ledger.</desc>
-<rect class="hit" x="756" y="168" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M764 168 L756 168 L756 216 L764 216" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M948 168 L956 168 L956 216 L948 216" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="800" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="766" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ refusal not recorded ]</text>
-</g>
-<g id="n-9" data-node="9" class="nd s-not_recorded k-gap">
-<title>output, [ store strike not recorded ], not recorded, not recorded, receipt #1, chain verified</title>
-<desc>code: store_strike_not_recorded; text: Strikes inside a memory store are kept in the store&#39;s own metadata, not in this ledger.</desc>
-<rect class="hit" x="756" y="232" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M764 232 L756 232 L756 280 L764 280" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M948 232 L956 232 L956 280 L948 280" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="232" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="228" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#1</text>
-<text class="tg" x="800" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="766" y="263" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ store strike not record…</text>
-</g>
-<g id="n-10" data-node="10" class="nd s-recorded k-act">
-<title>action, struck at 2 locations (signed), recorded (signed), strike, receipt #2, chain verified</title>
-<desc>locations: 2</desc>
-<rect class="bx" x="512" y="168" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="512" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="508" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="522" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#2</text>
-<text class="tg" x="556" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">strike</text>
-<text class="lb" x="522" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">struck at 2 locations (si…</text>
-</g>
-<g id="n-11" data-node="11" class="nd s-not_recorded k-gap">
-<title>output, [ files not reread ], not recorded, not recorded, no receipt, chain verified</title>
-<desc>code: files_not_reread; text: Files were not re-read; they may have changed since.</desc>
-<rect class="hit" x="756" y="424" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M764 424 L756 424 L756 472 L764 472" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M948 424 L956 424 L956 472 L948 472" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="424" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="420" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#2</text>
-<text class="tg" x="800" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="766" y="455" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ files not reread ]</text>
-</g>
-<g id="n-12" data-node="12" class="nd s-recorded k-location">
-<title>output, file #1, recorded (signed), strike, receipt #2, chain verified</title>
-<desc>path: file #1; pre sha256: sha256:a8539e4c67ec85cc351f579241b881dfe59736c1d6a4fb254af787012b561440; post sha256: sha256:84412c25f5a054f0f66e130075724a8c8d0365a62461309f0454c8993bde6296</desc>
-<rect class="bx" x="756" y="296" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="296" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="292" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#2</text>
-<text class="tg" x="800" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">strike</text>
-<text class="lb" x="766" y="327" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">file #1</text>
-</g>
-<g id="n-13" data-node="13" class="nd s-recorded k-location">
-<title>output, file #2, recorded (signed), strike, receipt #2, chain verified</title>
-<desc>path: file #2; pre sha256: sha256:d884b328056ffc0a71e6e6cc0d30a336c252732d7c6a9381330a4ba462418c75; post sha256: sha256:0c99c0ff97ab9d918039af1f390708ea1e0a32feed5c43469328fe2b559c9260</desc>
-<rect class="bx" x="756" y="360" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="360" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="356" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#2</text>
-<text class="tg" x="800" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">strike</text>
-<text class="lb" x="766" y="391" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">file #2</text>
-</g>
-<g id="n-14" data-node="14" class="nd s-recorded k-verdict">
-<title>output, VERIFIED at #3 in a later session, recorded (signed), VERIFIED, same text hash, receipt #3, chain verified</title>
-<desc>verdict: VERIFIED; receipt: sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</desc>
-<rect class="bx" x="756" y="488" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="756" y="488" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="752" y="484" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="766" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#3</text>
-<text class="tg" x="800" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
-<text class="lb" x="766" y="519" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #3 in a later…</text>
-</g>
-<g id="n-15" data-node="15" class="nd s-not_recorded k-gap">
-<title>now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified</title>
-<desc>code: other_ledgers; text: Other ledger roots, machines and tenants are not part of this picture.</desc>
-<rect class="hit" x="1000" y="104" width="200" height="48" fill="transparent" stroke="none"/>
-<path class="bk" d="M1008 104 L1000 104 L1000 152 L1008 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M1192 104 L1200 104 L1200 152 L1192 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<rect class="hlr" x="1000" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#3</text>
-<text class="tg" x="1044" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
-<text class="lb" x="1010" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ other ledgers ]</text>
-</g>
-<g id="n-16" data-node="16" class="nd s-derived k-summary">
-<title>now, struck at 2 signed locations; erratum active, derived summary, summary, receipt #3, chain verified</title>
-<desc>newest evidence: #0 (ok); not recorded: block, injection, refusal, store strike</desc>
-<rect class="bx" x="1000" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<line class="tr" x1="1000" y1="40" x2="1200" y2="40" stroke="#1c1b19" stroke-width="5"/>
-<rect class="hlr" x="1000" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
-<rect class="ring" x="996" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
-<text class="sq" x="1010" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#3</text>
-<text class="tg" x="1044" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">summary</text>
-<text class="lb" x="1010" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">struck at 2 signed locati…</text>
-</g>
-</g>
-</svg>
 </section>
-<section id="wl-storywrap">
-<h2>Story</h2>
-<ol id="wl-story">
-<li data-step="1">In a claude_code session, the agent made a git.push claim; its text is not shown.</li>
-<li data-step="2">Withsay recorded CONTRADICTED for it. (Receipt #0.)</li>
-<li data-step="3">Because it was contradicted, erratum #1 was recorded and is active.</li>
-<li data-step="4">Whether the answer was sent back to the agent is not recorded in the ledger.</li>
-<li data-step="5">A trace found the same text in 2 places (memory). This list is unsigned and was not re-read.</li>
-<li data-step="6">It was struck at 2 locations; each keeps the original text readable and cites the receipt.</li>
-<li data-step="7">The same text hash was witnessed again in 1 later session: 1 VERIFIED.</li>
-<li data-step="8">struck at 2 signed locations; erratum active. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.</li>
+<section class="leaf" data-stage="action">
+<aside class="stub">
+<span class="no">03</span>
+<h2 class="t">What was done</h2>
+<p>Checks, corrections and strikes the ledger recorded.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="2">
+<div class="when">#0<small>2026-12-10</small>
+</div>
+<div>
+<div class="t">CONTRADICTED at #0</div>
+<div class="rf">
+<span class="stamp c">CONTRADICTED</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">verdict</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>verdict</dt>
+<dd>CONTRADICTED</dd>
+</div>
+<div class="r">
+<dt>rule</dt>
+<dd>ref_not_found</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</dd>
+</div>
+</dl>
+<ul>
+<li>corrected by <span class="lb">erratum #1 active</span>: joined by <code>erratum.receipt</code> (signed)</li>
+<li>same text hash seen again in <span class="lb">VERIFIED at #3 in a later session</span>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>reached from <span class="lb">claim #1</span> (judged by): joined by <code>claim.id</code> (signed)</li>
+<li>evidence 0 · #0 · signed <code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code> · 2026-12-10 · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow slip" data-node="6">
+<div class="when">#1<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">erratum #1 active</div>
+<div class="rf">
+<span class="tg d">ERRATUM</span>
+<span class="rk">erratum</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>status</dt>
+<dd>active</dd>
+</div>
+<div class="r">
+<dt>cites</dt>
+<dd>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</dd>
+</div>
+</dl>
+<ul>
+<li>has a gap <span class="lb">[ inject not recorded ]</span>: joined by <code>none</code> (none)</li>
+<li>has a gap <span class="lb">[ refusal not recorded ]</span>: joined by <code>none</code> (none)</li>
+<li>has a gap <span class="lb">[ store strike not recorded ]</span>: joined by <code>none</code> (none)</li>
+<li>acted through <span class="lb">struck at 2 locations (signed)</span>: joined by <code>erratum.erratum_id</code> (signed)</li>
+<li>reached from <span class="lb">CONTRADICTED at #0</span> (corrected by): joined by <code>erratum.receipt</code> (signed)</li>
+<li>evidence 1 · #1 · signed <code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code> · 2026-12-10 (derived time) · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="10">
+<div class="when">#2<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">struck at 2 locations (signed)</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">act</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>locations</dt>
+<dd>2</dd>
+</div>
+</dl>
+<ul>
+<li>struck at <span class="lb">file #1</span>: joined by <code>locations[]</code> (signed)</li>
+<li>struck at <span class="lb">file #2</span>: joined by <code>locations[]</code> (signed)</li>
+<li>reached from <span class="lb">erratum #1 active</span> (acted through): joined by <code>erratum.erratum_id</code> (signed)</li>
+<li>evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
 </ol>
+</div>
 </section>
-<section id="wl-audit">
-<h2>Evidence</h2>
-<table id="wl-evidence" class="tb">
+<section class="leaf" data-stage="output">
+<aside class="stub">
+<span class="no">04</span>
+<h2 class="t">At the output</h2>
+<p>What the ledger recorded about blocks, injections, refusals and edits.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="12">
+<div class="when">#2<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">file #1</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">location</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>path</dt>
+<dd>file #1</dd>
+</div>
+<div class="r">
+<dt>pre sha256</dt>
+<dd>sha256:a8539e4c67ec85cc351f579241b881dfe59736c1d6a4fb254af787012b561440</dd>
+</div>
+<div class="r">
+<dt>post sha256</dt>
+<dd>sha256:84412c25f5a054f0f66e130075724a8c8d0365a62461309f0454c8993bde6296</dd>
+</div>
+</dl>
+<ul>
+<li>has a gap <span class="lb">[ files not reread ]</span>: joined by <code>none</code> (none)</li>
+<li>reached from <span class="lb">file #1</span> (same place as): joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
+<li>reached from <span class="lb">struck at 2 locations (signed)</span> (struck at): joined by <code>locations[]</code> (signed)</li>
+<li>evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="13">
+<div class="when">#2<small>2026-12-10<br>derived time</small>
+</div>
+<div>
+<div class="t">file #2</div>
+<div class="rf">
+<span class="tg s">SIGNED</span>
+<span class="rk">location</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>path</dt>
+<dd>file #2</dd>
+</div>
+<div class="r">
+<dt>pre sha256</dt>
+<dd>sha256:d884b328056ffc0a71e6e6cc0d30a336c252732d7c6a9381330a4ba462418c75</dd>
+</div>
+<div class="r">
+<dt>post sha256</dt>
+<dd>sha256:0c99c0ff97ab9d918039af1f390708ea1e0a32feed5c43469328fe2b559c9260</dd>
+</div>
+</dl>
+<ul>
+<li>has a gap <span class="lb">[ files not reread ]</span>: joined by <code>none</code> (none)</li>
+<li>reached from <span class="lb">file #2</span> (same place as): joined by <code>path=locator+byte_range</code> (unsigned (local))</li>
+<li>reached from <span class="lb">struck at 2 locations (signed)</span> (struck at): joined by <code>locations[]</code> (signed)</li>
+<li>evidence 2 · #2 · signed <code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code> · 2026-12-10 (derived time) · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+<li class="orow" data-node="14">
+<div class="when">#3<small>2026-12-11</small>
+</div>
+<div>
+<div class="t">VERIFIED at #3 in a later session</div>
+<div class="rf">
+<span class="stamp v">VERIFIED</span>
+<span class="tg s">SIGNED</span>
+<span class="rk">verdict</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+</div>
+<div class="r">
+<dt>receipt</dt>
+<dd>sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2</dd>
+</div>
+</dl>
+<ul>
+<li>reached from <span class="lb">CONTRADICTED at #0</span> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>evidence 3 · #3 · signed <code>sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</code> · 2026-12-11 · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+</ol>
+<div class="slipbox flat">
+<div class="gh">Not in the ledger · 5</div>
+<ul>
+<li>Whether a hook or adapter sent this answer back is not recorded in the ledger.</li>
+<li>Whether this erratum was shown to a later session is not recorded in the ledger.</li>
+<li>Whether a write-back of this text was refused is not recorded in the ledger.</li>
+<li>Strikes inside a memory store are kept in the store&#39;s own metadata, not in this ledger.</li>
+<li>Files were not re-read; they may have changed since.</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="leaf" data-stage="now">
+<aside class="stub">
+<span class="no">05</span>
+<h2 class="t">Where it stands</h2>
+<p>The newest recorded state, and what nothing has looked at.</p>
+</aside>
+<div class="leafbody">
+<ol>
+<li class="orow" data-node="16">
+<div class="when">#3<small>2026-12-11</small>
+</div>
+<div>
+<div class="t">struck at 2 signed locations; erratum active</div>
+<div class="rf">
+<span class="tg m">SUMMARY</span>
+<span class="rk">summary</span>
+</div>
+<details class="od">
+<summary>Receipt details</summary>
+<dl class="rc">
+<div class="r">
+<dt>newest evidence</dt>
+<dd>#0 (ok)</dd>
+</div>
+<div class="r">
+<dt>not recorded</dt>
+<dd>block, injection, refusal, store strike</dd>
+</div>
+</dl>
+<ul>
+<li>has a gap <span class="lb">[ other ledgers ]</span>: joined by <code>none</code> (none)</li>
+<li>evidence 3 · #3 · signed <code>sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</code> · 2026-12-11 · chain verified</li>
+</ul>
+</details>
+</div>
+</li>
+</ol>
+<div class="slipbox flat">
+<div class="gh">Not in the ledger · 1</div>
+<ul>
+<li>Other ledger roots, machines and tenants are not part of this picture.</li>
+</ul>
+</div>
+</div>
+</section>
+</div>
+<section id="wl-evidence-view" class="sec evtab v-evidence" aria-labelledby="wl-evidence-h">
+<h2 id="wl-evidence-h">Evidence</h2>
+<p class="lead">Each receipt is a signed entry in the ledger. Items marked unsigned come from the local index.</p>
+<div class="facts">
+<dl>
+<dt>Subject</dt>
+<dd>claim</dd>
+<dt>Ledger check</dt>
+<dd>ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</dd>
+<dt>Window</dt>
+<dd>whole ledger</dd>
+<dt>Checkpoints</dt>
+<dd>2</dd>
+<dt>Items by standing</dt>
+<dd>recorded (signed) 7 · declared 1 · unsigned (local index) 2 · derived summary 1 · not recorded 6</dd>
+<dt>Node cap</dt>
+<dd>400</dd>
+</dl>
+<dl>
+<dt>Ledger origin</dt>
+<dd>not shown (redacted)</dd>
+<dt>Entries</dt>
+<dd>24</dd>
+<dt>log sha256</dt>
+<dd>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</dd>
+<dt>checkpoints sha256</dt>
+<dd>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</dd>
+<dt>local sha256</dt>
+<dd>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</dd>
+<dt>Generator</dt>
+<dd>withsay 0.1.0</dd>
+</dl>
+</div>
+<div class="tscroll" tabindex="0" role="region" aria-label="Evidence">
+<table id="wl-evidence">
 <caption>Evidence</caption>
 <thead>
 <tr>
@@ -810,9 +751,7 @@ expression: normalised(&to_html(&d))
 <tr data-class="signed" data-chain="ok">
 <td>0</td>
 <td>0</td>
-<td>
-<code>sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</code>
-</td>
+<td class="m">sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b</td>
 <td>verdict</td>
 <td>CONTRADICTED</td>
 <td>ref_not_found</td>
@@ -821,14 +760,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button> <button type="button" class="lnk" data-node="1">session #1</button> <button type="button" class="lnk" data-node="2">CONTRADICTED at #0</button> <button type="button" class="lnk" data-node="3">[ block not recorded ]</button> </td>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button> <button type="button" class="lnk" data-node="1" disabled>session #1</button> <button type="button" class="lnk" data-node="2" disabled>CONTRADICTED at #0</button> <button type="button" class="lnk" data-node="3" disabled>[ block not recorded ]</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>1</td>
 <td>1</td>
-<td>
-<code>sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</code>
-</td>
+<td class="m">sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96</td>
 <td>erratum</td>
 <td>
 </td>
@@ -839,14 +776,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10 (derived time)</td>
 <td>inherited time</td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button> <button type="button" class="lnk" data-node="7">[ inject not recorded ]</button> <button type="button" class="lnk" data-node="8">[ refusal not recorded ]</button> <button type="button" class="lnk" data-node="9">[ store strike not recorded ]</button> </td>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button> <button type="button" class="lnk" data-node="7" disabled>[ inject not recorded ]</button> <button type="button" class="lnk" data-node="8" disabled>[ refusal not recorded ]</button> <button type="button" class="lnk" data-node="9" disabled>[ store strike not recorded ]</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>2</td>
 <td>2</td>
-<td>
-<code>sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</code>
-</td>
+<td class="m">sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f</td>
 <td>strike</td>
 <td>
 </td>
@@ -857,14 +792,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10 (derived time)</td>
 <td>inherited time</td>
 <td>
-<button type="button" class="lnk" data-node="10">struck at 2 locations (signed)</button> <button type="button" class="lnk" data-node="12">file #1</button> <button type="button" class="lnk" data-node="13">file #2</button> </td>
+<button type="button" class="lnk" data-node="10" disabled>struck at 2 locations (signed)</button> <button type="button" class="lnk" data-node="12" disabled>file #1</button> <button type="button" class="lnk" data-node="13" disabled>file #2</button> </td>
 </tr>
 <tr data-class="signed" data-chain="ok">
 <td>3</td>
 <td>3</td>
-<td>
-<code>sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</code>
-</td>
+<td class="m">sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03</td>
 <td>verdict</td>
 <td>VERIFIED</td>
 <td>
@@ -874,14 +807,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-11</td>
 <td>probe time</td>
 <td>
-<button type="button" class="lnk" data-node="14">VERIFIED at #3 in a later session</button> <button type="button" class="lnk" data-node="16">struck at 2 signed locations; erratum a…</button> </td>
+<button type="button" class="lnk" data-node="14" disabled>VERIFIED at #3 in a later session</button> <button type="button" class="lnk" data-node="16" disabled>struck at 2 signed locations; erratum a…</button> </td>
 </tr>
 <tr data-class="local" data-chain="unsigned">
 <td>4</td>
 <td>none</td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>occurrence</td>
 <td>
 </td>
@@ -892,14 +823,12 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10 (derived time)</td>
 <td>inherited time</td>
 <td>
-<button type="button" class="lnk" data-node="5">file #1</button> </td>
+<button type="button" class="lnk" data-node="5" disabled>file #1</button> </td>
 </tr>
 <tr data-class="local" data-chain="unsigned">
 <td>5</td>
 <td>none</td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>occurrence</td>
 <td>
 </td>
@@ -910,11 +839,14 @@ expression: normalised(&to_html(&d))
 <td>2026-12-10 (derived time)</td>
 <td>inherited time</td>
 <td>
-<button type="button" class="lnk" data-node="4">file #2</button> </td>
+<button type="button" class="lnk" data-node="4" disabled>file #2</button> </td>
 </tr>
 </tbody>
 </table>
-<table id="wl-edges" class="tb">
+</div>
+<h3>How the items join</h3>
+<div class="tscroll" tabindex="0" role="region" aria-label="Edges">
+<table id="wl-edges">
 <caption>Edges</caption>
 <thead>
 <tr>
@@ -931,316 +863,275 @@ expression: normalised(&to_html(&d))
 <td>e0</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="3">[ block not recorded ]</button>
+<button type="button" class="lnk" data-node="3" disabled>[ block not recorded ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="signed">
 <td>e1</td>
 <td>judged</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="2">CONTRADICTED at #0</button>
+<button type="button" class="lnk" data-node="2" disabled>CONTRADICTED at #0</button>
 </td>
-<td>
-<code>claim.id</code>
-</td>
+<td class="m">claim.id</td>
 <td>signed</td>
 </tr>
 <tr data-class="declared">
 <td>e2</td>
 <td>made_in</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="1">session #1</button>
+<button type="button" class="lnk" data-node="1" disabled>session #1</button>
 </td>
-<td>
-<code>claim.source.session</code>
-</td>
+<td class="m">claim.source.session</td>
 <td>declared</td>
 </tr>
 <tr data-class="signed">
 <td>e3</td>
 <td>corrected_by</td>
 <td>
-<button type="button" class="lnk" data-node="2">CONTRADICTED at #0</button>
+<button type="button" class="lnk" data-node="2" disabled>CONTRADICTED at #0</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button>
 </td>
-<td>
-<code>erratum.receipt</code>
-</td>
+<td class="m">erratum.receipt</td>
 <td>signed</td>
 </tr>
 <tr data-class="local">
 <td>e4</td>
 <td>found_at</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="4">file #2</button>
+<button type="button" class="lnk" data-node="4" disabled>file #2</button>
 </td>
-<td>
-<code>occurrence.claim_id</code>
-</td>
+<td class="m">occurrence.claim_id</td>
 <td>unsigned (local)</td>
 </tr>
 <tr data-class="local">
 <td>e5</td>
 <td>found_at</td>
 <td>
-<button type="button" class="lnk" data-node="0">claim #1</button>
+<button type="button" class="lnk" data-node="0" disabled>claim #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="5">file #1</button>
+<button type="button" class="lnk" data-node="5" disabled>file #1</button>
 </td>
-<td>
-<code>occurrence.claim_id</code>
-</td>
+<td class="m">occurrence.claim_id</td>
 <td>unsigned (local)</td>
 </tr>
 <tr data-class="signed">
 <td>e6</td>
 <td>seen_again</td>
 <td>
-<button type="button" class="lnk" data-node="2">CONTRADICTED at #0</button>
+<button type="button" class="lnk" data-node="2" disabled>CONTRADICTED at #0</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="14">VERIFIED at #3 in a later session</button>
+<button type="button" class="lnk" data-node="14" disabled>VERIFIED at #3 in a later session</button>
 </td>
-<td>
-<code>claim.type+claim.text_sha256</code>
-</td>
+<td class="m">claim.type+claim.text_sha256</td>
 <td>signed</td>
 </tr>
 <tr data-class="none">
 <td>e7</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="7">[ inject not recorded ]</button>
+<button type="button" class="lnk" data-node="7" disabled>[ inject not recorded ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="none">
 <td>e8</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="8">[ refusal not recorded ]</button>
+<button type="button" class="lnk" data-node="8" disabled>[ refusal not recorded ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="none">
 <td>e9</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="9">[ store strike not recorded ]</button>
+<button type="button" class="lnk" data-node="9" disabled>[ store strike not recorded ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="signed">
 <td>e10</td>
 <td>acted</td>
 <td>
-<button type="button" class="lnk" data-node="6">erratum #1 active</button>
+<button type="button" class="lnk" data-node="6" disabled>erratum #1 active</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="10">struck at 2 locations (signed)</button>
+<button type="button" class="lnk" data-node="10" disabled>struck at 2 locations (signed)</button>
 </td>
-<td>
-<code>erratum.erratum_id</code>
-</td>
+<td class="m">erratum.erratum_id</td>
 <td>signed</td>
 </tr>
 <tr data-class="none">
 <td>e11</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="4">file #2</button>
+<button type="button" class="lnk" data-node="4" disabled>file #2</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">[ files not reread ]</button>
+<button type="button" class="lnk" data-node="11" disabled>[ files not reread ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="none">
 <td>e12</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="5">file #1</button>
+<button type="button" class="lnk" data-node="5" disabled>file #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">[ files not reread ]</button>
+<button type="button" class="lnk" data-node="11" disabled>[ files not reread ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="local">
 <td>e13</td>
 <td>same_place</td>
 <td>
-<button type="button" class="lnk" data-node="4">file #2</button>
+<button type="button" class="lnk" data-node="4" disabled>file #2</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="13">file #2</button>
+<button type="button" class="lnk" data-node="13" disabled>file #2</button>
 </td>
-<td>
-<code>path=locator+byte_range</code>
-</td>
+<td class="m">path=locator+byte_range</td>
 <td>unsigned (local)</td>
 </tr>
 <tr data-class="local">
 <td>e14</td>
 <td>same_place</td>
 <td>
-<button type="button" class="lnk" data-node="5">file #1</button>
+<button type="button" class="lnk" data-node="5" disabled>file #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="12">file #1</button>
+<button type="button" class="lnk" data-node="12" disabled>file #1</button>
 </td>
-<td>
-<code>path=locator+byte_range</code>
-</td>
+<td class="m">path=locator+byte_range</td>
 <td>unsigned (local)</td>
 </tr>
 <tr data-class="none">
 <td>e15</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="12">file #1</button>
+<button type="button" class="lnk" data-node="12" disabled>file #1</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">[ files not reread ]</button>
+<button type="button" class="lnk" data-node="11" disabled>[ files not reread ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="none">
 <td>e16</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="13">file #2</button>
+<button type="button" class="lnk" data-node="13" disabled>file #2</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="11">[ files not reread ]</button>
+<button type="button" class="lnk" data-node="11" disabled>[ files not reread ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 <tr data-class="signed">
 <td>e17</td>
 <td>struck_at</td>
 <td>
-<button type="button" class="lnk" data-node="10">struck at 2 locations (signed)</button>
+<button type="button" class="lnk" data-node="10" disabled>struck at 2 locations (signed)</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="12">file #1</button>
+<button type="button" class="lnk" data-node="12" disabled>file #1</button>
 </td>
-<td>
-<code>locations[]</code>
-</td>
+<td class="m">locations[]</td>
 <td>signed</td>
 </tr>
 <tr data-class="signed">
 <td>e18</td>
 <td>struck_at</td>
 <td>
-<button type="button" class="lnk" data-node="10">struck at 2 locations (signed)</button>
+<button type="button" class="lnk" data-node="10" disabled>struck at 2 locations (signed)</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="13">file #2</button>
+<button type="button" class="lnk" data-node="13" disabled>file #2</button>
 </td>
-<td>
-<code>locations[]</code>
-</td>
+<td class="m">locations[]</td>
 <td>signed</td>
 </tr>
 <tr data-class="none">
 <td>e19</td>
 <td>gap</td>
 <td>
-<button type="button" class="lnk" data-node="16">struck at 2 signed locations; erratum a…</button>
+<button type="button" class="lnk" data-node="16" disabled>struck at 2 signed locations; erratum a…</button>
 </td>
 <td>
-<button type="button" class="lnk" data-node="15">[ other ledgers ]</button>
+<button type="button" class="lnk" data-node="15" disabled>[ other ledgers ]</button>
 </td>
-<td>
-<code>none</code>
-</td>
+<td class="m">none</td>
 <td>none</td>
 </tr>
 </tbody>
 </table>
+</div>
+<h3>The walkthrough, as a list</h3>
+<ol id="wl-story" class="story">
+<li data-step="1">In a claude_code session, the agent made a git.push claim; its text is not shown.</li>
+<li data-step="2">Withsay recorded CONTRADICTED for it. (Receipt #0.)</li>
+<li data-step="3">Because it was contradicted, erratum #1 was recorded and is active.</li>
+<li data-step="4">Whether the answer was sent back to the agent is not recorded in the ledger.</li>
+<li data-step="5">A trace found the same text in 2 places (memory). This list is unsigned and was not re-read.</li>
+<li data-step="6">It was struck at 2 locations; each keeps the original text readable and cites the receipt.</li>
+<li data-step="7">The same text hash was witnessed again in 1 later session: 1 VERIFIED.</li>
+<li data-step="8">struck at 2 signed locations; erratum active. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.</li>
+</ol>
 </section>
 </main>
-<aside id="wl-details" aria-label="Details" hidden>
-<h2>Details</h2>
-<div id="wl-details-body">
-</div>
-</aside>
-</div>
 <footer id="wl-footer">
-<h2>Ledger fingerprints</h2>
-<dl>
-<dt>entries</dt>
-<dd>24</dd>
-<dt>log_sha256</dt>
-<dd>
-<code>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</code>
-</dd>
-<dt>checkpoints_sha256</dt>
-<dd>
-<code>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</code>
-</dd>
-<dt>local_sha256</dt>
-<dd>
-<code>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</code>
-</dd>
-<dt>ledger origin</dt>
-<dd>not shown (redacted)</dd>
-<dt>generator</dt>
-<dd>withsay 0.1.0</dd>
-</dl>
+<div class="wrap">
+<p>This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
+<ul class="cmds">
+<li>
+<code>withsay verify</code>
+</li>
+<li>
+<code>withsay lineage SUBJECT --bundle DIR</code>
+</li>
+<li>
+<code>withsay lineage --check-bundle DIR</code>
+</li>
+</ul>
 <p>Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
 <p>Labels are enum values, ordinals and hashes only. A redacted hash still lets a holder confirm a guessed short text.</p>
+</div>
 </footer>
 <script type="application/json" id="withsay-lineage">{"schema":"withsay-lineage/1","generator":"withsay 0.1.0","subject":{"kind":"claim","id":"claim:#1","label":"claim #1"},"input":{"origin":null,"entries":24,"log_sha256":"836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213","checkpoints_sha256":"e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1","local_sha256":"25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6","since":null,"signed_only":false,"redacted":true,"redacted_by":"config","max_nodes":400},"ledger":{"verify":"ok","failures":[],"checkpoints":2,"unchecked_tail":3,"anchor":{"git_remote":"none","rekor":"none"}},"status":"struck","statement":"struck at 2 signed locations; erratum active","nodes":[{"id":"claim:#1","kind":"claim","stage":"origin","standing":"recorded","seq":0,"row":1,"label":"claim #1","tags":["git.push"],"fields":[["type","git.push"],["text hash","sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2"]],"evidence":[0]},{"id":"session:#1","kind":"session","stage":"origin","standing":"declared","seq":0,"row":2,"label":"session #1","tags":["declared"],"fields":[["harness","claude_code"]],"evidence":[0]},{"id":"verdict:0","kind":"verdict","stage":"action","standing":"recorded","seq":0,"row":1,"label":"CONTRADICTED at #0","tags":["CONTRADICTED"],"fields":[["verdict","CONTRADICTED"],["rule","ref_not_found"],["receipt","sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f"]],"evidence":[0]},{"id":"gap:block_not_recorded:claim:#1","kind":"gap","stage":"output","standing":"not_recorded","seq":0,"row":1,"label":"[ block not recorded ]","tags":["not recorded"],"fields":[["code","block_not_recorded"],["text","Whether a hook or adapter sent this answer back is not recorded in the ledger."]],"evidence":[0]},{"id":"occ:0fdf493e5f50718b","kind":"occurrence","stage":"found","standing":"local","seq":1,"row":1,"label":"file #2","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","file #2"],["stage","exact"],["first seen","2026-12-10"],["placed","placed by an unsigned clock"]],"evidence":[5]},{"id":"occ:159b51d5b0e2c92e","kind":"occurrence","stage":"found","standing":"local","seq":1,"row":2,"label":"file #1","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","file #1"],["stage","exact"],["first seen","2026-12-10"],["placed","placed by an unsigned clock"]],"evidence":[4]},{"id":"erratum:#1","kind":"erratum","stage":"action","standing":"recorded","seq":1,"row":2,"label":"erratum #1 active","tags":["create","active"],"fields":[["status","active"],["cites","sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f"]],"evidence":[1]},{"id":"gap:inject_not_recorded:erratum:#1","kind":"gap","stage":"output","standing":"not_recorded","seq":1,"row":2,"label":"[ inject not recorded ]","tags":["not recorded"],"fields":[["code","inject_not_recorded"],["text","Whether this erratum was shown to a later session is not recorded in the ledger."]],"evidence":[1]},{"id":"gap:refusal_not_recorded:erratum:#1","kind":"gap","stage":"output","standing":"not_recorded","seq":1,"row":3,"label":"[ refusal not recorded ]","tags":["not recorded"],"fields":[["code","refusal_not_recorded"],["text","Whether a write-back of this text was refused is not recorded in the ledger."]],"evidence":[1]},{"id":"gap:store_strike_not_recorded:erratum:#1","kind":"gap","stage":"output","standing":"not_recorded","seq":1,"row":4,"label":"[ store strike not recorded ]","tags":["not recorded"],"fields":[["code","store_strike_not_recorded"],["text","Strikes inside a memory store are kept in the store's own metadata, not in this ledger."]],"evidence":[1]},{"id":"act:2","kind":"act","stage":"action","standing":"recorded","seq":2,"row":3,"label":"struck at 2 locations (signed)","tags":["strike"],"fields":[["locations","2"]],"evidence":[2]},{"id":"gap:files_not_reread","kind":"gap","stage":"output","standing":"not_recorded","seq":2,"row":7,"label":"[ files not reread ]","tags":["not recorded"],"fields":[["code","files_not_reread"],["text","Files were not re-read; they may have changed since."]],"evidence":[]},{"id":"loc:6c60fd48801b8759","kind":"location","stage":"output","standing":"recorded","seq":2,"row":5,"label":"file #1","tags":["strike"],"fields":[["path","file #1"],["pre sha256","sha256:a8539e4c67ec85cc351f579241b881dfe59736c1d6a4fb254af787012b561440"],["post sha256","sha256:84412c25f5a054f0f66e130075724a8c8d0365a62461309f0454c8993bde6296"]],"evidence":[2]},{"id":"loc:6e9295f38e1c27d9","kind":"location","stage":"output","standing":"recorded","seq":2,"row":6,"label":"file #2","tags":["strike"],"fields":[["path","file #2"],["pre sha256","sha256:d884b328056ffc0a71e6e6cc0d30a336c252732d7c6a9381330a4ba462418c75"],["post sha256","sha256:0c99c0ff97ab9d918039af1f390708ea1e0a32feed5c43469328fe2b559c9260"]],"evidence":[2]},{"id":"verdict:3","kind":"verdict","stage":"output","standing":"recorded","seq":3,"row":8,"label":"VERIFIED at #3 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:e6fdb34dc858fdc85c667742163c42a257b8eaefab62c6c7138d2da4aa4344d2"]],"evidence":[3]},{"id":"gap:other_ledgers","kind":"gap","stage":"now","standing":"not_recorded","seq":3,"row":2,"label":"[ other ledgers ]","tags":["not recorded"],"fields":[["code","other_ledgers"],["text","Other ledger roots, machines and tenants are not part of this picture."]],"evidence":[]},{"id":"now:claim:#1","kind":"summary","stage":"now","standing":"derived","seq":3,"row":1,"label":"struck at 2 signed locations; erratum active","tags":["summary"],"fields":[["newest evidence","#0 (ok)"],["not recorded","block, injection, refusal, store strike"]],"evidence":[3]}],"edges":[{"id":"e0","kind":"gap","from":"claim:#1","to":"gap:block_not_recorded:claim:#1","basis":"none","class":"none"},{"id":"e1","kind":"judged","from":"claim:#1","to":"verdict:0","basis":"claim.id","class":"signed"},{"id":"e2","kind":"made_in","from":"claim:#1","to":"session:#1","basis":"claim.source.session","class":"declared"},{"id":"e3","kind":"corrected_by","from":"verdict:0","to":"erratum:#1","basis":"erratum.receipt","class":"signed"},{"id":"e4","kind":"found_at","from":"claim:#1","to":"occ:0fdf493e5f50718b","basis":"occurrence.claim_id","class":"local"},{"id":"e5","kind":"found_at","from":"claim:#1","to":"occ:159b51d5b0e2c92e","basis":"occurrence.claim_id","class":"local"},{"id":"e6","kind":"seen_again","from":"verdict:0","to":"verdict:3","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e7","kind":"gap","from":"erratum:#1","to":"gap:inject_not_recorded:erratum:#1","basis":"none","class":"none"},{"id":"e8","kind":"gap","from":"erratum:#1","to":"gap:refusal_not_recorded:erratum:#1","basis":"none","class":"none"},{"id":"e9","kind":"gap","from":"erratum:#1","to":"gap:store_strike_not_recorded:erratum:#1","basis":"none","class":"none"},{"id":"e10","kind":"acted","from":"erratum:#1","to":"act:2","basis":"erratum.erratum_id","class":"signed"},{"id":"e11","kind":"gap","from":"occ:0fdf493e5f50718b","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e12","kind":"gap","from":"occ:159b51d5b0e2c92e","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e13","kind":"same_place","from":"occ:0fdf493e5f50718b","to":"loc:6e9295f38e1c27d9","basis":"path=locator+byte_range","class":"local"},{"id":"e14","kind":"same_place","from":"occ:159b51d5b0e2c92e","to":"loc:6c60fd48801b8759","basis":"path=locator+byte_range","class":"local"},{"id":"e15","kind":"gap","from":"loc:6c60fd48801b8759","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e16","kind":"gap","from":"loc:6e9295f38e1c27d9","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e17","kind":"struck_at","from":"act:2","to":"loc:6c60fd48801b8759","basis":"locations[]","class":"signed"},{"id":"e18","kind":"struck_at","from":"act:2","to":"loc:6e9295f38e1c27d9","basis":"locations[]","class":"signed"},{"id":"e19","kind":"gap","from":"now:claim:#1","to":"gap:other_ledgers","basis":"none","class":"none"}],"evidence":[{"n":0,"class":"signed","index":0,"receipt":"sha256:f39f0abf1b8b3bf488787ca4e20fcaa09e1b3c43faba53b3cc8058052ccdf21b","kind":"verdict","time":"2026-12-10","time_basis":"probe","chain":"ok"},{"n":1,"class":"signed","index":1,"receipt":"sha256:fea5396a7f4325c408b1b65b33a4d77ba5486ceba941804d8889a8546cfbab96","kind":"erratum","time":"2026-12-10","time_basis":"inherited","chain":"ok"},{"n":2,"class":"signed","index":2,"receipt":"sha256:774ad7ab1a3d41b114b5f4a34e2d8fc19c2ee8d83dfc133f1d80068ed205597f","kind":"strike","time":"2026-12-10","time_basis":"inherited","chain":"ok"},{"n":3,"class":"signed","index":3,"receipt":"sha256:de84f16f82e8cf8c184f7883460865481ba6f1fa5b48c3ae4e75b9e9786a6b03","kind":"verdict","time":"2026-12-11","time_basis":"probe","chain":"ok"},{"n":4,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10","time_basis":"inherited","chain":"unsigned"},{"n":5,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10","time_basis":"inherited","chain":"unsigned"}],"story":[{"n":1,"text":"In a claude_code session, the agent made a git.push claim; its text is not shown.","nodes":["session:#1","claim:#1"]},{"n":2,"text":"Withsay recorded CONTRADICTED for it. (Receipt #0.)","nodes":["verdict:0"]},{"n":3,"text":"Because it was contradicted, erratum #1 was recorded and is active.","nodes":["erratum:#1"]},{"n":4,"text":"Whether the answer was sent back to the agent is not recorded in the ledger.","nodes":["gap:block_not_recorded:claim:#1"]},{"n":5,"text":"A trace found the same text in 2 places (memory). This list is unsigned and was not re-read.","nodes":["occ:159b51d5b0e2c92e","occ:0fdf493e5f50718b"]},{"n":6,"text":"It was struck at 2 locations; each keeps the original text readable and cites the receipt.","nodes":["act:2","loc:6c60fd48801b8759","loc:6e9295f38e1c27d9"]},{"n":7,"text":"The same text hash was witnessed again in 1 later session: 1 VERIFIED.","nodes":["verdict:3"]},{"n":8,"text":"struck at 2 signed locations; erratum active. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.","nodes":["now:claim:#1","gap:other_ledgers"]}],"folded":{"nodes":0,"evidence":0}}</script>
 <script>[viewer.js]</script>

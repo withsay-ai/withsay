@@ -328,7 +328,7 @@ function boot() {
       var label = null;
       if (g.list.length > 1) {
         label = svgEl('text', { x: (x1 + x2) / 2, y: (ya + yb) / 2 + 3, 'class': 'off' });
-        label.textContent = '×' + g.list.length;
+        label.textContent = '\u00d7' + g.list.length;
         edgeSvg.appendChild(label);
       }
       edgeObjs.push({ path: path, dot: dot, label: label, pairs: g.list });
@@ -349,14 +349,14 @@ function boot() {
       return g.kind === 'gap' && field(g, 'code') !== 'files_not_reread' && field(g, 'code') !== 'other_ledgers';
     }).length;
     var t = when(doc, n);
-    rels.appendChild(el('span', 'fl', n.kind + ' · ledger #' + n.seq + (t ? ' · ' + t : '') + (ng ? ' · ' + ng + ' not recorded' : '')));
+    rels.appendChild(el('span', 'fl', n.kind + ' \u00b7 ledger #' + n.seq + (t ? ' \u00b7 ' + t : '') + (ng ? ' \u00b7 ' + ng + ' not recorded' : '')));
     box.appendChild(rels);
     var links = [];
     doc.edges.forEach(function (e) {
       if (e.kind === 'gap' || (e.from !== n.id && e.to !== n.id)) { return; }
       var out = e.from === n.id;
       var o = doc.nodes[ids[out ? e.to : e.from]];
-      if (o && o.kind !== 'gap') { links.push({ k: ids[out ? e.to : e.from], w: (EDGE_WORDS[e.kind] || e.kind) + (out ? ' →' : ' ←') }); }
+      if (o && o.kind !== 'gap') { links.push({ k: ids[out ? e.to : e.from], w: (EDGE_WORDS[e.kind] || e.kind) + (out ? ' \u2192' : ' \u2190') }); }
     });
     if (links.length) {
       var rl = el('div', 'rels');

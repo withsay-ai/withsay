@@ -115,10 +115,8 @@ fn tags_html(doc: &Doc, n: &Node) -> String {
         let (c, w) = tag_of(n.standing);
         p!(o, "<span class=\"tg {c}\">{w}</span>");
     }
-    if n.standing == Standing::Undecided {
-        if let Some(t) = n.tags.first() {
-            p!(o, "<span class=\"tg m\">{}</span>", text(t));
-        }
+    if let (Standing::Undecided, Some(t)) = (n.standing, n.tags.first()) {
+        p!(o, "<span class=\"tg m\">{}</span>", text(t));
     }
     if let Some(t) = s::chain_tag(node_chain(doc, n)) {
         p!(o, "<span class=\"tg m\">{t}</span>");
@@ -273,13 +271,25 @@ fn cover(doc: &Doc) -> String {
         text(&doc.statement)
     );
     let l = &doc.ledger;
-    meta_item(&mut o, "Ledger entries", &doc.input.entries.to_string(), false);
+    meta_item(
+        &mut o,
+        "Ledger entries",
+        &doc.input.entries.to_string(),
+        false,
+    );
     match l.verify {
         VerifyState::Ok => meta_item(&mut o, "Signatures and chain", "check out", true),
-        VerifyState::Failed => meta_item(&mut o, "Signatures and chain", "verification failed", false),
+        VerifyState::Failed => {
+            meta_item(&mut o, "Signatures and chain", "verification failed", false)
+        }
         VerifyState::NotRun => meta_item(&mut o, "Signatures and chain", "not run", false),
     }
-    meta_item(&mut o, "After newest checkpoint", &l.unchecked_tail.to_string(), false);
+    meta_item(
+        &mut o,
+        "After newest checkpoint",
+        &l.unchecked_tail.to_string(),
+        false,
+    );
     meta_item(&mut o, "External anchor", &anchor_text(doc), false);
     if let Some(d) = &doc.input.since {
         meta_item(&mut o, "Window", &format!("since {}", text(d)), false);
@@ -473,7 +483,11 @@ fn column_items(doc: &Doc, order: &[usize], st: Stage) -> (Vec<Item>, Vec<usize>
         .copied()
         .filter(|&k| doc.nodes[k].stage == st)
         .collect();
-    let gaps: Vec<usize> = mine.iter().copied().filter(|&k| is_gap(&doc.nodes[k])).collect();
+    let gaps: Vec<usize> = mine
+        .iter()
+        .copied()
+        .filter(|&k| is_gap(&doc.nodes[k]))
+        .collect();
     let mut groups: Vec<((NodeKind, Standing, bool), Vec<usize>)> = vec![];
     for &k in &mine {
         let n = &doc.nodes[k];
@@ -505,7 +519,7 @@ fn column_items(doc: &Doc, order: &[usize], st: Stage) -> (Vec<Item>, Vec<usize>
             items.push((doc.nodes[k].seq, doc.nodes[k].row, Item::One(k)));
         }
     }
-    items.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    items.sort_by_key(|i| (i.0, i.1));
     (items.into_iter().map(|i| i.2).collect(), gaps)
 }
 
@@ -524,12 +538,18 @@ fn trail(doc: &Doc, order: &[usize]) -> String {
         s::HOW_TO_READ,
         s::HOW_LEAD,
         s::HOW_JS,
-        if doc.story.is_empty() { "." } else { s::HOW_JS_STORY },
+        if doc.story.is_empty() {
+            "."
+        } else {
+            s::HOW_JS_STORY
+        },
         s::HOW_STATIC
     );
     o.push_str("<div class=\"rctl jsonly\">");
     if !doc.story.is_empty() {
-        o.push_str("<button type=\"button\" class=\"btn p\" id=\"wl-play\">Play walkthrough</button>");
+        o.push_str(
+            "<button type=\"button\" class=\"btn p\" id=\"wl-play\">Play walkthrough</button>",
+        );
     }
     o.push_str("<button type=\"button\" class=\"btn\" id=\"wl-prev\" hidden>Back</button><button type=\"button\" class=\"btn p\" id=\"wl-next\" hidden>Next</button><button type=\"button\" class=\"btn\" id=\"wl-auto\" hidden>Auto-play</button><button type=\"button\" class=\"btn\" id=\"wl-exit\" hidden>Exit</button><button type=\"button\" class=\"btn\" id=\"wl-clear\" hidden>Clear</button></div></div></div>");
     o.push_str("<div class=\"trailscroll\"><div class=\"trail\" id=\"wl-graph\">");
@@ -603,8 +623,16 @@ fn outline(doc: &Doc, order: &[usize], ids: &BTreeMap<&str, usize>) -> String {
             .copied()
             .filter(|&k| doc.nodes[k].stage == *st)
             .collect();
-        let gaps: Vec<usize> = mine.iter().copied().filter(|&k| is_gap(&doc.nodes[k])).collect();
-        let rows: Vec<usize> = mine.iter().copied().filter(|&k| !is_gap(&doc.nodes[k])).collect();
+        let gaps: Vec<usize> = mine
+            .iter()
+            .copied()
+            .filter(|&k| is_gap(&doc.nodes[k]))
+            .collect();
+        let rows: Vec<usize> = mine
+            .iter()
+            .copied()
+            .filter(|&k| !is_gap(&doc.nodes[k]))
+            .collect();
         if rows.is_empty() && gaps.is_empty() {
             p!(o, "<p class=\"fl\">{}</p>", s::NOTHING_HERE);
         }
@@ -616,7 +644,11 @@ fn outline(doc: &Doc, order: &[usize], ids: &BTreeMap<&str, usize>) -> String {
             p!(
                 o,
                 "<li class=\"orow{}\" data-node=\"{k}\"><div class=\"when\">#{}",
-                if n.kind == NodeKind::Erratum { " slip" } else { "" },
+                if n.kind == NodeKind::Erratum {
+                    " slip"
+                } else {
+                    ""
+                },
                 n.seq
             );
             let w = when_lines(doc, n);
@@ -674,9 +706,10 @@ fn outline(doc: &Doc, order: &[usize], ids: &BTreeMap<&str, usize>) -> String {
             for &n_ev in &n.evidence {
                 if let Some(ev) = doc.evidence.iter().find(|x| x.n == n_ev) {
                     let idx = ev.index.map_or("no index".to_string(), |i| format!("#{i}"));
-                    let rcode = ev.receipt.as_deref().map_or(String::new(), |r| {
-                        format!(" <code>{}</code>", text(r))
-                    });
+                    let rcode = ev
+                        .receipt
+                        .as_deref()
+                        .map_or(String::new(), |r| format!(" <code>{}</code>", text(r)));
                     p!(
                         o,
                         "<li>evidence {} · {} · {}{rcode} · {} · {}</li>",
@@ -735,16 +768,12 @@ fn facts(doc: &Doc) -> String {
     fact(
         &mut a,
         "Window",
-        &doc.input
-            .since
-            .as_deref()
-            .map_or_else(|| "whole ledger".to_string(), |d| format!("since {}", text(d))),
+        &doc.input.since.as_deref().map_or_else(
+            || "whole ledger".to_string(),
+            |d| format!("since {}", text(d)),
+        ),
     );
-    fact(
-        &mut a,
-        "Checkpoints",
-        &doc.ledger.checkpoints.to_string(),
-    );
+    fact(&mut a, "Checkpoints", &doc.ledger.checkpoints.to_string());
     let order = [
         Standing::Recorded,
         Standing::Declared,
@@ -952,7 +981,11 @@ fn evidence_view(doc: &Doc, ids: &BTreeMap<&str, usize>) -> String {
         o.push_str(&edges_table(doc, ids));
     }
     if !doc.story.is_empty() {
-        p!(o, "<h3>{}</h3><ol id=\"wl-story\" class=\"story\">", s::WALKTHROUGH);
+        p!(
+            o,
+            "<h3>{}</h3><ol id=\"wl-story\" class=\"story\">",
+            s::WALKTHROUGH
+        );
         for st in &doc.story {
             p!(o, "<li data-step=\"{}\">{}</li>", st.n, text(&st.text));
         }
