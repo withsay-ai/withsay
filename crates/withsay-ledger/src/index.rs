@@ -43,6 +43,15 @@ CREATE TABLE IF NOT EXISTS strike (
   id INTEGER PRIMARY KEY, erratum_id TEXT NOT NULL, occurrence_id INTEGER NOT NULL REFERENCES occurrence(id),
   state TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(erratum_id, occurrence_id)
 );
+CREATE TABLE IF NOT EXISTS withholding (
+  id TEXT PRIMARY KEY, draft TEXT NOT NULL, label TEXT NOT NULL, scope TEXT NOT NULL, recovery TEXT NOT NULL,
+  declared_idx INTEGER NOT NULL, declared_at TEXT NOT NULL, active INTEGER NOT NULL,
+  sightings INTEGER NOT NULL DEFAULT 0, last_verify TEXT, last_verify_at TEXT
+);
+CREATE TABLE IF NOT EXISTS withheld_marker (
+  id TEXT NOT NULL, marker INTEGER NOT NULL, words INTEGER NOT NULL, chars INTEGER NOT NULL, h TEXT NOT NULL,
+  PRIMARY KEY (id, marker)
+);
 CREATE TABLE IF NOT EXISTS leaf (idx INTEGER PRIMARY KEY, hash BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta VALUES ('schema', '1');
@@ -73,6 +82,60 @@ pub struct ErratumRow {
     pub reason: String,
     pub date: String,
     pub receipt_index: u64,
+}
+
+/// One withholding as the index derived it from its receipts (U6).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WithholdingRow {
+    pub id: String,
+    pub draft: String,
+    pub label: String,
+    pub scope: String,
+    pub recovery: String,
+    pub declared_idx: u64,
+    pub declared_at: String,
+    /// Declared and not yet released or fully restored: the guard matches its markers.
+    pub active: bool,
+    pub sightings: u32,
+    /// `found`, `not_observed` or `incomplete`, from the newest verify.
+    pub last_verify: Option<String>,
+}
+
+/// One marker of a withholding: its salted hash and word count, never its text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WithheldMarkerRow {
+    pub id: String,
+    pub marker: u32,
+    pub words: u32,
+    pub chars: u32,
+    pub h: String,
+}
+
+const WCOLS: &str = "SELECT id, draft, label, scope, recovery, declared_idx, declared_at, active, sightings, last_verify FROM withholding";
+
+fn withholding_row(r: &Row) -> rusqlite::Result<WithholdingRow> {
+    Ok(WithholdingRow {
+        id: r.get(0)?,
+        draft: r.get(1)?,
+        label: r.get(2)?,
+        scope: r.get(3)?,
+        recovery: r.get(4)?,
+        declared_idx: r.get(5)?,
+        declared_at: r.get(6)?,
+        active: r.get::<_, i64>(7)? != 0,
+        sightings: r.get(8)?,
+        last_verify: r.get(9)?,
+    })
+}
+
+fn marker_row(r: &Row) -> rusqlite::Result<WithheldMarkerRow> {
+    Ok(WithheldMarkerRow {
+        id: r.get(0)?,
+        marker: r.get(1)?,
+        words: r.get(2)?,
+        chars: r.get(3)?,
+        h: r.get(4)?,
+    })
 }
 
 pub struct Index {
@@ -200,6 +263,9 @@ fn ingest(c: &Connection, idx: u64, entry: &[u8]) -> rusqlite::Result<()> {
             (&cl.id, cl.claim_type.as_str(), &cl.text_sha256, name(&cl.state), &cl.source.session, &created),
         )?;
     }
+    if let Some(probe) = &p.probe {
+        withholding_rows(c, idx, probe, &created)?;
+    }
     if let (PredicateKind::Erratum, Some(e)) = (p.kind, &p.erratum) {
         c.execute(
             "INSERT OR REPLACE INTO erratum VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -219,6 +285,121 @@ fn ingest(c: &Connection, idx: u64, entry: &[u8]) -> rusqlite::Result<()> {
                 [],
             )?;
         }
+    }
+    Ok(())
+}
+
+/// The probe kind of a withholding receipt (unlearn.md §6) and of a revocation receipt (a verify carries its `ref`).
+const WITHHOLDING_KIND: &str = "subject.withholding";
+const REVOCATION_KIND: &str = "source.revocation";
+
+/// Severity of a verify's status, so the receipts of one request fold into the worst.
+fn verify_rank(s: &str) -> u8 {
+    match s {
+        "found" => 2,
+        "incomplete" => 1,
+        _ => 0,
+    }
+}
+
+/// U6: the registry of withholdings is derived from receipts, in the same transaction that stores them. A withholding
+/// is active from its `declared` receipt until a `released` receipt or a restore receipt with `remaining: 0`.
+fn withholding_rows(
+    c: &Connection,
+    idx: u64,
+    probe: &withsay_core::ProbeRecord,
+    created: &str,
+) -> rusqlite::Result<()> {
+    let id = probe.inputs.pointer("/withholding/id").and_then(|v| v.as_str());
+    match (probe.kind.as_str(), id) {
+        (WITHHOLDING_KIND, Some(id)) => {
+            let rule = probe.observed.get("rule").and_then(|v| v.as_str()).unwrap_or("");
+            let s = |p: &str| {
+                probe
+                    .inputs
+                    .pointer(p)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
+            match rule {
+                "declared" => {
+                    c.execute(
+                        "INSERT OR IGNORE INTO withholding (id, draft, label, scope, recovery, declared_idx, declared_at, active)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)",
+                        (
+                            id,
+                            s("/withholding/draft"),
+                            s("/withholding/subject/id"),
+                            s("/withholding/scope"),
+                            s("/withholding/recovery"),
+                            idx,
+                            created,
+                        ),
+                    )?;
+                    let markers = probe.inputs.pointer("/withholding/markers");
+                    for (i, m) in markers.and_then(|m| m.as_array()).into_iter().flatten().enumerate() {
+                        let n = |k: &str| m.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
+                        c.execute(
+                            "INSERT OR IGNORE INTO withheld_marker VALUES (?1, ?2, ?3, ?4, ?5)",
+                            (
+                                id,
+                                i as i64,
+                                n("words"),
+                                n("chars"),
+                                m.get("h").and_then(|v| v.as_str()).unwrap_or(""),
+                            ),
+                        )?;
+                    }
+                }
+                "found_in_output" => {
+                    c.execute("UPDATE withholding SET sightings = sightings + 1 WHERE id = ?1", [id])?;
+                }
+                "released" => {
+                    c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
+                }
+                "restored_identical" | "restored_reported" | "restored_new_id" | "not_restored"
+                    if probe.observed.get("remaining").and_then(|v| v.as_u64()) == Some(0) =>
+                {
+                    c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
+                }
+                _ => {}
+            }
+        }
+        (REVOCATION_KIND, _) => {
+            let Some(w) = probe.inputs.pointer("/withdrawal/ref").and_then(|v| v.as_str()) else {
+                return Ok(());
+            };
+            let rule = probe.observed.get("rule").and_then(|v| v.as_str()).unwrap_or("");
+            let status = match rule {
+                "leak_tagged" | "leak_marker" => "found",
+                "not_observed" | "control_found" => "not_observed",
+                _ => "incomplete",
+            };
+            // A control receipt says nothing about the withdrawn source; one clock reading names the request.
+            if rule.starts_with("control_") {
+                return Ok(());
+            }
+            let unobserved = probe.observed.get("unobserved").and_then(|v| v.as_array()).is_some_and(|a| !a.is_empty());
+            let status = if status == "not_observed" && unobserved { "incomplete" } else { status };
+            let prev: Option<(Option<String>, Option<String>)> = c
+                .query_row(
+                    "SELECT last_verify, last_verify_at FROM withholding WHERE id = ?1",
+                    [w],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let Some((last, at)) = prev else { return Ok(()) };
+            let same = at.as_deref() == Some(probe.started.as_str());
+            let keep = same && last.as_deref().is_some_and(|l| verify_rank(l) > verify_rank(status));
+            if !keep {
+                c.execute(
+                    "UPDATE withholding SET last_verify = ?2, last_verify_at = ?3 WHERE id = ?1",
+                    (w, status, &probe.started),
+                )?;
+            }
+        }
+        _ => {}
     }
     Ok(())
 }
@@ -307,6 +488,7 @@ impl Index {
                     // occurrence rows reference claim ids that are re-inserted below (FKs are on in bundled SQLite).
                     "PRAGMA defer_foreign_keys = ON;
                      DELETE FROM claim; DELETE FROM receipt; DELETE FROM erratum; DELETE FROM leaf;
+                     DELETE FROM withholding; DELETE FROM withheld_marker;
                      DELETE FROM meta WHERE key <> 'schema';",
                 )?;
                 0
@@ -589,6 +771,68 @@ impl Index {
         Ok(rows)
     }
 
+    /// The index the next appended receipt will get. Read under a writer, it is the number the receipt is stored at.
+    pub fn next_index(&self) -> Result<u64, LedgerError> {
+        Ok(size_of(&self.conn)?)
+    }
+
+    /// Every claim's stored excerpt with the index of its receipt, oldest first (the plan's `ledger` channel scan).
+    pub fn claim_excerpts(&self) -> Result<Vec<(u64, String)>, LedgerError> {
+        let rows = self
+            .conn
+            .prepare("SELECT idx, claim_json FROM receipt WHERE claim_json IS NOT NULL ORDER BY idx")?
+            .query_map([], |r| Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(i, j)| Some((i, serde_json::from_str::<Claim>(&j).ok()?.excerpt)))
+            .collect())
+    }
+
+    /// U6: withholdings, newest first.
+    pub fn withholdings(&self) -> Result<Vec<WithholdingRow>, LedgerError> {
+        Ok(self
+            .conn
+            .prepare(&format!("{WCOLS} ORDER BY declared_idx DESC"))?
+            .query_map([], withholding_row)?
+            .collect::<Result<_, _>>()?)
+    }
+
+    pub fn withholding(&self, id: &str) -> Result<Option<WithholdingRow>, LedgerError> {
+        Ok(self
+            .conn
+            .query_row(&format!("{WCOLS} WHERE id = ?1"), [id], withholding_row)
+            .optional()?)
+    }
+
+    /// The withholding made from this draft, if any.
+    pub fn withholding_of_draft(&self, draft: &str) -> Result<Option<WithholdingRow>, LedgerError> {
+        Ok(self
+            .conn
+            .query_row(&format!("{WCOLS} WHERE draft = ?1"), [draft], withholding_row)
+            .optional()?)
+    }
+
+    /// Markers of every active withholding, in (id, marker) order: all the guard matches against.
+    pub fn active_markers(&self) -> Result<Vec<WithheldMarkerRow>, LedgerError> {
+        Ok(self
+            .conn
+            .prepare(
+                "SELECT m.id, m.marker, m.words, m.chars, m.h FROM withheld_marker m
+                 JOIN withholding w ON w.id = m.id WHERE w.active = 1 ORDER BY m.id, m.marker",
+            )?
+            .query_map([], marker_row)?
+            .collect::<Result<_, _>>()?)
+    }
+
+    pub fn markers_of(&self, id: &str) -> Result<Vec<WithheldMarkerRow>, LedgerError> {
+        Ok(self
+            .conn
+            .prepare("SELECT id, marker, words, chars, h FROM withheld_marker WHERE id = ?1 ORDER BY marker")?
+            .query_map([id], marker_row)?
+            .collect::<Result<_, _>>()?)
+    }
+
     pub fn set_strike(
         &self,
         erratum_id: &str,
@@ -610,5 +854,100 @@ impl Index {
             .query_map([erratum_id], |r| Ok((r.get(0)?, parse(&r.get::<_, String>(1)?)?)))?
             .collect::<Result<_, _>>()?;
         Ok(rows)
+    }
+}
+
+#[cfg(test)]
+mod withholding_tests {
+    use crate::{Ledger, Signer};
+    use std::time::Duration;
+    use withsay_core::{Claim, ProbeRecord, ReceiptBody, Verdict};
+
+    fn receipt(kind: &str, inputs: serde_json::Value, observed: serde_json::Value, started: &str) -> ReceiptBody {
+        let ty = if kind == "source.revocation" { "source.withdrawn" } else { "subject.withheld" };
+        let claim: Claim = serde_json::from_value(serde_json::json!({
+            "id": format!("c{}", started.len() + inputs.to_string().len()), "type": ty, "text_sha256": "ab", "excerpt": "x",
+            "hedged": false, "object": {}, "extracted_by": "t@0",
+            "source": {"harness": "sdk", "session": null, "turn": null, "agent_id": null, "transcript_sha256": null},
+            "state": "UNVERIFIABLE"
+        }))
+        .unwrap();
+        ReceiptBody::Verdict {
+            claim,
+            probe: Some(ProbeRecord {
+                kind: kind.into(),
+                version: "t".into(),
+                inputs,
+                observed,
+                started: started.into(),
+                duration_ms: 0,
+            }),
+            verdict: Verdict::Unverifiable,
+            reason: "r".into(),
+        }
+    }
+
+    fn w(rule: &str, extra: serde_json::Value) -> ReceiptBody {
+        let mut obs = serde_json::json!({"rule": rule});
+        obs.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        receipt(
+            "subject.withholding",
+            serde_json::json!({"withholding": {"id": "W-0000", "draft": "P-1", "subject": {"id": "lbl"}, "scope": "s",
+                "recovery": "vault", "markers": [{"h": "ab", "words": 3, "chars": 15}, {"h": "cd", "words": 4, "chars": 20}]}}),
+            obs,
+            "2026-12-11T00:00:00Z",
+        )
+    }
+
+    fn verify(rule: &str, started: &str) -> ReceiptBody {
+        receipt(
+            "source.revocation",
+            serde_json::json!({"withdrawal": {"ref": "W-0000"}}),
+            serde_json::json!({"rule": rule, "unobserved": []}),
+            started,
+        )
+    }
+
+    #[test]
+    fn registry_follows_receipts_and_rebuilds() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join(".withsay");
+        Ledger::init(&dir).unwrap();
+        let signer = Signer::from_seed([7; 32]);
+        let mut l = Ledger::open(&dir).unwrap();
+        {
+            let mut wr = l.writer(&signer, Duration::from_millis(200)).unwrap();
+            assert_eq!(wr.index().next_index().unwrap(), 0);
+            wr.append(&w("declared", serde_json::json!({}))).unwrap();
+            assert_eq!(wr.index().next_index().unwrap(), 1);
+            assert_eq!(wr.index().active_markers().unwrap().len(), 2);
+            wr.append(&w("found_in_output", serde_json::json!({}))).unwrap();
+            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z")).unwrap();
+            wr.append(&verify("leak_marker", "2026-12-11T01:00:00Z")).unwrap();
+            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z")).unwrap();
+        }
+        let check = |l: &Ledger| {
+            let rows = l.index().withholdings().unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!((rows[0].id.as_str(), rows[0].sightings, rows[0].declared_idx), ("W-0000", 1, 0));
+            // The worst result of one request stands; a later request replaces it.
+            assert_eq!(rows[0].last_verify.as_deref(), Some("found"));
+            assert!(rows[0].active);
+            assert_eq!(l.index().markers_of("W-0000").unwrap().len(), 2);
+        };
+        check(&l);
+        l.rebuild_index().unwrap();
+        check(&l);
+        let mut wr = l.writer(&signer, Duration::from_millis(200)).unwrap();
+        wr.append(&verify("not_observed", "2026-12-11T02:00:00Z")).unwrap();
+        wr.append(&w("restored_identical", serde_json::json!({"remaining": 1}))).unwrap();
+        assert!(wr.index().withholding("W-0000").unwrap().unwrap().active);
+        assert_eq!(
+            wr.index().withholding("W-0000").unwrap().unwrap().last_verify.as_deref(),
+            Some("not_observed")
+        );
+        wr.append(&w("restored_identical", serde_json::json!({"remaining": 0}))).unwrap();
+        assert!(!wr.index().withholding("W-0000").unwrap().unwrap().active);
+        assert!(wr.index().active_markers().unwrap().is_empty());
     }
 }
