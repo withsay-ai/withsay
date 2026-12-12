@@ -28,7 +28,7 @@ daemon, the vault and the ledger are real. It exits 1 if a check fails.
 
 | | What it shows |
 | --- | --- |
-| A | The plan finds the memo in three channels, lists an exported run log as found and not reached, and changes nothing |
+| A | The plan finds the memo in three channels, lists the exported run log as a `log:` channel, found and not edited, and changes nothing |
 | B | Apply writes placeholders; no receipt holds the memo |
 | C | A fresh session is shown placeholders only |
 | N | The instructions of the next model call carry the notice |

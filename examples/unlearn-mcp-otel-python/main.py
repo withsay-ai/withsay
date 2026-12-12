@@ -180,7 +180,8 @@ def scenarios(daemon: Any, binary: Path) -> list[bool]:
     queries = ["Globex renewal credit", "warehouse closing"]
     control = Control(Source("holiday-calendar", text=OTHER), [OTHER_MARKER])
 
-    # A: plan finds the subject in the note and lists the log and the ledger it cannot edit. Nothing changes.
+    # A: plan finds the subject in the note and lists the export, the proxy's session history and the ledger, which it
+    # cannot edit. Nothing changes.
     subject = U.Subject("globex-renewal-credit", text=SUBJECT_TEXT, markers=[MARKER])
     plan = U.plan(client, subject, paths=["notes/**"], recovery=True)
     acted = sorted(str(o["channel"]) for o in plan.acted)
@@ -197,11 +198,14 @@ def scenarios(daemon: Any, binary: Path) -> list[bool]:
     detail = f"acts on {', '.join(acted)}; found and not acted on: {', '.join(left)}; "
     detail += f"{len(plan.never)} things never reached; {plan.draft}"
     ok = (
-        plan.status == "planned" and acted == ["file:notes/globex.md"] and left == ["ledger:receipts", "log:otel.jsonl"]
+        plan.status == "planned"
+        and acted == ["file:notes/globex.md"]
+        and left == ["ledger:receipts", "log:.withsay/mcp/before.jsonl", "log:otel.jsonl"]
     )
     ok = ok and plan.never == U.NOT_REACHED and note.read_text() == NOTE and quoting == {"withsay.claim.excerpt"}
     ok = ok and MARKER in seen_before and "otel.jsonl" in held
-    checks.append(line("A", "plan", detail, ok))
+    unlisted = sorted(held - {"otel.jsonl", ".withsay/index.sqlite", "notes/globex.md", ".withsay/mcp/before.jsonl"})
+    checks.append(line("A", "plan", detail, ok and not unlisted))
     for o in plan.not_reached:
         print(f"   found, not reached: {o['channel']}: {o['reason']}")
     print("   never reached:")
@@ -211,9 +215,8 @@ def scenarios(daemon: Any, binary: Path) -> list[bool]:
         f"   {log.name} is an OTLP/JSON export of {len(spans)} span(s); it quotes the subject in: {', '.join(quoting)}"
     )
     print("   the record behind the MCP server still holds the subject: the plan cannot reach it")
-    unlisted = sorted(held - {"otel.jsonl", ".withsay/index.sqlite", "notes/globex.md"})
-    print(f"   a search of the root also finds the subject in {', '.join(unlisted)}: a `withsay mcp` session history")
-    print("   (the tool arguments and results the proxy saw), which the plan does not list")
+    print("   .withsay/mcp/before.jsonl is a `withsay mcp` session history (the tool arguments and results the proxy saw):")
+    print("   the plan lists it as a log, found and not edited; a search of the root finds nothing else")
 
     # B: apply writes the placeholder in the note; the new receipts hold no subject text; the export is not touched.
     before_ledger = (root / ".withsay" / "log" / "entries.jsonl").read_text()
@@ -244,11 +247,9 @@ def scenarios(daemon: Any, binary: Path) -> list[bool]:
     ok = ok and not any(MARKER in d["text"] for hits in searched.values() for d in hits)
     checks.append(line("C", "next run", detail, ok))
 
-    # D: an answer that repeats the subject, reported through `report_completion`, is sent back.
-    # The proxy hands the claims' sentences to the guard only when it has an operator document to ground them against.
-    calendar = root / "calendar.md"
-    calendar.write_text(OTHER + "\n")
-    gate = Proxy(binary, root, env, "answer", *flags, "--withhold", "--source", f"calendar={calendar}")
+    # D: an answer that repeats the subject, reported through `report_completion`, is sent back. The proxy guards the
+    # claims' sentences whenever --withhold is on; no --source is needed.
+    gate = Proxy(binary, root, env, "answer", *flags, "--withhold")
     gate.text("read_account", customer="globex")
     reply = gate.report(f"The Globex account has the {MARKER}.")
     gate.close()
@@ -283,9 +284,12 @@ def scenarios(daemon: Any, binary: Path) -> list[bool]:
     ok = ruled and again.status == "needs_attention" and first_verify.sightings == 3
     checks.append(line("E", "verify", detail, ok))
     print(
-        f"   the status is needs_attention, not not_observed: {log.name} and the ledger hold the subject and were not"
+        f"   the status is needs_attention, not not_observed: {log.name}, the earlier session history and the ledger hold"
     )
-    print(f"   reached; {first_verify.sightings} guard sightings since apply (two tool results in C, one answer in D)")
+    print(
+        f"   the subject and were not reached; {first_verify.sightings} guard sightings since apply (a tool result in "
+        "C's session, a tool result and the answer in D's)"
+    )
     print(f"   {again.statement}")
 
     # F: the same record through a proxy with no --withhold is a route this run did not test: listed, then found.

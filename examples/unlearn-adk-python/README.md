@@ -28,7 +28,7 @@ tools, the plugin, the files, the daemon, the vault and the ledger are real. It 
 
 | | What it shows |
 | --- | --- |
-| A | The plan finds the memo in three channels, lists an exported event log as found and not reached, and changes nothing |
+| A | The plan finds the memo in three channels, lists the exported event log as a `log:` channel, found and not edited, and changes nothing |
 | B | Apply writes placeholders; no receipt holds the memo |
 | C | A fresh session is shown placeholders only |
 | N | `before_model_callback` adds the notice to the model's request |
