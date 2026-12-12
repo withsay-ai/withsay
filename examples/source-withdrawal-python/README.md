@@ -55,7 +55,7 @@ ok   C spread: 4 use nodes joined on the source hash; the trace finds 1 location
      found, not reached: history:pgvector:sales:history
 ok   D plan: P-f0e25595, sha256:ff914c9d2777; 3 occurrences by marker; entries 4 before and after
 ok   E affected: 4 sessions grounded on this version; 3 channels given to the plan
-     approved by plan hash ff914c9d2777; who approved is not recorded
+     approved by plan hash ff914c9d2777; mode bound: the daemon compared it with the draft before acting; who approved is not recorded
      apply W-0004: status applied; acted 3, found and not reached 3 channels
      file:finance/MEMORY.md: applied
      store:mem0:support: applied, readback match
@@ -80,6 +80,7 @@ ok   K resurfaced: the desk answer repeats the marker; W-0004 sighted: 1 found_i
 ok   L check 2: leak_marker CONTRADICTED on store:langgraph:desk; status found; sightings 1
      round 2 plan P-913c4942, plan_sha256 51190e063b10177e8bd263e7e7d4eaca0b871de9f9022ae462e67bfbbd6bfea4
      round 2 apply W-0031: status applied; 1 acted
+     refused by this program's own check, before the daemon was asked: this plan is not the approved one
 ok   M round 2: a new draft P-913c4942, a new hash, W-0031 applied with 1 applied_reported
      ask r2 support  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract.
      ask r2 sales    scripted model: The 10% loyalty discount on enterprise renewals applies to every contract.

@@ -55,7 +55,7 @@ A plan … 2 actions on file:notes/globex.md, store:team-memory; 12 things never
      logs, traces and exports written before the withholding
      other machines, clones and tenants
      anything a person remembers or copied by hand
-B apply … W-0000 applied, 2 acted: the note and [withheld W-0000 #1] in team memory, recovery vault ok
+B apply … W-0000 applied, 2 acted: the note and [withheld W-0000 #1] in team memory, recovery vault, mode bound ok
    unlearn list: W-0000 applied (1 caller-reported) globex-renewal-credit 2026-01-01T00:00:00Z 2 0 none
    the hand-off of run 1 reached the researcher before this withholding (True); it is not changed.
    The fixed lines that cover it: context already sent to a model in a running session; answers already delivered

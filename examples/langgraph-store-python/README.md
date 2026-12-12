@@ -44,11 +44,12 @@ B strike(apply=False) … 1 of 3 items would be struck, none changed ok
 C strike(apply=True) … memories.u1/m1 → STRUCK E-0001, source kept ok
    STRUCK E-0001: Note: Order A-17 was refunded on Monday.
    ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:109386d538ea…
+   metadata: withsay_digest sha256:<12 hex digits>…, withsay_corrections ['E-0001']
 D unverifiable never struck … UNVERIFIABLE uncovered, item unchanged ok
 E put() write-back … WithsayStruck E-0001, nothing written ok
 F verified re-run … VERIFIED matched, E-0001 withdrawn ok
-G undo() … memories.u1/m1 restored byte-identical, flag false ok
-all checks passed
+G undo() … memories.u1/m1 restored byte-identical, flag false, the digest and corrections stay as the trail ok
+all checks ok
 ```
 
 | | Step | What happens |

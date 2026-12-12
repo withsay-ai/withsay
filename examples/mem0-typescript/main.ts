@@ -162,7 +162,7 @@ async function main(): Promise<number> {
     console.log(`withsay serve at ${serve ? '$WITHSAY_SERVE' : 'a temp root'}; memory: in-file fake of Memory (mem0ai/oss)`);
     const checks = await scenarios(client);
     const ok = checks.every(Boolean);
-    console.log(ok ? 'all checks passed' : 'some checks FAILED');
+    console.log(ok ? 'all checks ok' : 'some checks FAILED');
     return ok ? 0 : 1;
   } finally {
     await client.close();

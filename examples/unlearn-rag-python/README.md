@@ -9,7 +9,7 @@ the plan does not find it. The example prints that line (M) as expected: it is a
 plan cannot reach.
 
 ```python
-subject = Subject("pricing-memo", text=memo, markers=["15% loyalty discount for Globex"],
+subject = Subject("pricing-memo", text=memo, sha256=sha256_of_memo, markers=["15% loyalty discount for Globex"],
                   tags=[version_id], derived=["notes/q3-summary.md"])
 chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="document",
                            metadata_column="cmetadata", where={"collection_id": "docs"}, session=None,
@@ -31,6 +31,7 @@ VACUUM, WAL and replicas) as not reached, which the plan prints and the daemon s
 | D | the model says the clause from memory; the answer is sent back |
 | M | the paraphrased chunk was not found, and an answer built from it is not caught (expected) |
 | E | verify: not observed on the retrieval route, control found; never a pass. The status is `needs_attention` and `reasons` is asserted: 1 channel found and not reached (the table's history, which holds two entries; an earlier daemon counted the entries and said 2), 1 guard sighting (D) and 1 route listed as untested |
+| T | the connector's own recheck route reads each row's `source_version`; sent through `verify`, the row that still carries the memo's tag is reported as tagged, because the withholding replaced its text and vector and left the caller's metadata field alone |
 | F | a nightly export nobody tested is listed, and the status stays `needs_attention` (earlier the line only required it not to be `found`); then found once the route is given |
 | G | restore puts the files and the rows back |
 | V | each vector was saved, set to NULL and is back exactly |

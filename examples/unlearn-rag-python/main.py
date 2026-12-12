@@ -168,7 +168,8 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
                               name="pgvector:chunks", search=pg.search)  # fmt: skip
     # The subject is the memo: its text, a marker the caller chose, its version tag, and the summary the caller
     # knows was made from it. scope_file="whole" withholds the memo file whole rather than only the marker.
-    subject = Subject("pricing-memo", text=MEMO, markers=[MARKER], tags=[TAG], scope="t-001",
+    subject = Subject("pricing-memo", text=MEMO, sha256=hashlib.sha256(MEMO.encode()).hexdigest(), markers=[MARKER], tags=[TAG],
+                      scope="t-001",
                       derived=["notes/q3-summary.md"])  # fmt: skip
     p = plan(c, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
     # endregion withsay-snippet
@@ -244,9 +245,18 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     # The connector never sets `complete`: it cannot vouch that a search returned every row.
     own = chunks.reprobe([question])
     tags = {i["id"]: i["source_version"] for i in own["items"] if i.get("source_version")}
+    # The same rows through `verify`. c2's text is the placeholder now, but its metadata still names the withdrawn
+    # version: the withholding acted on the text and the vector, not on the caller's own metadata field. The tag-aware
+    # recheck reports that row as tagged, so the caller sees it and decides what to do with the field.
+    tagged = retrieval_route("pgvector:chunks (tagged)", lambda _q: pg.search(_q), [question], id=lambda r: r[0],
+                             text=lambda r: r[1], version=lambda r: json.loads(r[2]).get("source_version"),
+                             complete=True)  # fmt: skip
+    tr = verify(c, applied.id, routes=[tagged], control=control).routes[0]
+    print(f"   {tr['verdict']:<13} {tr['rule']}: {tr['reason']}")
     checks.append(line("T", "recheck route carries the tag", f"{len(own['items'])} rows read; only {', '.join(sorted(tags))} "
-                       f"carries the memo's tag; complete {str(own['complete']).lower()}, because the connector cannot vouch for it",
-                       tags == {"c2": TAG} and own["complete"] is False))  # fmt: skip
+                       f"carries the memo's tag; complete {str(own['complete']).lower()}, because the connector cannot vouch for it; "
+                       f"verify on the same rows: {tr['rule']}",
+                       tags == {"c2": TAG} and own["complete"] is False and tr["rule"] == "leak_tagged"))  # fmt: skip
 
     # F: a nightly export, written after the apply, still holds the clause. Nobody tested that route.
     (root / EXPORT).parent.mkdir(exist_ok=True)

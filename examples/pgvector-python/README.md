@@ -43,11 +43,12 @@ B strike(apply=False) … 1 of 3 rows would be struck, none changed ok
 C strike(apply=True) … r1 → STRUCK E-0001, vector bytes unchanged ok
    STRUCK E-0001: Note: Order A-17 was refunded on Monday.
    ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:dcc8f2c00bef…
+   metadata: withsay_digest sha256:<12 hex digits>…, withsay_corrections ['E-0001']
 D unverifiable never struck … UNVERIFIABLE uncovered, row unchanged ok
 E insert() write-back … WithsayStruck E-0001, nothing inserted ok
 F verified re-run … VERIFIED matched, E-0001 withdrawn ok
-G undo() … r1 restored byte-identical, flag false ok
-all checks passed
+G undo() … r1 restored byte-identical, flag false, the digest and corrections stay as the trail ok
+all checks ok
 ```
 
 | | Step | What happens |

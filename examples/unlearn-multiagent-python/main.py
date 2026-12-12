@@ -232,8 +232,8 @@ def scenarios(daemon: Daemon) -> list[bool]:
     stray = [p for p in daemon.root.rglob("*") if p.is_file() and MARKER.encode() in p.read_bytes()]
     late = [n for n in applied.never if n in LATE]
     detail = f"{w} {applied.status}, {len(applied.acted)} acted: the note and {placeholder} in team memory, "
-    detail += f"recovery {applied.recovery}"
-    ok = applied.status == "applied" and applied.recovery == "vault" and placeholder.startswith(f"[withheld {w} #")
+    detail += f"recovery {applied.recovery}, mode {applied.mode}"
+    ok = applied.status == "applied" and applied.mode == "bound" and applied.recovery == "vault" and placeholder.startswith(f"[withheld {w} #")
     ok = ok and MARKER not in note.read_text() and memory.rows["m2"] == OTHER and MARKER not in ledger and not stray
     ok = ok and delivered and len(late) == 2 and applied.never == U.NOT_REACHED
     # The store reported its own write; the daemon read nothing back for it, and `list` says so.

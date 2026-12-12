@@ -47,11 +47,12 @@ B strike(apply=False) … 1 of 3 facts would be struck, none changed ok
 C strike(apply=True) … e3 → STRUCK E-0001, temporal fields kept, re-embedded ok
    STRUCK E-0001: Order A-17 was refunded on Monday.
    ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:cdd4fd1ed4b2…
+   metadata: withsay_digest sha256:<12 hex digits>…, withsay_corrections ['E-0001']
 D unverifiable never struck … UNVERIFIABLE uncovered, fact unchanged ok
 E add_episode() write-back … WithsayStruck E-0001, nothing added ok
 F verified re-run … VERIFIED matched, E-0001 withdrawn ok
-G undo() … e3 restored byte-identical, flag false ok
-all checks passed
+G undo() … e3 restored byte-identical, flag false, the digest and corrections stay as the trail ok
+all checks ok
 ```
 
 | | Step | What happens |

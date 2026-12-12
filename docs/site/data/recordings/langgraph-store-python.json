@@ -39,12 +39,12 @@
   {
    "n": 6,
    "stream": "stdout",
-   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:d989be165b97…"
+   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:db61a3acaeda…"
   },
   {
    "n": 7,
    "stream": "stdout",
-   "text": "   metadata: withsay_digest sha256:845d04bba70b…, withsay_corrections ['E-0001']"
+   "text": "   metadata: withsay_digest sha256:beebf76058fb…, withsay_corrections ['E-0001']"
   },
   {
    "n": 8,
@@ -69,7 +69,7 @@
   {
    "n": 12,
    "stream": "stdout",
-   "text": "all checks passed"
+   "text": "all checks ok"
   }
  ],
  "ledgers": [
@@ -84,9 +84,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:d989be165b971e19325e8383c1a4e8a1994f5b921b92249fe3b71a611058ed55",
+     "receipt": "sha256:db61a3acaedad958bc66c974fba744451d888cc1d29c59f07e9ea6d384027dc8",
      "kind": "verdict",
-     "time": "2026-12-12T16:16:04Z",
+     "time": "2026-12-12T16:27:47Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "read_only",
@@ -97,13 +97,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 16:16Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
+     "check_line": "r_0000 2026-12-12 16:27Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
     },
     {
      "index": 1,
-     "receipt": "sha256:a765ebab2526e8bf444adf3e451dbd7bffb8ec860eeb40a66c57359fc5201421",
+     "receipt": "sha256:9344f300af7e230a60dc2227147341dd1a99f9a8382e657bd0b535f64bb26ff9",
      "kind": "erratum",
-     "time": "2026-12-12T16:16:04Z",
+     "time": "2026-12-12T16:27:47Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -118,9 +118,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:e07d567b0bb23dd4d5f582f8f00e50d346d87707937d958b5fd1c29a9ed0905b",
+     "receipt": "sha256:6d20c7dbc4764a06ac513f58c7ac144671e81604eebaac3bb248b2d5dc136fc9",
      "kind": "verdict",
-     "time": "2026-12-12T16:16:04Z",
+     "time": "2026-12-12T16:27:47Z",
      "type": "action.other",
      "verdict": "UNVERIFIABLE",
      "rule": "uncovered",
@@ -131,13 +131,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 16:16Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
+     "check_line": "r_0002 2026-12-12 16:27Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
     },
     {
      "index": 3,
-     "receipt": "sha256:d8c322feeeb6d446fbf4a9b18aed66c7659c9f2aa47f588fe7b9e9a580ba9c6b",
+     "receipt": "sha256:6892eb9684fdc333910b9816792d1d9ec7b5bb61cd06ef14b4ea617f71ef5ff1",
      "kind": "verdict",
-     "time": "2026-12-12T16:16:04Z",
+     "time": "2026-12-12T16:27:47Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -148,13 +148,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 16:16Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
+     "check_line": "r_0003 2026-12-12 16:27Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
     },
     {
      "index": 4,
-     "receipt": "sha256:afa9d021769c74d9d6b5a91d5eb732246ca5602b52ad3c0cbb273a2a96f3e18a",
+     "receipt": "sha256:a222147d833c951e0a41cb53fcaa5871273a7ac340063900b4a884fe1d4e7640",
      "kind": "erratum",
-     "time": "2026-12-12T16:16:04Z",
+     "time": "2026-12-12T16:27:47Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,

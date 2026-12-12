@@ -96,8 +96,11 @@
       ]
     },
     {
-      "caption": "The connector's own recheck route reads the same rows and hands each row's `source_version` to the check: only the chunk tagged with the memo's version id carries it. The connector never says the route is complete.",
-      "line": "^T recheck route"
+      "caption": "The connector's own recheck route reads the same rows and hands each row's `source_version` to the check: only the chunk tagged with the memo's version id carries it, and the connector never says the route is complete. Sent through verify, that chunk is reported as tagged: its text and vector were withheld, and the metadata field the caller wrote is still there.",
+      "line": {
+        "from": "^   CONTRADICTED",
+        "to": "^T recheck route"
+      }
     },
     {
       "caption": "A nightly export written after the apply still holds the clause. It is listed while untested and found once its route is given.",

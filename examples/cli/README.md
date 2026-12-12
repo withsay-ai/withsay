@@ -34,6 +34,9 @@ There is no real-model mode: no model is involved. To see the same gate inside C
 Hashes, dates and key ids differ on every run.
 
 ```text
+== withsay init --harness claude-code --dry-run   (what init would write; nothing is written; first line shown)
+would write <root>/.claude/settings.json:
+0 init-dry-run … nothing-written ok
 == withsay init --harness none
 key ed25519:184784fb…
 == withsay check "pushed to origin/main"   (the commit was never pushed)
@@ -63,8 +66,16 @@ FAIL step 2 entry 0: not a DSSE envelope
 …
 verification failed: 5 problem(s)
 5 verify-tampered … exit=4 ok
+== withsay init --harness claude-code; withsay uninstall --dry-run; withsay uninstall   (hook entries only; the ledger and key stay)
+would take out 7 handler(s) in …/.claude/settings.json; the file would hold nothing else, so it would go too
+Left in place, not touched:
+  …
+took out 7 handler(s) in …/.claude/settings.json; the file held nothing else, so it went too
+Left in place, not touched:
+  …
+6 uninstall-keeps-ledger … exit=0 ok
 
-all checks passed
+all checks ok
 ```
 
 The script exits non-zero if any numbered check fails.

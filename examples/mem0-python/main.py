@@ -160,7 +160,7 @@ def main() -> int:
     with Daemon(binary) as daemon:
         print(f"withsay serve at {'$WITHSAY_SERVE' if serve else 'a temp root'}; memory: in-file fake of mem0.Memory")
         checks = scenarios(daemon.client())
-    print("all checks passed" if all(checks) else "some checks FAILED")
+    print("all checks ok" if all(checks) else "some checks FAILED")
     return 0 if all(checks) else 1
 
 

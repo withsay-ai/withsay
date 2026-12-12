@@ -88,7 +88,8 @@ set -e
 check 5 verify-tampered "exit=$code" "exit=4"
 cp "$T/entries.orig" "$LOG"
 
-echo "== withsay uninstall --dry-run; withsay uninstall   (takes out hook entries only; the ledger and key stay)"
+echo "== withsay init --harness claude-code; withsay uninstall --dry-run; withsay uninstall   (hook entries only; the ledger and key stay)"
+withsay init --harness claude-code >/dev/null
 withsay uninstall --dry-run
 withsay uninstall
 set +e
@@ -98,5 +99,5 @@ set -e
 check 6 uninstall-keeps-ledger "exit=$code" "exit=0"
 
 echo
-if [ "$FAILED" = 0 ]; then echo "all checks passed"; else echo "some checks FAILED"; fi
+if [ "$FAILED" = 0 ]; then echo "all checks ok"; else echo "some checks FAILED"; fi
 exit "$FAILED"
