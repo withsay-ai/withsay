@@ -117,7 +117,7 @@ Other facts that shape the design:
 | `session` | origin | `session:<harness>:<session>` | `claim.source` of any receipt in the closure | declared |
 | `claim` | origin | `claim:<claim id>` | first verdict receipt of the claim | signed |
 | `source` | origin | `source:<sha256>` | grounding `inputs.sources[]` or revocation `inputs.withdrawal.source` | signed (the hash); its name is declared |
-| `declaration` | origin | `decl:<withdrawal_sha256>` | revocation `inputs.withdrawal` | declared |
+| `declaration` | origin | `decl:<withdrawal_sha256>`, plus `-<8 hex of h16(inputs.withdrawal.ref)>` when the receipt names a withholding | revocation `inputs.withdrawal` | declared |
 | `use` | found | `use:<index>` | a grounding verdict receipt whose `inputs.sources[].sha256` equals the source | signed |
 | `occurrence` | found | `occ:<h16(claim id, artifact_kind, locator, byte_start, byte_end)>` | `occurrence` row | local |
 | `route` | found; `now` when untested | `route:<h16(kind, name)>` (an untested name has kind `untested`) | revocation `inputs.route`; or a name in `observed.unobserved` of the newest check of a declaration, with standing `not_tested` and the field "declared by the caller as not tested" | declared |
@@ -167,7 +167,7 @@ A gap node has standing `not_recorded` or `not_tested`, no evidence, and is join
 | `uses_claim` | use → claim | the receipt's own `claim.id` | signed |
 | `declares` | declaration → source | `inputs.withdrawal.source.sha256` | declared |
 | `checked_on` | declaration → check, check → route | `withdrawal_sha256`; `inputs.route.{kind,name}` | signed |
-| `control_for` | check (control) → check (withdrawn) | three equalities: `withdrawal_sha256`, `inputs.route.sha256`, `probe.started` (one request has one `started`, §19.5) | signed |
+| `control_for` | check (control) → check (withdrawn) | three equalities: `withdrawal_sha256`, `inputs.route.sha256`, `probe.started` (one request has one `started`, §19.5), and the same route kind and name. `started` is a start time, not a request id: two requests on one route can start in the same second. A control joins the nearest earlier withdrawn check of those equalities in the ledger (one request writes the withdrawn receipt, then the control), else the nearest later one. A declaration is its `withdrawal_sha256` and its `inputs.withdrawal.ref`, because two withholdings declared in the same second share the hash | signed |
 | `declared_untested` | declaration → route (untested) | `observed.unobserved[]` of the newest check | declared |
 | `gap` | owner → gap node | none (`basis: "none"`) | none |
 | `folds` | aggregate → nearest kept neighbour | member list | as members |
@@ -325,7 +325,7 @@ One table, newest activity first: every claim with a CONTRADICTED verdict and ev
 3. **Citations.** Every signed evidence item of `lineage.json` is in `receipts.jsonl` with the same receipt hash, index and kind.
 4. **Rebuild.** `build` runs over `receipts.jsonl` + `local.json` with the options carried in `input`, and the result is compared with `lineage.json` on this projection only: `subject`, `status`, `statement`, `story`, and every node and edge **except** `aggregate` and `boundary` nodes and their `folds` edges, each node compared on `id, kind, stage, standing, label, tags, fields, evidence receipts` and each edge on `kind, from, to, basis, class`.
 
-**Carried, not re-checked** (they depend on the whole log, which the bundle does not hold; the command prints this list every time): `input.entries`, `input.log_sha256`, `input.checkpoints_sha256`, `input.local_sha256`, all of `ledger`, every `evidence[].chain`, `nodes[].seq` and `row`, `aggregate` and `boundary` nodes, `folded`. So that step 4 is exact, the bundle holds the receipts of every node kept in the document, folded members excluded, and `build` gets `Options.bundle = true`, which skips folding and the window. Exit 0 when all four steps hold, 4 when any does not, 64 usage. With `--redact` the bundle has no `receipts.jsonl` and no `local.json`; only step 2 runs, and the command prints `redacted bundle: receipts not present; signatures, citations and rebuild not checked`.
+**Carried, not re-checked** (they depend on the whole log, which the bundle does not hold; the command prints this list every time): `input.entries`, `input.log_sha256`, `input.checkpoints_sha256`, `input.local_sha256`, all of `ledger`, every `evidence[].chain`, `nodes[].seq` and `row`, `aggregate` and `boundary` nodes, `folded`. So that step 4 is exact, the bundle holds the receipts of every node kept in the document, folded members excluded, and `build` gets `Options.bundle = true`, which skips folding and the window. The bundle holds no repository root: `proofs.json` has no `repo_root`, and a bundle is built, and rebuilt by `--check-bundle`, with no root, so file paths are drawn as the signed receipts hold them. Exit 0 when all four steps hold, 4 when any does not, 64 usage. With `--redact` the bundle has no `receipts.jsonl` and no `local.json`; only step 2 runs, and the command prints `redacted bundle: receipts not present; signatures, citations and rebuild not checked`.
 
 ---
 

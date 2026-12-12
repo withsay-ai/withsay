@@ -561,9 +561,6 @@ def build_pack(run: Run, pr: Path, subject: str, page_name: str, page: bytes, sc
     code, _, err = withsay(run.binary, run.work, pr, "lineage", subject, "--key", key, *bundle)
     if code != 0:
         raise Fail(f"withsay lineage {subject} --bundle exited {code}: {err}")
-    for f in (stage / "bundle-source").glob("*"):  # defect: proofs.json names the ledger's absolute path (repo_root)
-        if f.suffix == ".json" and (text := f.read_text()) != scrub(text):
-            f.write_text(scrub(text))
 
     def seen(d: Path, *extra: list[str]) -> list[tuple[int, str]]:
         return [(c, scrub(o).replace(str(d), ".")) for c, o in pack_commands(run, d, *extra)]
@@ -662,8 +659,6 @@ What is in this folder
   ledger/log/       entries.jsonl, checkpoints.txt and origin: the signed log of the main root, as saved
   key.pub           the public key of this run
   bundle-source/    withsay lineage {subject} --bundle
-                    (its proofs.json names the ledger root as <root>; the recorder replaced the absolute path the
-                    command wrote there, and the checks below hold on the pack as it is)
   {page_name}  the lineage viewer file for the same subject; open it in a browser
   SHA256SUMS        the sha256 of every other file (shasum -a 256 -c SHA256SUMS)
 

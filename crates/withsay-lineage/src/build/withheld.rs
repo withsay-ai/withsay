@@ -403,17 +403,12 @@ impl<'a> Bld<'a> {
             );
             check_ids.push((p, id));
         }
+        let positions: Vec<usize> = check_ids.iter().map(|(p, _)| *p).collect();
         for (pc, c) in &check_ids {
-            let Some(rc) = fx.f[*pc].rev().filter(|r| r.control) else {
-                continue;
-            };
-            for (pw, w) in &check_ids {
-                if let Some(rw) = fx.f[*pw].rev().filter(|r| !r.control)
-                    && rc.route_sha == rw.route_sha
-                    && rc.started == rw.started
-                {
-                    self.edge(EdgeKind::ControlFor, c, w, Basis::ControlFor, Class::Signed);
-                }
+            if let Some(pw) = control_partner(fx, &positions, *pc)
+                && let Some((_, w)) = check_ids.iter().find(|(p, _)| *p == pw)
+            {
+                self.edge(EdgeKind::ControlFor, c, w, Basis::ControlFor, Class::Signed);
             }
         }
         // Routes the newest check says were not tested, and the route classes it never sees.

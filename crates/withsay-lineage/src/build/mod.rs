@@ -64,6 +64,36 @@ pub(crate) fn vword(v: Verdict) -> &'static str {
     }
 }
 
+/// The withdrawn-source check a control check belongs to: of the non-control receipts of the same route (kind, name,
+/// output hash) and the same probe start, the nearest earlier one in the ledger, else the nearest later one. One
+/// request writes a route's withdrawn receipt and then its control receipt, so the nearest earlier match is its own;
+/// a start time alone is not unique to a request, two checks of one route can start in the same second.
+pub(crate) fn control_partner(fx: &Facts, checks: &[usize], control: usize) -> Option<usize> {
+    let rc = fx.f[control].rev().filter(|r| r.control)?;
+    let at = fx.f[control].e.index;
+    let same: Vec<usize> = checks
+        .iter()
+        .copied()
+        .filter(|&w| {
+            fx.f[w].rev().is_some_and(|rw| {
+                !rw.control
+                    && (rw.route_kind, rw.route_name, rw.route_sha, rw.started)
+                        == (rc.route_kind, rc.route_name, rc.route_sha, rc.started)
+            })
+        })
+        .collect();
+    let index = |w: &usize| fx.f[*w].e.index;
+    same.iter()
+        .filter(|w| index(w) < at)
+        .max_by_key(|w| index(w))
+        .or_else(|| {
+            same.iter()
+                .filter(|w| index(w) > at)
+                .min_by_key(|w| index(w))
+        })
+        .copied()
+}
+
 pub(crate) fn h16(parts: &[&str]) -> String {
     sha256_hex(parts.join("\0").as_bytes())[..16].to_string()
 }

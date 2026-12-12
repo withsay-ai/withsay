@@ -183,7 +183,9 @@ impl<'a> Idx<'a> {
         for &p in self.revs.get(sha).map_or(&[][..], |v| v.as_slice()) {
             let f = &self.fx.f[p];
             let Some(r) = f.rev() else { continue };
-            let d = out.decl_newest.entry(r.w_sha.to_string()).or_insert(p);
+            // A declaration is its hash and its withholding ref: two declared in one second share the hash.
+            let dk = format!("{}\0{}", r.w_sha, r.wref.unwrap_or_default());
+            let d = out.decl_newest.entry(dk).or_insert(p);
             if self.index(p) >= self.index(*d) {
                 *d = p;
             }

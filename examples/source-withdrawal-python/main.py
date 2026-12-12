@@ -29,6 +29,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -442,6 +443,9 @@ def story(r: Root) -> tuple[list[bool], dict[str, str]]:
     checks.append(line("L", "check 2", l2))
 
     plan2 = U.plan(r.c, SUBJECT, [ag["desk"].connector], recovery=True)  # round 2: a second withholding
+    # A withholding's declared time has second precision and is the `effective` of its withdrawal hash: two applied in
+    # one second would share the hash. Wait one second so every run records two distinct declarations.
+    time.sleep(1.1)
     applied2 = r.apply(plan2, plan2.plan_sha256, [ag["desk"].connector])
     w2 = applied2.id
     show(f"round 2 plan {plan2.draft}, plan_sha256 {plan2.plan_sha256}")
@@ -542,11 +546,11 @@ def evidence(r: Root, branch: Root, w1: str, tmp: Path) -> list[bool]:
         for ln in x.stdout.splitlines():
             show(f"  [{tag}] {ln}")
     wh = r.d.run("lineage", f"withholding:{w1}", "--bundle", str(pack / "bundle-withholding"))
-    show(f"a bundle for the withholding: exit {wh.returncode}, prints: {(wh.stderr or wh.stdout).strip()}")
+    show(f"a bundle for the withholding: exit {wh.returncode}, first line: {(wh.stderr or wh.stdout).splitlines()[0]}")
 
     def rr() -> str:
         assert [x.returncode for x in (made, keyed, nokey)] == [0, 0, 0], (made.stderr, keyed.stdout, nokey.stdout)
-        assert "not independently trusted" in nokey.stdout and wh.returncode != 0
+        assert "not independently trusted" in nokey.stdout and wh.returncode == 0, wh.stderr
         env = [json.loads(x)["payload"] for x in (bundle / "receipts.jsonl").read_text().splitlines()]
         kinds = [json.loads(base64.b64decode(x))["predicate"]["claim"]["type"] for x in env]
         assert kinds.count("source.withdrawn") >= 1 and kinds.count("fact.value") >= 4, kinds

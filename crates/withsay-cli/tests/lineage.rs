@@ -884,6 +884,7 @@ fn t11_bundle_then_check_bundle_holds_and_prints_what_it_carried() {
     ] {
         assert!(b.join(f).is_file(), "{f}");
     }
+    assert_no_machine_path(&b, &w.repo);
     // The receipts are exact log lines, in index order; local rows are marked unsigned.
     let log = std::fs::read_to_string(w.log()).unwrap();
     let mut last = None;
@@ -1085,6 +1086,20 @@ fn t11_a_source_bundle_checks_too() {
     assert_eq!(out.status.code(), Some(0), "{}", err(&out));
     let out = s.lineage(&["--check-bundle", b.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+    assert_no_machine_path(&b, &s.p);
+}
+
+/// A bundle's files hold no ledger root: `proofs.json` has no `repo_root`, and the document and its page draw file
+/// paths relative to it. The receipts and rows keep the paths they were written with, so they are not read here.
+fn assert_no_machine_path(bundle: &Path, repo: &Path) {
+    let canon = repo.canonicalize().unwrap();
+    for f in ["proofs.json", "lineage.json", "lineage.html", "README.txt"] {
+        let t = std::fs::read_to_string(bundle.join(f)).unwrap();
+        assert!(!t.contains("repo_root"), "{f} names repo_root");
+        for root in [repo.to_str().unwrap(), canon.to_str().unwrap()] {
+            assert!(!t.contains(root), "{f} holds the root {root}");
+        }
+    }
 }
 
 /// A second version of the same source id in the ledger is not in the bundle of the first, and the rebuild must still agree.

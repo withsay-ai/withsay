@@ -500,3 +500,109 @@ fn the_newest_check_of_a_route_decides_across_declarations() {
         Status::Found
     );
 }
+
+const SAME_SECOND: &str = "2026-12-10T10:00:00Z";
+
+/// Two requests on one route that start in the same second: each request writes a withdrawn receipt, then its control.
+fn same_second_ledger() -> Led {
+    let mut l = Led::new();
+    l.ground(
+        CLAIM_C,
+        "loyalty discount is 15%",
+        "sess-a1",
+        &[("pricing-agreement", SRC_SHA)],
+        "VERIFIED",
+        "2026-12-09T14:00:02Z",
+    );
+    let r = "store:memories/t-001";
+    for (control, rule) in [
+        (false, "leak_marker"),
+        (true, "control_found"),
+        (false, "not_observed"),
+        (true, "control_found"),
+    ] {
+        l.revoke(control, W1, r, rule, SAME_SECOND, &[], SRC_SHA);
+    }
+    l
+}
+
+#[test]
+fn same_second_checks_of_one_route_each_join_their_own_control() {
+    let l = same_second_ledger();
+    let d = doc(&l, None, &format!("sha256:{}", &SRC_SHA[..12]), &opts());
+    // Receipts 1 to 4 are, in order: withdrawn, control, withdrawn, control.
+    let mut got: Vec<(&str, &str)> = edges(&d, EdgeKind::ControlFor)
+        .iter()
+        .map(|e| (e.0, e.1))
+        .collect();
+    got.sort();
+    assert_eq!(
+        got,
+        [("check:2", "check:1"), ("check:4", "check:3")],
+        "one control for each withdrawn check, no cross join"
+    );
+}
+
+#[test]
+fn the_same_ledger_builds_to_the_same_bytes_every_time() {
+    let l = same_second_ledger();
+    let arg = format!("sha256:{}", &SRC_SHA[..12]);
+    let first = to_json(&doc(&l, None, &arg, &opts()));
+    for _ in 0..8 {
+        assert_eq!(first, to_json(&doc(&l, None, &arg, &opts())));
+    }
+}
+
+#[test]
+fn two_withholdings_declared_in_one_second_stay_two_declarations() {
+    // `withdrawal_sha256` has second precision: two withholdings declared together share it; their refs differ.
+    let mut l = Led::new();
+    l.ground(
+        CLAIM_C,
+        "loyalty discount is 15%",
+        "sess-a1",
+        &[("pricing-agreement", SRC_SHA)],
+        "VERIFIED",
+        "2026-12-09T14:00:02Z",
+    );
+    for (wref, rule) in [("W-0001", "leak_marker"), ("W-0002", "not_observed")] {
+        l.wref = Some(wref.into());
+        l.revoke(
+            false,
+            W1,
+            "store:memories/t-001",
+            rule,
+            SAME_SECOND,
+            &[],
+            SRC_SHA,
+        );
+    }
+    let d = doc(&l, None, &format!("sha256:{}", &SRC_SHA[..12]), &opts());
+    assert_eq!(ids(&d, NodeKind::Declaration).len(), 2);
+}
+
+#[test]
+fn every_newest_check_not_observed_with_one_route_never_tested_is_not_found() {
+    // Two routes leaked once, then each read not_observed at its newest check; a third route was never tested.
+    let mut l = Led::new();
+    l.ground(
+        CLAIM_C,
+        "loyalty discount is 15%",
+        "sess-a1",
+        &[("pricing-agreement", SRC_SHA)],
+        "VERIFIED",
+        "2026-12-09T14:00:02Z",
+    );
+    let un = ["crm-export"];
+    for (route, rule, at) in [
+        ("store:a", "leak_marker", "2026-12-10T10:00:00Z"),
+        ("store:b", "leak_tagged", "2026-12-10T10:00:00Z"),
+        ("store:a", "not_observed", "2026-12-10T11:00:00Z"),
+        ("store:b", "not_observed", "2026-12-10T11:00:00Z"),
+    ] {
+        l.revoke(false, W1, route, rule, at, &un, SRC_SHA);
+    }
+    let d = doc(&l, None, &format!("sha256:{}", &SRC_SHA[..12]), &opts());
+    assert_eq!(d.status, Status::Incomplete, "{}", d.statement);
+    assert!(!d.statement.starts_with("found"), "{}", d.statement);
+}

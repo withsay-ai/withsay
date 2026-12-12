@@ -673,7 +673,7 @@
     },
     {
       "key": "s8.bundle",
-      "caption": "The lineage bundle of the source version, checked with the run's public key. A bundle for the withholding is not available yet: the command prints what it prints.",
+      "caption": "The lineage bundle of the source version, checked with the run's public key. A bundle for the withholding is written the same way; the example prints the first line the command says.",
       "line": [
         {
           "from": "^     check-bundle with --key",
