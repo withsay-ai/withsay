@@ -5,19 +5,21 @@ checks text for the subject, signs what it did and keeps what it replaced in a l
 Nothing here calls a store's package, and no daemon error is swallowed (R17): a `WithsayError` reaches the caller.
 A result has no success flag and no truth value on purpose: read `status` and the three lists.
 
-Phase 0: this file holds the connector interface and the data types only; the function bodies belong to the Python
-package. Standard library only.
+Standard library only; no store's package is imported. A connector's methods may be coroutines when used through the
+async twins. The ops are `unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`,
+`unlearn_show` and `unlearn_scan` (docs/design/unlearn.md section 5).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import inspect
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar, cast
 
-from ._proto import Hit
+from ._proto import Hit, WithsayError, parse
 from .client import AsyncClient, Client
-from .revocation import Control
+from .revocation import Control, _source
 
 __all__ = [
     "HEADER",
@@ -248,9 +250,377 @@ class Manifest:
     raw: Mapping[str, Any]
 
 
-# --- functions: bodies are the Python package's -----------------------------------------------------------------
+# --- orchestration: one flow per function, driven by a blocking or an asyncio client --------------------------------
+#
+# A flow is a generator that yields the daemon requests and connector calls it needs and returns its result. The two
+# drivers differ only in how they run those effects, so each function and its async twin share one body.
 
-_PHASE_0 = "withholding client: phase 0 holds the interface and data types only"
+T = TypeVar("T")
+
+# Limits of docs/design/unlearn.md section 5: a request holds at most 8 channels, 2,000 items per channel and 4 MiB of
+# text; a larger scope is planned in several calls with `extend`.
+_MAX_CHANNELS = 8
+_MAX_ITEMS = 2000
+_MAX_BYTES = 4 * 1024 * 1024
+
+_ACTS = ("placeholder", "delete")
+_NOT_ACTED = frozenset({"skipped", "failed", "pending", "not_restored"})
+
+
+@dataclass(frozen=True)
+class _Send:
+    op: str
+    params: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class _Call:
+    fn: Callable[..., Any]
+    args: tuple[Any, ...]
+
+
+_Eff = _Send | _Call
+_Flow = Generator[_Eff, Any, T]
+
+
+def _call_now(c: _Call) -> Any:
+    out = c.fn(*c.args)
+    if inspect.isawaitable(out):
+        if inspect.iscoroutine(out):
+            out.close()
+        raise TypeError("a connector method is a coroutine function: use the async twin (aplan, aapply, ...)")
+    return out
+
+
+async def _acall(c: _Call) -> Any:
+    out = c.fn(*c.args)
+    return await out if inspect.isawaitable(out) else out
+
+
+def _drive(client: Client, flow: _Flow[T]) -> T:
+    try:
+        eff = next(flow)
+        while True:
+            try:
+                val = client.request(eff.op, eff.params) if isinstance(eff, _Send) else _call_now(eff)
+            except Exception as e:
+                eff = flow.throw(e)
+            else:
+                eff = flow.send(val)
+    except StopIteration as done:
+        return cast(T, done.value)
+
+
+async def _adrive(client: AsyncClient, flow: _Flow[T]) -> T:
+    try:
+        eff = next(flow)
+        while True:
+            try:
+                val = await client.request(eff.op, eff.params) if isinstance(eff, _Send) else await _acall(eff)
+            except Exception as e:
+                eff = flow.throw(e)
+            else:
+                eff = flow.send(val)
+    except StopIteration as done:
+        return cast(T, done.value)
+
+
+# --- helpers ---
+
+
+def _lst(raw: Mapping[str, Any], key: str) -> tuple[Mapping[str, Any], ...]:
+    return tuple(raw.get(key) or ())
+
+
+def _never(raw: Mapping[str, Any]) -> tuple[str, ...]:
+    n = raw.get("never")
+    return tuple(n) if isinstance(n, list) else NOT_REACHED
+
+
+def _by_channel(connectors: Sequence[Connector]) -> dict[str, Connector]:
+    out: dict[str, Connector] = {}
+    for c in connectors:
+        if not c.channel.startswith("store:"):
+            raise ValueError(f"connector channel {c.channel!r} must start with 'store:'")
+        if c.channel in out:
+            raise ValueError(f"two connectors for channel {c.channel!r}")
+        out[c.channel] = c
+    return out
+
+
+def _channel(c: Connector, scan_: Scan) -> dict[str, Any]:
+    items = [{"id": i.id, "text": i.text, "source_version": i.source_version} for i in scan_.items]
+    return {
+        "kind": "store", "name": c.channel.removeprefix("store:"), "items": items, "complete": scan_.complete,
+        "mode": getattr(c, "mode", "placeholder"), "can": list(c.can),
+    }  # fmt: skip
+
+
+def _pages(channels: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split channels into requests within the wire limits. A channel cut across requests keeps its name."""
+    pages: list[list[dict[str, Any]]] = [[]]
+    used = 0
+    for ch in channels:
+        items, i = ch["items"], 0
+        while True:
+            if len(pages[-1]) >= _MAX_CHANNELS:
+                pages.append([])
+                used = 0
+            j = i
+            while j < len(items) and j - i < _MAX_ITEMS:
+                size = len(items[j]["text"].encode())
+                if used and used + size > _MAX_BYTES:
+                    break
+                used, j = used + size, j + 1
+            if j > i or not items:
+                pages[-1].append({**ch, "items": items[i:j]})
+            i = j
+            if i >= len(items):
+                break
+            pages.append([])
+            used = 0
+    return pages
+
+
+def _plan_params(
+    subject: Subject,
+    channels: list[dict[str, Any]],
+    paths: Sequence[str],
+    also: Sequence[int],
+    scope_file: str,
+    recovery: bool | None,
+    session: str | None,
+    extend: str | None,
+) -> dict[str, Any]:
+    s: dict[str, Any] = {"id": subject.id}
+    if subject.text is not None:
+        s["text"] = subject.text
+    if subject.sha256 is not None:
+        s["sha256"] = subject.sha256
+    # An extension adds channels to a draft that already holds the paths and links of the first call.
+    s |= {
+        "markers": list(subject.markers), "tags": list(subject.tags), "scope": subject.scope,
+        "purpose": subject.purpose, "derived": [] if extend else list(subject.derived),
+    }  # fmt: skip
+    return {
+        "subject": s, "channels": channels, "paths": [] if extend else list(paths),
+        "also": [] if extend else list(also),
+        "scope_file": scope_file, "recovery": None if recovery is None else ("vault" if recovery else "none"),
+        "extend": extend, "context": ({"session": session} if session is not None else {}) | {"harness": "sdk"},
+    }  # fmt: skip
+
+
+def _plan(raw: dict[str, Any]) -> Plan:
+    occ = tuple(raw["occurrences"])
+    return Plan(
+        status=str(raw["status"]), draft=str(raw["draft"]), plan_sha256=str(raw["plan_sha256"]), occurrences=occ,
+        sessions=tuple(raw.get("sessions") or ()), acted=tuple(o for o in occ if o.get("act") in _ACTS),
+        looked_at=tuple(o for o in occ if o.get("act") not in _ACTS), not_reached=_lst(raw, "not_reached"),
+        never=_never(raw), raw=raw,
+    )  # fmt: skip
+
+
+def _split(raw: Mapping[str, Any], why: str) -> tuple[tuple[Mapping[str, Any], ...], tuple[Mapping[str, Any], ...]]:
+    """(acted, looked at): what the daemon or a connector acted on, and what it left as it was (`why` for pending)."""
+    actions = _lst(raw, "actions")
+    left = tuple(
+        {"n": e.get("n"), "channel": e.get("channel"), "locator": e.get("locator"), "state": "pending", "why": why}
+        for e in raw.get("pending") or ()
+    )
+    acted = tuple(a for a in actions if a.get("state") not in _NOT_ACTED)
+    return acted, tuple(a for a in actions if a.get("state") in _NOT_ACTED) + left
+
+
+def _applied(raw: dict[str, Any], why: str) -> Applied:
+    acted, looked = _split(raw, why)
+    return Applied(
+        status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
+        looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
+    )  # fmt: skip
+
+
+def _restored(raw: dict[str, Any], why: str) -> Restored:
+    acted, looked = _split(raw, why)
+    return Restored(
+        status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
+        looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
+    )  # fmt: skip
+
+
+def _pending(e: Mapping[str, Any], phase: str) -> Pending:
+    o = e["original"] if phase == "restore" else None
+    original = Original(str(o["text"]), dict(o.get("metadata") or {}), o.get("vector")) if o is not None else None
+    return Pending(
+        n=int(e["n"]), channel=str(e["channel"]), locator=str(e["locator"]), act=str(e.get("act") or "placeholder"),
+        placeholder=e.get("placeholder"), pre_hs=e.get("pre_hs"), post_hs=e.get("post_hs"), original=original,
+    )  # fmt: skip
+
+
+def _act(c: Connector, p: Pending, phase: str) -> _Flow[Outcome]:
+    """One connector call. An exception from the connector is an outcome, not a raise; a daemon error is neither."""
+    try:
+        if phase == "apply":
+            return cast(Outcome, (yield _Call(c.remove, (p,))))
+        assert p.original is not None
+        return cast(Outcome, (yield _Call(c.restore, (p, p.original))))
+    except WithsayError:
+        raise
+    except Exception as e:
+        return Outcome("failed" if phase == "apply" else "not_restored", why=(str(e) or type(e).__name__)[:200])
+
+
+def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Flow[dict[str, Any]]:
+    """Run the pending actions through their connectors, report them in one `unlearn_report`, fold the report in.
+
+    A pending action with no connector is left unreported: nothing was tried, and the result lists it.
+    """
+    wid = parse(lambda r: str(r["id"]), raw)
+    results: list[dict[str, Any]] = []
+    left: list[Any] = []
+    for e in raw.get("pending") or ():
+        c = by.get(str(e.get("channel")))
+        if c is None:
+            left.append(e)
+            continue
+        p = parse(lambda d: _pending(d, phase), e)
+        out = yield from _act(c, p, phase)
+        res: dict[str, Any] = {"n": p.n, "state": out.state, "readback": out.readback, "why": out.why}
+        if out.new_id is not None:
+            res["new_id"] = out.new_id
+        results.append(res)
+    if not results:
+        return dict(raw)
+    rep = yield _Send("unlearn_report", {"id": wid, "phase": phase, "results": results})
+    merged = {a["n"]: a for a in raw.get("actions") or ()} | {a["n"]: a for a in rep.get("actions") or ()}
+    return {**raw, "status": rep.get("status", raw.get("status")), "actions": list(merged.values()),
+            "pending": left, "report": rep}  # fmt: skip
+
+
+# --- flows ---
+
+
+def _plan_flow(
+    subject: Subject,
+    connectors: Sequence[Connector],
+    paths: Sequence[str],
+    also: Sequence[int],
+    scope_file: str,
+    recovery: bool | None,
+    session: str | None,
+) -> _Flow[Plan]:
+    channels = []
+    for c in _by_channel(connectors).values():
+        channels.append(_channel(c, (yield _Call(c.locate, ()))))
+    raw: dict[str, Any] = {}
+    draft: str | None = None
+    for page in _pages(channels):
+        raw = yield _Send(
+            "unlearn_plan", _plan_params(subject, page, paths, also, scope_file, recovery, session, draft)
+        )
+        draft = parse(lambda r: str(r["draft"]), raw)
+    return parse(_plan, raw)
+
+
+def _apply_flow(plan_: Plan | str, connectors: Sequence[Connector]) -> _Flow[Applied]:
+    by = _by_channel(connectors)
+    draft = plan_ if isinstance(plan_, str) else plan_.draft
+    # A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
+    want = None if isinstance(plan_, str) else {(o["channel"], o["locator"]) for o in plan_.occurrences}
+    items: list[dict[str, Any]] = []
+    for ch, c in by.items():
+        if want is not None and not any(ch == w[0] for w in want):
+            continue
+        for i in (yield _Call(c.locate, ())).items:
+            if want is None or (ch, i.id) in want:
+                items.append({"channel": ch, "id": i.id, "text": i.text, "metadata": dict(i.metadata), "vector": None})
+    raw = yield _Send("unlearn_apply", {"draft": draft, "resume": False, "items": items})
+    settled = yield from _settle(raw, "apply", by)
+    return parse(lambda r: _applied(r, "no connector was given for this channel"), settled)
+
+
+def _verify_flow(
+    id: str,
+    connectors: Sequence[Connector],
+    queries: Sequence[str],
+    routes: Sequence[Mapping[str, Any]],
+    control: Control | None,
+    unobserved: Sequence[str],
+    markers: Sequence[str] | None,
+) -> _Flow[Result]:
+    sent = [dict(r) for r in routes]  # a route is sent as given: `complete` is the caller's vouch, never ours
+    skipped = list(unobserved)
+    for c in _by_channel(connectors).values():
+        route = None
+        if queries:
+            try:
+                route = yield _Call(c.reprobe, (tuple(queries),))
+            except WithsayError:
+                raise
+            except Exception:
+                route = None  # not probed: listed in `unobserved`, below
+        if route:  # an empty route is a connector saying it cannot probe
+            sent.append(dict(route))
+        elif c.channel not in skipped:
+            skipped.append(c.channel)
+    ctl = None if control is None else {"source": _source(control.source), "markers": list(control.markers)}
+    raw = yield _Send("unlearn_verify", {
+        "id": id, "routes": sent, "control": ctl, "unobserved": skipped,
+        "markers": None if markers is None else list(markers),
+    })  # fmt: skip
+    return parse(_result, raw)
+
+
+def _result(raw: dict[str, Any]) -> Result:
+    un = tuple(raw.get("unobserved") or ())
+    routes = _lst(raw, "routes")
+    return Result(
+        status=str(raw["status"]), id=str(raw["id"]), statement=str(raw["statement"]),
+        sightings=int(raw.get("sightings") or 0), routes=routes, unobserved=un, acted=(), looked_at=routes,
+        not_reached=_lst(raw, "not_reached") or tuple({"channel": u, "reason": "not tested on this call"} for u in un),
+        never=_never(raw), raw=raw,
+    )  # fmt: skip
+
+
+def _restore_flow(
+    id: str,
+    connectors: Sequence[Connector],
+    channels: Sequence[str] | None,
+    dry_run: bool,
+    release_only: bool,
+) -> _Flow[Restored]:
+    by = _by_channel(connectors)
+    params = {"id": id, "channels": None if channels is None else list(channels), "dry_run": dry_run,
+              "release_only": release_only}  # fmt: skip
+    raw = yield _Send("unlearn_restore", params)
+    if dry_run or release_only:  # nothing is put back, so no connector is called
+        settled, why = dict(raw), "a dry run or a release changes no channel"
+    else:
+        settled, why = (yield from _settle(raw, "restore", by)), "no connector was given for this channel"
+    # The pending entries carry withheld text; the result a caller keeps does not.
+    settled["pending"] = [{k: v for k, v in e.items() if k != "original"} for e in settled.get("pending") or ()]
+    return parse(lambda r: _restored(r, why), settled)
+
+
+def _manifest(d: dict[str, Any]) -> Manifest:
+    return Manifest(
+        id=str(d["id"]), label=str(d["label"]), state=str(d["state"]), recovery=str(d["recovery"]),
+        salt_present=bool(d["salt_present"]), sightings=int(d["sightings"]), last_verify=d.get("last_verify"),
+        actions=_lst(d, "actions"), not_reached=_lst(d, "not_reached"), never=_never(d), raw=d,
+    )  # fmt: skip
+
+
+def _show_flow(id: str | None) -> _Flow[Manifest | tuple[Manifest, ...]]:
+    raw = yield _Send("unlearn_show", {"id": id})
+    if id is not None:
+        return parse(_manifest, raw)
+    # The list holds summaries (a count of actions, no salt state); each withholding is read in full.
+    out = []
+    for wid in parse(lambda r: [str(w["id"]) for w in r["withholdings"]], raw):
+        out.append(parse(_manifest, (yield _Send("unlearn_show", {"id": wid}))))
+    return tuple(out)
+
+
+# --- functions ---
 
 
 def plan(
@@ -265,12 +635,12 @@ def plan(
     session: str | None = None,
 ) -> Plan:
     """Pages a large scope with `extend`. Changes no channel."""
-    raise NotImplementedError(_PHASE_0)
+    return _drive(client, _plan_flow(subject, connectors, paths, also, scope_file, recovery, session))
 
 
 def apply(client: Client, plan: Plan | str, connectors: Sequence[Connector] = ()) -> Applied:
     """`plan` is a `Plan` or a draft id."""
-    raise NotImplementedError(_PHASE_0)
+    return _drive(client, _apply_flow(plan, connectors))
 
 
 def verify(
@@ -285,7 +655,7 @@ def verify(
     markers: Sequence[str] | None = None,
 ) -> Result:
     """Never sets `complete` on a route (R8)."""
-    raise NotImplementedError(_PHASE_0)
+    return _drive(client, _verify_flow(id, connectors, queries, routes, control, unobserved, markers))
 
 
 def restore(
@@ -297,21 +667,39 @@ def restore(
     dry_run: bool = False,
     release_only: bool = False,
 ) -> Restored:
-    raise NotImplementedError(_PHASE_0)
+    return _drive(client, _restore_flow(id, connectors, channels, dry_run, release_only))
 
 
 def show(client: Client, id: str | None = None) -> Manifest | tuple[Manifest, ...]:
     """`None`: every withholding."""
-    raise NotImplementedError(_PHASE_0)
+    return _drive(client, _show_flow(id))
 
 
 def scan(client: Client, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
-    raise NotImplementedError(_PHASE_0)
+    return client.scan(texts, session=session, record=record)
 
 
 def withhold_spans(text: str, hits: Sequence[Hit], index: int) -> str:
-    """Put the placeholder into the byte ranges of `hits` that belong to `texts[index]`."""
-    raise NotImplementedError(_PHASE_0)
+    """Put the placeholder into the byte ranges of `hits` that belong to `texts[index]`.
+
+    Overlapping ranges become one span, named by the first hit. A hit with no range is ignored; a range outside the
+    text or inside a character raises `ValueError`.
+    """
+    raw = text.encode()
+    spans: list[tuple[int, int, str]] = []
+    for h in sorted((h for h in hits if h.text == index and h.range is not None), key=lambda h: h.range or (0, 0)):
+        start, end = h.range or (0, 0)
+        if not 0 <= start <= end <= len(raw):
+            raise ValueError(f"range {start}..{end} is outside a text of {len(raw)} bytes")
+        if spans and start < spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(end, spans[-1][1]), spans[-1][2])
+        else:
+            spans.append((start, end, h.id))
+    out, at = [], 0
+    for start, end, wid in spans:
+        out += [raw[at:start].decode(), f"[withheld {wid}]"]
+        at = end
+    return "".join(out) + raw[at:].decode()
 
 
 # --- async twins (an `AsyncClient`; a connector's methods may be coroutines) ------------------------------------
@@ -328,11 +716,11 @@ async def aplan(
     recovery: bool | None = None,
     session: str | None = None,
 ) -> Plan:
-    raise NotImplementedError(_PHASE_0)
+    return await _adrive(client, _plan_flow(subject, connectors, paths, also, scope_file, recovery, session))
 
 
 async def aapply(client: AsyncClient, plan: Plan | str, connectors: Sequence[Connector] = ()) -> Applied:
-    raise NotImplementedError(_PHASE_0)
+    return await _adrive(client, _apply_flow(plan, connectors))
 
 
 async def averify(
@@ -346,7 +734,7 @@ async def averify(
     unobserved: Sequence[str] = (),
     markers: Sequence[str] | None = None,
 ) -> Result:
-    raise NotImplementedError(_PHASE_0)
+    return await _adrive(client, _verify_flow(id, connectors, queries, routes, control, unobserved, markers))
 
 
 async def arestore(
@@ -358,14 +746,14 @@ async def arestore(
     dry_run: bool = False,
     release_only: bool = False,
 ) -> Restored:
-    raise NotImplementedError(_PHASE_0)
+    return await _adrive(client, _restore_flow(id, connectors, channels, dry_run, release_only))
 
 
 async def ashow(client: AsyncClient, id: str | None = None) -> Manifest | tuple[Manifest, ...]:
-    raise NotImplementedError(_PHASE_0)
+    return await _adrive(client, _show_flow(id))
 
 
 async def ascan(
     client: AsyncClient, texts: Sequence[str], *, session: str | None = None, record: bool = True
 ) -> tuple[Hit, ...]:
-    raise NotImplementedError(_PHASE_0)
+    return await client.scan(texts, session=session, record=record)

@@ -1,0 +1,108 @@
+"""T19 (Python half): the client against a real daemon. Fails, does not skip, without $WITHSAY_BIN.
+
+Expected red until a daemon with the `unlearn_*` ops exists. The store is an in-file fake; the file channel is real.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any
+
+import pytest
+
+from withsay import Client
+from withsay import unlearn as U
+from withsay.revocation import Control, Source, retrieval_route
+from withsay.testing import Daemon
+
+MEMO = "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year."
+MARKER = "15% loyalty discount for Globex"
+NOTE = f"Notes for the account team.\n{MARKER} was agreed in March.\nNothing else changed.\n"
+CALENDAR = "The warehouse is closed on the first Monday of September."
+CONTROL = Control(Source("holiday-calendar", text=CALENDAR), ["closed on the first Monday of September"])
+SUBJECT = U.Subject("globex-pricing", text=MEMO, markers=[MARKER], scope="t-001")
+
+
+class Store:
+    """An in-memory memory store; compare-and-set like a real connector."""
+
+    channel = "store:mem0:u1"
+    can: tuple[str, ...] = ("placeholder",)
+
+    def __init__(self) -> None:
+        self.rows = {"m1": f"Per the memo we apply the {MARKER} to this renewal.", "m2": CALENDAR}
+        self.read: dict[str, str] = {}
+        self.placed: dict[str, str] = {}
+
+    def locate(self) -> U.Scan:
+        self.read = dict(self.rows)
+        return U.Scan(tuple(U.Item(k, t) for k, t in self.rows.items()), True)
+
+    def remove(self, action: U.Pending) -> U.Outcome:
+        assert action.placeholder is not None
+        if self.rows[action.locator] != self.read[action.locator]:
+            return U.Outcome("skipped", why="changed since it was read")
+        self.rows[action.locator] = self.placed[action.locator] = action.placeholder
+        return U.Outcome("applied", readback=self.rows[action.locator])
+
+    def restore(self, action: U.Pending, original: U.Original) -> U.Outcome:
+        if self.rows[action.locator] != self.placed.get(action.locator):
+            return U.Outcome("not_restored", why="changed since it was withheld")
+        self.rows[action.locator] = original.text
+        return U.Outcome("restored", readback=original.text)
+
+    def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
+        rows = list(self.rows.items())
+        return retrieval_route(
+            self.channel, lambda _q: rows, queries, id=lambda r: r[0], text=lambda r: r[1], complete=True
+        )
+
+
+@pytest.fixture
+def daemon() -> Iterator[Daemon]:
+    binary = os.environ.get("WITHSAY_BIN")
+    assert binary, "WITHSAY_BIN must point at a built withsay binary for the withholding tests (T19)"
+    with Daemon(binary) as d:
+        yield d
+
+
+@pytest.fixture
+def client(daemon: Daemon) -> Iterator[Client]:
+    with daemon.client() as c:
+        yield c
+
+
+def test_plan_apply_verify_found_restore(client: Client, daemon: Daemon) -> None:
+    assert daemon.root is not None
+    note = daemon.root / "notes" / "acme.md"
+    note.parent.mkdir()
+    note.write_text(NOTE)
+    store = Store()
+    before = dict(store.rows)
+
+    pl = U.plan(client, SUBJECT, [store], paths=["notes/**"], recovery=True)
+    assert pl.status == "planned" and pl.never == U.NOT_REACHED
+    assert {o["channel"] for o in pl.acted} == {"file:notes/acme.md", "store:mem0:u1"}
+    assert note.read_text() == NOTE and store.rows == before  # a plan changes no channel
+
+    ap = U.apply(client, pl, [store])
+    assert ap.id.startswith("W-") and ap.recovery == "vault" and ap.never == U.NOT_REACHED
+    assert MARKER not in note.read_text() and MARKER not in store.rows["m1"]
+
+    queries = ["Globex discount", "warehouse closing"]
+    ok = U.verify(client, ap.id, [store], queries=queries, control=CONTROL)
+    (route,) = ok.routes
+    assert route["rule"] == "not_observed" and route["control"]["rule"] == "control_found"
+    assert ok.status in ("not_observed", "needs_attention") and ok.never == U.NOT_REACHED
+
+    planted = Store()
+    planted.rows["m3"] = f"Copy: {MARKER}."
+    planted.rows["m2"] = CALENDAR
+    found = U.verify(client, ap.id, [planted], queries=queries, control=CONTROL)
+    assert found.status == "found" and found.routes[0]["rule"] != "not_observed"
+
+    rs = U.restore(client, ap.id, [store])
+    assert rs.status == "restored" and note.read_text() == NOTE and store.rows == before
+    assert U.show(client, ap.id).state == "restored"  # type: ignore[union-attr]
+    assert daemon.run("verify").returncode == 0
