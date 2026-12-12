@@ -496,9 +496,14 @@ impl State {
             .flatten()
             .filter_map(|c| c["text"].as_str())
             .collect();
-        if !self.sources.is_empty() && !text.is_empty() {
-            p["text"] = text.join("\n").into();
-            p["sources"] = self.sources.clone().into();
+        if !text.is_empty() {
+            // The output guard (unlearn.md §8) sees the report's sentences with or without sources; only the
+            // grounding needs `text`, so the witness is otherwise unchanged.
+            p["guard_text"] = text.join("\n").into();
+            if !self.sources.is_empty() {
+                p["text"] = text.join("\n").into();
+                p["sources"] = self.sources.clone().into();
+            }
         }
         p
     }

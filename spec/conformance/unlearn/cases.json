@@ -22488,7 +22488,7 @@
  },
  {
   "id": "rs-12-new-id-two-items",
-  "why": "U10, section 6: two rows taken out of a store with mode delete come back under new ids; each is restored_new_id and UNVERIFIABLE, and the state is restored",
+  "why": "U10, section 6: two rows taken out of a store with mode delete come back under new ids; one receipt for the channel, restored_new_id and UNVERIFIABLE, and the state is restored",
   "tags": [
    "restore",
    "restore-withheld-item",
@@ -22652,7 +22652,7 @@
       }
      ],
      "receipt_count_of_type": {
-      "subject.restored": 2
+      "subject.restored": 1
      }
     }
    },
@@ -22844,7 +22844,7 @@
  },
  {
   "id": "rs-14-mixed-restore-report",
-  "why": "section 6: one item restored and one not restored in the same report; each is its own receipt and the state is partly_restored",
+  "why": "section 6: one item restored and one not restored in the same report; the channel has one receipt and it is the less favourable, not_restored, and the state is partly_restored",
   "tags": [
    "restore",
    "restore-withheld-item",
@@ -22856,7 +22856,6 @@
    "op:apply",
    "op:report",
    "op:restore",
-   "rule:restored_reported",
    "rule:not_restored",
    "op:show"
   ],
@@ -23001,12 +23000,6 @@
     },
     "expect": {
      "receipts": [
-      {
-       "type": "subject.restored",
-       "rule": "restored_reported",
-       "verdict": "UNVERIFIABLE",
-       "channel": "store:mem0:u1"
-      },
       {
        "type": "subject.restored",
        "rule": "not_restored",
@@ -30460,7 +30453,7 @@
  },
  {
   "id": "ru-07-restored-reported-twice-channels",
-  "why": "section 6 subject.restored: with two caller items both reported restored the state is restored and each is its own receipt",
+  "why": "section 6 subject.restored: with two caller items both reported restored the state is restored and the channel has one receipt, as apply signs one per channel",
   "tags": [
    "restore",
    "restore-withheld-item",
@@ -30622,7 +30615,186 @@
       }
      ],
      "receipt_count_of_type": {
-      "subject.restored": 2
+      "subject.restored": 1
+     }
+    }
+   },
+   {
+    "op": "unlearn_show",
+    "params": {
+     "id": "${W}"
+    },
+    "expect": {
+     "state": "restored"
+    }
+   }
+  ]
+ },
+ {
+  "id": "ru-15-restored-reported-reversed-order",
+  "why": "section 6 subject.restored: the two caller items are reported restored in the opposite order: still one receipt for the channel and the state is restored",
+  "tags": [
+   "restore",
+   "restore-withheld-item",
+   "channel:store",
+   "caller-channel",
+   "op:plan",
+   "op:apply",
+   "op:report",
+   "op:restore",
+   "rule:restored_reported",
+   "op:show"
+  ],
+  "steps": [
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [
+      {
+       "kind": "store",
+       "name": "mem0:u1",
+       "items": [
+        {
+         "id": "m1",
+         "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+         "source_version": null,
+         "metadata": {},
+         "vector": null
+        },
+        {
+         "id": "m2",
+         "text": "Second copy: The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+         "source_version": null,
+         "metadata": {},
+         "vector": null
+        }
+       ],
+       "complete": true,
+       "mode": "placeholder",
+       "can": [
+        "placeholder"
+       ]
+      }
+     ],
+     "paths": [],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "occurrence_count": 2
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [
+      {
+       "channel": "store:mem0:u1",
+       "id": "m1",
+       "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+       "metadata": {},
+       "vector": null
+      },
+      {
+       "channel": "store:mem0:u1",
+       "id": "m2",
+       "text": "Second copy: The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+       "metadata": {},
+       "vector": null
+      }
+     ]
+    },
+    "expect": {
+     "pending_count": 2
+    },
+    "as": "apply"
+   },
+   {
+    "op": "unlearn_report",
+    "params": {
+     "id": "${W}",
+     "phase": "apply",
+     "results": [
+      {
+       "n": "${apply.pending.0.n}",
+       "state": "applied",
+       "readback": "${apply.pending.0.placeholder}",
+       "why": null
+      },
+      {
+       "n": "${apply.pending.1.n}",
+       "state": "applied",
+       "readback": "${apply.pending.1.placeholder}",
+       "why": null
+      }
+     ]
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_restore",
+    "params": {
+     "id": "${W}",
+     "channels": null,
+     "dry_run": false,
+     "release_only": false
+    },
+    "expect": {
+     "pending_count": 2
+    },
+    "as": "restore"
+   },
+   {
+    "op": "unlearn_report",
+    "params": {
+     "id": "${W}",
+     "phase": "restore",
+     "results": [
+      {
+       "n": "${restore.pending.1.n}",
+       "state": "restored",
+       "readback": "Second copy: The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+       "why": null
+      },
+      {
+       "n": "${restore.pending.0.n}",
+       "state": "restored",
+       "readback": "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+       "why": null
+      }
+     ]
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.restored",
+       "rule": "restored_reported",
+       "verdict": "UNVERIFIABLE",
+       "channel": "store:mem0:u1"
+      }
+     ],
+     "receipt_count_of_type": {
+      "subject.restored": 1
      }
     }
    },

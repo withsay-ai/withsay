@@ -807,3 +807,91 @@ fn a_torn_last_journal_line_is_ignored_and_resume_finishes() {
     assert!(back.iter().all(|a| a.state == ActionState::Restored));
     assert_eq!(read(&root, "n.md"), NOTE.as_bytes());
 }
+
+// ---------------------------------------------------------------- the span stops at the marker's word
+
+#[test]
+fn tighten_cuts_punctuation_that_is_not_the_markers_and_never_grows() {
+    let m = "15% loyalty discount for Globex";
+    let text = format!("Standing terms: ({m}), end.");
+    let (s, e) = (text.find('(').unwrap(), text.find("),").unwrap() + 2);
+    let got = tighten(&text, [s as u64, e as u64], m);
+    assert_eq!(&text[got[0] as usize..got[1] as usize], m);
+    // A marker that itself ends in punctuation keeps it.
+    let m2 = "discount of 15%";
+    let t2 = "the discount of 15%. Next";
+    let got = tighten(t2, [4, 20], m2);
+    assert_eq!(&t2[got[0] as usize..got[1] as usize], "discount of 15%");
+    // Unchanged when already tight, when out of range, and on a non-boundary.
+    assert_eq!(tighten(m, [0, m.len() as u64], m), [0, m.len() as u64]);
+    assert_eq!(tighten("abc", [0, 99], m), [0, 99]);
+    assert_eq!(tighten("é.", [1, 2], "é."), [1, 2]);
+}
+
+#[test]
+fn a_log_file_is_the_log_channel_found_and_not_edited() {
+    let s = subject(
+        "The 15% loyalty discount for Globex applies.",
+        &["15% loyalty discount for Globex"],
+    );
+    let hit = |loc: &str| Hit {
+        id: None,
+        claim_id: "marker:0@sha256:00".into(),
+        artifact_kind: ArtifactKind::Memory,
+        locator: loc.into(),
+        byte_start: Some(0),
+        byte_end: Some(10),
+        similarity: 1.0,
+        stage: withsay_core::Stage::Exact,
+        first_seen: "2026-01-01T00:00:00Z".into(),
+        derived_from: None,
+    };
+    let files = [hit("notes/x.log"), hit("notes/y.jsonl"), hit("notes/z.md")];
+    let mut o = opts(RecoveryMode::Vault);
+    o.also = vec![0, 1];
+    let p = plan(&s, &files, &[], &[], &o, &SALT);
+    let kinds: Vec<_> = p
+        .occurrences
+        .iter()
+        .map(|o| (o.locator.as_str(), o.channel.kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("notes/x.log", ChannelKind::Log),
+            ("notes/y.jsonl", ChannelKind::Log),
+            ("notes/z.md", ChannelKind::File)
+        ]
+    );
+    // `--also` does not turn a log into an edit; only the Markdown file has an action.
+    assert_eq!(p.actions.len(), 1);
+    assert_eq!(p.not_reached.len(), 2);
+    assert!(
+        p.not_reached
+            .iter()
+            .all(|(c, _)| c.kind == ChannelKind::Log)
+    );
+}
+
+#[test]
+fn counts_of_one_are_singular() {
+    let ch = Channel {
+        kind: ChannelKind::Store,
+        name: "mem0:u1".into(),
+    };
+    let c = Counts {
+        scope: "t".into(),
+        planned: 1,
+        channels: 1,
+        unreached: 1,
+        occurrences: 1,
+        items: 1,
+        ..Counts::default()
+    };
+    assert_eq!(
+        reason(Rule::Declared, &ch, &c, None),
+        "declared for t: 1 action planned on 1 channel; 1 channel found and not reached"
+    );
+    assert!(reason(Rule::Applied, &ch, &c, None).contains("0 of 1 occurrence;"));
+    assert!(reason(Rule::AppliedReported, &ch, &c, None).contains("(1 item, readback"));
+}

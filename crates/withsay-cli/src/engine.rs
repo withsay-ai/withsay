@@ -80,6 +80,9 @@ struct WitnessParams {
     /// §17 G14: the trace's string results become sources too.
     #[serde(default)]
     trace_sources: bool,
+    /// Text for the output guard only (unlearn.md §8): no claim is extracted from it. `text` is guarded too.
+    #[serde(default)]
+    guard_text: Option<String>,
     #[serde(default)]
     context: Option<Context>,
 }
@@ -519,7 +522,7 @@ impl Engine {
                 "calls": trace.calls.len(), "coverage": trace.coverage.as_str(), "notes": c.notes,
             });
         }
-        if let Some(text) = p.text.as_deref() {
+        if let Some(text) = p.text.as_deref().or(p.guard_text.as_deref()) {
             self.witness_guard(&loaded, &source, text, &mut result);
         }
         let span = Span {

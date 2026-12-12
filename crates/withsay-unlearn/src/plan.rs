@@ -107,7 +107,9 @@ fn parse_claim(claim: &str) -> (FoundBy, String) {
 
 /// An application log or JSONL record named with `--paths`: the `log` channel of §3.2 (found, never edited).
 fn is_log(locator: &str) -> bool {
-    let ext = locator.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+    let ext = locator
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase());
     matches!(ext.as_deref(), Some("jsonl" | "log"))
 }
 
@@ -401,7 +403,13 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
         Rule::Failed => format!("placeholder not written in {name}: {why_text}"),
         Rule::NotReached => format!("{name} holds the subject and is not edited: {why_text}"),
         Rule::FoundInOutput => format!(
-            "the answer in session {} repeated withheld content; reply: {}",
+            "{} in session {} repeated withheld content; reply: {}",
+            match (channel.kind, name.as_str()) {
+                (ChannelKind::Output, "write_back") => "a write",
+                (ChannelKind::Context, _) => "a model request",
+                (ChannelKind::ToolResult, _) => "a tool result",
+                _ => "the answer",
+            },
             counts.session.as_deref().unwrap_or("unknown"),
             counts.reply.as_deref().unwrap_or("report")
         ),
@@ -427,10 +435,7 @@ pub fn tighten(text: &str, range: [u64; 2], marker: &str) -> [u64; 2] {
     };
     let m = marker.trim();
     let own = |c: char, edge: Option<char>| c.is_alphanumeric() || Some(c) == edge;
-    let lead = span.len()
-        - span
-            .trim_start_matches(|c| !own(c, m.chars().next()))
-            .len();
+    let lead = span.len() - span.trim_start_matches(|c| !own(c, m.chars().next())).len();
     let kept = span[lead..].trim_end_matches(|c| !own(c, m.chars().next_back()));
     if kept.is_empty() {
         return range;

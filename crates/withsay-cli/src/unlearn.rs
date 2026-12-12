@@ -766,6 +766,19 @@ impl Engine {
     }
 }
 
+/// Every string of a JSON value, one per line.
+fn json_strings(v: &Value, out: &mut String) {
+    match v {
+        Value::String(s) => {
+            out.push_str(s);
+            out.push('\n');
+        }
+        Value::Array(a) => a.iter().for_each(|x| json_strings(x, out)),
+        Value::Object(o) => o.values().for_each(|x| json_strings(x, out)),
+        _ => {}
+    }
+}
+
 fn rel_to(root: &Path, p: &str) -> String {
     Path::new(p)
         .strip_prefix(root)
@@ -1214,6 +1227,45 @@ impl Engine {
                     },
                     "logs and traces written before the withholding are not edited".into(),
                 ));
+            }
+        }
+        // `withsay mcp` keeps each session's tool arguments and results in `.withsay/mcp/<session>.jsonl`: an
+        // append-only log inside the repository that quotes the subject. Found, listed, never edited.
+        if let Some(dir) = withsay_dir(&self.paths).map(|d| d.join("mcp"))
+            && let Ok(rd) = std::fs::read_dir(&dir)
+        {
+            let mut found: Vec<PathBuf> = rd
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+                .collect();
+            found.sort();
+            for path in found {
+                let Ok(t) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                if t.len() > MAX_TEXT {
+                    continue;
+                }
+                // The strings of every JSON line, so an escape in the file cannot split a marker.
+                let mut strings = String::new();
+                for line in t.lines() {
+                    match serde_json::from_str::<Value>(line) {
+                        Ok(v) => json_strings(&v, &mut strings),
+                        Err(_) => strings.push_str(line),
+                    }
+                    strings.push('\n');
+                }
+                let f = revoke::fold(&strings);
+                if folded.iter().any(|m| f.contains(m.as_str())) {
+                    extra.push((
+                        Channel {
+                            kind: ChannelKind::Log,
+                            name: rel_to(&env.root, &path.display().to_string()),
+                        },
+                        "an MCP session history is an append-only log of tool arguments and results; it is not edited"
+                            .into(),
+                    ));
+                }
             }
         }
         extra.extend(hints);
@@ -1930,7 +1982,12 @@ impl Engine {
             .results
             .iter()
             .map(|r| {
-                json!({"n": r.n, "state": r.state, "receipt": receipts.get(&r.n), "readback": readbacks[&r.n]})
+                let mut v = json!({"n": r.n, "state": r.state, "receipt": receipts.get(&r.n), "readback": readbacks[&r.n]});
+                // The connector's own sentence (at most 200 characters, checked above) goes back to the caller.
+                if let Some(why) = r.why.as_deref().filter(|w| !w.is_empty()) {
+                    v["why"] = json!(why);
+                }
+                v
             })
             .collect();
         Ok(json!({"id": p.id, "status": state_name(state), "actions": actions, "receipts": done}))
@@ -2339,7 +2396,7 @@ impl Site {
             Some("context") => Ok(Site::Context),
             Some("tool_result") => Ok(Site::ToolResult),
             Some(o) => Err(bad(format!(
-                "params.site: expected context, tool_result, write_back or output, got {o:?}"
+                "params.site: unknown site {o:?}; expected one of output, write_back, context, tool_result"
             ))),
         }
     }
@@ -2620,8 +2677,9 @@ impl Engine {
         text: &str,
         result: &mut Value,
     ) {
+        // An MCP client's name is not a sub-agent: only the harnesses that name one label it so.
         let site = Site::Output {
-            subagent: source.agent_id.is_some(),
+            subagent: source.agent_id.is_some() && source.harness != Harness::Mcp,
         };
         let g = guard(
             &self.paths,
@@ -2654,6 +2712,13 @@ impl Engine {
         }
     }
 
+    // `params.site` (case-sensitive; absent means `output`) decides the channel a sighting is signed under and the
+    // reply it got (policy `block`; under `report` every reply is `report`):
+    //   output      -> output:answer        reply block     (a final answer)
+    //   write_back  -> output:write_back    reply refused   (text about to be stored)
+    //   context     -> context:request      reply replaced  (the next model request)
+    //   tool_result -> tool_result:result   reply replaced  (a tool result on its way to the model)
+    // Anything else is bad_request. One sighting is signed per withholding, session, turn and channel (U19).
     pub(crate) fn unlearn_scan(&self, p: &Value) -> Result<Value, OpError> {
         let p: ScanP = params(p)?;
         if p.texts.len() > 4096 || p.texts.iter().map(String::len).sum::<usize>() > MAX_TEXT {
@@ -3286,9 +3351,20 @@ fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, mut a: ApplyA) -> Out {
     let shown = if a.resume {
         Value::Null
     } else {
-        engine
-            .unlearn_show(&json!({"id": a.draft}))
-            .map_err(|e| fail(e, &["not_found", "invalid_state"]))?
+        match engine.unlearn_show(&json!({"id": a.draft})) {
+            Ok(s) => s,
+            // The draft file moved into the vault when it was applied: the op names the withholding it became
+            // (and what to do), or says there is no such draft.
+            Err(e) if e.code == "not_found" => {
+                let r =
+                    engine.unlearn_apply(&json!({"draft": a.draft, "resume": false, "items": []}));
+                return Err(match r {
+                    Err(e) => fail(e, &["not_found", "invalid_state"]),
+                    Ok(_) => fail(e, &["not_found", "invalid_state"]),
+                });
+            }
+            Err(e) => return Err(fail(e, &["not_found", "invalid_state"])),
+        }
     };
     if !a.resume {
         if shown["occurrences"]

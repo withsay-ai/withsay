@@ -114,7 +114,7 @@ fn the_fixed_text_is_the_design_text() {
     let r = |rule, why| reason(rule, &ch, &c, why);
     assert_eq!(
         r(Rule::Declared, None),
-        "declared for t-001: 3 actions planned on 2 channels; 1 channels found and not reached"
+        "declared for t-001: 3 actions planned on 2 channels; 1 channel found and not reached"
     );
     assert_eq!(
         r(Rule::Applied, None),
