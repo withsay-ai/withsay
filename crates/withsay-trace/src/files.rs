@@ -13,6 +13,44 @@ pub fn file_targets(
     config: &Config,
     transcript: Option<&Path>,
 ) -> Vec<Target> {
+    collect(paths, cwd, config, transcript, true).targets
+}
+
+/// A file the trace reached and did not read, and why; `link_to` is where a symbolic link points.
+pub struct Unread {
+    pub path: PathBuf,
+    pub why: String,
+    pub link_to: Option<PathBuf>,
+}
+
+/// What `file_targets_report` found: the texts, the files it could not use, and the `config.trace.paths` patterns
+/// that matched no file.
+pub struct Found {
+    pub targets: Vec<Target>,
+    pub unread: Vec<Unread>,
+    pub unmatched: Vec<String>,
+}
+
+/// `file_targets`, and what it left out instead of leaving it out silently. A symbolic link is never a target: its
+/// text is not read here.
+pub fn file_targets_report(
+    paths: &Paths,
+    cwd: &Path,
+    config: &Config,
+    transcript: Option<&Path>,
+) -> Found {
+    collect(paths, cwd, config, transcript, false)
+}
+
+fn collect(
+    paths: &Paths,
+    cwd: &Path,
+    config: &Config,
+    transcript: Option<&Path>,
+    follow: bool,
+) -> Found {
+    let mut unmatched: Vec<String> = Vec::new();
+    let mut unread: Vec<Unread> = Vec::new();
     let root = paths.repo_root.clone().unwrap_or_else(|| cwd.to_path_buf());
     let mut found: Vec<(PathBuf, ArtifactKind)> = Vec::new();
 
@@ -48,7 +86,11 @@ pub fn file_targets(
         if p.is_absolute() || p.components().any(|c| c == Component::ParentDir) {
             continue;
         }
-        for p in glob(&root, pattern) {
+        let hits = glob(&root, pattern);
+        if hits.is_empty() {
+            unmatched.push(pattern.clone());
+        }
+        for p in hits {
             found.push((p, ArtifactKind::Instructions));
         }
     }
@@ -59,28 +101,76 @@ pub fn file_targets(
         if seen.contains(&path) {
             continue;
         }
-        if let Some(t) = read(&path, kind, format_of(&path)) {
-            seen.push(path);
-            out.push(t);
+        match read(&path, kind, format_of(&path), follow) {
+            Ok(t) => {
+                seen.push(path);
+                out.push(t);
+            }
+            Err(Some(u)) => {
+                seen.push(path);
+                unread.push(u);
+            }
+            Err(None) => {}
         }
     }
-    if let Some(t) = transcript.and_then(|p| read(p, ArtifactKind::Transcript, Format::Jsonl)) {
+    if let Ok(t) = transcript.map_or(Err(None), |p| read(p, ArtifactKind::Transcript, Format::Jsonl, follow)) {
         out.push(t);
     }
-    out
+    Found {
+        targets: out,
+        unread,
+        unmatched,
+    }
 }
 
-fn read(path: &Path, kind: ArtifactKind, format: Format) -> Option<Target> {
-    let meta = std::fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > MAX_BYTES {
-        return None;
+/// `Err(None)` is a path that is no file (nothing to say); `Err(Some)` a file that was left out.
+fn read(
+    path: &Path,
+    kind: ArtifactKind,
+    format: Format,
+    follow: bool,
+) -> Result<Target, Option<Unread>> {
+    let left = |why: String, link_to: Option<PathBuf>| {
+        Err(Some(Unread {
+            path: path.to_path_buf(),
+            why,
+            link_to,
+        }))
+    };
+    let link = std::fs::symlink_metadata(path).map_err(|_| None)?;
+    if !follow && link.file_type().is_symlink() {
+        let to = std::fs::canonicalize(path).or_else(|_| std::fs::read_link(path)).ok();
+        // A link to nothing holds nothing.
+        return match &to {
+            Some(t) if t.is_file() => left("a symbolic link".into(), to),
+            _ => Err(None),
+        };
     }
-    let text = std::fs::read_to_string(path).ok()?;
+    let meta = std::fs::metadata(path).map_err(|_| None)?;
+    if !meta.is_file() {
+        return Err(None);
+    }
+    if meta.len() > MAX_BYTES {
+        return left("over 4 MiB, so it was not scanned".into(), None);
+    }
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => return left(format!("could not be read ({e}), so it was not scanned"), None),
+    };
+    let text = match String::from_utf8(bytes) {
+        Ok(t) => t,
+        Err(e) => {
+            let b = e.as_bytes();
+            let utf16 = b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]);
+            let what = if utf16 { "UTF-16" } else { "not valid UTF-8" };
+            return left(format!("{what}, so it was not scanned"), None);
+        }
+    };
     let first_seen = meta
         .modified()
         .map(rfc3339)
         .unwrap_or_else(|_| now_rfc3339());
-    Some(Target {
+    Ok(Target {
         kind,
         locator: path.display().to_string(),
         format,

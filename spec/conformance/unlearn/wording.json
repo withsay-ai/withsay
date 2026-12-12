@@ -18,11 +18,13 @@
   "applied",
   "released",
   "restored_identical",
+  "restored_span",
   "restored_reported",
   "restored_new_id",
   "not_restored"
  ],
  "states": [
+  "no_actions",
   "applied",
   "partly_applied",
   "restored",

@@ -34,6 +34,8 @@ const MAX_ITEMS: usize = 2000;
 const SIGHTING_NOTE: &str = "whether the harness honoured the reply is not recorded";
 /// Hook bound of §8: the tail of a longer text is scanned.
 const HOOK_BOUND: usize = 256 << 10;
+/// A plan with more occurrences than this carries a warning (a short or common marker).
+const MANY_OCCURRENCES: usize = 200;
 const WRITER_WAIT: Duration = Duration::from_secs(10);
 const HOOK_WAIT: Duration = Duration::from_secs(1);
 /// The fixed sentence a blocked answer is sent back with (U18); it never quotes the match.
@@ -143,6 +145,14 @@ fn vault_key(env: &withsay_core::Env, loaded: &Loaded) -> Result<Option<[u8; 32]
     wu::key_from_hex(v).map(Some).map_err(vmap)
 }
 
+fn recovery_word_of(w: &str) -> &'static str {
+    match w {
+        "vault" => "vault",
+        "vault_encrypted" => "vault_encrypted",
+        _ => "none",
+    }
+}
+
 fn recovery_word(m: RecoveryMode) -> &'static str {
     match m {
         RecoveryMode::Vault => "vault",
@@ -191,6 +201,7 @@ fn state_why(s: &ActionState) -> Option<&str> {
 
 pub(crate) fn state_name(s: State) -> &'static str {
     match s {
+        State::NoActions => "no_actions",
         State::Applied => "applied",
         State::PartlyApplied => "partly_applied",
         State::Restored => "restored",
@@ -215,6 +226,9 @@ fn restored(s: &ActionState) -> bool {
 fn compute_state(actions: &[Action], released: bool) -> State {
     if released {
         return State::Released;
+    }
+    if actions.is_empty() {
+        return State::NoActions;
     }
     if actions.iter().any(|a| restored(&a.state)) {
         return if actions.iter().any(|a| held(&a.state)) {
@@ -357,12 +371,49 @@ struct Who {
     bytes: Option<usize>,
     tags: Vec<String>,
     recovery: &'static str,
+    /// The plan's markers and the salt: a name that matches one is signed as a hash.
+    shield: Option<(Vec<wu::ActiveMarker>, [u8; 32])>,
 }
 
 impl Who {
-    fn of(w: &str, plan: &Plan, m: &Meta) -> Who {
+    /// Text a signed receipt would carry as a name: a label, scope, locator or channel name. It goes out as a hash
+    /// when `privacy` says so or when it holds a marker of the subject (matched by the guard's own window hash).
+    fn name(&self, privacy: &Privacy, s: &str) -> String {
+        let hit = self
+            .shield
+            .as_ref()
+            .is_some_and(|(active, salt)| !wu::guard::scan(&[s], active, salt).0.is_empty());
+        if hit {
+            let hashed = Privacy {
+                store_excerpts: false,
+                ..privacy.clone()
+            };
+            red(&hashed, s)
+        } else {
+            red(privacy, s)
+        }
+    }
+
+    fn of(w: &str, plan: &Plan, m: &Meta, salt: Option<[u8; 32]>) -> Who {
         let document = m.kind == "document";
+        let shield = salt.map(|salt| {
+            let active = plan
+                .markers
+                .iter()
+                .enumerate()
+                .filter_map(|(i, k)| {
+                    Some(wu::ActiveMarker {
+                        id: w.to_string(),
+                        marker: i as u32,
+                        words: k.words,
+                        h: hex32(&k.h)?,
+                    })
+                })
+                .collect();
+            (active, salt)
+        });
         Who {
+            shield,
             id: w.to_string(),
             draft: plan.draft.clone(),
             label: m.label.clone(),
@@ -395,6 +446,7 @@ impl Who {
                 "vault_encrypted" => "vault_encrypted",
                 _ => "none",
             },
+            shield: None,
         }
     }
 }
@@ -462,22 +514,27 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         None => ("*".into(), "*".into()),
     };
     let shown = match &r.channel {
-        Some(c) => format!("{kind} {}", red(privacy, &c.name)),
+        Some(c) => format!("{kind} {}", who.name(privacy, &c.name)),
         None => "*".into(),
+    };
+    // A receipt of something left as it was does not say the subject was withheld there.
+    let said = match r.rule {
+        Rule::Skipped | Rule::Failed | Rule::NotReached => "not withheld as",
+        _ => "withheld as",
     };
     let mut claim = Claim {
         id: new_id(),
         claim_type: ty,
         text_sha256: claim_sha(ty, &who.id, &kind, &name, r.session.as_ref()),
-        excerpt: red(
+        excerpt: who.name(
             privacy,
-            &format!("{} withheld as {}: {shown}", who.label, who.id),
+            &format!("{} {said} {}: {shown}", who.label, who.id),
         ),
         hedged: false,
         object: ClaimObject {
-            noun: Some(red(privacy, &who.label)),
+            noun: Some(who.name(privacy, &who.label)),
             sha: who.sha256.clone().or_else(|| who.hs.clone()),
-            id: Some(red(privacy, &format!("{}:{kind}:{name}", who.id))),
+            id: Some(who.name(privacy, &format!("{}:{kind}:{name}", who.id))),
             ..Default::default()
         },
         source: Source {
@@ -500,16 +557,16 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
     );
     let mut w = json!({
         "id": who.id, "draft": who.draft, "plan_sha256": who.plan_sha256,
-        "subject": {"id": red(privacy, &who.label), "sha256": who.sha256, "hs": who.hs, "bytes": who.bytes},
-        "tags": who.tags, "scope": red(privacy, &who.scope),
-        "purpose": who.purpose.as_deref().map(|p| red(privacy, p)), "recovery": who.recovery,
+        "subject": {"id": who.name(privacy, &who.label), "sha256": who.sha256, "hs": who.hs, "bytes": who.bytes},
+        "tags": who.tags, "scope": who.name(privacy, &who.scope),
+        "purpose": who.purpose.as_deref().map(|p| who.name(privacy, p)), "recovery": who.recovery,
     });
     if let Some(m) = &r.markers {
         w["markers"] = json!(m);
     }
     let inputs = json!({
         "withholding": w,
-        "channel": r.channel.as_ref().map(|c| json!({"kind": c.kind.as_str(), "name": red(privacy, &c.name)})),
+        "channel": r.channel.as_ref().map(|c| json!({"kind": c.kind.as_str(), "name": who.name(privacy, &c.name)})),
         "action": r.action.map(|(n, act, actor)| json!({"n": n, "act": act, "actor": actor, "mode": act})),
     });
     // The reason templates name the scope and the channel: with excerpts off they go out as the ordinals too.
@@ -520,7 +577,7 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         .map(|c| c.name.as_str())
         .chain([who.scope.as_str()])
     {
-        let shown = red(privacy, raw);
+        let shown = who.name(privacy, raw);
         if shown != raw && !raw.is_empty() {
             reason = reason.replace(raw, &shown);
         }
@@ -674,6 +731,8 @@ struct RestoreP {
     dry_run: bool,
     #[serde(default)]
     release_only: bool,
+    #[serde(default)]
+    force: bool,
 }
 
 #[derive(Deserialize)]
@@ -811,6 +870,38 @@ fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
         "sessions": plan.sessions, "recovery": recovery_word(plan.recovery),
         "never": never(), "status": "planned",
     })
+}
+
+/// Words so common that a marker made of them finds copies of nothing in particular.
+const STOPWORDS: &[&str] = &[
+    "a", "about", "after", "all", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can", "for", "from",
+    "had", "has", "have", "he", "her", "his", "i", "if", "in", "into", "is", "it", "its", "me", "my", "no", "not",
+    "of", "on", "or", "our", "she", "so", "that", "the", "their", "them", "then", "there", "they", "this", "to",
+    "up", "was", "we", "were", "what", "when", "which", "who", "will", "with", "you", "your",
+];
+
+/// A plan that found many copies, or a marker of common words: said before anything is applied.
+fn plan_warnings(plan: &Plan, folded: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let files: BTreeSet<&str> = plan.occurrences.iter().map(|o| o.locator.as_str()).collect();
+    if plan.occurrences.len() > MANY_OCCURRENCES {
+        out.push(format!(
+            "{} in {}: a short or common marker finds many copies; check the markers before you apply",
+            withsay_core::plural(plan.occurrences.len(), "occurrence"),
+            withsay_core::plural(files.len(), "place"),
+        ));
+    }
+    for (i, f) in folded.iter().enumerate() {
+        let words: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
+        let common = words.iter().filter(|w| STOPWORDS.contains(w)).count();
+        if !words.is_empty() && common * 10 >= words.len() * 6 {
+            out.push(format!(
+                "marker {i} is mostly common words ({common} of {}): it may match text that is not the subject",
+                words.len()
+            ));
+        }
+    }
+    out
 }
 
 fn not_reached_json(plan: &Plan) -> Vec<Value> {
@@ -1076,14 +1167,66 @@ impl Engine {
         }
 
         // Files: trace each marker over the configured targets and `paths`.
+        for pat in &p.paths {
+            let pat = Path::new(pat);
+            if pat.is_absolute() || pat.components().any(|c| c == std::path::Component::ParentDir) {
+                return Err(bad(
+                    "params.paths: a pattern inside the repository: not absolute, no `..`",
+                ));
+            }
+        }
         let mut config = env.loaded.config.clone();
         config.trace.paths.extend(p.paths.iter().cloned());
-        let targets = withsay_trace::file_targets(&self.paths, &self.ctx.cwd, &config, None);
+        let folded: Vec<String> = subject.markers.iter().map(|m| revoke::fold(m)).collect();
+        // Channels found and not acted on (U25), and what was asked for and not found.
+        let mut extra: Vec<(Channel, String)> = Vec::new();
+        let found = withsay_trace::file_targets_report(&self.paths, &self.ctx.cwd, &config, None);
+        let targets = found.targets;
+        for pat in found.unmatched.iter().filter(|u| p.paths.contains(u)) {
+            extra.push((
+                Channel {
+                    kind: ChannelKind::File,
+                    name: pat.clone(),
+                },
+                "no file matched this --paths pattern".into(),
+            ));
+        }
+        for u in &found.unread {
+            let name = rel_to(&env.root, &u.path.display().to_string());
+            let channel = Channel {
+                kind: ChannelKind::File,
+                name: clip_chars(&name, 100),
+            };
+            match &u.link_to {
+                // A link is read here only to say whether the copy behind it holds a marker.
+                Some(to) => {
+                    let holds = std::fs::read_to_string(to).is_ok_and(|t| {
+                        t.len() <= MAX_TEXT && !wu::marker_spans(&t, &folded).is_empty()
+                    });
+                    if holds {
+                        let at = to.display().to_string();
+                        let at = if wu::marker_spans(&at, &folded).is_empty() {
+                            at
+                        } else {
+                            format!("sha256:{}", &sha256_hex(at.as_bytes())[..16])
+                        };
+                        extra.push((
+                            channel,
+                            format!(
+                                "a symbolic link to {at}: the copy behind it is never written through or over"
+                            ),
+                        ));
+                    }
+                }
+                None => extra.push((channel, format!("{}; it may hold the subject", u.why))),
+            }
+        }
         let sha_of: BTreeMap<String, String> = targets
             .iter()
             .map(|t| (t.locator.clone(), sha256_hex(t.text.as_bytes())))
             .collect();
         let mut files: Vec<withsay_core::Occurrence> = Vec::new();
+        let mut seen_spans: BTreeSet<(String, Option<u64>, Option<u64>)> = BTreeSet::new();
         for (i, m) in subject.markers.iter().enumerate() {
             for mut o in withsay_trace::trace(&format!("marker:{i}"), m, &targets) {
                 // The span stops at the marker's word boundary, not at the end of the token it sits in.
@@ -1092,12 +1235,7 @@ impl Engine {
                 {
                     [o.byte_start, o.byte_end] = wu::tighten(&t.text, [s, e], m).map(Some);
                 }
-                let dup = files.iter().any(|f| {
-                    f.locator == o.locator
-                        && f.byte_start == o.byte_start
-                        && f.byte_end == o.byte_end
-                });
-                if dup {
+                if !seen_spans.insert((o.locator.clone(), o.byte_start, o.byte_end)) {
                     continue;
                 }
                 // Only CLAUDE.md and AGENTS.md are instructions; a file a pattern names is a file.
@@ -1128,7 +1266,30 @@ impl Engine {
                 ));
             }
             let full = env.root.join(rel);
+            let channel = Channel {
+                kind: ChannelKind::File,
+                name: clip_chars(d, 100),
+            };
+            let Ok(meta) = std::fs::symlink_metadata(&full) else {
+                extra.push((channel, "declared derivative not found".into()));
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                extra.push((
+                    channel,
+                    "declared derivative is a symbolic link: it is never written through or over".into(),
+                ));
+                continue;
+            }
             let Ok(bytes) = std::fs::read(&full) else {
+                extra.push((
+                    channel,
+                    if meta.is_dir() {
+                        "declared derivative is a directory, not a file".into()
+                    } else {
+                        "declared derivative could not be read".into()
+                    },
+                ));
                 continue;
             };
             files.retain(|f| rel_to(&env.root, &f.locator) != *d);
@@ -1144,6 +1305,76 @@ impl Engine {
                 first_seen: now_rfc3339(),
                 derived_from: None,
             });
+        }
+        // Every copy the guard and verify match, found by the guard's own fold and word windows. A copy trace gave no
+        // span for is acted on only with `--scope-file whole`, and listed as not reached otherwise.
+        for t in &targets {
+            if t.kind == ArtifactKind::Transcript || t.text.len() > MAX_TEXT {
+                continue;
+            }
+            let spans = wu::marker_spans(&t.text, &folded);
+            if spans.is_empty() {
+                continue;
+            }
+            let mut traced: Vec<[u64; 2]> = files
+                .iter()
+                .filter(|f| f.locator == t.locator && f.stage == Stage::Exact)
+                .filter_map(|f| f.byte_start.zip(f.byte_end).map(|(s, e)| [s, e]))
+                .collect();
+            traced.sort();
+            let whole_traced = files
+                .iter()
+                .any(|f| f.locator == t.locator && f.stage == Stage::Exact && f.byte_start.is_none());
+            // A running maximum of the ends makes the overlap test one binary search.
+            let mut reach: Vec<u64> = Vec::with_capacity(traced.len());
+            for r in &traced {
+                reach.push(r[1].max(reach.last().copied().unwrap_or(0)));
+            }
+            let covered = |[s, e]: [u64; 2]| {
+                whole_traced || {
+                    let k = traced.partition_point(|r| r[0] < e);
+                    k > 0 && reach[k - 1] > s
+                }
+            };
+            let missed: Vec<&(u32, [u64; 2])> = spans.iter().filter(|(_, r)| !covered(*r)).collect();
+            if missed.is_empty() {
+                continue;
+            }
+            if p.scope_file == ScopeFile::Whole && files.iter().all(|f| f.locator != t.locator) {
+                let base = Path::new(&t.locator)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("");
+                let kind = match t.kind {
+                    ArtifactKind::Instructions if !matches!(base, "CLAUDE.md" | "AGENTS.md") => {
+                        ArtifactKind::Memory
+                    }
+                    k => k,
+                };
+                files.push(withsay_core::Occurrence {
+                    id: None,
+                    claim_id: format!("marker:{}@sha256:{}", missed[0].0, sha256_hex(t.text.as_bytes())),
+                    artifact_kind: kind,
+                    locator: t.locator.clone(),
+                    byte_start: None,
+                    byte_end: None,
+                    similarity: 1.0,
+                    stage: Stage::Exact,
+                    first_seen: now_rfc3339(),
+                    derived_from: None,
+                });
+            } else if p.scope_file != ScopeFile::Whole {
+                extra.push((
+                    Channel {
+                        kind: ChannelKind::File,
+                        name: clip_chars(&rel_to(&env.root, &t.locator), 100),
+                    },
+                    format!(
+                        "{} here: matches by fold, no span; use --scope-file whole",
+                        withsay_core::plural(missed.len(), "copy").replace("copys", "copies")
+                    ),
+                ));
+            }
         }
         for f in &mut files {
             f.locator = rel_to(&env.root, &f.locator);
@@ -1164,9 +1395,6 @@ impl Engine {
             });
         }
 
-        // Channels found and not acted on (U25).
-        let mut extra: Vec<(Channel, String)> = Vec::new();
-        let folded: Vec<String> = subject.markers.iter().map(|m| revoke::fold(m)).collect();
         let held_excerpts = env
             .ledger
             .index()
@@ -1351,7 +1579,9 @@ impl Engine {
             .put_draft(&plan, (recovery != RecoveryMode::None).then_some(&subject))
             .map_err(vmap)?;
         save_meta(&env.vault, &plan.draft, &meta)?;
-        Ok(plan_json(&plan, &truncated_all))
+        let mut out = plan_json(&plan, &truncated_all);
+        out["warnings"] = json!(plan_warnings(&plan, &folded));
+        Ok(out)
     }
 }
 
@@ -1394,15 +1624,15 @@ fn first_action(acts: &[&Action]) -> Option<(u32, &'static str, &'static str)> {
         .map(|a| (a.n, act_word(a.act), actor_word(a.actor)))
 }
 
-fn names(privacy: &Privacy, plan: &Plan) -> Vec<String> {
+fn names(who: &Who, privacy: &Privacy, plan: &Plan) -> Vec<String> {
     plan.not_reached
         .iter()
         .take(32)
-        .map(|(c, _)| format!("{}:{}", c.kind.as_str(), red(privacy, &c.name)))
+        .map(|(c, _)| format!("{}:{}", c.kind.as_str(), who.name(privacy, &c.name)))
         .collect()
 }
 
-fn declaration(plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
+fn declaration(who: &Who, plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
     let counts = Counts {
         scope: meta.scope.clone(),
         planned: plan.actions.len() as u32,
@@ -1413,7 +1643,7 @@ fn declaration(plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
     let mut o = base_observed(Rule::Declared);
     set(&mut o, "occurrences", json!(plan.occurrences.len()));
     set(&mut o, "found_by", found_by_counts(plan.occurrences.iter()));
-    set(&mut o, "not_reached", json!(names(privacy, plan)));
+    set(&mut o, "not_reached", json!(names(who, privacy, plan)));
     Rcpt {
         rule: Rule::Declared,
         channel: None,
@@ -1527,13 +1757,23 @@ fn pending_json(w: &str, plan: &Plan, actions: &[Action]) -> Vec<Value> {
         .collect()
 }
 
+/// Actions a caller says it applied or restored: the daemon read nothing back, so they are shown as reported.
+fn caller_reported(actions: &[Action]) -> usize {
+    actions
+        .iter()
+        .filter(|a| {
+            a.actor == Actor::Caller && matches!(a.state, ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId)
+        })
+        .count()
+}
+
 fn actions_json(actions: &[Action], receipts: &BTreeMap<u32, String>) -> Vec<Value> {
     actions
         .iter()
         .filter(|a| !matches!(a.state, ActionState::Planned | ActionState::Intent))
         .map(|a| {
-            let mut v =
-                json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n)});
+            let mut v = json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n),
+                               "basis": if a.actor == Actor::Caller { "caller_reported" } else { "daemon" }});
             if let Some(w) = state_why(&a.state) {
                 v["why"] = json!(w);
             }
@@ -1647,7 +1887,24 @@ impl Engine {
         } else {
             w
         };
-        let who = Who::of(&w, &plan, &meta);
+        let who = Who::of(&w, &plan, &meta, Some(salt));
+        if fresh {
+            // Under the ledger lock: another apply of this draft may have declared it since the check above. The
+            // draft is taken before the declaration, so a second apply finds it gone and declares nothing.
+            if let Some(won) = wr
+                .index()
+                .withholding_of_draft(&p.draft)
+                .map_err(internal)?
+                .filter(|w| w.active)
+            {
+                return Err(op_err("invalid_state", already_applied(&p.draft, &won.id)));
+            }
+            // An id the ledger never declared holds only what a crash left behind.
+            if wr.index().withholding(&w).map_err(internal)?.is_none() {
+                let _ = std::fs::remove_dir_all(env.vault.join(&w));
+            }
+            vault.take_draft(&p.draft, &w).map_err(vmap)?;
+        }
         let mut tx = Tx {
             wr,
             who,
@@ -1656,9 +1913,9 @@ impl Engine {
             done: Vec::new(),
         };
         if fresh {
-            tx.put(declaration(&plan, &meta, &privacy))?;
+            let decl = declaration(&tx.who, &plan, &meta, &privacy);
+            tx.put(decl)?;
             meta_now.declared_at = now_rfc3339();
-            vault.take_draft(&p.draft, &w).map_err(vmap)?;
             // Caller actions take their first state before any file is touched.
             let mut m = vault.manifest(&w).map_err(vmap)?;
             for a in m.actions.iter_mut().filter(|a| a.actor == Actor::Caller) {
@@ -1752,6 +2009,7 @@ impl Engine {
         let state = compute_state(&acts, meta.released);
         Ok(json!({
             "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
+            "caller_reported": caller_reported(&acts),
             "pending": pending_json(&w, &plan, &acts), "recovery": recovery_word(plan.recovery),
             "not_reached": not_reached_json(&plan), "never": never(), "receipts": done,
         }))
@@ -1839,7 +2097,7 @@ impl Engine {
             .ledger
             .writer(&env.signer, WRITER_WAIT)
             .map_err(internal)?;
-        let who = Who::of(&p.id, &m.plan, &meta);
+        let who = Who::of(&p.id, &m.plan, &meta, Some(salt));
         let mut tx = Tx {
             wr,
             who,
@@ -1990,7 +2248,8 @@ impl Engine {
                 v
             })
             .collect();
-        Ok(json!({"id": p.id, "status": state_name(state), "actions": actions, "receipts": done}))
+        Ok(json!({"id": p.id, "status": state_name(state), "actions": actions,
+                  "caller_reported": caller_reported(&m.actions), "receipts": done}))
     }
 }
 
@@ -2013,46 +2272,12 @@ impl Engine {
         } else {
             env.open_vault()?
         };
-        let (m0, mut meta) = open_withholding(&env, &vault, &p.id)?;
         let privacy = env.loaded.config.privacy.clone();
         let sha = env.loaded.config_sha256.clone();
-
         if p.release_only {
-            let wr = env
-                .ledger
-                .writer(&env.signer, WRITER_WAIT)
-                .map_err(internal)?;
-            let mut tx = Tx {
-                wr,
-                who: Who::of(&p.id, &m0.plan, &meta),
-                privacy,
-                started: now_rfc3339(),
-                done: Vec::new(),
-            };
-            let ch = Channel {
-                kind: ChannelKind::Ledger,
-                name: p.id.clone(),
-            };
-            let mut o = base_observed(Rule::Released);
-            set(&mut o, "remaining", json!(remaining(&m0.actions)));
-            tx.put(Rcpt {
-                rule: Rule::Released,
-                channel: None,
-                session: None,
-                action: None,
-                observed: o,
-                reason: wu::reason(Rule::Released, &ch, &Counts::default(), None),
-                markers: None,
-            })?;
-            let done = tx.finish(&sha)?;
-            meta.released = true;
-            save_meta(&env.vault, &p.id, &meta)?;
-            return Ok(json!({
-                "id": p.id, "status": "released", "actions": [], "pending": [],
-                "recovery": recovery_word(m0.plan.recovery), "not_reached": not_reached_json(&m0.plan),
-                "never": never(), "receipts": done,
-            }));
+            return self.release_only(&mut env, &vault, &p, privacy, &sha);
         }
+        let (m0, mut meta) = open_withholding(&env, &vault, &p.id)?;
         if m0.recovery == RecoveryMode::None {
             return Err(op_err("invalid_state", wu::NO_COPY));
         }
@@ -2089,8 +2314,10 @@ impl Engine {
                 .map(|a| {
                     let o = occ_of(&m0.plan, a);
                     let (state, why) = if a.actor == Actor::Daemon {
-                        let now = file_hash(&env.root.join(&o.locator));
-                        if now.is_some() && now == a.post {
+                        let at = env.root.join(&o.locator);
+                        if wu::placeholder_in(&at, &wu::placeholder(&p.id, a.n))
+                            || (p.force && at.is_file())
+                        {
                             ("would_restore", None)
                         } else {
                             ("not_restored", Some("changed since it was withheld"))
@@ -2119,7 +2346,7 @@ impl Engine {
         }
         let only: Option<Vec<String>> = p.channels.clone();
         if todo.iter().any(|a| a.actor == Actor::Daemon) {
-            wu::restore_files(&p.id, &env.root, &mut vault, only.as_deref());
+            wu::restore_files_with(&p.id, &env.root, &mut vault, only.as_deref(), p.force);
         }
         let mut m = vault.manifest(&p.id).map_err(vmap)?;
         let mut asked: Vec<u32> = Vec::new();
@@ -2151,7 +2378,7 @@ impl Engine {
             .map_err(internal)?;
         let mut tx = Tx {
             wr,
-            who: Who::of(&p.id, &m.plan, &meta),
+            who: Who::of(&p.id, &m.plan, &meta, Some(salt)),
             privacy,
             started: now_rfc3339(),
             done: Vec::new(),
@@ -2173,15 +2400,19 @@ impl Engine {
                 .then(|| file_hash(&env.root.join(&occ_of(&m.plan, mine[0]).locator)))
                 .flatten();
             let identical = file && all_back && pre.is_some() && now == pre;
+            // The spans are back but the file differs elsewhere: signed, and not called byte-identical.
+            let span = file && all_back && !identical;
             let rule = if identical {
                 Rule::RestoredIdentical
+            } else if span {
+                Rule::RestoredSpan
             } else {
                 Rule::NotRestored
             };
             let why = mine
                 .iter()
                 .find_map(|a| state_why(&a.state))
-                .or((!identical).then_some("the bytes read back differ from the original"));
+                .or((!identical && !span).then_some("the bytes read back differ from the original"));
             let mut o = base_observed(rule);
             set(&mut o, "occurrences", json!(mine.len()));
             set(
@@ -2263,6 +2494,75 @@ impl Engine {
     }
 }
 
+impl Engine {
+    /// Stops the guard and the notice of a withholding; changes no channel. Works for a declaration the vault holds no
+    /// manifest for (a crash or a lost race after the declaration): the index row alone is enough.
+    fn release_only(
+        &self,
+        env: &mut Env<'_>,
+        vault: &Vault,
+        p: &RestoreP,
+        privacy: Privacy,
+        sha: &str,
+    ) -> Result<Value, OpError> {
+        let full = open_withholding(env, vault, &p.id);
+        let (who, left, reached, recovery) = match &full {
+            Ok((m0, meta)) => (
+                Who::of(&p.id, &m0.plan, meta, env.salt()),
+                remaining(&m0.actions),
+                not_reached_json(&m0.plan),
+                recovery_word(m0.plan.recovery),
+            ),
+            Err(e) => {
+                let row = valid_w_id(&p.id)
+                    .then(|| env.ledger.index().withholding(&p.id).ok().flatten())
+                    .flatten()
+                    .ok_or_else(|| OpError {
+                        code: e.code,
+                        message: e.message.clone(),
+                    })?;
+                let who = Who::indexed(&row.id, &row.draft, &row.label, &row.scope, &row.recovery);
+                (who, 0, Vec::new(), recovery_word_of(&row.recovery))
+            }
+        };
+        let wr = env
+            .ledger
+            .writer(&env.signer, WRITER_WAIT)
+            .map_err(internal)?;
+        let mut tx = Tx {
+            wr,
+            who,
+            privacy,
+            started: now_rfc3339(),
+            done: Vec::new(),
+        };
+        let ch = Channel {
+            kind: ChannelKind::Ledger,
+            name: p.id.clone(),
+        };
+        let mut o = base_observed(Rule::Released);
+        set(&mut o, "remaining", json!(left));
+        tx.put(Rcpt {
+            rule: Rule::Released,
+            channel: None,
+            session: None,
+            action: None,
+            observed: o,
+            reason: wu::reason(Rule::Released, &ch, &Counts::default(), None),
+            markers: None,
+        })?;
+        let done = tx.finish(sha)?;
+        if let Ok((_, mut meta)) = full {
+            meta.released = true;
+            save_meta(&env.vault, &p.id, &meta)?;
+        }
+        Ok(json!({
+            "id": p.id, "status": "released", "actions": [], "pending": [],
+            "recovery": recovery, "not_reached": reached, "never": never(), "receipts": done,
+        }))
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ show and list
 
 impl Engine {
@@ -2309,20 +2609,23 @@ impl Engine {
             }
             let mut out = Vec::new();
             for r in &rows {
-                let (state, actions) = match (vault.manifest(&r.id), load_meta(&env.vault, &r.id)) {
-                    (Ok(m), Some(meta)) => (
-                        state_name(compute_state(&m.actions, meta.released)),
-                        m.actions.len(),
-                    ),
-                    _ if r.active => ("applied", 0),
-                    _ => ("restored", 0),
-                };
+                let (state, actions, reported) =
+                    match (vault.manifest(&r.id), load_meta(&env.vault, &r.id)) {
+                        (Ok(m), Some(meta)) => (
+                            state_name(compute_state(&m.actions, meta.released)),
+                            m.actions.len(),
+                            caller_reported(&m.actions),
+                        ),
+                        _ if r.active => ("partly_applied", 0, 0),
+                        _ => ("restored", 0, 0),
+                    };
                 if p.state.as_deref().is_some_and(|s| s != state) {
                     continue;
                 }
                 out.push(json!({
                     "id": r.id, "label": r.label, "state": state, "declared": r.declared_at,
-                    "actions": actions, "sightings": r.sightings, "last_verify": r.last_verify,
+                    "actions": actions, "caller_reported": reported, "sightings": r.sightings,
+                    "last_verify": r.last_verify,
                 }));
             }
             return Ok(json!({"withholdings": out}));
@@ -2346,7 +2649,7 @@ impl Engine {
         let salt_present = env.salt().is_some();
         let Ok(m) = vault.manifest(&id) else {
             return Ok(json!({
-                "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "applied" } else { "restored" },
+                "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "partly_applied" } else { "restored" },
                 "declared": row.declared_at, "recovery": row.recovery, "salt_present": salt_present,
                 "sightings": row.sightings, "last_verify": row.last_verify, "vault": false,
                 "actions": [], "not_reached": [], "never": never(),
@@ -2361,6 +2664,7 @@ impl Engine {
                 let mut v = json!({
                     "n": a.n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
                     "actor": actor_word(a.actor), "state": state_word(&a.state),
+                    "basis": if a.actor == Actor::Caller { "caller_reported" } else { "daemon" },
                 });
                 if let Some(w) = state_why(&a.state) {
                     v["why"] = json!(w);
@@ -2372,6 +2676,7 @@ impl Engine {
             "id": id, "draft": m.draft, "label": row.label, "state": state_name(compute_state(&m.actions, meta.released)),
             "declared": row.declared_at, "recovery": recovery_word(m.recovery), "salt_present": salt_present,
             "sightings": row.sightings, "last_verify": row.last_verify, "actions": actions,
+            "caller_reported": caller_reported(&m.actions),
             "not_reached": not_reached_json(&m.plan), "never": never(),
         }))
     }
@@ -2765,7 +3070,7 @@ impl Engine {
     pub(crate) fn unlearn_verify(&self, p: &Value) -> Result<Value, OpError> {
         let p: VerifyP = params(p)?;
         // What the vault and the index know, read under the lock; the check takes its own.
-        let (req, salt, sightings, unreached, acted, attention, bound) = {
+        let (req, salt, sightings, why, acted, bound) = {
             let _g = lock();
             let env = self.uenv()?;
             let vault = env.open_vault()?;
@@ -2788,14 +3093,39 @@ impl Engine {
                     b
                 }
             };
-            let attention = salt_opt.is_none()
-                || row.sightings > meta.verified_sightings
-                || m.actions.iter().any(|a| {
+            // Why the result is not calm, from what stands now: the same inputs give the same list.
+            let mut why: Vec<String> = Vec::new();
+            if salt_opt.is_none() {
+                why.push("the salt is missing: the guard cannot match this withholding".into());
+            }
+            let open = m
+                .actions
+                .iter()
+                .filter(|a| {
                     !matches!(
                         a.state,
                         ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId
                     )
-                });
+                })
+                .count();
+            if open > 0 {
+                why.push(format!(
+                    "{} failed, skipped, pending or not restored",
+                    withsay_core::plural(open, "action")
+                ));
+            }
+            if !m.plan.not_reached.is_empty() {
+                why.push(format!(
+                    "{} found and not reached",
+                    withsay_core::plural(m.plan.not_reached.len(), "channel")
+                ));
+            }
+            if row.sightings > meta.verified_sightings {
+                why.push(format!(
+                    "{} since the last complete check",
+                    withsay_core::plural(row.sightings - meta.verified_sightings, "guard sighting")
+                ));
+            }
             let registered: BTreeSet<String> = env
                 .ledger
                 .index()
@@ -2861,9 +3191,8 @@ impl Engine {
                 req,
                 salt,
                 row.sightings,
-                m.plan.not_reached.clone(),
+                why,
                 acted,
-                attention,
                 bound,
             )
         };
@@ -2881,15 +3210,27 @@ impl Engine {
         }
         let mut res = self.revocation_check_with(&req, Some((&salt, &p.id, bound)))?;
         let leak = res["status"] == "leak";
-        res["status"] = json!(if leak {
+        let incomplete = res["status"] == "incomplete";
+        // found, then needs_attention (a standing cause), then incomplete, then not_observed.
+        let mut reasons = why;
+        let status = if leak {
+            reasons = vec!["a tested route holds the subject".into()];
             "found"
-        } else if !unreached.is_empty() || attention {
+        } else if !reasons.is_empty() {
             "needs_attention"
-        } else if res["status"] == "incomplete" {
+        } else if incomplete {
             "incomplete"
         } else {
             "not_observed"
-        });
+        };
+        if incomplete && !leak {
+            reasons.push(format!(
+                "the check did not cover every route: {} not observed",
+                withsay_core::plural(res["unobserved"].as_array().map_or(0, Vec::len), "route")
+            ));
+        }
+        res["status"] = json!(status);
+        res["reasons"] = json!(reasons);
         let tested: BTreeSet<String> = p
             .routes
             .iter()
@@ -2899,7 +3240,8 @@ impl Engine {
         {
             let _g = lock();
             let env = self.uenv()?;
-            if let Some(mut meta) = load_meta(&env.vault, &p.id) {
+            // Sightings are acknowledged by a check that covered every route, not by one that could not.
+            if !incomplete && let Some(mut meta) = load_meta(&env.vault, &p.id) {
                 meta.verified_sightings = sightings;
                 save_meta(&env.vault, &p.id, &meta)?;
             }
@@ -3005,6 +3347,9 @@ struct ApplyA {
     dry_run: bool,
     #[arg(long)]
     resume: bool,
+    /// Declare a plan that holds no action: the guard then matches its markers and no placeholder is written.
+    #[arg(long)]
+    allow_empty: bool,
 }
 
 #[derive(clap::Args)]
@@ -3028,6 +3373,9 @@ struct RestoreA {
     /// Stop the guard and the notice without restoring anything.
     #[arg(long)]
     release_only: bool,
+    /// Also put back a placeholder that was edited but still starts as written (`[withheld W-... #N`).
+    #[arg(long, conflicts_with = "release_only")]
+    force: bool,
 }
 
 #[derive(clap::Args)]
@@ -3136,6 +3484,9 @@ fn plan_text(v: &View, plan: &Value) -> String {
         );
     }
     out += "stores: none given\n";
+    for w in plan["warnings"].as_array().into_iter().flatten() {
+        out += &format!("warning: {}\n", s_of(w));
+    }
     out + &print_lists(v, plan)
 }
 
@@ -3387,6 +3738,18 @@ fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, mut a: ApplyA) -> Out {
                 "this draft acts on stores: apply it through the client that made it",
             ));
         }
+        let acts = shown["occurrences"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|o| o["act"] != "none")
+            .count();
+        if acts == 0 && !a.allow_empty {
+            return Err(cmd::usage(
+                "this plan holds no action, so nothing would be written; pass --allow-empty to declare it anyway \
+                 (the status is then no_actions)",
+            ));
+        }
         // With --yes the result is the only output: its header is the one header.
         if !v.json && !ctx.g.quiet && (a.dry_run || !a.yes) {
             print!("{}", plan_text(v, &shown));
@@ -3417,6 +3780,14 @@ fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, mut a: ApplyA) -> Out {
     let id = s_of(&res["id"]).to_string();
     let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
     text += &format!("status: {}\n", s_of(&res["status"]));
+    if res["status"] == "no_actions" {
+        text += "no placeholder was written: the plan held no action\n";
+    }
+    if let Some(n) = res["caller_reported"].as_u64().filter(|n| *n > 0) {
+        text += &format!(
+            "{n} applied by caller report; the daemon read nothing back for them\n"
+        );
+    }
     text += &format!("{}\n", recovery_line(s_of(&res["recovery"])));
     for r in res["receipts"].as_array().into_iter().flatten() {
         let ch = v.s(s_of(&r["channel"]));
@@ -3472,7 +3843,7 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
             let mut unobserved = BTreeSet::new();
             for x in shown["actions"].as_array().into_iter().flatten() {
                 let (ch, loc) = (s_of(&x["channel"]), s_of(&x["locator"]));
-                if x["actor"] == "daemon" && x["state"] == "applied" {
+                if x["actor"] == "daemon" && matches!(s_of(&x["state"]), "applied" | "not_restored") {
                     let Ok(bytes) = std::fs::read_to_string(root.join(loc)) else {
                         unobserved.insert(ch.to_string());
                         continue;
@@ -3494,7 +3865,7 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
             unobserved.retain(|n| !routes.iter().any(|r| r["name"] == *n));
             if routes.is_empty() {
                 return Err(cmd::usage(
-                    "no file channel was applied here to test: pass --request with routes",
+                    "no file channel holds a placeholder here to test: pass --request with routes",
                 ));
             }
             json!({"routes": routes, "unobserved": unobserved})
@@ -3540,6 +3911,9 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
         text += "found on the tested route\n";
     }
     text += &format!("status: {status}\n{}\n", s_of(&res["statement"]));
+    for r in res["reasons"].as_array().into_iter().flatten() {
+        text += &format!("reason: {}\n", s_of(r));
+    }
     for (k, title) in [
         ("unobserved", "routes not observed"),
         ("not_tested", "not tested"),
@@ -3576,7 +3950,7 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
     let res = engine
         .unlearn_restore(&json!({
             "id": a.id, "channels": (!a.channel.is_empty()).then_some(&a.channel),
-            "dry_run": a.dry_run, "release_only": a.release_only,
+            "dry_run": a.dry_run, "release_only": a.release_only, "force": a.force,
         }))
         .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
     let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
@@ -3670,8 +4044,15 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
                 .as_str()
                 .map(|w| format!(": {w}"))
                 .unwrap_or_default();
+            let basis = if x["basis"] == "caller_reported"
+                && matches!(s_of(&x["state"]), "applied" | "restored" | "restored_new_id")
+            {
+                " (caller-reported, not read back by the daemon)"
+            } else {
+                ""
+            };
             text += &format!(
-                "  {} {} {} {} {}{why}\n",
+                "  {} {} {} {} {}{basis}{why}\n",
                 x["n"],
                 v.s(s_of(&x["channel"])),
                 v.s(s_of(&x["locator"])),
@@ -3683,6 +4064,24 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
     }
     emit(ctx, v, &res, text);
     Ok(exit::OK)
+}
+
+/// `path` lies under `root`, both resolved through links and through the parts of `path` that do not exist yet.
+fn inside(path: &Path, root: &Path) -> bool {
+    let mut rest = Vec::new();
+    let mut at = path.to_path_buf();
+    while !at.exists() {
+        match (at.file_name().map(|n| n.to_owned()), at.parent()) {
+            (Some(n), Some(parent)) => {
+                rest.push(n);
+                at = parent.to_path_buf();
+            }
+            _ => break,
+        }
+    }
+    let mut full = at.canonicalize().unwrap_or(at);
+    full.extend(rest.iter().rev());
+    full.starts_with(root.canonicalize().unwrap_or_else(|_| root.to_path_buf()))
 }
 
 /// `show --content`: the withheld bytes, to a terminal or a new 0600 file, never as JSON, never recorded.
@@ -3701,6 +4100,18 @@ fn show_content(ctx: &Ctx, engine: &Engine, a: ShowA) -> Out {
     let (m, _) = open_withholding(&env, &vault, &a.id).map_err(fail_op)?;
     if m.recovery == RecoveryMode::None {
         return Err(cmd::usage(wu::NO_COPY));
+    }
+    if let Some(p) = &a.out {
+        let root = engine
+            .paths
+            .repo_root
+            .clone()
+            .unwrap_or_else(|| ctx.cwd.clone());
+        if inside(&ctx.cwd.join(p), &root) {
+            return Err(cmd::usage(
+                "--out is inside the repository: the withheld text must not be written under it",
+            ));
+        }
     }
     if a.out.is_none() && !std::io::stdout().is_terminal() {
         return Err(cmd::usage(
@@ -3751,8 +4162,12 @@ fn list_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ListA) -> Out {
         text += &format!("{} {}\n", s_of(&d["draft"]), v.s(s_of(&d["label"])));
     }
     for w in res["withholdings"].as_array().into_iter().flatten() {
+        let reported = match w["caller_reported"].as_u64() {
+            Some(n) if n > 0 => format!(" ({n} caller-reported)"),
+            _ => String::new(),
+        };
         text += &format!(
-            "{} {} {} {} {} {} {}\n",
+            "{} {}{reported} {} {} {} {} {}\n",
             s_of(&w["id"]),
             s_of(&w["state"]),
             v.s(s_of(&w["label"])),

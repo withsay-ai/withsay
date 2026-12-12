@@ -417,6 +417,9 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
             format!("guard and notice stopped for {name}; channels left as they are")
         }
         Rule::RestoredIdentical => format!("restored byte-identical in {name}"),
+        Rule::RestoredSpan => format!(
+            "placeholder put back in {name}; the file differs elsewhere, so no byte-identical check was made"
+        ),
         Rule::RestoredReported => format!("the caller reported {name} restored"),
         Rule::RestoredNewId => format!("{name} was restored under a new id"),
         Rule::NotRestored => format!("{name} was not restored: {why_text}"),

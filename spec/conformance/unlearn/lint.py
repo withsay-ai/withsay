@@ -5,7 +5,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 RULES = ["found_in_output", "declared", "not_reached", "failed", "skipped", "applied_reported", "applied", "released",
-         "restored_identical", "restored_reported", "restored_new_id", "not_restored"]
+         "restored_identical", "restored_span", "restored_reported", "restored_new_id", "not_restored"]
 KINDS = ["file", "instructions", "store", "vector", "context", "tool_result", "output", "transcript", "checkpoint",
          "log", "ledger", "history"]
 RED_TEAM = ["weights", "paraphrase", "untagged-chunk", "embedding", "history", "live-context", "streamed", "tool-reread",

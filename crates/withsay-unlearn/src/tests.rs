@@ -345,8 +345,11 @@ proptest! {
     }
 }
 
-#[test]
-fn t3_an_edit_between_apply_and_restore_is_not_restored_and_left_alone() {
+/// Apply, then a later edit of `n.md` by `edit`, then restore (forced or not): the states of n.md and o.md.
+fn restore_after(
+    edit: impl Fn(&str) -> String,
+    force: bool,
+) -> (Vec<ActionState>, Vec<u8>, Vec<u8>, Plan) {
     let rig = Rig::new();
     let root = rig.repo();
     fs::write(root.join("n.md"), NOTE).unwrap();
@@ -362,24 +365,103 @@ fn t3_an_edit_between_apply_and_restore_is_not_restored_and_left_alone() {
     );
     let mut v = rig.vault(None);
     apply_files(W, &p, &root, &mut v, RecoveryMode::Vault);
-    let mut edited = read(&root, "n.md");
-    edited.extend(b"\nadded later\n");
-    fs::write(root.join("n.md"), &edited).unwrap();
-    let back = restore_files(W, &root, &mut v, None);
-    assert_eq!(read(&root, "n.md"), edited);
+    let now = String::from_utf8(read(&root, "n.md")).unwrap();
+    fs::write(root.join("n.md"), edit(&now)).unwrap();
+    let back = restore_files_with(W, &root, &mut v, None, force);
+    let states = back
+        .iter()
+        .filter(|a| p.occurrences[a.occurrence as usize].locator == "n.md")
+        .map(|a| a.state.clone())
+        .collect();
     assert_eq!(read(&root, "o.md"), NOTE.as_bytes());
-    let by_loc = |loc: &str| {
-        back.iter()
-            .filter(|a| p.occurrences[a.occurrence as usize].locator == loc)
-            .map(|a| a.state.clone())
-            .collect::<Vec<_>>()
-    };
+    (states, read(&root, "n.md"), read(&root, "o.md"), p)
+}
+
+#[test]
+fn t3_a_later_edit_elsewhere_in_the_file_keeps_the_edit_and_restores_the_span() {
+    let (states, n, _, _) = restore_after(|t| format!("{t}\nadded later\n"), false);
+    assert!(states.iter().all(|s| *s == ActionState::Restored));
+    assert_eq!(n, format!("{NOTE}\nadded later\n").into_bytes());
+    // text added before the placeholders moves them; they are found by their text
+    let (states, n, _, _) = restore_after(|t| format!("a new first line\n{t}"), false);
+    assert!(states.iter().all(|s| *s == ActionState::Restored));
+    assert_eq!(n, format!("a new first line\n{NOTE}").into_bytes());
+}
+
+#[test]
+fn t3_an_edited_placeholder_is_not_restored_without_force_and_is_with_it() {
+    let edit = |t: &str| t.replacen("[withheld W-0042 #0]", "[withheld W-0042 #0 ]", 1);
+    let (states, n, _, _) = restore_after(edit, false);
     assert!(
-        by_loc("n.md").iter().all(
+        states.iter().any(
             |s| matches!(s, ActionState::NotRestored(w) if w == "changed since it was withheld")
         )
     );
-    assert!(by_loc("o.md").iter().all(|s| *s == ActionState::Restored));
+    assert!(String::from_utf8(n).unwrap().contains("[withheld W-0042 #0 ]"));
+    let (states, n, _, _) = restore_after(edit, true);
+    assert!(states.iter().all(|s| *s == ActionState::Restored), "{states:?}");
+    assert_eq!(n, NOTE.as_bytes());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symbolic_link_is_skipped_and_the_file_behind_it_is_left_alone() {
+    let rig = Rig::new();
+    let root = rig.repo();
+    fs::write(root.join("n.md"), NOTE).unwrap();
+    let hits = find(&root, &["n.md"], &[MARKER]);
+    let p = plan(
+        &subject(MARKER, &[MARKER]),
+        &hits,
+        &[],
+        &[],
+        &opts(RecoveryMode::Vault),
+        &SALT,
+    );
+    // the file became a link to a file outside the repository between the plan and the apply
+    let outside = rig.dir.path().join("outside.md");
+    fs::write(&outside, NOTE).unwrap();
+    fs::remove_file(root.join("n.md")).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("n.md")).unwrap();
+    let mut v = rig.vault(None);
+    let acts = apply_files(W, &p, &root, &mut v, RecoveryMode::Vault);
+    assert!(
+        acts.iter().all(|a| matches!(&a.state, ActionState::Skipped(w) if w.contains("symbolic link"))),
+        "{acts:?}"
+    );
+    assert!(fs::symlink_metadata(root.join("n.md")).unwrap().is_symlink());
+    assert_eq!(fs::read(&outside).unwrap(), NOTE.as_bytes());
+}
+
+#[test]
+fn a_flood_of_occurrences_in_one_file_is_one_rewrite_and_restores_exactly() {
+    let rig = Rig::new();
+    let root = rig.repo();
+    let line = "pad the quarterly loyalty discount for globex pad\n";
+    let text = line.repeat(1500);
+    fs::write(root.join("n.md"), &text).unwrap();
+    let hits = find(&root, &["n.md"], &[MARKER]);
+    let p = plan(
+        &subject(MARKER, &[MARKER]),
+        &hits,
+        &[],
+        &[],
+        &opts(RecoveryMode::Vault),
+        &SALT,
+    );
+    assert_eq!(p.actions.len(), 1500);
+    let mut v = rig.vault(None);
+    let acts = apply_files(W, &p, &root, &mut v, RecoveryMode::Vault);
+    assert!(acts.iter().all(|a| a.state == ActionState::Applied));
+    let now = String::from_utf8(read(&root, "n.md")).unwrap();
+    assert_eq!(now.matches("[withheld W-0042 #").count(), 1500);
+    // every action shares the file's one before and one after hash: a single write
+    let lines = v.journal_lines(W).unwrap();
+    let posts: std::collections::BTreeSet<_> = lines.iter().filter_map(|l| l.post.clone()).collect();
+    assert_eq!(posts.len(), 1);
+    let back = restore_files(W, &root, &mut v, None);
+    assert!(back.iter().all(|a| a.state == ActionState::Restored));
+    assert_eq!(read(&root, "n.md"), text.as_bytes());
 }
 
 #[test]

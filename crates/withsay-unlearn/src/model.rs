@@ -43,6 +43,7 @@ pub enum Rule {
     Applied,
     Released,
     RestoredIdentical,
+    RestoredSpan,
     RestoredReported,
     RestoredNewId,
     NotRestored,
@@ -69,6 +70,7 @@ impl Rule {
             Rule::Applied => "applied",
             Rule::Released => "released",
             Rule::RestoredIdentical => "restored_identical",
+            Rule::RestoredSpan => "restored_span",
             Rule::RestoredReported => "restored_reported",
             Rule::RestoredNewId => "restored_new_id",
             Rule::NotRestored => "not_restored",
@@ -79,6 +81,7 @@ impl Rule {
     pub fn claim_type(&self) -> ClaimType {
         match self {
             Rule::RestoredIdentical
+            | Rule::RestoredSpan
             | Rule::RestoredReported
             | Rule::RestoredNewId
             | Rule::NotRestored => ClaimType::SubjectRestored,
@@ -310,6 +313,8 @@ pub struct Recovery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
+    /// The plan held no action: the declaration and the guard stand, nothing was written anywhere.
+    NoActions,
     Applied,
     PartlyApplied,
     Restored,

@@ -373,7 +373,7 @@ fn withholding_rows(
                 "released" => {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
                 }
-                "restored_identical" | "restored_reported" | "restored_new_id" | "not_restored"
+                "restored_identical" | "restored_span" | "restored_reported" | "restored_new_id" | "not_restored"
                     if probe.observed.get("remaining").and_then(|v| v.as_u64()) == Some(0) =>
                 {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;

@@ -6,7 +6,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::ops::Range;
 use withsay_core::{ArtifactKind, Occurrence, Stage, normalise, sentences};
 
-pub use files::file_targets;
+pub use files::{Found, Unread, file_targets, file_targets_report};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {

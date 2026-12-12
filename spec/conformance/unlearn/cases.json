@@ -20250,7 +20250,7 @@
  },
  {
   "id": "nc-04-show-content-with-recovery",
-  "why": "section 4: show --content writes to --out (0600, never overwritten) and appends nothing; --json is refused",
+  "why": "section 4: show --content never writes the withheld text under the repository root (exit 64) and appends nothing; --json is refused",
   "tags": [
    "show",
    "vault-no-key",
@@ -20343,53 +20343,8 @@
     },
     "expect": {
      "exit": 64,
-     "appended": 0
-    }
-   },
-   {
-    "op": "cli",
-    "params": {
-     "args": [
-      "unlearn",
-      "show",
-      "${W}",
-      "--content",
-      "--out",
-      "out/content.txt"
-     ]
-    },
-    "expect": {
-     "exit": 0,
-     "appended": 0
-    }
-   },
-   {
-    "op": "fs_check",
-    "params": {
-     "path": "out/content.txt"
-    },
-    "expect": {
-     "mode": "0600",
-     "contains": [
-      "Zorvane retainer rate is 4.75 per cent"
-     ]
-    }
-   },
-   {
-    "op": "cli",
-    "params": {
-     "args": [
-      "unlearn",
-      "show",
-      "${W}",
-      "--content",
-      "--out",
-      "out/content.txt"
-     ]
-    },
-    "expect": {
-     "exit_not": [
-      0
+     "stdout_or_stderr_lacks": [
+      "Zorvane retainer rate"
      ],
      "appended": 0
     }
@@ -31294,6 +31249,646 @@
     },
     "expect": {
      "exit": 64
+    }
+   }
+  ]
+ },
+ {
+  "id": "pl-12-copy-the-guard-matches-but-trace-has-no-span",
+  "why": "section 8: a copy the guard and verify match by fold (the marker inside a link's brackets) that trace gave no span for is listed as not reached, never left out of the plan without a word",
+  "tags": [
+   "op:plan",
+   "channel:file",
+   "not-reached-printed",
+   "not-reached-signed",
+   "glyph"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "Intro\nSee [The Zorvane retainer rate is 4.75 per cent](x) end.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "occurrence_count": 0,
+     "never": "NOT_REACHED",
+     "not_reached": [
+      {
+       "channel": "file:notes/m.md",
+       "reason_contains": "matches by fold, no span; use --scope-file whole"
+      }
+     ],
+     "appended": 0
+    },
+    "as": "plan"
+   }
+  ]
+ },
+ {
+  "id": "pl-13-copy-without-span-is-planned-whole-on-request",
+  "why": "section 8: with scope_file whole the same file is planned and withheld as a whole, so the copy the guard matches is not left behind",
+  "tags": [
+   "op:plan",
+   "op:apply",
+   "channel:file",
+   "glyph"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "Intro\nSee [The Zorvane retainer rate is 4.75 per cent](x) end.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "whole",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "occurrence_count": 1,
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED"
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/m.md"
+    },
+    "expect": {
+     "not_contains": [
+      "Zorvane"
+     ],
+     "equals_template": "<placeholder>"
+    }
+   }
+  ]
+ },
+ {
+  "id": "pl-14-declared-derivative-not-found-is-listed",
+  "why": "section 5: a derivative the operator declared that is not there (a typo, a directory) is listed as not reached, never dropped",
+  "tags": [
+   "op:plan",
+   "channel:file",
+   "not-reached-printed",
+   "not-reached-signed"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "Intro\nnothing here.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [
+       "notes/summry.md"
+      ],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "not_reached": [
+      {
+       "channel": "file:notes/summry.md",
+       "reason_contains": "declared derivative not found"
+      }
+     ],
+     "appended": 0
+    },
+    "as": "plan"
+   }
+  ]
+ },
+ {
+  "id": "ap-13-plan-with-no-action-reads-no-actions",
+  "why": "section 3.3: a plan that held no action is declared as no_actions, never as applied",
+  "tags": [
+   "op:plan",
+   "op:apply"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "Intro\nnothing here.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "occurrence_count": 0,
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "no_actions",
+     "actions": [],
+     "never": "NOT_REACHED"
+    }
+   }
+  ]
+ },
+ {
+  "id": "rs-15-restore-after-an-edit-elsewhere-keeps-the-edit",
+  "why": "section 7.3: the span is compared, not the file: a line added elsewhere is kept and the placeholder is restored; the receipt is restored_span (UNVERIFIABLE), not byte-identical",
+  "tags": [
+   "op:plan",
+   "op:apply",
+   "op:restore",
+   "channel:file",
+   "restore-drift",
+   "restore-after-edit",
+   "rule:restored_span"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED"
+    }
+   },
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "# Call notes\nThe [withheld ${W} #0] for year two.\nNext review in May.\nAdded by a person.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_restore",
+    "params": {
+     "id": "${W}",
+     "channels": null,
+     "dry_run": false,
+     "release_only": false
+    },
+    "expect": {
+     "actions": [
+      {
+       "n": 0,
+       "state": "restored"
+      }
+     ],
+     "receipts": [
+      {
+       "type": "subject.restored",
+       "rule": "restored_span",
+       "verdict": "UNVERIFIABLE",
+       "channel": "file:notes/m.md"
+      }
+     ]
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/m.md"
+    },
+    "expect": {
+     "contains": [
+      "Zorvane retainer rate is 4.75 per cent for year two.",
+      "Added by a person."
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "rs-16-restore-after-a-line-added-above-finds-the-placeholder-by-its-text",
+  "why": "section 7.3: text added above the placeholder moves it; restore finds it by its text and keeps the added line",
+  "tags": [
+   "op:plan",
+   "op:apply",
+   "op:restore",
+   "channel:file",
+   "restore-drift",
+   "restore-after-edit",
+   "rule:restored_span"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED"
+    }
+   },
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "Added first.\n# Call notes\nThe [withheld ${W} #0] for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_restore",
+    "params": {
+     "id": "${W}",
+     "channels": null,
+     "dry_run": false,
+     "release_only": false
+    },
+    "expect": {
+     "actions": [
+      {
+       "n": 0,
+       "state": "restored"
+      }
+     ],
+     "receipts": [
+      {
+       "type": "subject.restored",
+       "rule": "restored_span",
+       "verdict": "UNVERIFIABLE",
+       "channel": "file:notes/m.md"
+      }
+     ]
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/m.md"
+    },
+    "expect": {
+     "contains": [
+      "Zorvane retainer rate is 4.75 per cent for year two.",
+      "Added first."
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "rs-17-restore-two-spans-after-an-edit-keeps-the-edit",
+  "why": "section 7.3: two placeholders of one file are both put back by one write while the added line stays",
+  "tags": [
+   "op:plan",
+   "op:apply",
+   "op:restore",
+   "channel:file",
+   "restore-drift",
+   "restore-after-edit",
+   "rule:restored_span"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "A: Zorvane retainer rate is 4.75 per cent.\nB: Zorvane retainer rate is 4.75 per cent again.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/m.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED"
+    }
+   },
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/m.md",
+     "text": "A: [withheld ${W} #0].\nB: [withheld ${W} #1] again.\nAdded by a person.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_restore",
+    "params": {
+     "id": "${W}",
+     "channels": null,
+     "dry_run": false,
+     "release_only": false
+    },
+    "expect": {
+     "actions": [
+      {
+       "n": 0,
+       "state": "restored"
+      },
+      {
+       "n": 1,
+       "state": "restored"
+      }
+     ],
+     "receipts": [
+      {
+       "type": "subject.restored",
+       "rule": "restored_span",
+       "verdict": "UNVERIFIABLE",
+       "channel": "file:notes/m.md"
+      }
+     ]
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/m.md"
+    },
+    "expect": {
+     "contains": [
+      "A: Zorvane retainer rate is 4.75 per cent.",
+      "B: Zorvane retainer rate is 4.75 per cent again.",
+      "Added by a person."
+     ]
     }
    }
   ]

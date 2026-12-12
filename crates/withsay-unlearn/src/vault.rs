@@ -318,21 +318,26 @@ impl Vault {
         Ok(Some(out))
     }
 
-    /// Appends one record, durable before return. The file keeps the sealing it was started with.
-    fn append_rec(&self, path: &Path, record: &[u8]) -> Result<(), String> {
+    /// Appends records with one write and one fsync.
+    fn append_recs(&self, path: &Path, records: &[Vec<u8>]) -> Result<(), String> {
+        if records.is_empty() {
+            return Ok(());
+        }
         let existing = fs::read(path).ok().filter(|b| !b.is_empty());
         let bytes = match &existing {
-            None => self.frame(&[record.to_vec()], true)?,
+            None => self.frame(records, true)?,
             Some(b) if b[0] == 1 => {
                 if self.key.is_none() {
                     return Err(invalid("vault key missing"));
                 }
-                self.frame(&[record.to_vec()], false)?
+                self.frame(records, false)?
             }
             Some(_) => {
-                let p = record;
-                let mut o = (p.len() as u32).to_le_bytes().to_vec();
-                o.extend(p);
+                let mut o = Vec::new();
+                for p in records {
+                    o.extend((p.len() as u32).to_le_bytes());
+                    o.extend(p);
+                }
                 o
             }
         };
@@ -442,23 +447,32 @@ impl Vault {
 
     /// `W-ID/originals.rec`, per action `n`. Durable before the matching `intent` journal line (§7.2).
     pub fn put_original(&mut self, w: &str, n: u32, original: &Original) -> Result<(), String> {
+        self.put_originals(w, &[(n, original)])
+    }
+
+    /// Several originals with one write and one fsync.
+    pub fn put_originals(&mut self, w: &str, items: &[(u32, &Original)]) -> Result<(), String> {
         if self.sealed_none(w)? {
             return Err(invalid("this withholding keeps no copy"));
         }
-        let mut rec = n.to_le_bytes().to_vec();
-        match original {
-            Original::Bytes(b) => {
-                rec.push(0);
-                rec.extend(b);
+        let mut recs = Vec::with_capacity(items.len());
+        for (n, original) in items {
+            let mut rec = n.to_le_bytes().to_vec();
+            match original {
+                Original::Bytes(b) => {
+                    rec.push(0);
+                    rec.extend(b);
+                }
+                item => {
+                    rec.push(1);
+                    rec.extend(serde_json::to_vec(item).map_err(io)?);
+                }
             }
-            item => {
-                rec.push(1);
-                rec.extend(serde_json::to_vec(item).map_err(io)?);
-            }
+            recs.push(rec);
         }
         let wdir = self.wdir(w)?;
         ensure_dir(&wdir)?;
-        self.append_rec(&wdir.join("originals.rec"), &rec)
+        self.append_recs(&wdir.join("originals.rec"), &recs)
     }
 
     /// `None` when no original was kept for `n` (`--no-recovery`, or an action that was never applied).
@@ -509,8 +523,25 @@ impl Vault {
         }
     }
 
-    pub(crate) fn journal_line(&mut self, w: &str, line: &Line) -> Result<(), String> {
-        self.journal(w, &serde_json::to_value(line).map_err(io)?)
+    /// Several journal lines with one write and one fsync.
+    pub(crate) fn journal_batch(&mut self, w: &str, lines: &[Line]) -> Result<(), String> {
+        let wdir = self.wdir(w)?;
+        ensure_dir(&wdir)?;
+        let path = wdir.join("journal.jsonl");
+        let torn = fs::read(&path)
+            .map(|b| !b.is_empty() && !b.ends_with(b"\n"))
+            .unwrap_or(false);
+        let mut text = String::from(if torn { "\n" } else { "" });
+        for l in lines {
+            text += &format!("{}\n", serde_json::to_value(l).map_err(io)?);
+        }
+        let mut f = private_options()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(io)?;
+        f.write_all(text.as_bytes()).map_err(io)?;
+        f.sync_all().map_err(io)
     }
 
     /// Marks `w` as made with no recovery: no `subject.rec` and no `originals.rec` are written (U12).

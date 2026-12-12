@@ -53,6 +53,26 @@ pub(crate) fn words(s: &str) -> Vec<Word> {
     out
 }
 
+/// Where each folded marker occurs in `text` by the guard's own word split: (marker index, byte span). Every copy
+/// the guard and `verify` match is here, whatever punctuation sits between its words.
+pub fn marker_spans(text: &str, folded: &[String]) -> Vec<(u32, [u64; 2])> {
+    let ws = words(text);
+    let mut out = Vec::new();
+    for (i, f) in folded.iter().enumerate() {
+        let mw: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
+        if mw.is_empty() || ws.len() < mw.len() {
+            continue;
+        }
+        for win in ws.windows(mw.len()) {
+            if win.iter().zip(&mw).all(|(a, b)| a.text == *b) {
+                out.push((i as u32, [win[0].start as u64, win[mw.len() - 1].end as u64]));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 /// `needle` occurs in `hay` at word boundaries; both are already folded.
 pub(crate) fn contains_words(hay: &str, needle: &str) -> bool {
     if needle.is_empty() {

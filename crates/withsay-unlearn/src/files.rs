@@ -10,7 +10,7 @@ use crate::vault::{Line, Manifest, Step, Vault};
 use std::collections::BTreeMap;
 use std::path::Path;
 use withsay_core::sha256_hex;
-use withsay_strike::replace_range;
+use withsay_strike::{RangeEdit, replace_ranges};
 
 /// Said when a restore is asked of a withholding made with no recovery (§1).
 pub const NO_COPY: &str =
@@ -88,7 +88,10 @@ fn state_of(p: &Phase) -> ActionState {
     match p {
         Phase::Fresh => ActionState::Planned,
         Phase::Intent => ActionState::Intent,
-        Phase::Done | Phase::RestoreIntent => ActionState::Applied,
+        Phase::Done => ActionState::Applied,
+        Phase::RestoreIntent => {
+            ActionState::NotRestored("a restore was interrupted: run restore again".into())
+        }
         Phase::Skipped(w) => ActionState::Skipped(w.clone()),
         Phase::Failed(w) => ActionState::Failed(w.clone()),
         Phase::Restored => ActionState::Restored,
@@ -113,13 +116,6 @@ fn with_why(n: u32, step: Step, why: &str) -> Line {
         why: Some(why.to_string()),
         ..line(n, step)
     }
-}
-
-/// Journal `step` for `n`, stopping a run in a test build right after the line is durable.
-fn log(vault: &mut Vault, w: &str, l: &Line) -> Result<(), String> {
-    vault.journal_line(w, l)?;
-    failpoint();
-    Ok(())
 }
 
 /// Refreshes the manifest's action states from the journal; returns every action as it now stands.
@@ -234,140 +230,222 @@ fn clip_why(e: &str) -> String {
     e.chars().take(200).collect()
 }
 
+fn is_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// Apply writes one file once, whatever the number of its actions (§7.2 batching). The journal holds the
+/// `intent` lines of the whole batch before the file changes and the `done` lines after, so a crash in between
+/// leaves either all of them open (the file is the old bytes or the new ones) or none.
 fn run(w: &str, root: &Path, vault: &mut Vault, m: Manifest) -> Vec<Action> {
     for (locator, acts) in groups(&m) {
         let path = root.join(&locator);
-        let mut prev: Option<String> = None;
+        let st = statuses(&vault.journal_lines(w).unwrap_or_default());
+        let mut prev: Option<(usize, String)> = None;
+        let mut intents: Vec<(Action, Line)> = Vec::new();
+        let mut fresh: Vec<Action> = Vec::new();
         for a in acts {
-            let lines = vault.journal_lines(w).unwrap_or_default();
-            let st = statuses(&lines);
             let s = st.get(&a.n);
             match s.map(|s| s.phase.clone()).unwrap_or(Phase::Fresh) {
                 Phase::Done | Phase::RestoreIntent | Phase::Restored | Phase::NotRestored(_) => {
-                    prev = s.and_then(|s| s.post.clone()).or(prev);
+                    if let Some(s) = s
+                        && let Some(p) = &s.post
+                        && prev.as_ref().is_none_or(|(q, _)| s.seq >= *q)
+                    {
+                        prev = Some((s.seq, p.clone()));
+                    }
                 }
                 Phase::Skipped(_) | Phase::Failed(_) => {}
-                Phase::Intent => {
-                    if let Some(il) = s.and_then(|s| s.intent.clone())
-                        && let Some(post) = resolve(w, &path, vault, &il)
-                    {
-                        prev = Some(post);
-                    }
-                }
-                Phase::Fresh => {
-                    let occ = &m.plan.occurrences[a.occurrence as usize];
-                    let expected = prev
-                        .clone()
-                        .or_else(|| Some(occ.pre.clone()).filter(|p| !p.is_empty()));
-                    if let Some(post) =
-                        fresh(w, &path, &locator, vault, &m, &a, occ.range, expected)
-                    {
-                        prev = Some(post);
-                    }
+                Phase::Intent => match s.and_then(|s| s.intent.clone()) {
+                    Some(il) => intents.push((a, il)),
+                    None => fresh.push(a),
+                },
+                Phase::Fresh => fresh.push(a),
+            }
+        }
+        let mut expected = prev.map(|(_, p)| p);
+        if !intents.is_empty() {
+            let now = file_hash(&path);
+            let mut done = Vec::new();
+            for (a, il) in intents {
+                if now.is_some() && now == il.post {
+                    let mut d = line(a.n, Step::Done);
+                    d.post = il.post.clone();
+                    expected = il.post.clone();
+                    done.push(d);
+                } else if now.is_some() && now == il.pre {
+                    // The file was not written: the batch is made again, from the bytes the plan saw.
+                    expected = il.pre.clone();
+                    fresh.push(a);
+                } else {
+                    done.push(with_why(a.n, Step::Failed, "changed during apply"));
                 }
             }
+            let _ = log_batch(vault, w, &done);
+            fresh.sort_by_key(|a| {
+                let s = m.plan.occurrences[a.occurrence as usize]
+                    .range
+                    .map_or(0, |r| r[0]);
+                std::cmp::Reverse((s, a.n))
+            });
+        }
+        if !fresh.is_empty() {
+            let first = &m.plan.occurrences[fresh[0].occurrence as usize];
+            let expected = expected.or_else(|| Some(first.pre.clone()).filter(|p| !p.is_empty()));
+            batch(w, &path, &locator, vault, &m, &fresh, expected);
         }
     }
     settle(w, vault, m)
 }
 
-/// An `intent` with no `done`: look at the channel and finish or mark it.
-fn resolve(w: &str, path: &Path, vault: &mut Vault, il: &Line) -> Option<String> {
-    let n = il.n;
-    let (pre, post) = (il.pre.clone()?, il.post.clone()?);
-    let now = file_hash(path);
-    if now.as_deref() == Some(&post) {
-        let mut d = line(n, Step::Done);
-        d.post = Some(post.clone());
-        log(vault, w, &d).ok()?;
-        return Some(post);
+/// Journal several lines with one fsync, stopping a run in a test build right after they are durable.
+fn log_batch(vault: &mut Vault, w: &str, lines: &[Line]) -> Result<(), String> {
+    if lines.is_empty() {
+        return Ok(());
     }
-    if now.as_deref() == Some(&pre) {
-        let (range, ph) = (il.range?, il.placeholder.as_deref()?);
-        let wrote = replace_range(path, range, None, ph.as_bytes(), &pre)
-            .ok()
-            .and_then(|(_, loc)| loc.post_sha256)
-            .filter(|h| *h == post);
-        if wrote.is_some() {
-            failpoint();
-            let mut d = line(n, Step::Done);
-            d.post = Some(post.clone());
-            log(vault, w, &d).ok()?;
-            return Some(post);
-        }
-    }
-    let _ = log(vault, w, &with_why(n, Step::Failed, "changed during apply"));
-    None
+    vault.journal_batch(w, lines)?;
+    failpoint();
+    Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn fresh(
+/// One file, every fresh action of it at once. `fresh` is in apply order: the highest offset first.
+fn batch(
     w: &str,
     path: &Path,
     locator: &str,
     vault: &mut Vault,
     m: &Manifest,
-    a: &Action,
-    range: Option<[u64; 2]>,
+    fresh: &[Action],
     expected: Option<String>,
-) -> Option<String> {
-    let n = a.n;
-    let skip = |vault: &mut Vault, why: &str| {
-        let _ = log(vault, w, &with_why(n, Step::Skipped, why));
-        None
+) {
+    let all = |vault: &mut Vault, step: Step, why: &str| {
+        let lines: Vec<Line> = fresh.iter().map(|a| with_why(a.n, step, why)).collect();
+        let _ = log_batch(vault, w, &lines);
     };
+    if is_symlink(path) {
+        return all(
+            vault,
+            Step::Skipped,
+            "a symbolic link: it is never written through or over",
+        );
+    }
     let Ok(bytes) = std::fs::read(path) else {
-        return skip(vault, "file could not be read");
+        return all(vault, Step::Skipped, "file could not be read");
     };
     let cur = sha256_hex(&bytes);
     if expected.as_ref().is_some_and(|e| *e != cur) {
-        return skip(vault, "changed since the plan");
+        return all(vault, Step::Skipped, "changed since the plan");
     }
-    let range = range.unwrap_or([0, bytes.len() as u64]);
-    let Some(held) = bytes.get(range[0] as usize..range[1] as usize) else {
-        return skip(vault, "changed since the plan");
-    };
-    let ph = placeholder(w, n);
+    // (action, range, held bytes, placeholder), highest offset first; a range that does not fit is skipped alone.
+    let mut items: Vec<(&Action, [u64; 2], Vec<u8>, String)> = Vec::new();
+    let mut skipped: Vec<Line> = Vec::new();
+    let mut floor = bytes.len() as u64;
+    for a in fresh {
+        let occ = &m.plan.occurrences[a.occurrence as usize];
+        let range = occ.range.unwrap_or([0, bytes.len() as u64]);
+        match bytes.get(range[0] as usize..range[1] as usize) {
+            Some(held) if range[1] <= floor => {
+                floor = range[0];
+                items.push((a, range, held.to_vec(), placeholder(w, a.n)));
+            }
+            _ => skipped.push(with_why(a.n, Step::Skipped, "changed since the plan")),
+        }
+    }
+    let _ = log_batch(vault, w, &skipped);
+    if items.is_empty() {
+        return;
+    }
+    failpoint();
     if m.recovery != RecoveryMode::None {
-        failpoint();
-        if vault
-            .put_original(w, n, &Original::Bytes(held.to_vec()))
-            .is_err()
-        {
-            let _ = log(
-                vault,
-                w,
-                &with_why(n, Step::Failed, "the vault could not be written"),
-            );
-            return None;
+        let orig: Vec<(u32, Original)> = items
+            .iter()
+            .map(|(a, _, held, _)| (a.n, Original::Bytes(held.clone())))
+            .collect();
+        let refs: Vec<(u32, &Original)> = orig.iter().map(|(n, o)| (*n, o)).collect();
+        if vault.put_originals(w, &refs).is_err() {
+            let lines: Vec<Line> = items
+                .iter()
+                .map(|(a, ..)| with_why(a.n, Step::Failed, "the vault could not be written"))
+                .collect();
+            let _ = log_batch(vault, w, &lines);
+            return;
         }
         failpoint();
     }
-    let new = [
-        &bytes[..range[0] as usize],
-        ph.as_bytes(),
-        &bytes[range[1] as usize..],
-    ]
-    .concat();
-    let post = sha256_hex(&new);
-    let mut il = line(n, Step::Intent);
-    il.path = Some(locator.to_string());
-    il.range = Some(range);
-    il.pre = Some(cur.clone());
-    il.post = Some(post.clone());
-    il.placeholder = Some(ph.clone());
-    if log(vault, w, &il).is_err() {
-        return None;
+    let edits: Vec<RangeEdit> = items
+        .iter()
+        .map(|(_, range, held, ph)| RangeEdit {
+            range: *range,
+            before: Some(held),
+            after: ph.as_bytes(),
+        })
+        .collect();
+    let mut new = Vec::with_capacity(bytes.len());
+    let mut at = 0usize;
+    for (_, range, _, ph) in items.iter().rev() {
+        new.extend_from_slice(&bytes[at..range[0] as usize]);
+        new.extend_from_slice(ph.as_bytes());
+        at = range[1] as usize;
     }
-    if replace_range(path, range, Some(held), ph.as_bytes(), &cur).is_err() {
-        let _ = log(vault, w, &with_why(n, Step::Failed, "changed during apply"));
-        return None;
+    new.extend_from_slice(&bytes[at..]);
+    let post = sha256_hex(&new);
+    let intents: Vec<Line> = items
+        .iter()
+        .map(|(a, range, _, ph)| {
+            let mut il = line(a.n, Step::Intent);
+            il.path = Some(locator.to_string());
+            il.range = Some(*range);
+            il.pre = Some(cur.clone());
+            il.post = Some(post.clone());
+            il.placeholder = Some(ph.clone());
+            il
+        })
+        .collect();
+    if log_batch(vault, w, &intents).is_err() {
+        return;
+    }
+    if replace_ranges(path, &edits, &cur).is_err() {
+        let lines: Vec<Line> = items
+            .iter()
+            .map(|(a, ..)| with_why(a.n, Step::Failed, "changed during apply"))
+            .collect();
+        let _ = log_batch(vault, w, &lines);
+        return;
     }
     failpoint();
-    let mut d = line(n, Step::Done);
-    d.post = Some(post.clone());
-    log(vault, w, &d).ok()?;
-    Some(post)
+    let done: Vec<Line> = items
+        .iter()
+        .map(|(a, ..)| {
+            let mut d = line(a.n, Step::Done);
+            d.post = Some(post.clone());
+            d
+        })
+        .collect();
+    let _ = log_batch(vault, w, &done);
+}
+
+/// The placeholder stands in `path` exactly once: what `restore` looks for. False for a symlink.
+pub fn placeholder_in(path: &Path, ph: &str) -> bool {
+    !is_symlink(path)
+        && std::fs::read(path).is_ok_and(|b| find_all(&b, ph.as_bytes()).len() == 1)
+}
+
+fn find_all(hay: &[u8], needle: &[u8]) -> Vec<usize> {
+    if needle.is_empty() || hay.len() < needle.len() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + needle.len() <= hay.len() {
+        match hay[i..].windows(needle.len()).position(|w| w == needle) {
+            Some(p) => {
+                out.push(i + p);
+                i += p + needle.len();
+            }
+            None => break,
+        }
+    }
+    out
 }
 
 pub fn restore_files(
@@ -375,6 +453,18 @@ pub fn restore_files(
     root: &Path,
     vault: &mut Vault,
     only: Option<&[String]>,
+) -> Vec<Action> {
+    restore_files_with(w, root, vault, only, false)
+}
+
+/// Puts back each placeholder where it stands, whatever else changed in the file since (the span is compared, not
+/// the file). With `force` a placeholder that was edited but still starts as written is replaced too.
+pub fn restore_files_with(
+    w: &str,
+    root: &Path,
+    vault: &mut Vault,
+    only: Option<&[String]>,
+    force: bool,
 ) -> Vec<Action> {
     let Ok(_lock) = vault.lock() else {
         return Vec::new();
@@ -389,78 +479,153 @@ pub fn restore_files(
                 .iter()
                 .any(|x| *x == o.channel.name || *x == o.channel.label())
         });
-        if !chosen {
-            continue;
-        }
-        let path = root.join(&locator);
-        let lines = vault.journal_lines(w).unwrap_or_default();
-        let st = statuses(&lines);
-        // Reverse of apply order: the order the `done` lines were written.
-        let mut todo: Vec<&Action> = acts
-            .iter()
-            .filter(|a| {
-                st.get(&a.n).is_some_and(|s| {
-                    matches!(
-                        s.phase,
-                        Phase::Done | Phase::RestoreIntent | Phase::NotRestored(_)
-                    )
-                })
-            })
-            .collect();
-        todo.sort_by_key(|a| std::cmp::Reverse(st[&a.n].seq));
-        for a in todo {
-            restore_one(w, &path, vault, &m, a, &st[&a.n]);
+        if chosen {
+            restore_group(w, &root.join(&locator), vault, &m, &acts, force);
         }
     }
     settle(w, vault, m)
 }
 
-fn restore_one(w: &str, path: &Path, vault: &mut Vault, m: &Manifest, a: &Action, s: &Status) {
-    let n = a.n;
-    let not = |vault: &mut Vault, why: &str| {
-        let _ = log(vault, w, &with_why(n, Step::NotRestored, why));
-    };
-    let Some(il) = &s.intent else {
-        return not(vault, "journal is damaged");
-    };
-    let (Some(pre), Some(post), Some(range), Some(ph)) = (
-        il.pre.clone(),
-        il.post.clone(),
-        il.range,
-        il.placeholder.clone(),
-    ) else {
-        return not(vault, "journal is damaged");
+/// A placeholder that was edited but still starts as written (`[withheld W-0042 #3`): up to its closing bracket on
+/// the same line. `None` when it stands once, never, or more than once.
+fn edited_placeholder(bytes: &[u8], ph: &str) -> Option<(usize, usize)> {
+    let open = ph.trim_end_matches(']').as_bytes();
+    let at = find_all(bytes, open);
+    let [s] = at.as_slice() else { return None };
+    let tail = &bytes[s + open.len()..];
+    let close = tail.iter().position(|b| matches!(b, b']' | b'\n'))?;
+    (tail[close] == b']').then_some((*s, s + open.len() + close + 1))
+}
+
+fn restore_group(
+    w: &str,
+    path: &Path,
+    vault: &mut Vault,
+    m: &Manifest,
+    acts: &[Action],
+    force: bool,
+) {
+    let st = statuses(&vault.journal_lines(w).unwrap_or_default());
+    let phase = |a: &Action| st.get(&a.n).map(|s| s.phase.clone());
+    let todo: Vec<&Action> = acts
+        .iter()
+        .filter(|a| {
+            matches!(
+                phase(a),
+                Some(Phase::Done | Phase::RestoreIntent | Phase::NotRestored(_))
+            )
+        })
+        .collect();
+    if todo.is_empty() {
+        return;
+    }
+    let not_all = |vault: &mut Vault, why: &str| {
+        let lines: Vec<Line> = todo
+            .iter()
+            .map(|a| with_why(a.n, Step::NotRestored, why))
+            .collect();
+        let _ = log_batch(vault, w, &lines);
     };
     if m.recovery == RecoveryMode::None {
-        return not(vault, NO_COPY);
+        return not_all(vault, NO_COPY);
     }
-    let original = match vault.original(w, n) {
-        Ok(Some(Original::Bytes(b))) => b,
-        Ok(_) => return not(vault, "the vault holds no original for this action"),
-        Err(e) => return not(vault, &clip_why(e.trim_start_matches("invalid_state: "))),
+    if is_symlink(path) {
+        return not_all(vault, "a symbolic link: it is never written through or over");
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return not_all(vault, "changed since it was withheld");
     };
-    let now = file_hash(path);
-    // An earlier run may have written the original and stopped before its journal line.
-    if now.as_deref() == Some(&pre) && matches!(s.phase, Phase::RestoreIntent) {
-        let _ = log(vault, w, &line(n, Step::Restored));
+    let mut rows: Vec<(&Action, String, [u64; 2], Vec<u8>)> = Vec::new();
+    let mut lost: Vec<Line> = Vec::new();
+    for a in &todo {
+        let il = st.get(&a.n).and_then(|s| s.intent.clone());
+        let (Some(range), Some(ph)) = (il.as_ref().and_then(|l| l.range), il.and_then(|l| l.placeholder))
+        else {
+            lost.push(with_why(a.n, Step::NotRestored, "journal is damaged"));
+            continue;
+        };
+        match vault.original(w, a.n) {
+            Ok(Some(Original::Bytes(b))) => rows.push((a, ph, range, b)),
+            Ok(_) => lost.push(with_why(
+                a.n,
+                Step::NotRestored,
+                "the vault holds no original for this action",
+            )),
+            Err(e) => lost.push(with_why(
+                a.n,
+                Step::NotRestored,
+                &clip_why(e.trim_start_matches("invalid_state: ")),
+            )),
+        }
+    }
+    let _ = log_batch(vault, w, &lost);
+    let mut edits: Vec<(&Action, usize, usize, bool, &str, &[u8])> = Vec::new();
+    let mut refused: Vec<Line> = Vec::new();
+    let mut already: Vec<Line> = Vec::new();
+    for (a, ph, _, original) in &rows {
+        let at = find_all(&bytes, ph.as_bytes());
+        let spot = match at.as_slice() {
+            [one] => Some((*one, one + ph.len(), false)),
+            [] if matches!(phase(a), Some(Phase::RestoreIntent))
+                && !find_all(&bytes, original).is_empty() =>
+            {
+                // An earlier run wrote the original and stopped before its journal line.
+                already.push(line(a.n, Step::Restored));
+                continue;
+            }
+            [] if force => edited_placeholder(&bytes, ph).map(|(s, e)| (s, e, true)),
+            _ => None,
+        };
+        match spot {
+            Some((s, e, forced)) => edits.push((a, s, e, forced, ph, original)),
+            None => refused.push(with_why(
+                a.n,
+                Step::NotRestored,
+                "changed since it was withheld",
+            )),
+        }
+    }
+    let _ = log_batch(vault, w, &already);
+    let _ = log_batch(vault, w, &refused);
+    if edits.is_empty() {
         return;
     }
-    if now.as_deref() != Some(&post) {
-        return not(vault, "changed since it was withheld");
-    }
-    if matches!(s.phase, Phase::Done | Phase::NotRestored(_))
-        && log(vault, w, &line(n, Step::RestoreIntent)).is_err()
-    {
+    edits.sort_by_key(|e| e.1);
+    let intents: Vec<Line> = edits
+        .iter()
+        .filter(|(a, ..)| !matches!(phase(a), Some(Phase::RestoreIntent)))
+        .map(|(a, ..)| line(a.n, Step::RestoreIntent))
+        .collect();
+    if log_batch(vault, w, &intents).is_err() {
         return;
     }
-    let at = [range[0], range[0] + ph.len() as u64];
-    if replace_range(path, at, Some(ph.as_bytes()), &original, &post).is_err() {
-        return not(vault, "changed since it was withheld");
-    }
+    let ranges: Vec<RangeEdit> = edits
+        .iter()
+        .map(|(_, s, e, forced, ph, original)| RangeEdit {
+            range: [*s as u64, *e as u64],
+            before: (!forced).then_some(ph.as_bytes()),
+            after: original,
+        })
+        .collect();
+    let wrote = replace_ranges(path, &ranges, &sha256_hex(&bytes));
+    let names: Vec<u32> = edits.iter().map(|e| e.0.n).collect();
+    let Ok(post) = wrote else {
+        let lines: Vec<Line> = names
+            .iter()
+            .map(|n| with_why(*n, Step::NotRestored, "changed since it was withheld"))
+            .collect();
+        let _ = log_batch(vault, w, &lines);
+        return;
+    };
     failpoint();
-    if file_hash(path).as_deref() == Some(&pre) {
-        let _ = log(vault, w, &line(n, Step::Restored));
+    if file_hash(path).as_deref() == Some(&post) {
+        let lines: Vec<Line> = names.iter().map(|n| line(*n, Step::Restored)).collect();
+        let _ = log_batch(vault, w, &lines);
     } else {
-        not(vault, "the bytes read back differ from the original");
+        let lines: Vec<Line> = names
+            .iter()
+            .map(|n| with_why(*n, Step::NotRestored, "the bytes read back differ from the original"))
+            .collect();
+        let _ = log_batch(vault, w, &lines);
     }
 }

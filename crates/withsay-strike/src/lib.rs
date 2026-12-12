@@ -397,6 +397,51 @@ pub fn replace_range(
     ))
 }
 
+/// One span of `replace_ranges`: its bytes before (checked when given) and after.
+pub struct RangeEdit<'a> {
+    pub range: [u64; 2],
+    pub before: Option<&'a [u8]>,
+    pub after: &'a [u8],
+}
+
+/// Replaces every span of `edits` in one atomic write of `path` (one temp file, one fsync). The file must hash to
+/// `expected_sha256` and each span must hold its `before` bytes; spans may not overlap. A symlink is refused, never
+/// written through or over. Returns the hash of the new bytes.
+pub fn replace_ranges(
+    path: &Path,
+    edits: &[RangeEdit],
+    expected_sha256: &str,
+) -> Result<String, StrikeError> {
+    let changed = || StrikeError::Changed(path.to_path_buf());
+    if fs::symlink_metadata(path)
+        .map_err(|_| changed())?
+        .is_symlink()
+    {
+        return Err(changed());
+    }
+    let bytes = fs::read(path).map_err(|_| changed())?;
+    if sha256_hex(&bytes) != expected_sha256 {
+        return Err(changed());
+    }
+    let mut order: Vec<&RangeEdit> = edits.iter().collect();
+    order.sort_by_key(|e| e.range);
+    let mut new = Vec::with_capacity(bytes.len());
+    let mut at = 0usize;
+    for e in order {
+        let [s, end] = e.range.map(|x| x as usize);
+        let held = bytes.get(s..end).filter(|_| s >= at).ok_or_else(changed)?;
+        if e.before.is_some_and(|b| b != held) {
+            return Err(changed());
+        }
+        new.extend_from_slice(&bytes[at..s]);
+        new.extend_from_slice(e.after);
+        at = end;
+    }
+    new.extend_from_slice(&bytes[at..]);
+    write_atomic(path, &new)?;
+    Ok(sha256_hex(&new))
+}
+
 fn journal_path(dir: &Path, erratum_id: &str) -> PathBuf {
     dir.join(format!("{erratum_id}.jsonl"))
 }

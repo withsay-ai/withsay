@@ -9,7 +9,8 @@ pub mod model;
 mod plan;
 pub mod vault;
 
-pub use files::{NO_COPY, apply_files, restore_files, resume};
+pub use files::{NO_COPY, apply_files, placeholder_in, restore_files, restore_files_with, resume};
+pub use fold::marker_spans;
 pub use model::*;
 pub use plan::{folded_words, hs, placeholder, plan, reason, tighten, validate};
 pub use vault::{key_from_hex, load_or_create_salt};
