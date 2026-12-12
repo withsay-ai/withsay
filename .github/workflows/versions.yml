@@ -1,0 +1,34 @@
+# Reads every version label and compares it with versions.policy.json. Changes no number; publishes and tags nothing.
+name: versions
+
+on:
+  push:
+    paths:
+      - Cargo.toml
+      - crates/*/Cargo.toml
+      - xtask/Cargo.toml
+      - clients/**
+      - crates/withsay-cli/src/engine.rs
+      - crates/withsay-cli/src/serve.rs
+      - crates/withsay-core/src/lib.rs
+      - crates/withsay-lineage/src/model.rs
+      - spec/**
+      - README.md
+      - versions.policy.json
+      - scripts/versions.py
+      - scripts/test_versions.py
+      - .github/workflows/versions.yml
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m unittest scripts/test_versions.py
+      - run: python3 scripts/versions.py --check
