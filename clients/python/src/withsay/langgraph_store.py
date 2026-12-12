@@ -22,16 +22,19 @@ Limits:
 4. The flags are ordinary value keys: they show up in `filter` matches and to anything that reads the value.
 5. One `text_key` per connector; make one connector per value shape.
 6. Struck items stay retrievable on purpose; a strike is not a ledger receipt (F32); errata with hashed excerpts
-   never match; an item restating two errata is struck under one (§14.5 limits 3, 5, 6, 7).
+   never match; an item restating several errata is struck under all of them, and `undo` takes back one correction
+   at a time (§14.5 limits 3, 5, 6, 7). A daemon that does not send every correction strikes under one, and the
+   report line says so.
 7. Each write first re-reads the item with `store.get` and skips it as `"changed"` if it is gone or its value
    differs from the scan. `get` then `put` is not atomic: a write landing between the two is still overwritten.
 
 Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
 `store:langgraph:<namespace>`. An item's locator is its namespace labels (`%` and `/` escaped) joined by `.`, then
 `/`, then the key. `remove` re-`put`s the value with `text_key` set to the daemon's placeholder and the top-level key
-`withsay_withheld`, or, with `act="delete"`, calls `store.delete` (this store only); `restore` `put`s the exact
-earlier value (the whole value travels as `Item.metadata`), so no trail key is left, and a deleted item comes back
-under the same key. Not reached: a store a graph writes through directly, the store's own history or backups, and
+`withsay_withheld`, or, with `act="delete"`, calls `store.delete` (this store only); `restore` `put`s the item's
+current value with the original text back at `text_key` and `withsay_withheld` dropped, so a key a person edited
+during the hold is kept and the outcome names it, and a deleted item comes back under the same key as it was.
+Not reached: a store a graph writes through directly, the store's own history or backups, and
 the vector of an indexed item the store did not re-embed (`index=False` keeps the earlier one). Compare-and-set is
 `get` then `put`, not atomic (limit 7). `reprobe` runs `search=` (default `store.search(namespace, query=...)`) and
 never sets `complete`.
@@ -51,15 +54,23 @@ from ._strike import (
     META_STRUCK,
     META_WITHHELD,
     Change,
+    OnIncomplete,
     Report,
     WithsayStruck,
+    check_on_incomplete,
+    decide_undo,
     intact,
+    join_notes,
+    one_per_item,
+    ordered,
     placeholder_of,
     refuse,
-    restored_meta,
+    restore_meta,
+    route_version,
     struck_meta,
     struck_text,
     tag_of,
+    undo_candidate,
     unsupported,
     version_of,
     why,
@@ -102,7 +113,8 @@ class LangGraphStoreConnector:
     `index` is passed as the fourth argument of every `put` the connector makes (`None` = the store's configured
     fields, `False` = not indexed, or a list of fields; with `False`, `InMemoryStore` keeps the item's earlier
     vectors, so a struck item is still found by a query matching the claim). `limit` bounds a scan; `strict` makes
-    `put` raise instead of failing open.
+    `put` raise instead of failing open; `on_incomplete="stop"` makes `put` raise `WithsayIncomplete` when the check
+    of the text was cut or did not run in full (the default `"proceed"` writes as before).
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `langgraph:<namespace joined by .>`)
     and `search` the caller's own retrieval (`query -> results`, each with `namespace`, `key` and `value`).
@@ -119,6 +131,7 @@ class LangGraphStoreConnector:
         index: Any = None,
         limit: int = 10_000,
         strict: bool = False,
+        on_incomplete: OnIncomplete = "proceed",
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
@@ -126,6 +139,8 @@ class LangGraphStoreConnector:
             raise ValueError("namespace must be a non-empty prefix")
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        check_on_incomplete(on_incomplete)
+        self.on_incomplete: OnIncomplete = on_incomplete
         self.store = store
         self.namespace = tuple(namespace)
         self.text_key = text_key
@@ -155,38 +170,41 @@ class LangGraphStoreConnector:
         for it in items:
             if intact(it.text, it.value):  # already struck; a struck item rewritten since is checked again
                 continue
-            e = self.client.reasserts(it.text, self.session)
-            if e is None:
+            found = ordered(self.client.reasserts_all(it.text, self.session))
+            if not found:
                 continue
-            after = struck_text(it.text, e)
-            skipped = self._put(it, after, struck_meta({}, it.text, e)) if apply else None
+            e = found[0]
+            after = struck_text(it.text, found)
+            skipped = self._put(it, after, struck_meta({}, it.text, found)) if apply else None
             changes.append(Change(it.id, e.erratum_id, e.receipt, it.text, after, apply and skipped is None, skipped))
-        return Report(tuple(changes), scanned, complete)
+        return self._noted(changes, scanned, complete)
 
     def undo(self, erratum_id: str | None = None) -> Report:
-        """Restore struck items' text byte-identical and set the flag false; the rest of the value is kept.
-
-        With `erratum_id`, those struck under it; without, those whose erratum is no longer active. An item changed
-        since the strike, or since the scan, is skipped as `"changed"`. Raises on a daemon failure.
-        """
+        """Take back one correction at a time. With `erratum_id`, that correction is withdrawn from the items struck
+        under it; without, every correction that is no longer active. An item that still re-asserts a correction is
+        rendered again with the rest and stays marked; otherwise its original text goes back byte-identical and the
+        flag is set false; the rest of the value is kept. An item changed since the strike, or since the scan, is
+        skipped as `"changed"`. Raises on a daemon failure."""
         items, scanned, complete = self._scan()
-        struck = [it for it in items if it.value.get(META_STRUCK) is True]
-        if erratum_id is not None:
-            struck = [it for it in struck if it.value.get(META_ERRATUM) == erratum_id]
-        else:
-            active = {e.erratum_id for e in self.client.errata(None).items}
-            # A non-str erratum (the value is agent-writable) is unhashable or foreign: kept, reported "changed" below.
-            struck = [it for it in struck if not isinstance(e := it.value.get(META_ERRATUM), str) or e not in active]
+        active = {e.erratum_id for e in self.client.errata(None).items} if erratum_id is None else set()
+        todo = [i for i in items if i.value.get(META_STRUCK) is True and undo_candidate(i.value, erratum_id, active)]
+        one = one_per_item(self.client) if todo else None
         changes: list[Change] = []
-        for it in struck:
-            eid, original = str(it.value.get(META_ERRATUM)), it.value.get(META_ORIGINAL)
-            receipt = str(it.value.get(META_RECEIPT) or "")
-            if not isinstance(original, str) or not intact(it.text, it.value):
-                changes.append(Change(it.id, eid, receipt, it.text, it.text, False, "changed"))
+        for it in todo:
+            eid, receipt = str(it.value.get(META_ERRATUM)), str(it.value.get(META_RECEIPT) or "")
+            u = decide_undo(self.client, self.session, it.text, it.value, erratum_id, active, single=one is not None)
+            note = join_notes(u.note, one)
+            if u.state == "changed":
+                changes.append(Change(it.id, eid, receipt, it.text, it.text, False, "changed", note))
                 continue
-            skipped = self._put(it, original, restored_meta({}))
-            changes.append(Change(it.id, eid, receipt, it.text, original, skipped is None, skipped))
+            skipped = self._put(it, u.text, u.flags)
+            changes.append(Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, note))
         return Report(tuple(changes), scanned, complete)
+
+    def _noted(self, changes: list[Change], scanned: int, complete: bool) -> Report:
+        """The report, with the daemon's one-correction limit on every line when it has it."""
+        note = one_per_item(self.client) if changes else None
+        return Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
 
     def put(self, namespace: tuple[str, ...], key: str, value: Any, *args: Any, **kwargs: Any) -> None:
         """`store.put(namespace, key, value, *args, **kwargs)`, refused with `WithsayStruck` when the text at
@@ -195,7 +213,8 @@ class LangGraphStoreConnector:
         A daemon failure logs one warning per process and writes anyway, unless `strict`.
         """
         text = self._text(value)
-        refuse(self.client, [text] if text is not None else [], self.session, strict=self.strict)
+        texts = [text] if text is not None else []
+        refuse(self.client, texts, self.session, strict=self.strict, on_incomplete=self.on_incomplete)
         self.store.put(namespace, key, value, *args, **kwargs)
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)
@@ -250,17 +269,21 @@ class LangGraphStoreConnector:
                     return Outcome("not_restored", why="changed since it was withheld" if now else "the item is absent")
                 if action.placeholder not in (None, placeholder_of(tag)):
                     return Outcome("not_restored", why="changed since it was withheld")
-            self.store.put(ns, key, self._with_text(dict(original.metadata), original.text), self.index)
+            if action.act == "delete":
+                value, kept = self._with_text(dict(original.metadata), original.text), None
+            else:  # `remove` changed only the text and the flag: any other difference is an edit made during the hold
+                value, kept = restore_meta(self._with_text(now.value, original.text), original.metadata)
+            self.store.put(ns, key, value, self.index)
             back = self.store.get(ns, key)
         except Exception as e:
             return Outcome("failed", why=why(e))
-        return Outcome("restored", readback=None if back is None else self._text(back.value))
+        return Outcome("restored", readback=None if back is None else self._text(back.value), why=kept)
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
         return retrieval_route(
             self.channel, self._search, queries, id=lambda r: _loc(tuple(r.namespace), str(r.key)),
-            text=lambda r: self._text(r.value),
+            text=lambda r: self._text(r.value), version=lambda r: route_version(r.value),
         )  # fmt: skip
 
     def _native_search(self, query: str) -> Iterable[Any]:
