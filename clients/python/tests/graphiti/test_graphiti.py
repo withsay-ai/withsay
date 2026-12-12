@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import subprocess
 import sys
 from collections.abc import Callable
@@ -44,8 +46,13 @@ def marked(text: str, e: Erratum) -> str:
     return f"{body}ERRATUM {e.erratum_id}: {e.reason}; receipt sha256:{e.receipt[7:19]}…"
 
 
-def flags(e: Erratum, original: str, struck: bool = True) -> dict[str, Any]:
-    return {META_STRUCK: struck, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original}
+def flags(e: Erratum, original: str, struck: bool = True, of: str | None = None) -> dict[str, Any]:
+    """The attributes as stored: `of` is the text the digest covers (the original, once `original` is cleared). Graphiti
+    keeps primitive values only, so the corrections list is the JSON string the connector encodes."""
+    digest = hashlib.sha256(marked(original if of is None else of, e).encode()).hexdigest()
+    return {META_STRUCK: struck, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original,
+            "withsay_digest": "sha256:" + digest,
+            "withsay_corrections": json.dumps([{"erratum_id": e.erratum_id, "receipt": e.receipt}])}  # fmt: skip
 
 
 def connector(graphiti: Any, client: AsyncClient, **kwargs: Any) -> GraphitiConnector:
@@ -91,13 +98,13 @@ async def test_apply_rewrites_the_fact_in_place(
     assert all(graphiti.driver.props[o.uuid] == before[o.uuid] for o in others)
     # Idempotent: the struck fact is skipped without asking the daemon, so a second run writes nothing.
     asked: list[str] = []
-    real = aclient.reasserts
+    real = aclient.reasserts_all
 
-    async def reasserts(text: str, session: str | None = None) -> Erratum | None:
+    async def reasserts_all(text: str, session: str | None = None) -> tuple[Erratum, ...]:
         asked.append(text)
         return await real(text, session)
 
-    monkeypatch.setattr(aclient, "reasserts", reasserts)
+    monkeypatch.setattr(aclient, "reasserts_all", reasserts_all)
     assert (await connector(graphiti, aclient).strike(apply=True)).changes == ()
     assert graphiti.driver.saves == [hit.uuid] and len(graphiti.embedder.calls) == 1
     assert sorted(asked) == sorted(OTHER)
@@ -118,7 +125,7 @@ async def test_multiline_strike_and_undo_by_id(
     assert (u.id, u.before, u.after, u.applied, u.skipped) == (hit.uuid, struck, text, True, None)
     after = graphiti.driver.props[hit.uuid]
     assert after["fact"] == text
-    assert after == {**before, **flags(erratum, "", struck=False), "fact_embedding": after["fact_embedding"]}
+    assert after == {**before, **flags(erratum, "", struck=False, of=text), "fact_embedding": after["fact_embedding"]}
     assert after["fact_embedding"] is not None
     assert all(after[k] == before[k] for k in KEPT)
     assert len(graphiti.embedder.calls) == 2 and graphiti.embedder.calls[1] == [text.replace("\n", " ")]
@@ -373,6 +380,18 @@ async def test_daemon_down(graphiti: FakeGraphiti, tmp_path: Path) -> None:
 
 def test_shares_the_strike_core() -> None:
     assert WithsayStruck is core.WithsayStruck and Report is core.Report
+
+
+async def test_corrections_are_stored_as_json_and_read_as_a_list(
+    graphiti: FakeGraphiti, aclient: AsyncClient, erratum: Erratum
+) -> None:
+    hit = graphiti.seed(HIT)
+    await connector(graphiti, aclient).strike(apply=True)
+    stored = graphiti.driver.props[hit.uuid]["withsay_corrections"]
+    want = [{"erratum_id": erratum.erratum_id, "receipt": erratum.receipt}]
+    assert isinstance(stored, str) and json.loads(stored) == want  # the store keeps primitive values only
+    item = (await connector(graphiti, aclient).locate()).items[0]
+    assert item.metadata["withsay_corrections"] == want  # the plan sees the list, and restore writes it back as JSON
 
 
 def test_import_does_not_load_graphiti_core() -> None:
