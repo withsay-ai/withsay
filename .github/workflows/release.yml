@@ -1,0 +1,223 @@
+name: Release
+
+# Built and unused. This runs when a tag starting with v is pushed, and not otherwise. Nothing here runs until the
+# owner pushes one from their own account.
+#
+# Steps that leave the repository are separate jobs and are off until the owner sets them up:
+#   sign            needs the secret RELEASE_GPG_PRIVATE_KEY (and optionally RELEASE_GPG_PASSPHRASE)
+#   publish-crates  needs the repository variable PUBLISH_CRATES = true and the secret CARGO_REGISTRY_TOKEN
+#   publish-pypi    needs the repository variable PUBLISH_PYPI = true and the secret PYPI_API_TOKEN
+#   publish-npm     needs the repository variable PUBLISH_NPM = true and the secret NPM_TOKEN
+# The release page itself is created by the `release` job from the tag.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  binaries:
+    name: binary (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: macos-14, target: aarch64-apple-darwin, musl: false }
+          # Built on the arm runner with the x86_64 target; the archive is not run in this job.
+          - { os: macos-14, target: x86_64-apple-darwin, musl: false }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux, musl: true }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux, musl: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="${{ matrix.target }}"
+          if [ "${{ matrix.musl }}" = "true" ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+            # musl where it builds. If it does not (the bundled SQLite needs a musl C compiler for the target),
+            # the glibc target is built instead and the archive name says which one it is.
+            rustup target add "$t-musl" "$t-gnu"
+            if cargo build --release --locked -p withsay-cli --target "$t-musl"; then
+              t="$t-musl"
+            else
+              cargo build --release --locked -p withsay-cli --target "$t-gnu"
+              t="$t-gnu"
+            fi
+          else
+            rustup target add "$t"
+            cargo build --release --locked -p withsay-cli --target "$t"
+          fi
+          name="withsay-$TAG-$t"
+          mkdir -p "stage/$name" out
+          cp "target/$t/release/withsay" LICENSE NOTICE "stage/$name/"
+          COPYFILE_DISABLE=1 tar -czf "out/$name.tar.gz" -C stage "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-binary-${{ matrix.target }}
+          path: out/*.tar.gz
+          if-no-files-found: error
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install build hatchling
+          python -m build --outdir out clients/python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-python
+          path: out/*
+          if-no-files-found: error
+
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build and pack
+        working-directory: clients/typescript
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../../out
+          npm pack --pack-destination ../../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-typescript
+          path: out/*.tgz
+          if-no-files-found: error
+
+  assemble:
+    needs: [binaries, python, typescript]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: files-*
+          path: dist
+          merge-multiple: true
+      - name: Listings, manifest, checksums
+        run: |
+          set -euo pipefail
+          python3 scripts/release/sbom.py dist --root . --revision "$GITHUB_SHA"
+          python3 scripts/release/write_manifest.py dist --root . --revision "$GITHUB_SHA" \
+            --tag "$TAG" --where "github actions run $GITHUB_RUN_ID"
+          python3 scripts/release/verify_manifest.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - name: Create the release page and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+            --notes "Files, SHA256SUMS and release-manifest.json for $TAG. Check a download against SHA256SUMS before use."
+
+  # Optional. Its steps run only when the owner has set a signing identity in repository secrets.
+  sign:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GPG_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+    steps:
+      - name: Look for a signing identity
+        id: identity
+        run: echo "present=$([ -n "$GPG_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.identity.outputs.present == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - name: Sign SHA256SUMS (detached) and attach the signature
+        if: steps.identity.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GPG_KEY" | gpg --batch --import
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --armor --detach-sign --output dist/SHA256SUMS.asc dist/SHA256SUMS
+          gh release upload "$TAG" dist/SHA256SUMS.asc --repo "$GITHUB_REPOSITORY"
+
+  # Registry publishing: each job is off until its repository variable is set to true.
+  publish-crates:
+    needs: assemble
+    if: ${{ vars.PUBLISH_CRATES == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Publishing needs every workspace dependency to carry a version as well as a path. If the manifests do not,
+      # cargo refuses here and nothing is uploaded.
+      - run: cargo publish --workspace --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  publish-pypi:
+    needs: assemble
+    if: ${{ vars.PUBLISH_PYPI == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - run: mkdir pypi && cp dist/*.whl dist/withsay-[0-9]*.tar.gz pypi/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: pypi
+          password: ${{ secrets.PYPI_API_TOKEN }}
+
+  publish-npm:
+    needs: assemble
+    if: ${{ vars.PUBLISH_NPM == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - run: npm publish dist/*.tgz --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
