@@ -384,6 +384,10 @@ pub struct PlanOpts {
     pub recovery: RecoveryMode,
     /// `extend`: keep this draft id and return the whole plan with a new `plan_sha256`.
     pub draft: Option<String>,
+    /// Per-channel `mode` of the plan request (U10): the channels whose act is `Delete`. Any channel not listed gets
+    /// `Placeholder`. Whether a channel may be deleted (`can`) is checked by the caller of `plan`, as `bad_request`.
+    #[serde(default)]
+    pub delete: Vec<Channel>,
 }
 
 /// §6 `observed.readback`: the daemon compared what the connector read back with the placeholder or original.
@@ -407,10 +411,12 @@ impl Readback {
 }
 
 /// The numbers the §6 `reason` templates fill in. Not named in §9's type list.
-/// `planned`, `channels`, `unreached`: declared; `applied` of `occurrences`: placeholder written;
+/// `scope`, `planned`, `channels`, `unreached`: declared; `applied` of `occurrences`: placeholder written;
 /// `items` and `readback`: a caller's report.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Counts {
+    /// The subject's scope (R4's `tenant`), for the `declared` reason.
+    pub scope: String,
     pub planned: u32,
     pub channels: u32,
     pub unreached: u32,
