@@ -3043,6 +3043,8 @@ dependencies = [
  "withsay-extract",
  "withsay-hooks",
  "withsay-ledger",
+ "withsay-lineage",
+ "withsay-lineage-view",
  "withsay-mcp",
  "withsay-probe",
  "withsay-strike",

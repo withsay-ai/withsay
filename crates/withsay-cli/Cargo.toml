@@ -20,6 +20,8 @@ withsay-trace = { workspace = true }
 withsay-strike = { workspace = true }
 withsay-tier0 = { workspace = true }
 withsay-mcp = { workspace = true }
+withsay-lineage = { workspace = true }
+withsay-lineage-view = { workspace = true }
 getrandom = { workspace = true }
 clap = { workspace = true }
 miette = { workspace = true }
