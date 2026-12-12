@@ -136,3 +136,25 @@ def test_scan_sites_reach_the_daemon(client: Client) -> None:
     with pytest.raises(WithsayError) as bad:
         client.scan(text, site="nowhere")
     assert bad.value.code == "bad_request"
+
+
+def test_an_apply_bound_to_a_plan_the_draft_has_outgrown_is_refused_and_a_retry_is_replayed(client: Client) -> None:
+    store = Store()
+    pl = U.plan(client, SUBJECT, [store], recovery=True)
+    assert pl.binds_digest
+    # The draft is extended after the plan was read (F35): the digest the caller approved no longer names it.
+    item = {"id": "x1", "text": MARKER + " twice", "source_version": None}
+    other = {"kind": "store", "name": "mem0:u2", "items": [item],
+             "complete": True, "mode": "placeholder", "can": ["placeholder"]}  # fmt: skip
+    client.request("unlearn_plan", U._plan_params(SUBJECT, [other], (), (), "span", True, None, pl.draft))
+    before = dict(store.rows)
+    with pytest.raises(WithsayError) as e:
+        U.apply(client, pl, [store], operation_id="op-f35")
+    assert e.value.code == "invalid_state" and "the plan changed since it was approved" in e.value.message
+    assert store.rows == before  # nothing was written
+
+    fresh = U.plan(client, SUBJECT, [store], recovery=True)  # a new draft, its own digest
+    first = U.apply(client, fresh, [store], operation_id="op-1")
+    assert (first.mode, first.plan_sha256, first.replayed) == ("bound", fresh.plan_sha256, False)
+    again = U.apply(client, fresh, [store], operation_id="op-1")
+    assert again.replayed and again.id == first.id

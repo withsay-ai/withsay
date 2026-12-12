@@ -13,6 +13,7 @@ async twins. The ops are `unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unl
 from __future__ import annotations
 
 import inspect
+import uuid
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar, cast
@@ -186,10 +187,20 @@ class Plan:
     never: tuple[str, ...]
     raw: Mapping[str, Any]
 
+    @property
+    def binds_digest(self) -> bool:
+        """True when the daemon said it applies only the plan whose digest it is given."""
+        return self.raw.get("binds_digest") is True
+
 
 @dataclass(frozen=True)
 class Applied:
-    """The result of `apply`. `status`: `applied`, `partly_applied`, `restored`, `partly_restored` or `released`."""
+    """The result of `apply`. `status`: `applied`, `partly_applied`, `restored`, `partly_restored` or `released`.
+
+    `mode` is `bound` when the apply carried the plan's digest and `local` when it did not (a draft id, or
+    `bound=False`): a local apply acts on whatever the draft holds now. `plan_sha256` is the digest of the plan the
+    daemon applied. `replayed` is true when the daemon had already completed this `operation_id` and did nothing again.
+    """
 
     status: str
     id: str
@@ -199,6 +210,9 @@ class Applied:
     not_reached: tuple[Mapping[str, Any], ...]
     never: tuple[str, ...]
     raw: Mapping[str, Any]
+    mode: str = "local"
+    plan_sha256: str | None = None
+    replayed: bool = False
 
 
 @dataclass(frozen=True)
@@ -439,11 +453,12 @@ def _split(raw: Mapping[str, Any], why: str) -> tuple[tuple[Mapping[str, Any], .
     return acted, tuple(a for a in actions if a.get("state") in _NOT_ACTED) + left
 
 
-def _applied(raw: dict[str, Any], why: str) -> Applied:
+def _applied(raw: dict[str, Any], why: str, mode: str) -> Applied:
     acted, looked = _split(raw, why)
     return Applied(
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
+        mode=str(raw.get("mode") or mode), plan_sha256=raw.get("plan_sha256"), replayed=raw.get("replayed") is True,
     )  # fmt: skip
 
 
@@ -529,8 +544,19 @@ def _plan_flow(
     return parse(_plan, raw)
 
 
-def _apply_flow(plan_: Plan | str, connectors: Sequence[Connector]) -> _Flow[Applied]:
+_UNBOUND = "this daemon does not bind an apply to a plan digest"
+
+
+def _apply_flow(
+    plan_: Plan | str, connectors: Sequence[Connector], operation_id: str | None, bound: bool
+) -> _Flow[Applied]:
     by = _by_channel(connectors)
+    digest = None
+    if bound and isinstance(plan_, Plan):
+        # An older daemon ignores the digest and applies, so this is checked before anything is sent.
+        if not plan_.binds_digest:
+            raise WithsayError("unsupported", _UNBOUND)
+        digest = plan_.plan_sha256
     draft = plan_ if isinstance(plan_, str) else plan_.draft
     # A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
     want = None if isinstance(plan_, str) else {(o["channel"], o["locator"]) for o in plan_.occurrences}
@@ -541,9 +567,18 @@ def _apply_flow(plan_: Plan | str, connectors: Sequence[Connector]) -> _Flow[App
         for i in (yield _Call(c.locate, ())).items:
             if want is None or (ch, i.id) in want:
                 items.append({"channel": ch, "id": i.id, "text": i.text, "metadata": dict(i.metadata), "vector": None})
-    raw = yield _Send("unlearn_apply", {"draft": draft, "resume": False, "items": items})
-    settled = yield from _settle(raw, "apply", by)
-    return parse(lambda r: _applied(r, "no connector was given for this channel"), settled)
+    params: dict[str, Any] = {"draft": draft, "resume": False, "items": items}
+    if digest is not None:
+        params |= {"expected_plan_sha256": digest, "operation_id": operation_id or f"op-{uuid.uuid4().hex}"}
+    elif operation_id is not None:
+        params["operation_id"] = operation_id
+    raw = yield _Send("unlearn_apply", params)
+    if digest is not None and raw.get("plan_sha256") != digest:  # the daemon did not confirm the plan it applied
+        raise WithsayError("unsupported", _UNBOUND)
+    # A replay did nothing again, so no connector is called: the first call's pending list is not ours to redo.
+    settled = dict(raw) if raw.get("replayed") is True else (yield from _settle(raw, "apply", by))
+    mode = "local" if digest is None else "bound"
+    return parse(lambda r: _applied(r, "no connector was given for this channel", mode), settled)
 
 
 def _verify_flow(
@@ -649,9 +684,23 @@ def plan(
     return _drive(client, _plan_flow(subject, connectors, paths, also, scope_file, recovery, session))
 
 
-def apply(client: Client, plan: Plan | str, connectors: Sequence[Connector] = ()) -> Applied:
-    """`plan` is a `Plan` or a draft id."""
-    return _drive(client, _apply_flow(plan, connectors))
+def apply(
+    client: Client,
+    plan: Plan | str,
+    connectors: Sequence[Connector] = (),
+    *,
+    operation_id: str | None = None,
+    bound: bool = True,
+) -> Applied:
+    """`plan` is a `Plan` or a draft id.
+
+    Given a `Plan`, the request carries its `plan_sha256` and an `operation_id` (generated when none is given), so
+    the daemon refuses a draft that changed since the plan was read and does nothing twice for a retried id. Reuse
+    the same `operation_id` to retry. Given a draft id, or with `bound=False`, there is no digest: local mode.
+    Raises `WithsayError("unsupported")` before sending anything when a bound apply is asked of a daemon whose plan
+    reply did not say `binds_digest`.
+    """
+    return _drive(client, _apply_flow(plan, connectors, operation_id, bound))
 
 
 def verify(
@@ -732,8 +781,15 @@ async def aplan(
     return await _adrive(client, _plan_flow(subject, connectors, paths, also, scope_file, recovery, session))
 
 
-async def aapply(client: AsyncClient, plan: Plan | str, connectors: Sequence[Connector] = ()) -> Applied:
-    return await _adrive(client, _apply_flow(plan, connectors))
+async def aapply(
+    client: AsyncClient,
+    plan: Plan | str,
+    connectors: Sequence[Connector] = (),
+    *,
+    operation_id: str | None = None,
+    bound: bool = True,
+) -> Applied:
+    return await _adrive(client, _apply_flow(plan, connectors, operation_id, bound))
 
 
 async def averify(

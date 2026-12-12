@@ -195,7 +195,7 @@ describe('Mem0Connector as a withholding connector', () => {
     try {
       const pl = await U.plan(client, { id: 's', text: FACT, markers: ['loyalty discount'] }, { connectors: [c] });
       assert.equal(ops(t, 'unlearn_plan')[0]!.channels[0].mode, 'delete');
-      await U.apply(client, pl, [c]);
+      await U.apply(client, pl, [c], { bound: false });
       assert.equal(memory.rows.size, 0);
       assert.deepEqual(ops(t, 'unlearn_report')[0]!.results, [{ n: 0, state: 'applied', readback: null, why: null }]);
       await U.restore(client, 'W-0042', { connectors: [c] });

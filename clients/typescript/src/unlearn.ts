@@ -119,6 +119,8 @@ export interface Plan {
   readonly status: string;
   readonly draft: string;
   readonly planSha256: string;
+  /** True when the daemon said it applies only the plan whose digest it is given. */
+  readonly bindsDigest: boolean;
   readonly occurrences: Entries;
   readonly sessions: readonly string[];
   readonly acted: Entries;
@@ -128,7 +130,12 @@ export interface Plan {
   readonly raw: Record<string, unknown>;
 }
 
-/** The result of `apply`. `status`: `applied`, `partly_applied`, `restored`, `partly_restored` or `released`. */
+/**
+ * The result of `apply`. `status`: `applied`, `partly_applied`, `restored`, `partly_restored` or `released`.
+ * `mode` is `bound` when the apply carried the plan's digest and `local` when it did not (a draft id, or `bound: false`):
+ * a local apply acts on whatever the draft holds now. `planSha256` is the digest of the plan the daemon applied.
+ * `replayed` is true when the daemon had already completed this `operationId` and did nothing again.
+ */
 export interface Applied {
   readonly status: string;
   readonly id: string;
@@ -139,6 +146,9 @@ export interface Applied {
   readonly notReached: Entries;
   readonly never: readonly string[];
   readonly raw: Record<string, unknown>;
+  readonly mode: string;
+  readonly planSha256: string | null;
+  readonly replayed: boolean;
 }
 
 /** The result of `verify`: the `revocation_check` result for the routes given, plus the sightings since the declaration. `status`: `found`, `not_observed`, `incomplete` or `needs_attention`. */
@@ -327,6 +337,7 @@ export async function plan(client: Client, subject: Subject, opts: PlanOptions =
     status: String(req(raw, 'status')),
     draft: String(raw.draft),
     planSha256: String(req(raw, 'plan_sha256')),
+    bindsDigest: raw.binds_digest === true,
     occurrences: occ,
     sessions: Object.freeze([...(raw.sessions ?? [])]),
     acted: Object.freeze(occ.filter((o) => ACTS.has(o.act))),
@@ -410,9 +421,28 @@ function outcome(raw: Wire, why: string) {
   });
 }
 
-/** `plan` is a `Plan` or a draft id. */
-export async function apply(client: Client, plan: Plan | string, connectors: readonly Connector[] = []): Promise<Applied> {
+const UNBOUND = 'this daemon does not bind an apply to a plan digest';
+
+export interface ApplyOptions {
+  /** Reuse the same id to retry: the daemon does nothing twice for it. Generated for a bound apply when absent. */
+  operationId?: string;
+  /** `false` keeps the request without a digest (local mode). Default `true`. */
+  bound?: boolean;
+}
+
+/**
+ * `plan` is a `Plan` or a draft id. Given a `Plan`, the request carries its `planSha256` and an `operationId`, so the
+ * daemon refuses a draft that changed since the plan was read. A draft id, or `bound: false`, has no digest: local mode.
+ * Throws `WithsayError('unsupported')` before sending anything when the plan's reply did not say `binds_digest`.
+ */
+export async function apply(client: Client, plan: Plan | string, connectors: readonly Connector[] = [], opts: ApplyOptions = {}): Promise<Applied> {
   const by = byChannel(connectors);
+  let digest: string | null = null;
+  if ((opts.bound ?? true) && typeof plan !== 'string') {
+    // An older daemon ignores the digest and applies, so this is checked before anything is sent.
+    if (!plan.bindsDigest) throw new WithsayError('unsupported', UNBOUND);
+    digest = plan.planSha256;
+  }
   const draft = typeof plan === 'string' ? plan : plan.draft;
   // A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
   const want = typeof plan === 'string' ? null : new Set((plan.occurrences as readonly Wire[]).map((o) => `${o.channel}\0${o.locator}`));
@@ -423,8 +453,14 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
       if (want === null || want.has(`${ch}\0${i.id}`)) items.push({ channel: ch, id: i.id, text: i.text, metadata: { ...(i.metadata ?? {}) }, vector: null });
     }
   }
-  const raw = (await client.request('unlearn_apply', { draft, resume: false, items })) as Wire;
-  return outcome(await settle(client, raw, 'apply', by), 'no connector was given for this channel');
+  const params: Wire = { draft, resume: false, items };
+  if (digest !== null) Object.assign(params, { expected_plan_sha256: digest, operation_id: opts.operationId ?? `op-${globalThis.crypto.randomUUID().replaceAll('-', '')}` });
+  else if (opts.operationId !== undefined) params.operation_id = opts.operationId;
+  const raw = (await client.request('unlearn_apply', params)) as Wire;
+  if (digest !== null && raw.plan_sha256 !== digest) throw new WithsayError('unsupported', UNBOUND); // the daemon did not confirm the plan it applied
+  // A replay did nothing again, so no connector is called.
+  const settled = raw.replayed === true ? { ...raw } : await settle(client, raw, 'apply', by);
+  return Object.freeze({ ...outcome(settled, 'no connector was given for this channel'), mode: String(raw.mode ?? (digest === null ? 'local' : 'bound')), planSha256: raw.plan_sha256 ?? null, replayed: raw.replayed === true });
 }
 
 /** Never sets `complete` on a route (R8). */

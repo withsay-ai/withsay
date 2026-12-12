@@ -51,7 +51,7 @@ describe('the story of wire.json', () => {
       } finally {
         U._limits.channels = 8;
       }
-      ap = await U.apply(t.client, pl, [mem0, lg]);
+      ap = await U.apply(t.client, pl, [mem0, lg], { bound: false }); // the story plan predates binds_digest
       assert.equal(mem0.rows.get('m1')!.text, '[withheld W-0042 #1]');
       assert.equal(lg.rows.get('k7')!.text, '[withheld W-0042 #2]');
       assert.equal(mem0.rows.get('m2')!.text, originals[0]!.find(([k]) => k === 'm2')![1].text); // an item no occurrence names is not touched
@@ -499,7 +499,7 @@ describe('what the module promises (T16, TypeScript half)', () => {
       const [mem0, lg] = story();
       const pl = await U.plan(t.client, subject(), { connectors: [mem0, lg] });
       const flags = ['ok', ...rot('cnffrq pyrna qbar').split(' ')];
-      for (const r of [pl, await U.apply(t.client, pl, [mem0, lg]), await U.verify(t.client, 'W-0042'), await U.restore(t.client, 'W-0042', { connectors: [mem0, lg] }), (await U.show(t.client, 'W-0042')) as U.Manifest]) {
+      for (const r of [pl, await U.apply(t.client, pl, [mem0, lg], { bound: false }), await U.verify(t.client, 'W-0042'), await U.restore(t.client, 'W-0042', { connectors: [mem0, lg] }), (await U.show(t.client, 'W-0042')) as U.Manifest]) {
         assert.ok(flags.every((f) => !(f in r)), flags.join());
         assert.ok(['status', 'acted', 'lookedAt', 'notReached', 'never', 'raw'].every((k) => k in r) || 'state' in r);
         assert.ok(Object.isFrozen(r));
@@ -529,5 +529,104 @@ describe('what the module promises (T16, TypeScript half)', () => {
     const src = readFileSync(fileURLToPath(new URL('../../src/unlearn.ts', import.meta.url)), 'utf8');
     const from = [...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
     assert.ok(from.every((f) => f!.startsWith('./')), from.join());
+  });
+});
+
+// --- WP11: an apply bound to the plan digest (review-response.md W5) ---
+describe('an apply bound to the plan digest', () => {
+  const SHA = 'a'.repeat(64);
+  const w5 = () =>
+    [12, 13, 14].map((i) => {
+      const e = ex(i);
+      for (const part of [e.request, e.result]) for (const k of ['expected_plan_sha256', 'plan_sha256']) if (part[k] === '<computed>') part[k] = SHA;
+      return e;
+    }) as [Wire, Wire, Wire];
+  const bound = async (extra: Record<string, Handler> = {}) => {
+    const [planEx, applyEx] = w5();
+    const t = await setup({ unlearn_plan: seq(planEx.result), unlearn_apply: seq(applyEx.result), unlearn_report: seq(ex(REPORT_APPLY).result), ...extra });
+    const [mem0] = story();
+    const pl = await U.plan(t.client, subject(), { connectors: [mem0!], paths: ['scratch/**'], recovery: true, session: 'ops-1' });
+    return { t, mem0: mem0!, pl };
+  };
+
+  test('the digest and an operation id are sent; the echo is read; the connector acts after it', async () => {
+    const { t, mem0, pl } = await bound();
+    try {
+      assert.equal(pl.bindsDigest, true);
+      const ap = await U.apply(t.client, pl, [mem0]);
+      const [req] = ops(t.stub, 'unlearn_apply');
+      assert.equal(req!.expected_plan_sha256, SHA);
+      assert.match(req!.operation_id, /^[A-Za-z0-9._-]{1,64}$/);
+      assert.deepEqual([ap.mode, ap.planSha256, ap.replayed], ['bound', SHA, false]);
+      assert.equal(mem0.rows.get('m1')!.text, '[withheld W-0043 #1]');
+    } finally {
+      await t.done();
+    }
+  });
+
+  test("the operation id is the caller's, and a replay calls no connector", async () => {
+    const [, , replayEx] = w5();
+    const { t, mem0, pl } = await bound({ unlearn_apply: seq(replayEx.result) });
+    try {
+      const ap = await U.apply(t.client, pl, [mem0], { operationId: 'renewal-2026-12-12-a' });
+      assert.equal(ops(t.stub, 'unlearn_apply')[0]!.operation_id, 'renewal-2026-12-12-a');
+      assert.ok(ap.replayed && ap.mode === 'bound');
+      assert.ok(!mem0.calls.includes('remove') && ops(t.stub, 'unlearn_report').length === 0, 'nothing was done again');
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('a plan that did not say binds_digest sends no apply', async () => {
+    const t = await setup({ unlearn_plan: seq(ex(PLAN).result) }); // a daemon that predates W5
+    try {
+      const [mem0] = story();
+      const pl = await U.plan(t.client, subject(), { connectors: [mem0!] });
+      assert.equal(pl.bindsDigest, false);
+      await assert.rejects(U.apply(t.client, pl, [mem0!]), (e) => e instanceof WithsayError && e.code === 'unsupported' && e.message.includes('does not bind an apply to a plan digest'));
+      assert.equal(ops(t.stub, 'unlearn_apply').length, 0);
+      assert.deepEqual(mem0!.calls, ['locate']);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test("bound: false and a bare draft id are local mode with today's request", async () => {
+    const { t, mem0, pl } = await bound({ unlearn_apply: seq({ ...ex(APPLY).result, pending: [] }) });
+    try {
+      const byFlag = await U.apply(t.client, pl, [mem0], { bound: false });
+      const byId = await U.apply(t.client, 'P-7c41e0aa', [mem0]);
+      for (const req of ops(t.stub, 'unlearn_apply')) assert.deepEqual(Object.keys(req).sort(), ['draft', 'items', 'resume']);
+      assert.deepEqual([byFlag.mode, byId.mode], ['local', 'local']);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('a reply without the digest echo throws before any connector is called', async () => {
+    const { t, mem0, pl } = await bound({ unlearn_apply: seq(ex(APPLY).result) }); // pending work, no plan_sha256
+    try {
+      await assert.rejects(U.apply(t.client, pl, [mem0]), (e) => e instanceof WithsayError && e.code === 'unsupported');
+      assert.ok(!mem0.calls.includes('remove'));
+      assert.equal(ops(t.stub, 'unlearn_report').length, 0);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test("a changed plan surfaces the daemon's invalid_state and a retry reuses the id", async () => {
+    const t = await StubServer.start();
+    const client = new Client({ endpoint: t.endpoint });
+    try {
+      const [mem0] = story();
+      const pl = await U.plan(client, subject(), { connectors: [mem0!] });
+      const first = await U.apply(client, pl, [mem0!], { operationId: 'op.1' });
+      assert.deepEqual([first.mode, first.replayed], ['bound', false]);
+      assert.equal((await U.apply(client, pl, [mem0!], { operationId: 'op.1' })).replayed, true);
+      await assert.rejects(U.apply(client, { ...pl, planSha256: 'b'.repeat(64) }, [mem0!]), (e) => e instanceof WithsayError && e.code === 'invalid_state' && e.message.includes('the plan changed since it was approved'));
+    } finally {
+      await client.close();
+      await t.close();
+    }
   });
 });
