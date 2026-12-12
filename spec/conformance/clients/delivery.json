@@ -1,0 +1,42 @@
+[
+  {
+    "id": "acted-on",
+    "reply": {"receipt": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "index": 41, "reply": "block", "outcome": "acted_on", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"},
+    "expect": {"receipt": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "index": 41, "reply": "block", "outcome": "acted_on", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"}
+  },
+  {
+    "id": "not-acted-on",
+    "reply": {"receipt": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "index": 42, "reply": "refused", "outcome": "not_acted_on", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"},
+    "expect": {"receipt": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "index": 42, "reply": "refused", "outcome": "not_acted_on", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"}
+  },
+  {
+    "id": "not-known",
+    "reply": {"receipt": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "index": 43, "reply": "delivered_after_block", "outcome": "not_known", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"},
+    "expect": {"receipt": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "index": 43, "reply": "delivered_after_block", "outcome": "not_known", "replayed": false, "recorded_as": "declared by the host; not observed by Withsay.ai"}
+  },
+  {
+    "id": "replayed",
+    "reply": {"receipt": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "index": 41, "reply": "block", "outcome": "acted_on", "replayed": true, "recorded_as": "declared by the host; not observed by Withsay.ai"},
+    "expect": {"receipt": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "index": 41, "reply": "block", "outcome": "acted_on", "replayed": true, "recorded_as": "declared by the host; not observed by Withsay.ai"}
+  },
+  {
+    "id": "bad-request",
+    "reply": {"error": {"code": "bad_request", "message": "params.outcome: expected one of acted_on, not_acted_on, not_known"}},
+    "expect": {"error": "bad_request"}
+  },
+  {
+    "id": "not-found",
+    "reply": {"error": {"code": "not_found", "message": "no receipt sha256:0000000000000000000000000000000000000000000000000000000000000000 in this ledger"}},
+    "expect": {"error": "not_found"}
+  },
+  {
+    "id": "invalid-state",
+    "reply": {"error": {"code": "invalid_state", "message": "receipt #3 is not a sighting of W-0042: only a guard sighting can be reported on"}},
+    "expect": {"error": "invalid_state"}
+  },
+  {
+    "id": "unknown-op",
+    "reply": {"error": {"code": "unknown_op", "message": "unknown op delivery_report"}},
+    "expect": {"error": "unknown_op"}
+  }
+]

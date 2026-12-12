@@ -48,7 +48,19 @@ export interface StubScript {
   requirePlanDigest: boolean;
 }
 
-const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text'];
+const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report'];
+
+const OUTCOMES = ['acted_on', 'not_acted_on', 'not_known'];
+
+/** The daemon's checks of a declared approval: its shape, and an expiry that is already past. */
+function checkApproval(a: any): void {
+  const keys = ['approver', 'policy_version', 'expires_at'];
+  const ok = a !== null && typeof a === 'object' && !Array.isArray(a) && Object.keys(a).length === keys.length && keys.every((k) => typeof a[k] === 'string' && a[k] !== '');
+  if (!ok) throw new WithsayError('bad_request', 'params.approval: expected approver, policy_version and expires_at');
+  const at = Date.parse(a.expires_at);
+  if (Number.isNaN(at) || !/(Z|[+-]\d\d:\d\d)$/i.test(a.expires_at)) throw new WithsayError('bad_request', 'params.approval.expires_at: expected an RFC 3339 time with an offset');
+  if (at <= Date.now()) throw new WithsayError('invalid_state', `the approval declared by the caller expired at ${a.expires_at}; nothing was applied`);
+}
 
 const notFound: Handler = (p) => {
   throw new WithsayError('not_found', `no claim ${p.claim_id}`);
@@ -72,6 +84,7 @@ export class StubServer {
     const plans = new Map<string, string>(); // draft -> plan digest
     const done = new Map<string, { draft: string; sha: string }>(); // operation_id -> what completed
     const hex12 = (h: string) => `${h.slice(0, 12)}…`;
+    const reported = new Map<string, Wire>(); // sighting -> the newest delivery report
     this.handlers = {
       health: () => ({ version: 'stub', protocol: PROTOCOL, root: dir, origin: 'withsay.local/stub', ledger_size: 0, key_id: 'ed25519:stub', tiers: [0], capabilities: script.capabilities }),
       errata: (p) => ({
@@ -104,10 +117,24 @@ export class StubServer {
         if (p.expected_plan_sha256 !== undefined && p.expected_plan_sha256 !== sha) {
           throw new WithsayError('invalid_state', `the plan changed since it was approved: expected ${hex12(p.expected_plan_sha256)}, the draft is now ${hex12(sha)}`);
         }
+        if (p.approval !== undefined) checkApproval(p.approval);
         const prior = p.operation_id === undefined ? undefined : done.get(p.operation_id);
         if (prior && (prior.draft !== p.draft || prior.sha !== sha)) throw new WithsayError('invalid_state', `operation_id ${p.operation_id} was used with another draft or digest`);
         if (p.operation_id !== undefined && !prior) done.set(p.operation_id, { draft: p.draft, sha });
-        return { id: 'W-0001', status: 'applied', actions: [], pending: [], plan_sha256: sha, mode: p.expected_plan_sha256 === undefined ? 'local' : 'bound', replayed: prior !== undefined };
+        return { id: 'W-0001', status: 'applied', actions: [], pending: [], plan_sha256: sha, mode: p.expected_plan_sha256 === undefined ? 'local' : 'bound', replayed: prior !== undefined, ...(p.approval !== undefined && { approval_declared: { ...p.approval, recorded_as: 'declared by the caller; not authenticated' } }) };
+      },
+      // Checks its request as the daemon does and answers `replayed` for the same sighting and outcome. It holds no ledger, so it cannot say `not_found` for a sighting: script that with `handlers`.
+      delivery_report: (p) => {
+        if (typeof p.withholding !== 'string' || !/^W-\d+$/.test(p.withholding)) throw new WithsayError('bad_request', 'params.withholding: expected W-<number>');
+        if (typeof p.sighting !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(p.sighting)) throw new WithsayError('bad_request', 'params.sighting: expected sha256:<64 lower-case hex>');
+        if (!OUTCOMES.includes(p.outcome)) throw new WithsayError('bad_request', 'params.outcome: expected one of acted_on, not_acted_on, not_known');
+        if ([...String(p.note ?? '')].length > 200) throw new WithsayError('bad_request', 'params.note: at most 200 characters');
+        const last = reported.get(p.sighting);
+        if (last !== undefined && last.outcome === p.outcome) return { ...last, replayed: true };
+        const n = reported.size + 1;
+        const out = { receipt: `sha256:${n.toString(16).padStart(64, '0')}`, index: 40 + n, reply: 'block', outcome: p.outcome, replayed: false, recorded_as: 'declared by the host; not observed by Withsay.ai' };
+        reported.set(p.sighting, out);
+        return out;
       },
       ...opts.handlers,
     };

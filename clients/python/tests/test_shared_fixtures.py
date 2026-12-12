@@ -16,6 +16,7 @@ from withsay.testing import StubServer
 DIR = Path(__file__).resolve().parents[3] / "spec" / "conformance" / "clients"
 SCAN = json.loads((DIR / "scan.json").read_text("utf-8"))
 WITNESS = json.loads((DIR / "witness.json").read_text("utf-8"))
+DELIVERY = json.loads((DIR / "delivery.json").read_text("utf-8"))
 
 
 def _script(stub: StubServer, reply: dict[str, Any]) -> None:
@@ -171,3 +172,49 @@ def test_stub_plan_binding_w5() -> None:
         stub.require_plan_digest = True
         with pytest.raises(WithsayError, match="require_plan_digest"):
             c.request("unlearn_apply", {"draft": "P-0001"})
+
+
+def _script_delivery(stub: StubServer, reply: dict[str, Any]) -> None:
+    def handler(_p: dict[str, Any]) -> dict[str, Any]:
+        if "error" in reply:
+            raise WithsayError(reply["error"]["code"], reply["error"]["message"])
+        return reply
+
+    stub.on("delivery_report", handler)
+
+
+def _decoded(r: Any) -> dict[str, Any]:
+    return {k: getattr(r, k) for k in ("receipt", "index", "reply", "outcome", "replayed", "recorded_as")}
+
+
+@pytest.mark.parametrize("row", DELIVERY, ids=[r["id"] for r in DELIVERY])
+def test_delivery_report_decodes(row: dict[str, Any]) -> None:
+    from withsay import unlearn as U
+
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        _script_delivery(stub, row["reply"])
+        if "error" in row["expect"]:
+            with pytest.raises(WithsayError) as e:
+                U.delivery_report(c, "W-0042", "sha256:" + "0" * 64, "acted_on")
+            assert e.value.code == row["expect"]["error"]
+            return
+        r = U.delivery_report(c, "W-0042", "sha256:" + "0" * 64, row["expect"]["outcome"])
+        assert _decoded(r) == row["expect"]
+        assert r.raw == row["reply"]  # held as received
+
+
+@pytest.mark.parametrize("row", DELIVERY, ids=[r["id"] for r in DELIVERY])
+async def test_async_delivery_report_decodes(row: dict[str, Any]) -> None:
+    from withsay import unlearn as U
+
+    with StubServer() as stub:
+        _script_delivery(stub, row["reply"])
+        c = AsyncClient(stub.endpoint)
+        if "error" in row["expect"]:
+            with pytest.raises(WithsayError) as e:
+                await U.adelivery_report(c, "W-0042", "sha256:" + "0" * 64, "acted_on")
+            assert e.value.code == row["expect"]["error"]
+        else:
+            r = await U.adelivery_report(c, "W-0042", "sha256:" + "0" * 64, row["expect"]["outcome"])
+            assert _decoded(r) == row["expect"]
+        await c.close()

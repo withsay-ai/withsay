@@ -13,6 +13,7 @@ Every row is synthetic. Every new member is optional: a reply without it is a va
 | `strike.json` | The text and metadata a strike writes, `intact` after edits, withdrawals in every order, older items | WP6, WP7, WP8 |
 | `restore.json` | Restore of a withheld memory when a person edited it during the hold | WP6, WP7, WP8 |
 | `recheck.json` | Store rows and the route items `reprobe` sends | WP6, WP7, WP8 |
+| `delivery.json` | `delivery_report` results and errors, and how a client decodes them | the delivery-report package |
 | `lint.py` | Standard library only. Checks shape, the word list, and recomputes every derived value | CI, WP0 |
 
 Run `python3 spec/conformance/clients/lint.py`; it exits 0 when the fixtures agree with this file.
@@ -76,12 +77,14 @@ Decoded from other replies, not fixtured here (the stub servers of WP4 and WP5 s
 | --- | --- | --- |
 | `errata` | `reasserts` result | every active erratum the text re-asserts, ordered by `erratum_id`; `erratum` equals the first. Without `errata` the client falls back to the single `erratum` |
 | `ids` and `named` | `errata` request and result | the request names at most 64 ids; `named` holds those errata whether active or withdrawn. Without `named` the daemon cannot name a withdrawn correction |
-| `capabilities` | `health` result | a list of strings: `evidence_levels`, `tool_contracts`, `min_evidence`, `reasserts_all`, `errata_named`, `uncovered_text` |
+| `capabilities` | `health` result | a list of strings: `evidence_levels`, `tool_contracts`, `min_evidence`, `reasserts_all`, `errata_named`, `uncovered_text`, `delivery_report` |
 | `min_evidence` | `witness` request context | `"E1"` to `"E4"` |
 | `binds_digest` | `unlearn_plan` result | `true` when the daemon binds an apply to a digest; a client sends a bound apply only to a daemon that said so |
 | `expected_plan_sha256`, `operation_id` | `unlearn_apply` request | 64 hex; 1 to 64 of `[A-Za-z0-9._-]` |
 | `plan_sha256`, `mode`, `replayed` | `unlearn_apply` result | the digest applied; `"bound"` or `"local"`; `true` when the same `operation_id` had already completed |
 | `truncated`, `warnings` | `unlearn_scan` result | see `scan.json` |
+| `approval` | `unlearn_apply` request | optional `{approver, policy_version, expires_at}`: the caller's declaration. The daemon does not authenticate it and refuses an `expires_at` in the past with `invalid_state` |
+| `approval_declared` | `unlearn_apply` result, `unlearn_show` | the `approval` as recorded, with `recorded_as` `declared by the caller; not authenticated`; absent when none was sent |
 
 ## `strike.json`
 
@@ -138,3 +141,17 @@ reads the tag from (Mem0 metadata; the value dict for LangGraph). The route item
 carries no tag. A row whose `source_version` is present and not a string makes `reprobe` raise `TypeError`
 (`expect.raises`), as `retrieval_route` does for a version extractor that returns one. Items keep the order of
 `rows`.
+
+## `delivery.json`
+
+An array of `{id, reply, expect}`. `reply` is the daemon's `delivery_report` result, or `{"error": {"code", "message"}}`.
+
+A result holds `receipt` (`sha256:` and 64 lower-case hex), `index`, `reply` (the guard's reply to the sighting, one of
+`block`, `report`, `refused`, `replaced`, `delivered_after_block`), `outcome` (`acted_on`, `not_acted_on`, `not_known`),
+`replayed` and `recorded_as`. `recorded_as` is `declared by the host; not observed by Withsay.ai`: the statement is the
+host's word, and a client shows it under that label. `replayed` is `true` when the same sighting and outcome had been
+reported before and nothing was signed again. `expect` is the same members as a client decodes them
+(`DeliveryReport.recorded_as` in Python, `recordedAs` in TypeScript). For an error row `expect` is `{"error": code}`:
+`not_found` for a hash that is no receipt of the ledger, `invalid_state` for a receipt that is not a sighting of that
+withholding, `bad_request` for a malformed field, and `unknown_op` from a daemon that predates the op, which is not read
+as a report.

@@ -135,6 +135,8 @@ export interface Plan {
  * `mode` is `bound` when the apply carried the plan's digest and `local` when it did not (a draft id, or `bound: false`):
  * a local apply acts on whatever the draft holds now. `planSha256` is the digest of the plan the daemon applied.
  * `replayed` is true when the daemon had already completed this `operationId` and did nothing again.
+ * `approvalDeclared` is the `approval` the caller sent, as the daemon recorded it: a declaration by the caller, not
+ * authenticated and not an authorisation.
  */
 export interface Applied {
   readonly status: string;
@@ -149,6 +151,31 @@ export interface Applied {
   readonly mode: string;
   readonly planSha256: string | null;
   readonly replayed: boolean;
+  readonly approvalDeclared: Record<string, unknown> | null;
+}
+
+/**
+ * The result of `deliveryReport`: a receipt that records what the host said it did with a guard reply. `recordedAs` is
+ * the label the ledger holds it under (declared by the host; not observed by Withsay.ai). `replayed` is true when the
+ * same sighting and outcome had been reported already and nothing was signed again.
+ */
+export interface DeliveryReport {
+  readonly receipt: string;
+  readonly index: number;
+  readonly reply: string;
+  readonly outcome: string;
+  readonly replayed: boolean;
+  readonly recordedAs: string;
+  readonly raw: Record<string, unknown>;
+}
+
+export type DeliveryOutcome = 'acted_on' | 'not_acted_on' | 'not_known';
+
+export interface DeliveryReportOptions {
+  /** `harness` and `agent`: a declaration too, since the daemon cannot tell who the host is. */
+  reporter?: { harness?: string | null; agent?: string | null };
+  /** 200 characters at most. */
+  note?: string;
 }
 
 /** The result of `verify`: the `revocation_check` result for the routes given, plus the sightings since the declaration. `status`: `found`, `not_observed`, `incomplete` or `needs_attention`. */
@@ -428,6 +455,12 @@ export interface ApplyOptions {
   operationId?: string;
   /** `false` keeps the request without a digest (local mode). Default `true`. */
   bound?: boolean;
+  /**
+   * `{ approver, policy_version, expires_at }` (an RFC 3339 time with an offset). A declaration by the caller: the daemon
+   * does not authenticate it, records it as declared by the caller, and refuses an `expires_at` in the past
+   * (`invalid_state`, nothing applied). It is not an authorisation.
+   */
+  approval?: { approver: string; policy_version: string; expires_at: string };
 }
 
 /**
@@ -456,11 +489,35 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
   const params: Wire = { draft, resume: false, items };
   if (digest !== null) Object.assign(params, { expected_plan_sha256: digest, operation_id: opts.operationId ?? `op-${globalThis.crypto.randomUUID().replaceAll('-', '')}` });
   else if (opts.operationId !== undefined) params.operation_id = opts.operationId;
+  if (opts.approval !== undefined) params.approval = { ...opts.approval };
   const raw = (await client.request('unlearn_apply', params)) as Wire;
   if (digest !== null && raw.plan_sha256 !== digest) throw new WithsayError('unsupported', UNBOUND); // the daemon did not confirm the plan it applied
   // A replay did nothing again, so no connector is called.
   const settled = raw.replayed === true ? { ...raw } : await settle(client, raw, 'apply', by);
-  return Object.freeze({ ...outcome(settled, 'no connector was given for this channel'), mode: String(raw.mode ?? (digest === null ? 'local' : 'bound')), planSha256: raw.plan_sha256 ?? null, replayed: raw.replayed === true });
+  return Object.freeze({ ...outcome(settled, 'no connector was given for this channel'), mode: String(raw.mode ?? (digest === null ? 'local' : 'bound')), planSha256: raw.plan_sha256 ?? null, replayed: raw.replayed === true, approvalDeclared: raw.approval_declared ?? null });
+}
+
+/**
+ * Say what the host did with the reply to a sighting. This is the host's word. `sighting` is the receipt hash
+ * (`sha256:...`) of a `found_in_output` receipt of `withholding`; `outcome` is `acted_on`, `not_acted_on` or `not_known`.
+ * The ledger holds the statement as declared by the host and not observed by Withsay.ai; it does not change the
+ * withholding's status. The same sighting and outcome again is `replayed`; another outcome is signed again. A daemon
+ * that predates the op answers `unknown_op`.
+ */
+export async function deliveryReport(client: Client, withholding: string, sighting: string, outcome: DeliveryOutcome, opts: DeliveryReportOptions = {}): Promise<DeliveryReport> {
+  const params: Wire = { withholding, sighting, outcome };
+  if (opts.reporter !== undefined) params.reporter = { ...opts.reporter };
+  if (opts.note !== undefined) params.note = opts.note;
+  const raw = (await client.request('delivery_report', params)) as Wire;
+  return Object.freeze({
+    receipt: String(req(raw, 'receipt')),
+    index: Number(req(raw, 'index')),
+    reply: String(req(raw, 'reply')),
+    outcome: String(req(raw, 'outcome')),
+    replayed: raw.replayed === true,
+    recordedAs: String(req(raw, 'recorded_as')),
+    raw,
+  });
 }
 
 /** Never sets `complete` on a route (R8). */
