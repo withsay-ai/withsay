@@ -29,13 +29,13 @@ model, and needs no network, no API key and no real model. It exits 0 when every
 | A | `plan` finds the fact in the three files, changes none, and lists the 12 fixed things no withholding reaches |
 | W | the first of them is the model's weights |
 | B | `apply` writes a placeholder in each file; the receipts and the ledger hold no subject text |
-| E | right after apply, the three files searched with a control fact: `not_observed`, with the fixed sentence, never a pass |
+| E | right after apply, the three files searched with a control fact: `not_observed`, with the fixed sentence and an empty `reasons` list (nothing was left unreached: the plan found the fact only in files it was given), never a pass |
 | C | the scripted model's input of iteration 3 holds three placeholders and not the fact |
 | D | an answer that repeats the fact is sent back, and the model is asked again |
 | L | the model's write of the fact into `notes.md` is refused and nothing is written |
 | N | iteration 2's input did hold the fact; the context already sent is listed as not reached |
 | S | the guard saw the fact twice in iteration 3, at the write-back (`site="write_back"`) and in the answer; `verify` counts both and says `needs_attention` |
-| F | a copy in `handoff/` that the plan was not given is listed under `unobserved`, and found once its route is given |
+| F | a copy in `handoff/` that the plan was not given is listed under `unobserved` (status `incomplete`; the sightings of S were acknowledged by that check), and found once its route is given |
 | G | `restore` returns the three files byte-identical |
 | H | `withsay verify` exits 0, and the vault is under `WITHSAY_HOME`, outside the repository |
 

@@ -30,8 +30,8 @@ VACUUM, WAL and replicas) as not reached, which the plan prints and the daemon s
 | C | the next retrieval returns the placeholders; the model's input holds no clause |
 | D | the model says the clause from memory; the answer is sent back |
 | M | the paraphrased chunk was not found, and an answer built from it is not caught (expected) |
-| E | verify: not observed on the retrieval route, control found; never a pass |
-| F | a nightly export nobody tested is listed, then found once the route is given |
+| E | verify: not observed on the retrieval route, control found; never a pass. The status is `needs_attention` and `reasons` is asserted: 2 not-reached entries (the table's history), 1 guard sighting (D) and 1 route listed as untested |
+| F | a nightly export nobody tested is listed, and the status stays `needs_attention` (earlier the line only required it not to be `found`); then found once the route is given |
 | G | restore puts the files and the rows back |
 | V | each vector was saved, set to NULL and is back exactly |
 | H | `withsay verify` exits 0 and the vault is outside the repository |

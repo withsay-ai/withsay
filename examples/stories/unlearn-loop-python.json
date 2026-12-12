@@ -5,13 +5,8 @@
   "title": "An agent loop re-reads its files: withhold a fact between two iterations",
   "problem": "A ralph-style loop re-reads PROMPT.md, notes.md and a scratchpad on every iteration. How does a fact stop reaching the model on the next iteration, and what does withsay say it did not reach?",
   "how": "`withsay.unlearn.plan` finds the subject in the three files the loop re-reads and changes nothing. `apply` replaces each marker span with a placeholder that holds no copy of the subject; the replaced bytes go to a vault under WITHSAY_HOME, outside the repository. The next iteration reads the placeholders, and the example asserts the scripted model's input. Iteration 2's context was already sent: it is listed as not reached. The loop's write tool asks `scan` before it writes, so an attempt to write the fact back into notes.md is refused, and an answer that repeats it is sent back. `verify` tests only the routes it is given and never reports a pass. withsay acts on the application layer and cannot change model weights.",
-  "prepare": null,
-  "run": [
-    "uv",
-    "run",
-    "--locked",
-    "main.py"
-  ],
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
   "command": "uv run --locked main.py",
   "lineage": null,
   "steps": [

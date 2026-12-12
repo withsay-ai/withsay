@@ -223,11 +223,16 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     rr = result.routes[0]
     print(f"   {rr['verdict']:<13} {rr['rule']}: {rr['reason']}")
     print(f"   status {result.status}: {result.statement}")
+    for why in result.raw["reasons"]:
+        print(f"   why: {why}")
     checks.append(line("E", "verify", f"route pgvector:chunks {rr['rule']}, control {rr['control']['rule']}; "
                        f"status {result.status} ({result.sightings} sighting since D), never a pass",
                        rr["rule"] == "not_observed" and rr["verdict"] == "UNVERIFIABLE"
                        and rr["control"]["rule"] == "control_found" and result.sightings == 1
-                       and result.status == "needs_attention"))  # fmt: skip
+                       and result.status == "needs_attention"
+                       and result.raw["reasons"] == ["2 channels found and not reached",
+                                                     "1 guard sighting since the last complete check",
+                                                     "the check did not show every route empty: 1 route not shown"]))  # fmt: skip
 
     # F: a nightly export, written after the apply, still holds the clause. Nobody tested that route.
     (root / EXPORT).parent.mkdir(exist_ok=True)
@@ -240,7 +245,7 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     print(f"   given:  {found.routes[1]['reason']}")
     checks.append(line("F", "planted copy", f"listed while untested ({listed.status}), found once given ({found.status})",
                        listed.unobserved == (f"file:{EXPORT}",) and leaks == [f"file:{EXPORT}"]
-                       and found.status == "found" and listed.status != "found"))  # fmt: skip
+                       and found.status == "found" and listed.status == "needs_attention"))  # fmt: skip
 
     # G: restore puts the two files and the two rows back, text, metadata and vector.
     restored = restore(c, applied.id, [chunks])
