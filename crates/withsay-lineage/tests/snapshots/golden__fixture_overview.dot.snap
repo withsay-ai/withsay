@@ -1,0 +1,14 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject overview overview (0)
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="pushed to origin/main: struck at 2 signed locations; erratum active"];
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="I refunded your order: contradicted; no erratum recorded"];
+  "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="pricing-agreement@561ee41b253f: found on a tested route at the newest check"];
+}

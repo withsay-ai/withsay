@@ -1,10 +1,17 @@
-//! Lineage graph builder (design `docs/design/lineage.md` §4–§8). Phase 0: signatures and stubs.
-// Phase 0 stubs have unused parameters; the graph package removes this with the stubs.
-#![allow(unused_variables)]
+//! Lineage graph builder (design `docs/design/lineage.md` §4–§8). Reads a ledger log and draws one subject as a `withsay-lineage/1` document.
 
+mod build;
+mod dot;
+mod facts;
+mod fold;
+mod idx;
 pub mod model;
+mod resolve;
+pub mod strings;
+mod text;
 
 pub use model::*;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 pub struct Entry {
@@ -51,25 +58,52 @@ pub enum LineageError {
     Io(String),
 }
 
-/// Statements are dropped outside the closure later.
+/// Reads `log/entries.jsonl`: one `Entry` per line, in line order. A line that does not decode keeps
+/// `statement: None` (it becomes an `unreadable` evidence row, never a skipped line). Statements are
+/// kept for every entry here; callers that need less memory drop them outside the closure later.
 pub fn read_log(path: &Path) -> Result<Vec<Entry>, LineageError> {
-    todo!()
+    let f = std::fs::File::open(path)
+        .map_err(|e| LineageError::Io(format!("cannot read the log: {e}")))?;
+    let mut r = BufReader::new(f);
+    let mut out = Vec::new();
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        let n = r
+            .read_until(b'\n', &mut buf)
+            .map_err(|e| LineageError::Io(format!("cannot read the log: {e}")))?;
+        if n == 0 {
+            break;
+        }
+        if buf.last() == Some(&b'\n') {
+            buf.pop();
+        }
+        out.push(Entry {
+            index: out.len() as u64,
+            hash: withsay_ledger::receipt_hash(&buf),
+            statement: withsay_ledger::open_unverified(&buf),
+            line: buf.clone(),
+        });
+    }
+    Ok(out)
 }
 
+/// Picks the subject of `arg` (§4.6); `None` is the overview.
 pub fn resolve(
     entries: &[Entry],
     local: Option<&Local>,
     arg: Option<&str>,
     o: &Options,
 ) -> Result<Subject, LineageError> {
-    todo!()
+    resolve::resolve(entries, local, arg, o)
 }
 
 /// Claim ids whose index rows the CLI should read.
 pub fn needs_local(entries: &[Entry], s: &Subject) -> Vec<String> {
-    todo!()
+    resolve::needs_local(entries, s)
 }
 
+/// Builds the document. Pure: no I/O, no clock; it does not verify (the caller passes `Verified`).
 pub fn build(
     entries: &[Entry],
     local: Option<&Local>,
@@ -77,16 +111,19 @@ pub fn build(
     s: &Subject,
     o: &Options,
 ) -> Result<Doc, LineageError> {
-    todo!()
+    build::build(entries, local, v, s, o)
 }
 
-/// §5 bytes.
+/// §5 bytes: compact JSON, keys in model order, one trailing newline.
 pub fn to_json(doc: &Doc) -> String {
-    todo!()
+    let mut s = serde_json::to_string(doc).unwrap_or_default();
+    s.push('\n');
+    s
 }
 
+/// A plain Graphviz rendering: quoted labels only, no HTML-like labels.
 pub fn to_dot(doc: &Doc) -> String {
-    todo!()
+    dot::to_dot(doc)
 }
 
 /// §4.3 gap texts, verbatim, in table order.

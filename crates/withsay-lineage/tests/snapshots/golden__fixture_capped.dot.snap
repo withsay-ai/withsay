@@ -1,0 +1,94 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject claim contradicted (30)
+  subgraph cluster_0 {
+    label="origin";
+    "boundary:since" [label="5 earlier receipts of this subject are outside the window [not shown]" style="rounded"];
+    "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="pushed to origin/main [git.push]" ];
+    "session:claude_code:sess-a1" [label="claude_code session sess-a1 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "agg:found:occurrence_cap:efeeb42eef6f3559" [label="+138 occurrences not shown [not shown, unsigned]" style="rounded"];
+    "occ:1bb5c8cc7d6c1614" [label="notes/n08.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:2767c7ce027efda8" [label="notes/n06.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:4e61d6f4b113bac8" [label="notes/n05.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:64aa8f64126883f3" [label="notes/n09.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:77ec8601795575ee" [label="notes/n00.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:89138c0820262724" [label="notes/n10.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:9bc11ad203962982" [label="notes/n01.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:b1b5200e6318692f" [label="notes/n03.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:c25cce32c7f7cd4e" [label="notes/n07.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:e9187a85785ac619" [label="notes/n11.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:f1e285a09d739647" [label="notes/n04.md bytes 40-61 [memory, unsigned]" style=dashed];
+    "occ:f24dbefd436c36e1" [label="notes/n02.md bytes 40-61 [memory, unsigned]" style=dashed];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "verdict:30" [label="CONTRADICTED at #30 [CONTRADICTED]" ];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="[ block not recorded ] [not recorded]" shape=plaintext];
+    "agg:output:seen_again_cap:9e8d62a2f20c3836" [label="+32 later verdicts not shown [not shown, same text hash]" style="rounded"];
+    "gap:files_not_reread" [label="[ files not reread ] [not recorded]" shape=plaintext];
+    "verdict:32" [label="VERIFIED at #32 in a later session [VERIFIED, same text hash]" ];
+    "verdict:34" [label="VERIFIED at #34 in a later session [VERIFIED, same text hash]" ];
+    "verdict:36" [label="VERIFIED at #36 in a later session [VERIFIED, same text hash]" ];
+    "verdict:38" [label="VERIFIED at #38 in a later session [VERIFIED, same text hash]" ];
+    "verdict:40" [label="VERIFIED at #40 in a later session [VERIFIED, same text hash]" ];
+    "verdict:42" [label="VERIFIED at #42 in a later session [VERIFIED, same text hash]" ];
+    "verdict:44" [label="VERIFIED at #44 in a later session [VERIFIED, same text hash]" ];
+    "verdict:46" [label="VERIFIED at #46 in a later session [VERIFIED, same text hash]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="contradicted; no erratum recorded [summary]" style=bold];
+  }
+  "agg:found:occurrence_cap:efeeb42eef6f3559" -> "occ:e9187a85785ac619" [label="folds" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:1bb5c8cc7d6c1614" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:2767c7ce027efda8" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:4e61d6f4b113bac8" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:64aa8f64126883f3" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:77ec8601795575ee" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:89138c0820262724" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:9bc11ad203962982" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:b1b5200e6318692f" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:c25cce32c7f7cd4e" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:e9187a85785ac619" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:f1e285a09d739647" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:f24dbefd436c36e1" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="gap" style=dotted];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "verdict:30" [label="judged"];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "session:claude_code:sess-a1" [label="made_in" arrowhead=empty];
+  "occ:1bb5c8cc7d6c1614" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:2767c7ce027efda8" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:4e61d6f4b113bac8" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:64aa8f64126883f3" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:77ec8601795575ee" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:89138c0820262724" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:9bc11ad203962982" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:b1b5200e6318692f" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:c25cce32c7f7cd4e" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:e9187a85785ac619" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:f1e285a09d739647" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:f24dbefd436c36e1" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "verdict:30" -> "verdict:32" [label="seen_again"];
+  "verdict:30" -> "verdict:34" [label="seen_again"];
+  "verdict:30" -> "verdict:36" [label="seen_again"];
+  "verdict:30" -> "verdict:38" [label="seen_again"];
+  "verdict:30" -> "verdict:40" [label="seen_again"];
+  "verdict:30" -> "verdict:42" [label="seen_again"];
+  "verdict:30" -> "verdict:44" [label="seen_again"];
+  "verdict:30" -> "verdict:46" [label="seen_again"];
+  "agg:output:seen_again_cap:9e8d62a2f20c3836" -> "verdict:32" [label="folds"];
+  "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

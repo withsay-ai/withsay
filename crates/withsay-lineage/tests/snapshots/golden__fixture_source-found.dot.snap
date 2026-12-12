@@ -1,0 +1,60 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject source found (18)
+  subgraph cluster_0 {
+    label="origin";
+    "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="loyalty discount is 15% [fact.value]" ];
+    "session:claude_code:sess-a1" [label="claude_code session sess-a1 [declared]" peripheries=2];
+    "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="pricing-agreement@561ee41b253f [declared]" ];
+    "claim:01JF3MA7D5E9F1G3H5J7K9M2N4" [label="the discount applies to annual plans [fact.value]" ];
+    "session:claude_code:sess-b2" [label="claude_code session sess-b2 [declared]" peripheries=2];
+    "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" [label="declared withdrawn for t-001, effective 2026-12-10 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "use:4" [label="VERIFIED at #4: found in the supplied source [VERIFIED, found]" ];
+    "use:6" [label="VERIFIED at #6: found in the supplied source [VERIFIED, found]" ];
+    "route:e2f3548b8b0dce4d" [label="route retrieval [declared]" peripheries=2];
+    "route:20661097e228af16" [label="route resume [declared]" peripheries=2];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "check:9" [label="#9 on retrieval: not_observed [not_observed]" style=dotted];
+    "check:13" [label="#13 on retrieval: control_found [control_found]" ];
+    "check:14" [label="#14 on retrieval: leak_marker [leak_marker]" ];
+    "check:16" [label="#16 on resume: not_observed [not_observed]" style=dotted];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:never_observed:check:16" [label="[ never observed ] [not recorded]" shape=plaintext];
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="found on a tested route at the newest check [summary]" style=bold];
+    "route:363b3b4d7930213c" [label="vector-index:quotes (not tested) [declared, not tested]" style="dotted,filled" fillcolor=lightgrey];
+  }
+  "use:4" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="checked_against"];
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "session:claude_code:sess-a1" [label="made_in" arrowhead=empty];
+  "use:4" -> "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="uses_claim"];
+  "use:6" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="checked_against"];
+  "claim:01JF3MA7D5E9F1G3H5J7K9M2N4" -> "session:claude_code:sess-b2" [label="made_in" arrowhead=empty];
+  "use:6" -> "claim:01JF3MA7D5E9F1G3H5J7K9M2N4" [label="uses_claim"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="declares" arrowhead=empty];
+  "check:9" -> "route:e2f3548b8b0dce4d" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:9" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:13" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:14" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:16" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "route:363b3b4d7930213c" [label="declared_untested" arrowhead=empty];
+  "check:13" -> "route:e2f3548b8b0dce4d" [label="checked_on"];
+  "check:13" -> "check:14" [label="control_for"];
+  "check:14" -> "route:e2f3548b8b0dce4d" [label="checked_on"];
+  "check:16" -> "route:20661097e228af16" [label="checked_on"];
+  "check:16" -> "gap:never_observed:check:16" [label="gap" style=dotted];
+  "now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" -> "gap:other_ledgers" [label="gap" style=dotted];
+}
