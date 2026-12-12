@@ -277,6 +277,20 @@
   }
  },
  {
+  "example": "source-withdrawal-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "One withdrawn source, four agents, two rounds",
+  "problem": "A finance document is quoted by four agents that keep memory in four places; after the figure is corrected, what did a withholding act on, what did the checks look at, and what stayed unverifiable?",
+  "steps": 42,
+  "receipts": 70,
+  "verdicts": {
+   "CONTRADICTED": 8,
+   "UNVERIFIABLE": 28,
+   "VERIFIED": 31
+  }
+ },
+ {
   "example": "summarizer-python",
   "family": "grounding",
   "language": "python",
@@ -337,11 +351,11 @@
   "title": "Tool-calling agent: two memory stores and a notes file in one plan, a refused write-back and a rewritten tool result",
   "problem": "A LangChain agent keeps a retired pricing clause in a Mem0 store, a LangGraph Store and a notes file, and a tool can read it again from the CRM; what does withholding reach?",
   "steps": 10,
-  "receipts": 32,
+  "receipts": 34,
   "verdicts": {
    "CONTRADICTED": 6,
-   "UNVERIFIABLE": 16,
-   "VERIFIED": 10
+   "UNVERIFIABLE": 17,
+   "VERIFIED": 11
   }
  },
  {
@@ -379,10 +393,10 @@
   "title": "A Graphiti edge fact is withheld and re-embedded; the episode that states it is listed as not reached",
   "problem": "A knowledge graph keeps a fact on an edge, and the episode it came from keeps the same words. What does withholding the edge change, and what does withsay say it left alone?",
   "steps": 9,
-  "receipts": 16,
+  "receipts": 17,
   "verdicts": {
    "CONTRADICTED": 2,
-   "UNVERIFIABLE": 8,
+   "UNVERIFIABLE": 9,
    "VERIFIED": 6
   }
  },
@@ -393,9 +407,9 @@
   "title": "An agent loop re-reads its files: withhold a fact between two iterations",
   "problem": "A ralph-style loop re-reads PROMPT.md, notes.md and a scratchpad on every iteration. How does a fact stop reaching the model on the next iteration, and what does withsay say it did not reach?",
   "steps": 9,
-  "receipts": 34,
+  "receipts": 35,
   "verdicts": {
-   "CONTRADICTED": 2,
+   "CONTRADICTED": 3,
    "UNVERIFIABLE": 16,
    "VERIFIED": 16
   }
@@ -421,10 +435,10 @@
   "title": "Withhold a retired price from a note and two Mem0 scopes (TypeScript)",
   "problem": "A retired price sits in a note file and in two Mem0 scopes; can the app stop showing it to a model, say exactly what it checked, and put it back?",
   "steps": 8,
-  "receipts": 34,
+  "receipts": 37,
   "verdicts": {
-   "CONTRADICTED": 2,
-   "UNVERIFIABLE": 18,
+   "CONTRADICTED": 3,
+   "UNVERIFIABLE": 20,
    "VERIFIED": 14
   }
  },
