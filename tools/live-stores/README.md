@@ -21,7 +21,7 @@ Every module is skipped, with its reason in the test report, unless the variable
 
 | Provider | TypeScript module (`clients/typescript/test/live/`) | Variables it needs | Also needs |
 |---|---|---|---|
-| Mem0 OSS | `mem0-oss.test.ts` | `WITHSAY_LIVE_MEM0_OSS=1`, `OPENAI_API_KEY` | the `mem0ai` package installed (it is not a dependency of this client) |
+| Mem0 OSS | `mem0-oss.test.ts` | `WITHSAY_LIVE_MEM0_OSS=1`, `OPENAI_API_KEY` | the `mem0ai` package and its peer `better-sqlite3` installed (neither is a dependency of this client) |
 | Mem0 platform | `mem0-platform.test.ts` | `WITHSAY_LIVE_MEM0_PLATFORM=1`, `MEM0_API_KEY` | the `mem0ai` package installed |
 | LangGraph store, Graphiti, pgvector | `no-connector.test.ts` | | The TypeScript client has no connector for these; the module records that and runs nothing |
 

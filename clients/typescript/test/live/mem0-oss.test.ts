@@ -1,5 +1,5 @@
 // The paired cases against Mem0 OSS (`mem0ai/oss`). Skipped with a stated reason unless WITHSAY_LIVE_MEM0_OSS=1 and
-// OPENAI_API_KEY are set and `mem0ai` is installed (it is not a dependency of this client). Optional:
+// OPENAI_API_KEY are set and `mem0ai` and its peer `better-sqlite3` are installed (neither is a dependency of this client). Optional:
 // WITHSAY_LIVE_MEM0_OSS_CONFIG, a JSON file for `new Memory(config)`. `mem0ai/oss` writes its history database and
 // default vector store under the working directory, so the module works in a temporary one. With
 // WITHSAY_LIVE_DOUBLE=1 it runs on the strict fake of `Memory` and the run is a double, not a Mem0 run.
@@ -10,7 +10,7 @@ import { FakeMemory } from '../mem0/fakes.js';
 import { counting, isDouble, runPaired, skipReason, type Glue } from './harness.js';
 
 const MODULE: string = 'mem0ai/oss'; // a non-literal specifier: the package is imported only when the module runs
-const skip = skipReason('mem0-oss', ['WITHSAY_LIVE_MEM0_OSS', 'OPENAI_API_KEY'], 'mem0ai', true);
+const skip = skipReason('mem0-oss', ['WITHSAY_LIVE_MEM0_OSS', 'OPENAI_API_KEY'], ['mem0ai', 'better-sqlite3'], true);
 
 async function open(): Promise<Glue> {
   const user = `withsay-live-${Math.random().toString(16).slice(2, 14)}`;

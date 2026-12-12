@@ -1,7 +1,7 @@
 """The paired cases against Graphiti over a Neo4j database. Skipped with a stated reason unless
 `WITHSAY_LIVE_GRAPHITI_URI`, `WITHSAY_LIVE_GRAPHITI_USER` and `WITHSAY_LIVE_GRAPHITI_PASSWORD` are set and
-`graphiti_core` is importable. `tools/live-stores/compose.yml` starts a database for it. No stand-in exists for it, so
-`WITHSAY_LIVE_DOUBLE=1` skips it.
+`graphiti_core` is importable. `tools/live-stores/compose.yml` starts a database for it. This repository's doubles
+cannot carry its glue, so `WITHSAY_LIVE_DOUBLE=1` skips it.
 
 What this module does not do: it calls no language model. Graphiti is built with an embedder that makes a fixed
 vector from the text and a model client that raises if it is ever used, so `add_episode` is out of reach and the write

@@ -2,11 +2,11 @@
 // and sends the planted text to that account, so it needs two variables this repository never sets:
 // WITHSAY_LIVE_MEM0_PLATFORM=1 and MEM0_API_KEY. Skipped with a stated reason otherwise, and when `mem0ai` is not
 // installed (it is not a dependency of this client). The platform may apply a write after it replies, so the glue
-// waits up to 30 s for what it planted. No stand-in exists for it, so WITHSAY_LIVE_DOUBLE=1 skips it.
+// waits up to 30 s for what it planted. This repository's doubles cannot carry its glue, so WITHSAY_LIVE_DOUBLE=1 skips it.
 import { counting, runPaired, settle, skipReason, type Glue } from './harness.js';
 
 const MODULE: string = 'mem0ai'; // a non-literal specifier: the package is imported only when the module runs
-const skip = skipReason('mem0-platform', ['WITHSAY_LIVE_MEM0_PLATFORM', 'MEM0_API_KEY'], 'mem0ai', false);
+const skip = skipReason('mem0-platform', ['WITHSAY_LIVE_MEM0_PLATFORM', 'MEM0_API_KEY'], ['mem0ai'], false);
 
 async function open(): Promise<Glue> {
   const user = `withsay-live-${Math.random().toString(16).slice(2, 14)}`;
@@ -29,7 +29,7 @@ async function open(): Promise<Glue> {
     dropsKeys: true,
     filters,
     async seed(text, metadata) {
-      await raw.add([{ role: 'user', content: text }], { user_id: user, metadata, infer: false });
+      await raw.add([{ role: 'user', content: text }], { userId: user, metadata, infer: false });
       await settle(async () => (await rows()).some((r) => r.memory === text), 'the seeded memory');
       return String((await rows()).find((r) => r.memory === text).id);
     },

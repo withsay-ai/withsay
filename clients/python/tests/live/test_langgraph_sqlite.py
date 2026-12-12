@@ -1,6 +1,7 @@
 """The paired cases against LangGraph's SQLite-backed store, in a file under a temporary directory. Needs no service
 and no key: it runs when `langgraph.store.sqlite` (the `langgraph-checkpoint-sqlite` package) is importable, and is
-skipped with that reason when it is not. No stand-in exists for it, so `WITHSAY_LIVE_DOUBLE=1` skips it too."""
+skipped with that reason when it is not. This repository's doubles cannot carry its glue, so `WITHSAY_LIVE_DOUBLE=1`
+skips it too."""
 
 from __future__ import annotations
 

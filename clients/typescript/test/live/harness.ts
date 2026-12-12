@@ -1,6 +1,8 @@
 // The paired cases of spec/conformance/clients/{strike,restore,recheck}.json through the Mem0 connector and one real
 // store (owner-actions-build.md P-O3). A module hands `runPaired` a `Glue` over its store; the daemon is the in-process
-// StubServer, so what runs here is the store. The write guard cases (scan.json) are not run by these modules.
+// StubServer, so what runs here is the store, except the recheck cases: they hand the connector rows through a `search`
+// the harness supplies, so they check the connector's reading of a row, not the store's search. The write guard cases
+// (scan.json) are not run by these modules.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -18,11 +20,11 @@ const base = (id: string): Wire => strikeFx.render.find((r: Wire) => r.id === id
 export const isDouble = (): boolean => process.env.WITHSAY_LIVE_DOUBLE === '1';
 
 /** The reason a module is skipped, or `undefined` when it can run. Nothing is imported here. */
-export function skipReason(provider: string, env: readonly string[], pkg: string | null, doubleOk: boolean): string | undefined {
-  if (isDouble()) return doubleOk ? undefined : `${provider}: no stand-in exists for this provider, so WITHSAY_LIVE_DOUBLE=1 does not run it`;
+export function skipReason(provider: string, env: readonly string[], pkgs: readonly string[], doubleOk: boolean): string | undefined {
+  if (isDouble()) return doubleOk ? undefined : `${provider}: its glue talks to the provider's client directly, which this repository's doubles cannot carry, so WITHSAY_LIVE_DOUBLE=1 does not run it`;
   const missing = env.filter((n) => !process.env[n]);
   if (missing.length) return `${provider}: not run; set ${missing.join(', ')} (see tools/live-stores/README.md)`;
-  if (pkg !== null) {
+  for (const pkg of pkgs) {
     try {
       createRequire(import.meta.url).resolve(pkg);
     } catch {
@@ -36,7 +38,7 @@ export function skipReason(provider: string, env: readonly string[], pkg: string
 export interface Glue {
   memory: any;
   platform: boolean;
-  /** The identity the connector is scoped to, snake-case (`{ user_id: 'withsay-live-…' }`). */
+  /** The identity the connector is scoped to, snake-case (`{ user_id: 'withsay-live-...' }`). */
   filters: Wire;
   /** True when a metadata key can be dropped by a write (the platform replaces metadata; OSS merges it). */
   dropsKeys: boolean;

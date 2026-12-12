@@ -42,7 +42,8 @@ def gate(provider: str, *, env: tuple[str, ...], package: str | None, double_ok:
     if is_double():
         if not double_ok:
             pytest.skip(
-                f"{provider}: no stand-in exists for this provider's driver, so {DOUBLE}=1 does not run it",
+                f"{provider}: its glue talks to the provider's driver directly, which this repository's doubles "
+                f"cannot carry, so {DOUBLE}=1 does not run it",
                 allow_module_level=True,
             )
         return

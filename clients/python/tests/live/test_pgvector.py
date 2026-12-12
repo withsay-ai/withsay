@@ -2,7 +2,8 @@
 reason unless `WITHSAY_LIVE_PGVECTOR_DSN` is set and `psycopg` is importable. `tools/live-stores/compose.yml` starts a
 database for it. The module makes its own schema (a random name) with a table of the shape the connector documents and
 drops the schema when each test ends; it touches nothing else in the database. It needs the privilege to
-`CREATE EXTENSION IF NOT EXISTS vector`. No stand-in exists for it, so `WITHSAY_LIVE_DOUBLE=1` skips it."""
+`CREATE EXTENSION IF NOT EXISTS vector`. This repository's doubles cannot carry its glue, so `WITHSAY_LIVE_DOUBLE=1`
+skips it."""
 
 from __future__ import annotations
 

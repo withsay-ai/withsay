@@ -90,6 +90,7 @@ jobs:
 
   pgvector:
     name: python pgvector
+    if: vars.LIVE_MATRIX_LOCAL == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -106,11 +107,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        if: vars.LIVE_MATRIX_LOCAL == 'true'
         with:
           python-version: "3.12"
       - name: Run the module
-        if: vars.LIVE_MATRIX_LOCAL == 'true'
         shell: bash
         working-directory: clients/python
         env:
@@ -121,14 +120,14 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider pgvector --language python --kind live \
             --provider-version "psycopg $(pip show psycopg | sed -n 's/^Version: //p'), $(docker image inspect pgvector/pgvector:pg16 --format '{{.Id}}' | cut -c1-19)" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - if: vars.LIVE_MATRIX_LOCAL == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: live-entry-python-pgvector
           path: ${{ runner.temp }}/entry.json
 
   graphiti:
     name: python graphiti
+    if: vars.LIVE_MATRIX_LOCAL == 'true'
     runs-on: ubuntu-latest
     services:
       neo4j:
@@ -143,11 +142,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        if: vars.LIVE_MATRIX_LOCAL == 'true'
         with:
           python-version: "3.12"
       - name: Run the module
-        if: vars.LIVE_MATRIX_LOCAL == 'true'
         shell: bash
         working-directory: clients/python
         env:
@@ -160,8 +157,7 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider graphiti --language python --kind live \
             --provider-version "graphiti-core $(pip show graphiti-core | sed -n 's/^Version: //p')" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - if: vars.LIVE_MATRIX_LOCAL == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: live-entry-python-graphiti
           path: ${{ runner.temp }}/entry.json
@@ -206,7 +202,7 @@ jobs:
         working-directory: clients/typescript
         run: |
           npm ci
-          npm install --no-save mem0ai
+          npm install --no-save mem0ai better-sqlite3
           npm run build:test
           (cd build && node --test --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/live.xml" "live/${{ matrix.file }}") || true
           python3 "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider "${{ matrix.provider }}" \

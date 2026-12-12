@@ -26,6 +26,7 @@ NOT_ESTABLISHED = [
     "That the daemon was exercised: these runs use an in-process stand-in for it, not withsay serve.",
     "Any provider version other than the one named on the row.",
     "Any case outside spec/conformance/clients.",
+    "The store's own search in the recheck cases of a module that does not run the native-search case.",
     "Concurrent writers, large stores and provider outages.",
 ]
 

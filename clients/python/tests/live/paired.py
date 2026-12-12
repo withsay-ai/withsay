@@ -4,6 +4,8 @@ A module defines a fixture `h` (a `tests.test_strike.Harness` over one real stor
 `PairedWriteGuard` where the store takes a plain write. Strike, undo of one of two corrections, withdrawal in every
 order, restore that keeps what was edited during the hold, and recheck that carries `source_version` are the cases of
 `spec/conformance/clients/{strike,restore,recheck}.json`; `PairedWriteGuard` is the `write` column of `scan.json`.
+The recheck cases hand the connector rows through a `search=` the harness supplies, so they check the connector's
+reading of a row; `PairedNativeSearch` rechecks through the store's own search.
 """
 
 from __future__ import annotations
