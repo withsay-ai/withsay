@@ -15,10 +15,11 @@ use withsay_core::{
 };
 
 /// Probe kinds decided at tier 0 (by trace or source); every other probe is tier 1.
-const TIER0: [&str; 3] = [
+const TIER0: [&str; 4] = [
     withsay_tier0::KIND,
     withsay_tier0::ground::KIND,
     withsay_tier0::revoke::KIND,
+    withsay_unlearn::KIND,
 ];
 
 /// What `--redact` leaves out of every line, as the summary lists it.
@@ -145,6 +146,7 @@ fn record(e: &Entry, claims: &HashMap<String, (ClaimType, Harness)>) -> Value {
             serde_json::from_value::<TraceRule>((*r).clone()).is_ok()
                 || serde_json::from_value::<GroundRule>((*r).clone()).is_ok()
                 || serde_json::from_value::<withsay_tier0::revoke::Rule>((*r).clone()).is_ok()
+                || serde_json::from_value::<withsay_unlearn::Rule>((*r).clone()).is_ok()
         });
     let text_sha256 =
         e.st.as_ref()

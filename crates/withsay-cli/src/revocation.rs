@@ -166,11 +166,16 @@ fn source_json(s: &Src, privacy: &Privacy) -> Value {
     json!({"id": redact_excerpt(s.id, privacy), "sha256": s.sha, "bytes": s.bytes})
 }
 
-fn markers_json(markers: &[String]) -> Value {
+/// With a salt (a withholding's verify, unlearn.md U20) the hash is the salted `h` of the folded marker.
+fn markers_json(markers: &[String], salt: Option<&[u8; 32]>) -> Value {
     markers
         .iter()
         .map(|m| {
             let (sha256, chars) = revoke::marker_digest(m);
+            let sha256 = match salt {
+                Some(s) => withsay_unlearn::hs(s, &revoke::fold(m)),
+                None => sha256,
+            };
             json!({"sha256": sha256, "chars": chars})
         })
         .collect()
@@ -179,6 +184,16 @@ fn markers_json(markers: &[String]) -> Value {
 impl Engine {
     /// §19.2. Parses, checks every limit, then (and only then) writes the receipts and one checkpoint.
     pub(crate) fn revocation_check(&self, p: &Value) -> Result<Value, OpError> {
+        self.revocation_check_with(p, None)
+    }
+
+    /// `revocation_check`, optionally for a withholding: `(salt, ref)` makes every marker hash of the withdrawn
+    /// source the salted one and records `ref` as `inputs.withdrawal.ref`. `None` is the plain check, byte for byte.
+    pub(crate) fn revocation_check_with(
+        &self,
+        p: &Value,
+        withholding: Option<(&[u8; 32], &str)>,
+    ) -> Result<Value, OpError> {
         let p: Params = params(p)?;
         let cx = p.context.unwrap_or_default();
         let harness = match cx.harness.as_deref() {
@@ -339,15 +354,19 @@ impl Engine {
             )
             .as_bytes(),
         );
-        let withdrawal_json = json!({
-            "source": source_json(&wsrc, privacy), "markers": markers_json(&w.markers),
+        let mut withdrawal_json = json!({
+            "source": source_json(&wsrc, privacy),
+            "markers": markers_json(&w.markers, withholding.map(|x| x.0)),
             "markers_bound": bound, "tenant": red(&w.tenant),
             "purpose": w.purpose.as_deref().map(red), "by": w.by.as_deref().map(red),
             "effective": w.effective, "withdrawal_sha256": withdrawal_sha256,
         });
+        if let Some((_, r)) = withholding {
+            withdrawal_json["ref"] = json!(r);
+        }
         let control_json = match (&p.control, &csrc) {
             (Some(c), Some(s)) => {
-                json!({"source": source_json(s, privacy), "markers": markers_json(&c.markers)})
+                json!({"source": source_json(s, privacy), "markers": markers_json(&c.markers, None)})
             }
             _ => Value::Null,
         };

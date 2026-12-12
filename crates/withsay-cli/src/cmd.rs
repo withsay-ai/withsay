@@ -123,6 +123,7 @@ pub fn run(cli: Cli) -> i32 {
         Cmd::RevocationCheck { request } => crate::revocation::run(&ctx, &request),
         Cmd::Export { redact, since, out } => crate::export::run(&ctx, redact, since, out),
         Cmd::Lineage(a) => crate::lineage::run(&ctx, a),
+        Cmd::Unlearn(a) => crate::unlearn::run(&ctx, a),
     };
     match res {
         Ok(c) => c,
