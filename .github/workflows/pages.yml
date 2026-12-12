@@ -43,6 +43,8 @@ jobs:
           DOCS_SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
       - run: node scripts/check-budget.mjs
         working-directory: docs/site
+        env:
+          DOCS_SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
       - name: Assemble the site
         run: |
           mkdir _site

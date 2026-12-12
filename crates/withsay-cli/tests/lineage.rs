@@ -88,7 +88,7 @@ impl Struck {
     fn json(&self, args: &[&str]) -> Value {
         let path = self.out(&format!(
             "doc-{}.json",
-            args.join("_").replace([':', '/'], "-")
+            args.join("_").replace([':', '/', '\\'], "-")
         ));
         let mut a = vec!["--format", "json", "--out", path.as_str()];
         a.extend_from_slice(args);
