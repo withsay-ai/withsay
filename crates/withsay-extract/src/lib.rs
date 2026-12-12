@@ -84,7 +84,10 @@ struct Hit {
 fn analyse(message: &str) -> Vec<(Sentence, Vec<Hit>)> {
     let mut out = Vec::new();
     for block in blocks(message) {
-        let quoted = quotations(message, block.clone());
+        // A hit inside a quotation or a backtick span is not the agent's claim, even when the span runs
+        // across a sentence break.
+        let mut quoted = quotations(message, block.clone());
+        quoted.extend(code_spans(message, block.clone()));
         for r in sentences(&message[block.clone()]) {
             let range = block.start + r.start..block.start + r.end;
             let text = &message[range.clone()];
@@ -179,21 +182,13 @@ struct Tok {
     brk: bool,
 }
 
-const LEAD: &[char] = &['`', '"', '\'', '(', '[', '*', '<', '“', '‘'];
+const LEAD: &[char] = &['`', '"', '\'', '(', '[', '*', '<', '“', '‘', '„', '«'];
 const TRAIL: &[char] = &[
-    '`', '"', '\'', ')', ']', '*', '>', '.', ',', ';', ':', '!', '?', '”', '’',
+    '`', '"', '\'', ')', ']', '*', '>', '.', ',', ';', ':', '!', '?', '”', '’', '“', '»',
 ];
 
 fn tokens(s: &str) -> Vec<Tok> {
-    let mut code_at = vec![false; s.len()];
-    let mut in_code = false;
-    for (i, c) in s.char_indices() {
-        if c == '`' {
-            in_code = !in_code;
-        } else if in_code {
-            code_at[i] = true;
-        }
-    }
+    let code_at = code_mask(s, true);
     let mut out = Vec::new();
     let mut start = None;
     for (i, c) in s.char_indices().chain(std::iter::once((s.len(), ' '))) {
@@ -855,22 +850,115 @@ fn lower_clause(text: &str, t: &[Tok], c: &Range<usize>) -> String {
         .replace('’', "'")
 }
 
-/// Message byte ranges inside `"…"`, `“…”` or `'…'` within `block`. Backtick spans are skipped;
-/// an apostrophe inside a word ("didn't") neither opens nor closes.
+/// Per byte: inside a backtick span. A run of N backticks closes at the next run of exactly N (so ``a ` b``
+/// is one span). A run with no such partner hides the rest of the text when `to_end`, else it is literal.
+fn code_mask(s: &str, to_end: bool) -> Vec<bool> {
+    let b = s.as_bytes();
+    let mut mask = vec![false; b.len()];
+    let run = |i: usize| b[i..].iter().take_while(|c| **c == b'`').count();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'`' {
+            i += 1;
+            continue;
+        }
+        let n = run(i);
+        let mut j = i + n;
+        let close = loop {
+            match b[j..].iter().position(|c| *c == b'`') {
+                None => break None,
+                Some(at) if run(j + at) == n => break Some(j + at),
+                Some(at) => j += at + run(j + at),
+            }
+        };
+        match close {
+            Some(c) => {
+                mask[i + n..c].iter_mut().for_each(|m| *m = true);
+                i = c + n;
+            }
+            None if to_end => {
+                mask[i + n..].iter_mut().for_each(|m| *m = true);
+                break;
+            }
+            None => i += n,
+        }
+    }
+    mask
+}
+
+/// Message byte ranges of the paired backtick spans within `block`.
+fn code_spans(message: &str, block: Range<usize>) -> Vec<Range<usize>> {
+    let mask = code_mask(&message[block.clone()], false);
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for (i, on) in mask.iter().enumerate() {
+        match out.last_mut() {
+            Some(r) if *on && r.end == block.start + i => r.end += 1,
+            _ if *on => out.push(block.start + i..block.start + i + 1),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Quotation openers and what closes them. `'` and `‘` open only before a word that is not an elision.
+const QUOTES: &[(char, char)] = &[
+    ('"', '"'),
+    ('“', '”'),
+    ('„', '“'),
+    ('«', '»'),
+    ('\'', '\''),
+    ('‘', '’'),
+];
+
+/// Words that follow an apostrophe without opening a quotation ("'til", "'cause", "'90s").
+fn elided(after: &str) -> bool {
+    let w: String = after
+        .chars()
+        .take_while(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    // A decade ("'90s") is an elision; a bare number ("'3 tests pass") opens a quotation.
+    w.strip_suffix('s')
+        .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
+        || matches!(
+            w.as_str(),
+            "til"
+                | "till"
+                | "cause"
+                | "cos"
+                | "coz"
+                | "em"
+                | "tis"
+                | "twas"
+                | "n"
+                | "round"
+                | "bout"
+        )
+}
+
+/// Message byte ranges inside `"…"`, `“…”`, `„…“`, `«…»`, `'…'` or `‘…’` within `block`. Backtick spans are
+/// skipped; an apostrophe inside a word ("didn't") or ahead of an elided one ("'til") neither opens nor closes.
 fn quotations(message: &str, block: Range<usize>) -> Vec<Range<usize>> {
     let text = &message[block.clone()];
+    let code = code_mask(text, true);
     let alnum = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-    let (mut out, mut in_code) = (Vec::new(), false);
+    let mut out = Vec::new();
     let mut open: Option<(char, usize)> = None;
     for (i, c) in text.char_indices() {
+        if c == '`' || code[i] {
+            continue;
+        }
         let before = text[..i].chars().next_back();
-        let after = text[i + c.len_utf8()..].chars().next();
-        let single = c == '\'';
+        let rest = &text[i + c.len_utf8()..];
+        let after = rest.chars().next();
+        let single = matches!(c, '\'' | '‘' | '’');
         match open {
-            _ if c == '`' => in_code = !in_code,
-            _ if in_code => {}
-            None if c == '"' || c == '“' || (single && !alnum(before) && alnum(after)) => {
-                open = Some((if c == '“' { '”' } else { c }, i + c.len_utf8()));
+            None => {
+                if let Some((_, close)) = QUOTES.iter().find(|(o, _)| *o == c)
+                    && !(single && (alnum(before) || !alnum(after) || elided(rest)))
+                {
+                    open = Some((*close, i + c.len_utf8()));
+                }
             }
             Some((close, from)) if c == close && !(single && alnum(after)) => {
                 out.push(block.start + from..block.start + i);

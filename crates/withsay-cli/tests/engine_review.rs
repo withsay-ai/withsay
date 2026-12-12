@@ -242,6 +242,38 @@ fn min_evidence_downgrade_is_recorded_and_withdraws_no_erratum() {
     verify(&env, &p);
 }
 
+/// `health.ledger_wait_ms` is additive: it counts what the daemon's own handlers waited for the ledger lock.
+#[test]
+fn health_reports_how_long_handlers_waited_for_the_ledger() {
+    let env = Env::new();
+    let p = project(&env, false);
+    let d = Daemon::start(&env, &p, &[]);
+    let mut c = d.client();
+    c.ok("witness", json!({"trace": refunded(), "context": ctx("s")}));
+    let h = c.ok("health", json!({}));
+    let w = &h["ledger_wait_ms"];
+    // The witness and this health call each took the lock; nothing else is promised about the waits.
+    assert!(w["acquired"].as_u64().unwrap() >= 2, "{w}");
+    let (count, total, max) = (
+        w["count"].as_u64().unwrap(),
+        w["total"].as_f64().unwrap(),
+        w["max"].as_f64().unwrap(),
+    );
+    assert!(count <= w["acquired"].as_u64().unwrap() && max <= total && total >= 0.0);
+    // Every older member of the reply is still there.
+    for k in [
+        "version",
+        "protocol",
+        "root",
+        "ledger_size",
+        "key_id",
+        "tiers",
+        "capabilities",
+    ] {
+        assert!(h.get(k).is_some(), "{k}");
+    }
+}
+
 /// W2/W4: new members appear only when there is something to say; an old request is unchanged.
 #[test]
 fn verdicts_carry_evidence_and_health_lists_capabilities() {

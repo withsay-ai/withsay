@@ -8,7 +8,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 use withsay_core::{
     Claim, ClaimEvent, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags, Harness, Loaded,
@@ -24,9 +25,39 @@ use withsay_tier0::{
 /// Every ledger access of this process holds this, then the ledger's own file lock (F6).
 static LEDGER: Mutex<()> = Mutex::new(());
 
+/// Time spent waiting for `LEDGER`, in microseconds; `waits` counts only acquisitions that had to wait.
+static ACQUIRED: AtomicU64 = AtomicU64::new(0);
+static WAITS: AtomicU64 = AtomicU64::new(0);
+static WAIT_US: AtomicU64 = AtomicU64::new(0);
+static WAIT_MAX_US: AtomicU64 = AtomicU64::new(0);
+
 pub(crate) fn lock() -> MutexGuard<'static, ()> {
+    ACQUIRED.fetch_add(1, Ordering::Relaxed);
     // A handler that panicked under the lock left no partial state the next one depends on.
-    LEDGER.lock().unwrap_or_else(|e| e.into_inner())
+    match LEDGER.try_lock() {
+        Ok(g) => return g,
+        Err(TryLockError::Poisoned(e)) => return e.into_inner(),
+        Err(TryLockError::WouldBlock) => {}
+    }
+    let from = Instant::now();
+    let g = LEDGER.lock().unwrap_or_else(|e| e.into_inner());
+    let us = from.elapsed().as_micros() as u64;
+    WAITS.fetch_add(1, Ordering::Relaxed);
+    WAIT_US.fetch_add(us, Ordering::Relaxed);
+    WAIT_MAX_US.fetch_max(us, Ordering::Relaxed);
+    g
+}
+
+/// The `health` member `ledger_wait_ms`: how long handlers of this process waited for the ledger lock since it
+/// started. `count` is the acquisitions that had to wait, `total` and `max` are milliseconds, `acquired` is all.
+fn ledger_wait() -> Value {
+    let ms = |us: &AtomicU64| us.load(Ordering::Relaxed) as f64 / 1000.0;
+    json!({
+        "count": WAITS.load(Ordering::Relaxed),
+        "total": ms(&WAIT_US),
+        "max": ms(&WAIT_MAX_US),
+        "acquired": ACQUIRED.load(Ordering::Relaxed),
+    })
 }
 
 const MAX_CALLS: usize = 5000;
@@ -876,6 +907,7 @@ impl Engine {
                 "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
                 "errata_named", "uncovered_text",
             ],
+            "ledger_wait_ms": ledger_wait(),
         }))
     }
 }
@@ -1208,4 +1240,25 @@ pub fn mcp(
         o.finish(Duration::from_secs(1));
     }
     res
+}
+
+#[cfg(test)]
+mod wait_tests {
+    use super::*;
+
+    #[test]
+    fn a_blocked_acquisition_is_counted_and_timed() {
+        let held = lock();
+        let n = |k: &str| ledger_wait()[k].as_f64().unwrap();
+        let (count, total, acquired) = (n("count"), n("total"), n("acquired"));
+        let waiter = std::thread::spawn(|| drop(lock()));
+        std::thread::sleep(Duration::from_millis(60));
+        drop(held);
+        waiter.join().unwrap();
+        // Other tests of this process may wait too, so only lower bounds hold.
+        assert!(n("count") >= count + 1.0);
+        assert!(n("total") >= total + 50.0, "{}", ledger_wait());
+        assert!(n("max") >= 50.0 && n("max") <= n("total"));
+        assert!(n("acquired") >= acquired + 1.0);
+    }
 }

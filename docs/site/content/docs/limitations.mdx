@@ -139,6 +139,8 @@ An engineering review of 12 December 2026 raised 36 findings. This repository's 
 - **No independent cryptographic audit** of the receipt and bundle formats has been done. A check inside this repository, including any second reader written by the same project, is not one.
 - **No customer traffic.** Nothing here was measured on a customer's agents, and no usability test with first-time users has been run.
 - **Rekor against a local fake only.** Submission to the real log, with an independent readback, has not been done.
+- **Distinct counts fold case.** Two paths that differ only in case count once, as one file would on a case-insensitive file system. A name is read as written otherwise: `..` segments and symbolic links are not resolved.
+- **`health.ledger_wait_ms` is a reading, not a finding.** It covers one daemon process since it started. No workload has been run to see whether the wait matters, and the field says nothing about the ledger file lock held by other processes.
 - **No extractor precision or recall figure.** Cues now apply per clause and quotations are not claims, but no labelled set of claims from real projects has been scored.
 - **Version labels are unaligned.** The workspace, the two clients, the daemon protocol, the receipt specification and the lineage document each carry their own number. See [Version labels](/compatibility). Whether to align them, and how binaries and client packages are published, is an owner decision.
 - **`on_incomplete="stop"` and `require_plan_digest` default to off.** Turning either on is a choice per caller or per repository. Making either a default in a later release is an owner decision.

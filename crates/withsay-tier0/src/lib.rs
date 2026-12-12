@@ -522,6 +522,22 @@ fn is_empty(v: &Value) -> bool {
     }
 }
 
+/// `is_empty` all the way down: `{"items":[]}`, `[null]`, an MCP `content` of blank text. Only for the evidence
+/// level; a hollow result still counts as a match, it just never reaches E2. `type` and `isError: false` say nothing.
+fn hollow(v: &Value) -> bool {
+    match v {
+        Value::Array(a) => a.iter().all(hollow),
+        Value::Object(o) => {
+            let mut rest = o.iter().filter(|(k, v)| {
+                !(*k == "type"
+                    || (matches!(k.as_str(), "isError" | "is_error") && **v == json!(false)))
+            });
+            o.is_empty() || (rest.clone().next().is_some() && rest.all(|(_, v)| hollow(v)))
+        }
+        _ => is_empty(v),
+    }
+}
+
 fn norm(s: &str) -> String {
     s.chars()
         .filter(char::is_ascii_alphanumeric)
@@ -600,20 +616,98 @@ fn each_leaf(v: &Value, f: &mut dyn FnMut(&str)) {
     }
 }
 
-/// Dedup key of one item of a result list (F17).
+/// `%XX` decoded, except an encoded `/` or `\` (one name, not two); text that is not UTF-8 afterwards stays as written.
+fn unescape(s: &str) -> String {
+    let b = s.as_bytes();
+    let hex = |i: usize| b.get(i).and_then(|c| (*c as char).to_digit(16));
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(h), Some(l)) if matches!(h * 16 + l, 0x2F | 0x5C) => {
+                out.extend([
+                    b'%',
+                    b[i + 1].to_ascii_uppercase(),
+                    b[i + 2].to_ascii_uppercase(),
+                ]);
+                i += 3;
+            }
+            (b'%', Some(h), Some(l)) => {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+            }
+            (c, ..) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
+/// `path` without empty and `.` segments, joined by `/`.
+fn segments(path: &str, fold: bool) -> String {
+    let fix = |g: &str| {
+        if fold {
+            g.to_lowercase()
+        } else {
+            g.to_string()
+        }
+    };
+    let segs: Vec<String> = path
+        .split('/')
+        .filter(|g| !g.is_empty() && *g != ".")
+        .map(fix)
+        .collect();
+    segs.join("/")
+}
+
+/// A path or URL as one key (F17). A path: `%XX` decoded (not an encoded slash), lower-cased, `\` as `/`, no `.`
+/// segment, no doubled or trailing slash. A URL: scheme and host lower-cased, its path read the same way but keeping
+/// case, its query and fragment as written. This is a counting key, never a file lookup: `..` and links stay as
+/// written, and two paths that differ only in case count once.
+fn path_key(s: &str) -> String {
+    let t = s.trim();
+    if let Some((scheme, rest)) = t.split_once("://") {
+        let (head, tail) = rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len()));
+        let (host, path) = head.split_once('/').unwrap_or((head, ""));
+        let path = segments(&unescape(path), false);
+        return format!(
+            "{}://{}/{path}{tail}",
+            scheme.to_lowercase(),
+            host.to_lowercase()
+        );
+    }
+    let t = unescape(t).replace('\\', "/");
+    let root = if t.starts_with('/') { "/" } else { "" };
+    match segments(&t, true) {
+        p if p.is_empty() && root.is_empty() => ".".into(),
+        p => format!("{root}{p}"),
+    }
+}
+
+/// Dedup key of one item of a result list (F17): a `path` or `url` member, or any value holding a slash, through
+/// `path_key`; other `id`, `key`, `name` and scalar values trimmed and lower-cased (the id rule ignores case too).
 fn item_key(v: &Value) -> String {
     let scalar = |v: &Value| match v {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
         _ => None,
     };
+    let key = |k: &str, s: &str| {
+        if matches!(k, "path" | "url") || s.contains(['/', '\\']) {
+            path_key(s)
+        } else {
+            s.trim().to_lowercase()
+        }
+    };
     v.as_object()
         .and_then(|o| {
             ["id", "path", "url", "key", "name"]
                 .iter()
-                .find_map(|k| o.get(*k).and_then(scalar))
+                .find_map(|k| o.get(*k).and_then(scalar).map(|s| key(k, &s)))
         })
-        .or_else(|| scalar(v))
+        .or_else(|| scalar(v).map(|s| key("", &s)))
         .unwrap_or_else(|| v.to_string())
 }
 
@@ -723,7 +817,7 @@ impl Seen<'_> {
         each_leaf(&self.result, &mut take);
         best.map_or(Names::No, Names::Yes)
     }
-    /// The evidence this call gives its claim: E3 when its contract's `done` holds, E1 for a null or empty
+    /// The evidence this call gives its claim: E3 when its contract's `done` holds, E1 for a null, empty or hollow
     /// result, else E2 (a call without a contract is capped at E2).
     fn evidence(&self) -> Evidence {
         if self
@@ -732,7 +826,7 @@ impl Seen<'_> {
             .is_some_and(|d| d.holds(&self.result))
         {
             Evidence::E3
-        } else if self.empty() {
+        } else if hollow(&self.result) {
             Evidence::E1
         } else {
             Evidence::E2
@@ -1003,7 +1097,10 @@ fn rows(
             counted: Some(n),
             tool: tool.map(String::from),
             evidence: if r == CountMet {
-                Evidence::E2
+                used.iter()
+                    .map(|c| c.evidence().min(Evidence::E2))
+                    .max()
+                    .unwrap_or(Evidence::E0)
             } else {
                 Evidence::E0
             },
