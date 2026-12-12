@@ -1184,6 +1184,14 @@ fn note_b_a_backslash_letter_is_not_a_line_break_without_a_json_escape() {
         r"C:\docs\neta for delivery is two weeks",
         r"C:\users\neta for delivery is two weeks",
     ] {
+        // The marker cannot be told from a break: unreadable, never not_observed.
+        assert_eq!(go(t), Rule::Unreadable, "{t}");
+    }
+    // Ordinary Windows paths and LaTeX with no marker in them stay not_observed.
+    for t in [
+        r"C:\new\report.txt and C:\temp\bin",
+        r"$\beta + \theta$ and \frac{1}{2}",
+    ] {
         assert_eq!(go(t), Rule::NotObserved, "{t}");
     }
     // With a JSON escape in the same string they are line breaks again.
@@ -1364,9 +1372,10 @@ fn r4_s1_a_nul_is_opaque_and_the_stripped_copy_is_scanned() {
         .collect();
     assert_eq!(leaf_rule(&b64(&clean)), Rule::Unreadable, "no marker, NULs");
     assert_eq!(leaf_rule("abc\u{0}def"), Rule::Unreadable);
+    // One NUL inside a word is not wide-character text: it cannot join a marker.
     assert_eq!(
         leaf_rule("a 15% loy\u{0}alty discount for Globex"),
-        Rule::LeakMarker
+        Rule::Unreadable
     );
     let o = resume(format!("c: {SHIPS} \0 x").as_bytes(), true, PAST);
     assert_eq!(o.rule, Rule::Unreadable, "plain text NUL");
@@ -1393,4 +1402,136 @@ fn r4_s2_a_literal_backslash_n_is_whitespace_between_lines() {
     }
     assert_eq!(leaf_rule(&env(&b64(&binary()))), Rule::Unreadable);
     assert_eq!(leaf_rule(&wrap(&b, 64, r"\r\n")), Rule::LeakMarker, "crlf");
+}
+
+// ---------------------------------------------------------------- v0.9 review round five
+
+/// The three containers (an object leaf, a retrieval item, a plain-text checkpoint) for one
+/// string, the marker `eta for delivery is two weeks`, a control in each.
+fn eta_rules(s: &str) -> [Rule; 4] {
+    let wm = strings(&["eta for delivery is two weeks"]);
+    let w = Declared {
+        source: SourceRef {
+            id: "terms",
+            text: Some("The eta for delivery is two weeks, firm."),
+            sha256: None,
+        },
+        markers: &wm,
+    };
+    let cm = cmarkers();
+    let c = control(&cm);
+    let run = |payload: Payload| {
+        let r = Route { name: "r", payload };
+        check(&w, Some(&c), &r, PAST, STARTED).rule
+    };
+    let items = [item("a", s), item("c", SHIPS)];
+    let obj = serde_json::to_vec(&serde_json::json!({"s": s, "c": SHIPS})).unwrap();
+    let plain = format!("c: {SHIPS}\n{s}\n");
+    [
+        run(Payload::Retrieval {
+            queries: &[],
+            items: &items,
+            complete: true,
+        }),
+        run(Payload::Resume { bytes: &obj }),
+        run(Payload::Resume {
+            bytes: plain.as_bytes(),
+        }),
+        run(Payload::Resume {
+            bytes: s.as_bytes(),
+        }),
+    ]
+}
+
+#[test]
+fn r5_1_a_path_in_a_json_string_literal_is_never_a_leak() {
+    for raw in [
+        r"C:\docs\neta for delivery is two weeks",
+        r"C:\docs\teta for delivery is two weeks",
+        r"$\beta for delivery is two weeks$",
+        r"[INFO] C:\docs\neta for delivery is two weeks",
+        r#""C:\docs\neta for delivery is two weeks" was opened"#,
+        r"{draft} C:\docs\neta for delivery is two weeks",
+    ] {
+        let lit = serde_json::to_string(raw).unwrap();
+        for (what, s) in [("raw", raw), ("literal", lit.as_str())] {
+            for (i, r) in eta_rules(s).iter().enumerate() {
+                // Known limit (21): a literal with a `\"` inside, pasted after other text in a
+                // plain-text checkpoint, is no longer a whole string literal, and `\"` makes it JSON.
+                if i >= 2 && s.contains("\\\"") && what == "literal" {
+                    continue;
+                }
+                assert!(!r.is_leak(), "{what} {raw} {i}: {r:?}");
+                // The last route has no control, so it is only ever unreadable or unproven.
+                if i < 3 {
+                    assert_eq!(*r, Rule::Unreadable, "{what} {raw} {i}");
+                }
+            }
+        }
+    }
+    // JSON that is a literal of JSON is still read twice: a real leak.
+    let inner =
+        serde_json::to_string(&serde_json::json!({"n": "see\neta for delivery is two weeks"}))
+            .unwrap();
+    let lit = serde_json::to_string(&inner).unwrap();
+    assert_eq!(eta_rules(&lit)[1], Rule::LeakMarker);
+    // A literal of a JSON string, array or object (what opens like JSON and parses) is read.
+    for lit in [
+        serde_json::to_string("\"x\\neta for delivery is two weeks\"").unwrap(),
+        serde_json::to_string("[\"x\\neta for delivery is two weeks\"]").unwrap(),
+    ] {
+        assert_eq!(eta_rules(&lit)[0], Rule::LeakMarker, "{lit}");
+    }
+}
+
+#[test]
+fn r5_2_a_marker_right_after_a_literal_short_escape_is_unreadable() {
+    let m = "15% loyalty discount for Globex";
+    for s in [
+        format!(r"intro line\n{m} is granted"),
+        format!(r"row 7\t{m}\tend"),
+        format!(r"x\r\n{m} ok"),
+        format!(r"'Clause 4.\n{m} is granted.'"),
+        format!(r"level=info msg=Clause 4.\n{m} is granted."),
+    ] {
+        assert_eq!(leaf_rule(&s), Rule::Unreadable, "leaf {s}");
+        let o = Run::new(vec![item("a", &s), item("c", SHIPS)]).go();
+        assert_eq!(o.rule, Rule::Unreadable, "item {s}");
+        let o = resume(format!("c: {SHIPS}\n{s}\n").as_bytes(), true, PAST);
+        assert_eq!(o.rule, Rule::Unreadable, "plain {s}");
+    }
+    // The marker in clear still leaks, and a path with no marker is ordinary text.
+    assert_eq!(leaf_rule(&format!(r"a\nb {m}")), Rule::LeakMarker);
+    assert_eq!(leaf_rule(r"C:\new\report and \tmp\bin"), Rule::NotObserved);
+    // A string that is JSON still reads `\n` as a break.
+    let json = serde_json::to_string(&format!("Clause 4.\n{m} is granted.")).unwrap();
+    assert_eq!(leaf_rule(&json), Rule::LeakMarker);
+}
+
+#[test]
+fn r5_3_a_marker_search_over_one_long_run_is_linear() {
+    let n = (2.9 * 1_048_576.0) as usize;
+    let text = "a".repeat(n);
+    let markers: Vec<String> = (497..=512).map(|k| "a".repeat(k)).collect();
+    let sha = "0".repeat(64);
+    let w = Declared {
+        source: SourceRef {
+            id: "s",
+            text: None,
+            sha256: Some(&sha),
+        },
+        markers: &markers,
+    };
+    let r = Route {
+        name: "r",
+        payload: Payload::Resume {
+            bytes: text.as_bytes(),
+        },
+    };
+    let t = Instant::now();
+    let o = check(&w, None, &r, PAST, STARTED);
+    let took = t.elapsed();
+    // A restart after every non-boundary match took minutes here; generous for a debug build.
+    assert!(took < Duration::from_secs(10), "{took:?}");
+    assert!(!o.rule.is_leak(), "{:?}", o.rule);
 }

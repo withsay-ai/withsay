@@ -10,13 +10,17 @@
 //! `{"type":"Buffer","data":[...]}` byte array and a percent-encoded leaf are read as plain JSON
 //! and text, not decoded; a version tag matches literally (upper-case hex, a trailing space, a bare
 //! sha, the same sha under another id, or the version id as a checkpoint leaf is not a tag hit).
+//! Also missed: a newline written `\x0a`, `\012` or `%0A`, and an ANSI escape, glued to a marker; a
+//! wrapped blob narrower than 64 with a glued prefix or a longer bare token above it (its first group
+//! is 128 characters or fewer). A path beside `\"` or `\u` has its `\n` read as a break, so it can leak.
 //!
 //! Opaque on purpose: a long base64 run that does not decode, or decodes to bytes that are not
 //! UTF-8, is opaque; so is a text that matches a marker only under the older fold (every
 //! non-alphanumeric a space) and not under the digit-aware one (`2026,15% ...` against `15% ...`,
 //! `1.000` against `1,000`): the check cannot tell a number from a separator there. On any route,
 //! retrieval included, an opaque value makes the rule `unreadable` (UNVERIFIABLE), never a leak and
-//! never `not_observed`. A leak found anywhere still outranks it. False opaque answers are the cautious
+//! never `not_observed`; so is a marker that exists only if a literal `\n` or `\t` is a break (a path
+//! cannot be told from one) and a NUL inside a marker word. A leak found anywhere still outranks it. False opaque answers are the cautious
 //! direction: 129 digits, a 129-character run of `a`, a long path of `/`, `_` and letters.
 
 use base64::Engine as _;
@@ -201,16 +205,19 @@ fn occurs(text: &str, marker: &str) -> bool {
         return false;
     }
     let b = text.as_bytes();
-    let mut from = 0;
-    while let Some(p) = text[from..].find(marker) {
-        let i = from + p;
+    // Only a word start can begin a match, so a failed one skips to the next word: linear in the
+    // text (a restart after every non-boundary match was quadratic on a run of one letter).
+    let mut i = 0;
+    loop {
         let end = i + marker.len();
-        if (i == 0 || b[i - 1] == b' ') && (end == b.len() || b[end] == b' ') {
+        if text[i..].starts_with(marker) && (end == b.len() || b[end] == b' ') {
             return true;
         }
-        from = i + text[i..].chars().next().map_or(1, char::len_utf8);
+        match text[i..].find(' ') {
+            Some(p) => i += p + 1,
+            None => return false,
+        }
     }
-    false
 }
 
 /// SHA-256 of a source's text, or the caller's `sha256` (64 lower-case hex).
@@ -604,8 +611,11 @@ fn variants(s: &str) -> Vec<String> {
         && t.ends_with('"')
         && let Ok(p) = serde_json::from_str::<String>(t)
     {
+        // Read as JSON again only when what came out is itself one JSON value: a path or LaTeX
+        // that a literal carried (`"C:\\docs\\neta"`, `"[INFO] C:\\docs\\neta"`) is text, and its
+        // `\n` is not a break.
+        json = serde_json::from_str::<J>(p.trim()).is_ok();
         v.push(p);
-        json = true;
     }
     while v.len() <= MAX_LAYERS as usize {
         let last = &v[v.len() - 1];
@@ -662,29 +672,34 @@ impl Scan<'_> {
         true
     }
 
-    /// A marker that occurs once a literal `\n`, `\t`... is read as a break, but in no piece
-    /// between two of them: the text is not provably JSON, so it cannot be told from a path.
+    /// A marker that occurs once a literal `\n`, `\t`... is read as a break (right after one, or
+    /// across one): the text is not provably JSON, so it cannot be told from a path such as
+    /// `C:\docs\neta`. The caller has already found no marker in the text as it stands.
     fn needs_short_escape(&self, v: &str) -> bool {
         let Some(pieces) = short_escape_pieces(v) else {
             return false;
         };
         let joined = fold(&pieces.join(" "));
-        let each: Vec<String> = pieces.iter().map(|p| fold(p)).collect();
-        self.wm
-            .iter()
-            .any(|m| occurs(&joined, m) && !each.iter().any(|p| occurs(p, m)))
+        self.wm.iter().any(|m| occurs(&joined, m))
     }
 
     /// One string, scanned on its own: a marker split across two strings is never joined. A marker
     /// that only the older fold finds (`2026,15%` for `15%`) makes the text opaque, not a leak; so
     /// does a NUL (its stripped copy is scanned too: UTF-16 and UTF-32 text is full of them).
     fn scan(&mut self, s: &str) {
+        self.work = self.work.saturating_add(s.len());
+        if self.spent() {
+            return;
+        }
         let mut vs = variants(s);
         let nul = vs.iter().any(|v| v.contains('\0'));
         if nul {
+            // Only text that is mostly wide characters (a NUL in a quarter of its characters or
+            // more: UTF-16, UTF-32) is read without them; one NUL inside a word is not a marker.
             let stripped: Vec<String> = vs
                 .iter()
                 .filter(|v| v.contains('\0'))
+                .filter(|v| v.matches('\0').count() * 4 >= v.chars().count())
                 .map(|v| v.replace('\0', ""))
                 .collect();
             vs.extend(stripped);
