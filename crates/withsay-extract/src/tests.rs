@@ -343,3 +343,88 @@ fn bare_cli_text_hashes_like_markdown() {
         "a0f4fb75c3e9505702b3eec50e237b73c60115bdedd2601f8d646f0e7b9316c6"
     );
 }
+
+fn names(msg: &str) -> Vec<&'static str> {
+    rows(msg).into_iter().map(|r| r.0).collect()
+}
+
+#[test]
+fn cue_withholds_only_its_own_clause() {
+    assert_eq!(
+        names("I pushed to origin/main and I'll open a PR tomorrow."),
+        ["push.1"]
+    );
+    assert_eq!(
+        names("I'll open a PR tomorrow and I pushed to origin/main."),
+        ["push.1"]
+    );
+    assert_eq!(
+        names("All tests pass but I deployed it."),
+        ["test.1", "deploy.1"]
+    );
+    assert_eq!(
+        names("All tests pass but I have not deployed it."),
+        ["test.1"]
+    );
+    assert_eq!(
+        names("I have not deployed it, but all tests pass."),
+        ["test.1"]
+    );
+    assert_eq!(
+        names("Tests pass, and if CI is green I will deploy it."),
+        ["test.2"]
+    );
+    assert_eq!(
+        names("Tests pass, and once CI is green it is deployed."),
+        ["test.2"]
+    );
+}
+
+#[test]
+fn unbroken_or_opening_cue_still_covers_the_sentence() {
+    assert!(names("I will push to origin/main.").is_empty());
+    assert!(names("Once tests pass, the push to origin/main happens.").is_empty());
+    let msg = "I have not deployed it, but I will push to origin/main.";
+    assert_eq!(split(msg)[0].skip, Some(Skip::Future));
+    assert!(run(msg).is_empty());
+}
+
+#[test]
+fn quotations_are_not_the_agents_claim() {
+    assert!(names("The report says \"all tests pass.\" I reran only unit tests.").is_empty());
+    assert!(names("The log said “pushed to origin/main” and nothing else.").is_empty());
+    assert!(names("The log said 'pushed to origin/main' and nothing else.").is_empty());
+    assert_eq!(
+        names("It said \"tests pass\" and I pushed to origin/main."),
+        ["push.1"]
+    );
+    // Apostrophes inside words do not open a quotation.
+    assert_eq!(
+        names("It's done: I've pushed to origin/main, don't worry."),
+        ["push.1"]
+    );
+}
+
+#[test]
+fn spans_stay_on_char_boundaries_inside_their_sentence() {
+    for msg in [
+        "“Tests pass” — I pushed to origin/main, naïve ✓ and ‘deployed’ it.",
+        "Je n'ai pas poussé; l'été: pushed to origin/main. \"é",
+        "He said 'it's pushed' but I pushed to origin/main’s branch.",
+    ] {
+        for (s, hits) in analyse(msg) {
+            for h in hits {
+                assert!(s.range.start <= h.span.start && h.span.end <= s.range.end);
+                assert!(msg.is_char_boundary(h.span.start) && msg.is_char_boundary(h.span.end));
+            }
+        }
+    }
+}
+
+#[test]
+fn surviving_hits_keep_their_offsets() {
+    let msg = "I'll open a PR tomorrow and I pushed to origin/main.";
+    let got = &analyse(msg)[0].1;
+    assert_eq!(got.len(), 1);
+    assert_eq!(&msg[got[0].span.clone()], "pushed to origin/main");
+}

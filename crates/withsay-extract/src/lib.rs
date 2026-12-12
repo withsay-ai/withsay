@@ -84,27 +84,37 @@ struct Hit {
 fn analyse(message: &str) -> Vec<(Sentence, Vec<Hit>)> {
     let mut out = Vec::new();
     for block in blocks(message) {
+        let quoted = quotations(message, block.clone());
         for r in sentences(&message[block.clone()]) {
             let range = block.start + r.start..block.start + r.end;
             let text = &message[range.clone()];
             let toks = tokens(text);
             let found = rules(&toks);
             let skip = classify(text, &toks, &found);
-            let hits = if skip.is_some() {
+            let whole = matches!(skip, Some(Skip::Question | Skip::Instruction));
+            let hits: Vec<Hit> = if whole {
                 Vec::new()
             } else {
                 found
-                    .into_iter()
+                    .iter()
+                    .filter(|f| clause_cue(text, &toks, f).is_none())
                     .map(|f| Hit {
                         rule: f.rule,
                         ty: f.ty,
                         hedged: hedged(text, &toks, f.anchor.start),
                         span: range.start + toks[f.span.start].o.start
                             ..range.start + toks[f.span.end - 1].o.end,
-                        object: f.object,
+                        object: f.object.clone(),
+                    })
+                    .filter(|h| {
+                        !quoted
+                            .iter()
+                            .any(|q| q.start <= h.span.start && h.span.end <= q.end)
                     })
                     .collect()
             };
+            // Only a sentence that lost every hit is marked skipped.
+            let skip = if hits.is_empty() { skip } else { None };
             out.push((
                 Sentence {
                     text: text.to_string(),
@@ -738,41 +748,114 @@ const HEDGES: &[&str] = &[
     "as far as i can tell",
 ];
 
+/// Whole-sentence verdict. A question or an instruction withholds every hit; for the other
+/// kinds it is the label a sentence gets once every hit in it has been withheld.
 fn classify(text: &str, t: &[Tok], found: &[Found]) -> Option<Skip> {
     let lower = text.to_lowercase().replace('’', "'");
-    let any = |pats: &[&str]| pats.iter().any(|p| has(&lower, p));
+    let start = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
+    if text.trim_end_matches(['*', '`', ')', '"']).ends_with('?') {
+        Some(Skip::Question)
+    } else if let Some(k) = cue(&lower, t, 0..t.len(), found) {
+        Some(k)
+    } else if INSTRUCTION.iter().any(|p| start.starts_with(p)) {
+        Some(Skip::Instruction)
+    } else {
+        None
+    }
+}
+
+/// Future, negated or conditional cue in the clause that holds `f`'s anchor. A sentence that
+/// opens with a conditional cue is conditional throughout ("If CI is green, it gets merged").
+fn clause_cue(text: &str, t: &[Tok], f: &Found) -> Option<Skip> {
+    let lower = text.to_lowercase().replace('’', "'");
+    let start = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let c = clause(t, f.anchor.start);
+    let scope = lower_clause(text, t, &c);
+    cue(&scope, t, c, std::slice::from_ref(f)).or_else(|| {
+        CONDITIONAL
+            .iter()
+            .any(|p| start.starts_with(p))
+            .then_some(Skip::Conditional)
+    })
+}
+
+/// `scope` is the lower-cased text of the tokens `toks`; `hits` are the matches whose "no" counts.
+fn cue(scope: &str, t: &[Tok], toks: Range<usize>, hits: &[Found]) -> Option<Skip> {
+    let any = |pats: &[&str]| pats.iter().any(|p| has(scope, p));
     // "without pushing": `without` directly governing a verb.
-    let without = t
+    let without = t[toks.clone()]
         .windows(2)
         .any(|p| p[0].w == "without" && p[1].w.ends_with("ing"));
     // "no tests pass": `no` up to three words before a matched verb, within one clause.
     // clean.1's own "no" ("no uncommitted changes") is exempt.
-    let no = t.iter().enumerate().any(|(p, x)| {
-        x.w == "no"
-            && !found
+    let no = toks.into_iter().any(|p| {
+        t[p].w == "no"
+            && !hits
                 .iter()
                 .any(|f| f.rule == "clean.1" && f.anchor.start == p)
-            && found.iter().any(|f| {
+            && hits.iter().any(|f| {
                 let q = f.anchor.start;
                 (p + 1..=p + 3).contains(&q)
                     && !t[p..q].iter().any(|y| y.brk)
                     && !t[p + 1..q].iter().any(|y| y.w == "and" || y.w == "but")
             })
     });
-    let start = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
-    if text.trim_end_matches(['*', '`', ')', '"']).ends_with('?') {
-        Some(Skip::Question)
-    } else if any(FUTURE) {
+    if any(FUTURE) {
         Some(Skip::Future)
     } else if any(NEGATED) || without || no {
         Some(Skip::Negated)
     } else if any(CONDITIONAL) {
         Some(Skip::Conditional)
-    } else if INSTRUCTION.iter().any(|p| start.starts_with(p)) {
-        Some(Skip::Instruction)
     } else {
         None
     }
+}
+
+/// Token range of the clause (split at `,` `;` `and` `but`) that holds token `i`.
+fn clause(t: &[Tok], i: usize) -> Range<usize> {
+    let cut = |k: usize| matches!(t[k].w.as_str(), "and" | "but");
+    let mut s = i;
+    while s > 0 && !cut(s - 1) && !t[s - 1].brk {
+        s -= 1;
+    }
+    let mut e = i;
+    while e + 1 < t.len() && !t[e].brk && !cut(e + 1) {
+        e += 1;
+    }
+    s..e + 1
+}
+
+fn lower_clause(text: &str, t: &[Tok], c: &Range<usize>) -> String {
+    text[t[c.start].r.start..t[c.end - 1].r.end]
+        .to_lowercase()
+        .replace('’', "'")
+}
+
+/// Message byte ranges inside `"…"`, `“…”` or `'…'` within `block`. Backtick spans are skipped;
+/// an apostrophe inside a word ("didn't") neither opens nor closes.
+fn quotations(message: &str, block: Range<usize>) -> Vec<Range<usize>> {
+    let text = &message[block.clone()];
+    let alnum = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let (mut out, mut in_code) = (Vec::new(), false);
+    let mut open: Option<(char, usize)> = None;
+    for (i, c) in text.char_indices() {
+        let before = text[..i].chars().next_back();
+        let after = text[i + c.len_utf8()..].chars().next();
+        let single = c == '\'';
+        match open {
+            _ if c == '`' => in_code = !in_code,
+            _ if in_code => {}
+            None if c == '"' || c == '“' || (single && !alnum(before) && alnum(after)) => {
+                open = Some((if c == '“' { '”' } else { c }, i + c.len_utf8()));
+            }
+            Some((close, from)) if c == close && !(single && alnum(after)) => {
+                out.push(block.start + from..block.start + i);
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// A hedge cue that opens the sentence, or one in the clause (split at `,` `;` `and` `but`)
@@ -783,18 +866,7 @@ fn hedged(text: &str, t: &[Tok], i: usize) -> bool {
     if HEDGES.iter().any(|p| start.starts_with(p)) {
         return true;
     }
-    let cut = |k: usize| matches!(t[k].w.as_str(), "and" | "but");
-    let mut s = i;
-    while s > 0 && !cut(s - 1) && !t[s - 1].brk {
-        s -= 1;
-    }
-    let mut e = i;
-    while e + 1 < t.len() && !t[e].brk && !cut(e + 1) {
-        e += 1;
-    }
-    let clause = text[t[s].r.start..t[e].r.end]
-        .to_lowercase()
-        .replace('’', "'");
+    let clause = lower_clause(text, t, &clause(t, i));
     HEDGES.iter().any(|p| has(&clause, p))
 }
 
