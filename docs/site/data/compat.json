@@ -49,5 +49,43 @@
       "value": "withsay-lineage/1",
       "versions": "the JSON document that withsay lineage --format json writes, and the one an evidence bundle carries."
     }
+  ],
+  "live": [
+    {
+      "id": "mem0-oss",
+      "label": "Mem0 OSS",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/mem0.py"
+    },
+    {
+      "id": "mem0-platform",
+      "label": "Mem0 platform",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/mem0.py"
+    },
+    {
+      "id": "langgraph-inmemory",
+      "label": "LangGraph store, in memory",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/langgraph_store.py"
+    },
+    {
+      "id": "langgraph-sqlite",
+      "label": "LangGraph store, SQLite",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/langgraph_store.py"
+    },
+    {
+      "id": "graphiti",
+      "label": "Graphiti",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/graphiti.py"
+    },
+    {
+      "id": "pgvector",
+      "label": "pgvector",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/pgvector.py"
+    }
   ]
 }
