@@ -59,7 +59,7 @@ LINEAGE_OUT = REPO / "docs" / "site" / "public" / "lineage"
 SCHEMA = REPO / "spec" / "recording" / "recording.schema.json"
 CI_YML = REPO / ".github" / "workflows" / "ci.yml"
 MAX_LINES, MAX_BYTES, TIMEOUT = 400, 200_000, 900
-FAMILIES = ("framework", "memory", "grounding", "revocation", "cli", "lineage")
+FAMILIES = ("framework", "memory", "grounding", "revocation", "cli", "lineage", "withholding")
 
 # The shim: runs the real binary untouched, then snapshots the ledger of the root it worked on.
 SHIM = r"""#!/bin/sh

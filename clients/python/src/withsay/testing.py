@@ -32,8 +32,8 @@ class StubServer:
     """In-process `withsay serve` that speaks the §5 wire protocol exactly, with scriptable op handlers.
 
     Default handlers answer like an empty ledger: `witness` checks nothing, `errata`/`reasserts` use
-    `self.errata` (see `add_erratum`), `strike`/`unstrike`/`trace` say `not_found`. Replace any of them
-    with `on(op, handler)`; a handler raises `WithsayError` to send an error reply.
+    `self.errata` (see `add_erratum`), `strike`/`unstrike`/`trace` say `not_found`, `unlearn_scan` finds nothing.
+    Replace any of them with `on(op, handler)`; a handler raises `WithsayError` to send an error reply.
     """
 
     def __init__(self, *, tcp: bool = False, max_connections: int = 64, idle_timeout: float = 60.0) -> None:
@@ -46,6 +46,7 @@ class StubServer:
         self.handlers: dict[str, Handler] = {
             "witness": self._witness, "errata": self._errata, "reasserts": self._reasserts,
             "strike": _not_found, "unstrike": _not_found, "trace": _not_found, "health": self._health,
+            "unlearn_scan": lambda _p: {"hits": []},
         }  # fmt: skip
         self.connections = 0  # accepted so far
         self._conns: set[socket.socket] = set()

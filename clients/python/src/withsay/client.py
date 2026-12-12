@@ -8,7 +8,7 @@ import logging
 import os
 import socket
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Generic, TypeVar
 
@@ -19,6 +19,7 @@ from ._proto import (
     Endpoint,
     Errata,
     Erratum,
+    Hit,
     WithsayError,
     WithsayUnavailable,
     WitnessResult,
@@ -87,6 +88,14 @@ def _occurrences(r: dict[str, Any]) -> list[dict[str, Any]]:
     return list(r["occurrences"])
 
 
+def _hits(r: dict[str, Any]) -> tuple[Hit, ...]:
+    return tuple(Hit.from_dict(h) for h in r["hits"])
+
+
+def _scan(texts: Sequence[str], session: str | None, record: bool) -> _Req[tuple[Hit, ...]]:
+    return _Req("unlearn_scan", {"texts": list(texts), "session": session, "record": record}, _hits)
+
+
 class Client:
     """Blocking client. One lazily opened connection, reused, reconnected once on a broken pipe.
 
@@ -139,6 +148,10 @@ class Client:
 
     def trace(self, claim_id: str) -> list[dict[str, Any]]:
         return self._do(_Req("trace", {"claim_id": claim_id}, _occurrences))
+
+    def scan(self, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
+        """Withheld markers found in `texts`, with byte ranges. `record=False` appends no receipt."""
+        return self._do(_scan(texts, session, record))
 
     def health(self) -> dict[str, Any]:
         return self._do(_Req("health", {}, _same))
@@ -272,6 +285,10 @@ class AsyncClient:
 
     async def trace(self, claim_id: str) -> list[dict[str, Any]]:
         return await self._do(_Req("trace", {"claim_id": claim_id}, _occurrences))
+
+    async def scan(self, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
+        """As `Client.scan`."""
+        return await self._do(_scan(texts, session, record))
 
     async def health(self) -> dict[str, Any]:
         return await self._do(_Req("health", {}, _same))

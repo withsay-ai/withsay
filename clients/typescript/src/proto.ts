@@ -68,6 +68,24 @@ export interface Erratum {
 
 type Wire = Record<string, any>;
 
+/** One place a withheld marker was found in a text. `range` is in bytes of the text as sent; null in a `witness` result's `withheld` list. */
+export interface Hit {
+  readonly text: number;
+  readonly id: string;
+  readonly marker: number;
+  readonly range: readonly [number, number] | null;
+}
+
+/** The fixed sentence an adapter injects where it injects errata, for one withholding. */
+export interface Notice {
+  readonly id: string;
+  readonly text: string;
+}
+
+export function toHit(h: Wire): Hit {
+  return Object.freeze({ text: h.text, id: h.id, marker: h.marker, range: h.range ? ([h.range[0], h.range[1]] as const) : null });
+}
+
 export class WitnessResult {
   readonly verdicts: readonly Verdict[];
   readonly contradicted: boolean;
@@ -77,6 +95,8 @@ export class WitnessResult {
   readonly traceSha256: string | null;
   /** Set only when the trace was an OTLP document (frameworks.md §14.2). */
   readonly otel: Wire | null;
+  /** Withheld content the answer repeats; empty when none. */
+  readonly withheld: readonly Hit[];
   readonly #wire: string;
 
   constructor(wire: Wire) {
@@ -106,6 +126,7 @@ export class WitnessResult {
     this.claimsSource = wire.claims_source;
     this.traceSha256 = wire.trace_sha256 ?? null;
     this.otel = wire.otel ?? null;
+    this.withheld = Object.freeze((wire.withheld ?? []).map(toHit));
   }
 
   /** The wire result, as the daemon sent it. */
@@ -130,9 +151,12 @@ export function toErratum(e: Wire): Erratum {
 export class Errata {
   readonly items: readonly Erratum[];
   readonly text: string;
+  /** One fixed notice per active withholding. */
+  readonly notices: readonly Notice[];
   constructor(wire: Wire) {
     this.items = Object.freeze((wire.errata ?? []).map(toErratum));
     this.text = wire.text ?? '';
+    this.notices = Object.freeze((wire.notices ?? []).map((n: Wire): Notice => Object.freeze({ id: n.id, text: n.text })));
   }
   /** The injected-errata block; `""` when none. */
   render(): string {
