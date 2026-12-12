@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-wrong-target"
+version = "0.0.0"
+description = "withsay: a claim about one order and a trace that names another, with the evidence level of each verdict"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

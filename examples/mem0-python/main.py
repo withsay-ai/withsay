@@ -118,6 +118,8 @@ def scenarios(client: Client) -> list[bool]:
                        and meta[META_STRUCK] is True and meta["source"] == "chat"
                        and mem.rows[other] == before[other] and mem.history(hit)[-1]["event"] == "UPDATE"))  # fmt: skip
     print("   " + text.replace("\n", "\n   "))
+    print(f"   metadata: withsay_digest {str(meta['withsay_digest'])[:19]}…, withsay_corrections "
+          f"{[c['erratum_id'] for c in meta['withsay_corrections']]}")
 
     # D: the UNVERIFIABLE claim has no erratum, so its memory was left alone by the same strike.
     checks.append(line("D", "unverifiable never struck", f"{u.verdict} {u.rule}, memory unchanged",
@@ -142,9 +144,10 @@ def scenarios(client: Client) -> list[bool]:
 
     # G: undo() restores every memory whose erratum is no longer active, byte-identical.
     undone = memory_guard.undo()
-    checks.append(line("G", "undo()", f"{hit} restored byte-identical, flag false",
+    checks.append(line("G", "undo()", f"{hit} restored byte-identical, flag false, the digest and corrections stay as the trail",
                        [c.memory_id for c in undone.changes] == [hit] and mem.rows[hit]["memory"] == MEMORY
-                       and mem.rows[hit]["metadata"][META_STRUCK] is False))  # fmt: skip
+                       and mem.rows[hit]["metadata"][META_STRUCK] is False
+                       and "withsay_digest" in mem.rows[hit]["metadata"]))  # fmt: skip
     return checks
 
 

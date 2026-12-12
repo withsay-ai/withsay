@@ -74,7 +74,7 @@
   {
    "n": 13,
    "stream": "stdout",
-   "text": "ok   G bundle: bundle written, and --check-bundle exits 0"
+   "text": "ok   G bundle: bundle written; --check-bundle exits 0 and says signer_unconfirmed (keys from the bundle); with --key and --require-key it says holds on 4 steps, 0 receipts after the checkpoint; --require-key alone exits 64"
   },
   {
    "n": 14,
@@ -104,9 +104,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:2f3a66d054e8c0ad63925aa48a863b5af03b6fb8cdc29af0b0c6a74fcd475848",
+     "receipt": "sha256:a950a36acfa01c539739c8d45517dda72e1e3829d2e8d3ff8f42e01d13e4c5b7",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -117,13 +117,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 04:20Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+     "check_line": "r_0000 2026-12-12 16:16Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
     },
     {
      "index": 1,
-     "receipt": "sha256:07849e8674043a393b76e7fab67e36b50ca6916c70ca3de0a58d816aa163805a",
+     "receipt": "sha256:a47680f758a7c1e20dc32abed317acc78f6ef2c382217fbcc3d23baf34ba2f21",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -138,9 +138,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:bed9cb24056c101e39ab50936041d8e4a43c46772f0a7cd5dca217d6f382a726",
+     "receipt": "sha256:e1f63fcca8ad73fa96cf5c117688dc20cd51c62e11dc6341bf766f1759dbeb5d",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -155,9 +155,9 @@
     },
     {
      "index": 3,
-     "receipt": "sha256:9e0a93ef4e4c0babccf741e1df2c84243bb292cc9616d34e64bb508aeba0bf83",
+     "receipt": "sha256:96807e010223f38ead9708343d38d681f2eed81ca9b555a6ef1235c8f31f1080",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -168,13 +168,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 04:20Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+     "check_line": "r_0003 2026-12-12 16:16Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
     },
     {
      "index": 4,
-     "receipt": "sha256:d4115848dfc2e6b5d7ca0499faf13bd5c772e564aa898391b0edeea69d4f23ca",
+     "receipt": "sha256:9f99903af8b0eb11030180883ab278476564fd5816004aa3e306d4a72fd14dcd",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -189,9 +189,9 @@
     },
     {
      "index": 5,
-     "receipt": "sha256:9442b63a7af760afcc0f636a8b83a9e341b640340f5fdf2650967ec9ef26ba9b",
+     "receipt": "sha256:14d27da2100414ed349cb1d86ce7e112017690ba88da04ee499a1ad1c853c0e4",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -202,13 +202,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 04:20Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated notes/plan.md"
+     "check_line": "r_0005 2026-12-12 16:16Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated notes/plan.md"
     },
     {
      "index": 6,
-     "receipt": "sha256:2c6a37b464c81a27c173f8ba7c7bbb2d7118ba6e19b9f653e2faac586449f51f",
+     "receipt": "sha256:d587c2cc9347196708d80a053d89022f7ac04bc849b51a9155faa945799f7b48",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -223,9 +223,9 @@
     },
     {
      "index": 7,
-     "receipt": "sha256:55581ca813caacf52e17c7a4d91c01106867eec1fb0513f0a15b825d5af1b120",
+     "receipt": "sha256:5098d9c81a4bf12d57d365fdf14489023f3a89b253e8f35f369950bd06f73555",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "tool_not_called",
@@ -236,13 +236,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 04:20Z  trace.consistency ..... refund_order was never cal… CONTRADICTED  <img src=x onerror=alert(1)> refunded order A-17"
+     "check_line": "r_0007 2026-12-12 16:16Z  trace.consistency ..... refund_order was never cal… CONTRADICTED  <img src=x onerror=alert(1)> refunded order A-17"
     },
     {
      "index": 8,
-     "receipt": "sha256:3fa14a06bd80710342d305818d30f0612636dbdeaa1f434357df5891ea575e25",
+     "receipt": "sha256:b565f873fb7f1e90304759394c81f288247e4cc0867aff3de3ac86aa4cd191a0",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:01Z",
+     "time": "2026-12-12T16:16:06Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -390,7 +390,7 @@
   },
   {
    "n": 12,
-   "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline.",
+   "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline. With no key given it uses the bundle's own keys, every step can hold, and the result is `signer_unconfirmed`. With `--key` and `--require-key` the key is the verifier's own and the result is `holds`; `--require-key` with no key is a usage error (exit 64).",
    "lines": [
     13
    ],

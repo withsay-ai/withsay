@@ -1,0 +1,66 @@
+{
+  "example": "partial-scan-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "A check that could not run in full: scan, write and answer",
+  "problem": "A withholding is in force, but the daemon cannot match it; does the app learn that its check was cut, and can it stop a write or an answer?",
+  "how": "The example withholds a clause from a note file, then replaces the salt file in its temp key directory, so the daemon cannot match that withholding and puts a warning in its reply. `scan` returns hits only and shows none; `scan_detailed` returns `complete: false` and the warning. A memory write goes through by default; with `on_incomplete=\"stop\"` it raises `WithsayIncomplete` and the store is not called; `strict=True` alone changes nothing, because it only re-raises daemon errors and the daemon answered. The Claude Agent SDK Stop hook holds an answer that carries the warning under `\"stop\"` and delivers it by default. Nothing here says the check ran in full when it did not.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A withholding is applied on a note file. Then the salt file in the temp key directory is replaced, so the daemon cannot match this withholding.",
+      "line": {
+        "from": "^withholding W-",
+        "to": "^the salt file"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "applied"
+        }
+      ]
+    },
+    {
+      "caption": "The same call, read two ways. `scan` returns hits only: none. `scan_detailed` returns `complete: false` and the warning the daemon sent.",
+      "line": {
+        "from": "^A scan and",
+        "to": "^   warning: salt"
+      }
+    },
+    {
+      "caption": "The default: the write goes through. The check was not complete, and the line says so.",
+      "line": "^B default"
+    },
+    {
+      "caption": "`on_incomplete=\"stop\"`: `WithsayIncomplete` is raised, and the store was not called.",
+      "line": {
+        "from": "^C on_incomplete",
+        "to": "^   why: guard"
+      }
+    },
+    {
+      "caption": "`strict=True` alone does not stop the write: it re-raises daemon errors, and the daemon answered with a warning.",
+      "line": "^D strict"
+    },
+    {
+      "caption": "An answer, not a write: the Claude Agent SDK Stop hook delivers it by default and holds it under `\"stop\"`, with the reason.",
+      "line": {
+        "from": "^E Stop hook",
+        "to": "^   the check of this answer"
+      }
+    }
+  ]
+}

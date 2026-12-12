@@ -122,6 +122,10 @@ jobs:
         run: python3 spec/conformance/unlearn/lint.py
       - name: Lineage corpus lint
         run: python3 spec/lineage/lint_cases.py
+      - name: Client fixtures lint
+        run: python3 spec/conformance/clients/lint.py
+      - name: Compatibility table check
+        run: python3 docs/site/scripts/compat.py --check
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
       - name: Tests
         working-directory: clients/python
@@ -160,6 +164,8 @@ jobs:
       - name: Conformance
         working-directory: clients/typescript
         run: npm run test:conformance
+      - name: Ledger verifier tests
+        run: node --test spec/verifier/verify.test.mjs
 
   examples:
     name: examples (${{ matrix.example }})
@@ -204,6 +210,12 @@ jobs:
           - unlearn-multiagent-python
           - unlearn-mcp-otel-python
           - source-withdrawal-python
+          - wrong-target-python
+          - partial-scan-python
+          - multi-correction-python
+          - version-recheck-python
+          - approved-plan-python
+          - partial-scan-typescript
     steps:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"

@@ -26,7 +26,7 @@ withsay lineage E-0001 --bundle bundle/ && withsay lineage --check-bundle bundle
 | D | the HTML has a CSP meta tag, exactly two `<script` tags and no `http` URL |
 | E | `--redact` output holds neither the excerpt nor a path |
 | F | `--signed-only` has no `local` node and says the index was not read |
-| G | `--bundle`, then `--check-bundle`, exits 0 |
+| G | `--bundle`, then `--check-bundle`, exits 0; with the bundle's own keys the result is `signer_unconfirmed`, with `--key` and `--require-key` it is `holds`, and `--require-key` alone exits 64 |
 | H | after one flipped byte in the bundle, `--check-bundle` exits 4 |
 | I | the `<img onerror>` excerpt appears escaped, as text |
 

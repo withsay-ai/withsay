@@ -1,6 +1,6 @@
 #!/bin/sh
 # withsay CLI example (frameworks.md §10): the coding flow, no framework, no daemon, no network.
-# temp root -> init -> check -> hook stop -> errata -> verify -> one flipped byte -> verify fails.
+# temp root -> init --dry-run -> init -> check -> hook stop -> errata -> verify -> one flipped byte -> verify fails -> uninstall.
 # Usage: WITHSAY_BIN=/path/to/withsay sh run.sh
 set -eu
 
@@ -38,6 +38,11 @@ export WITHSAY_ROOT="$REPO"
 
 # The withsay binary, without colours or banner so the output reads the same in a log.
 withsay() { "$BIN" --no-color --no-banner "$@"; }
+
+echo "== withsay init --harness claude-code --dry-run   (what init would write; nothing is written; first line shown)"
+withsay init --harness claude-code --dry-run | sed -n 1p
+if [ -e "$T/home/keys" ] || [ -e "$REPO/.withsay" ] || [ -e "$REPO/.claude" ] || [ -e "$T/home/.claude" ]; then got=wrote; else got=nothing-written; fi
+check 0 init-dry-run "$got" nothing-written
 
 echo "== withsay init --harness none; withsay check \"pushed to origin/main\"   (the commit was never pushed)"
 set +e # the exit code is the point; it is checked below
@@ -82,6 +87,15 @@ code=$?
 set -e
 check 5 verify-tampered "exit=$code" "exit=4"
 cp "$T/entries.orig" "$LOG"
+
+echo "== withsay uninstall --dry-run; withsay uninstall   (takes out hook entries only; the ledger and key stay)"
+withsay uninstall --dry-run
+withsay uninstall
+set +e
+withsay verify >/dev/null
+code=$?
+set -e
+check 6 uninstall-keeps-ledger "exit=$code" "exit=0"
 
 echo
 if [ "$FAILED" = 0 ]; then echo "all checks passed"; else echo "some checks FAILED"; fi

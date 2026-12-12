@@ -1,0 +1,64 @@
+{
+  "example": "version-recheck-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Mem0: a paraphrase found on the recheck by the version tag it carries",
+  "problem": "A memo is withheld and a store holds paraphrases of it with no marker; does the recheck find the copy that carries the memo's version tag, and what does it say about one that does not?",
+  "how": "The memo is declared as a document, so the daemon knows its version id (its label and the hash of its text). A memory whose metadata carries that id as `source_version` is found by the plan without any marker in its text, and a tagged copy written back later is found by the recheck, because the connector hands each result's tag to the check. A paraphrase with no tag and no marker is found by neither: its route can be `not_observed` at best, which is not evidence of absence, and the example says so. The store is an in-memory fake, not a real Mem0 store.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The memo is declared with its hash, so it has a version id. A memory that restates it in other words holds no marker, but carries that id as its `source_version`: the plan finds it by the tag. A second paraphrase with no tag is not listed.",
+      "line": "^A plan"
+    },
+    {
+      "caption": "The placeholder is written. Later another route, which tags what it ingests, writes a copy back into the same store.",
+      "line": "^B apply",
+      "receipt": [
+        {
+          "rule": "applied_reported",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "The recheck reads the store with the connector's own search and sends each result's tag with it: the written-back copy is found, CONTRADICTED `leak_tagged`.",
+      "line": {
+        "from": "^   CONTRADICTED  leak_tagged",
+        "to": "^C verify"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "leak_tagged"
+        }
+      ]
+    },
+    {
+      "caption": "A paraphrase with no tag and no marker has nothing to be found by. The route is vouched complete and a control fact is found on it, and the result is UNVERIFIABLE `not_observed`: not evidence of absence.",
+      "line": {
+        "from": "^   UNVERIFIABLE  not_observed",
+        "to": "^D untagged"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed"
+        }
+      ]
+    }
+  ]
+}

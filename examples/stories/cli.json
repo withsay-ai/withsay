@@ -14,9 +14,16 @@
   "lineage": null,
   "steps": [
     {
+      "caption": "`withsay init --dry-run` shows the settings it would write for a harness and writes nothing: no key, no ledger and no settings file exist afterwards. Only its first line is shown here.",
+      "line": {
+        "from": "^== withsay init --harness claude-code --dry-run",
+        "to": "^0 init-dry-run"
+      }
+    },
+    {
       "caption": "`withsay check \"pushed to origin/main\"` looks at the remote: the commit was never pushed, so the claim is CONTRADICTED and the exit code is 2.",
       "line": {
-        "from": "^== withsay init",
+        "from": "^== withsay init --harness none",
         "to": "^1 check-unpushed"
       },
       "receipt": [
@@ -68,6 +75,13 @@
       "line": {
         "from": "^== flip one byte",
         "to": "^5 verify-tampered"
+      }
+    },
+    {
+      "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. Here `init` installed no hooks, so there are none to take out, and the command says so and lists what it left.",
+      "line": {
+        "from": "^== withsay uninstall",
+        "to": "^6 uninstall"
       }
     }
   ]

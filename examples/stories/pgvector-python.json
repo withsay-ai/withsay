@@ -41,10 +41,10 @@
       "line": "^B strike"
     },
     {
-      "caption": "`strike(apply=True)` rewrites the rows in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it.",
+      "caption": "`strike(apply=True)` rewrites the rows in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it. The metadata also holds a digest of the whole text and the list of corrections.",
       "line": {
         "from": "^C strike",
-        "to": "^   ERRATUM E-0001"
+        "to": "^   metadata: withsay_digest"
       }
     },
     {

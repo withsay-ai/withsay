@@ -117,6 +117,8 @@ def scenarios(client: Client) -> list[bool]:
                        and store.value("m2") == before[NS, "m2"]
                        and store.items[("memories", "u2"), "m1"] == {"text": MEMORY}))  # fmt: skip
     print("   " + value["text"].replace("\n", "\n   "))
+    print(f"   metadata: withsay_digest {str(value['withsay_digest'])[:19]}…, withsay_corrections "
+          f"{[c['erratum_id'] for c in value['withsay_corrections']]}")
 
     # D: the UNVERIFIABLE claim has no erratum, so its item was left alone by the same strike.
     checks.append(line("D", "unverifiable never struck", f"{u.verdict} {u.rule}, item unchanged",
@@ -142,9 +144,9 @@ def scenarios(client: Client) -> list[bool]:
     # G: undo() restores every item whose erratum is no longer active, byte-identical.
     undone = store_guard.undo()
     value = store.value("m1")
-    checks.append(line("G", "undo()", "memories.u1/m1 restored byte-identical, flag false",
+    checks.append(line("G", "undo()", "memories.u1/m1 restored byte-identical, flag false, the digest and corrections stay as the trail",
                        [c.id for c in undone.changes] == ["memories.u1/m1"] and value["text"] == MEMORY
-                       and value[META_STRUCK] is False and value[META_ORIGINAL] == ""))  # fmt: skip
+                       and value[META_STRUCK] is False and value[META_ORIGINAL] == "" and "withsay_digest" in value))  # fmt: skip
     return checks
 
 

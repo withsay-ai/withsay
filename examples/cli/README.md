@@ -3,6 +3,7 @@
 No framework, no daemon, no model. One POSIX shell script that:
 
 1. makes a temporary git repository whose second commit was never pushed to its local bare `origin`;
+   runs `withsay init --harness claude-code --dry-run`, which prints what it would write and writes nothing;
 2. runs `withsay init --harness none`;
 3. runs `withsay check "pushed to origin/main"`, which looks at the remote, prints a signed receipt marked
    CONTRADICTED and exits 2;
@@ -10,7 +11,10 @@ No framework, no daemon, no model. One POSIX shell script that:
    which answers `{"decision":"block",…}`. This is what the Claude Code plugin does at the end of every turn;
 5. lists the active errata with `withsay errata`;
 6. runs `withsay verify` on the signed ledger (exit 0);
-7. flips one byte of `.withsay/log/entries.jsonl` and runs `withsay verify` again (exit 4).
+7. flips one byte of `.withsay/log/entries.jsonl` and runs `withsay verify` again (exit 4);
+8. runs `withsay uninstall --dry-run` and `withsay uninstall`, which take out the hook entries `init` wrote and leave
+   the ledger, the key and the vault in place; `withsay verify` still exits 0. Here `init` installed no hooks, so the
+   command says there are none to take out and lists what it left.
 
 ## Run
 

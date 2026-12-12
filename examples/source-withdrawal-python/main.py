@@ -261,8 +261,10 @@ class Root:
         return res
 
     def apply(self, plan: U.Plan, approved: str, connectors: list[Any]) -> U.Applied:
-        """Apply only the plan whose hash was approved. Who approved it is not recorded anywhere."""
-        assert plan.plan_sha256 == approved, "this plan is not the one that was approved"
+        """Apply only the plan whose hash was approved. Who approved it is not recorded anywhere. The client sends that
+        hash with the apply and the daemon refuses a draft that no longer has it; the check here is a second line."""
+        if plan.plan_sha256 != approved:
+            raise AssertionError("refused by this program's own check, before the daemon was asked: this plan is not the approved one")
         return U.apply(self.c, plan, connectors)
 
 
@@ -360,7 +362,8 @@ def story(r: Root) -> tuple[list[bool], dict[str, str]]:
 
     applied = r.apply(plan, plan.plan_sha256, conns)  # 6. Approve by hash, apply
     w1 = applied.id
-    show(f"approved by plan hash {plan.plan_sha256[:12]}; who approved is not recorded")
+    show(f"approved by plan hash {plan.plan_sha256[:12]}; mode {applied.mode}: the daemon compared it with the draft before "
+         f"acting; who approved is not recorded")
     left = len({n["channel"] for n in applied.not_reached})
     show(f"apply {w1}: status {applied.status}; acted {len(applied.acted)}, found and not reached {left} channels")
     for x in sorted(applied.acted, key=lambda x: x["n"]):
@@ -449,6 +452,12 @@ def story(r: Root) -> tuple[list[bool], dict[str, str]]:
 
     def m_() -> str:
         assert plan2.draft != plan.draft and plan2.plan_sha256 != plan.plan_sha256 and w2 != w1
+        assert applied.mode == applied2.mode == "bound"
+        try:  # the first plan's hash is not the one approved for this plan
+            r.apply(plan2, plan.plan_sha256, [ag["desk"].connector])
+            raise SystemExit("a hash that was not approved was accepted")
+        except AssertionError as err:
+            show(str(err))
         assert [len(r.rows("subject.withheld", x, w2)) for x in ("applied_reported", "applied")] == [1, 0]
         return f"a new draft {plan2.draft}, a new hash, {w2} applied with 1 applied_reported"
 

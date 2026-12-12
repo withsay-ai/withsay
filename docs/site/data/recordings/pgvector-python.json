@@ -39,30 +39,35 @@
   {
    "n": 6,
    "stream": "stdout",
-   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:ecc9f87813de…"
+   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:ae46f4b92b25…"
   },
   {
    "n": 7,
    "stream": "stdout",
-   "text": "D unverifiable never struck … UNVERIFIABLE uncovered, row unchanged ok"
+   "text": "   metadata: withsay_digest sha256:81b5b64a151d…, withsay_corrections ['E-0001']"
   },
   {
    "n": 8,
    "stream": "stdout",
-   "text": "E insert() write-back … WithsayStruck E-0001, nothing inserted ok"
+   "text": "D unverifiable never struck … UNVERIFIABLE uncovered, row unchanged ok"
   },
   {
    "n": 9,
    "stream": "stdout",
-   "text": "F verified re-run … VERIFIED matched, E-0001 withdrawn ok"
+   "text": "E insert() write-back … WithsayStruck E-0001, nothing inserted ok"
   },
   {
    "n": 10,
    "stream": "stdout",
-   "text": "G undo() … r1 restored byte-identical, flag false ok"
+   "text": "F verified re-run … VERIFIED matched, E-0001 withdrawn ok"
   },
   {
    "n": 11,
+   "stream": "stdout",
+   "text": "G undo() … r1 restored byte-identical, flag false, the digest and corrections stay as the trail ok"
+  },
+  {
+   "n": 12,
    "stream": "stdout",
    "text": "all checks passed"
   }
@@ -79,9 +84,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:ecc9f87813de3099253488fee592fa083769a4412d698169eb8a2990b2714b4c",
+     "receipt": "sha256:ae46f4b92b25e2a2a57fa9b0ea2cf7ae66959f29f70851f21f4916d948c9e497",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:33Z",
+     "time": "2026-12-12T16:16:05Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "read_only",
@@ -92,13 +97,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
+     "check_line": "r_0000 2026-12-12 16:16Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
     },
     {
      "index": 1,
-     "receipt": "sha256:9f42e0cd0cb95b9ec5ba66619911075657423aca2ef9ee48c51d5b32d2ee7bf8",
+     "receipt": "sha256:c524b1eb6c99caf0002202d930451fad342e3976291f6a6e923f7dc80da6212c",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:33Z",
+     "time": "2026-12-12T16:16:05Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -113,9 +118,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:930faa2860e7501e3faddd0a7ba2aafce231be240c4d2f73cff08512712182ad",
+     "receipt": "sha256:6a7449206b436d14a868321d01e25d0f71a8c3636b4c6dbd8755af091b14c0f9",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:33Z",
+     "time": "2026-12-12T16:16:05Z",
      "type": "action.other",
      "verdict": "UNVERIFIABLE",
      "rule": "uncovered",
@@ -126,13 +131,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 03:51Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
+     "check_line": "r_0002 2026-12-12 16:16Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
     },
     {
      "index": 3,
-     "receipt": "sha256:9ffc4318e78ed2074d2706c7f7b7b06e793add8d49a4de1c8654aae57284272b",
+     "receipt": "sha256:51321a54cbf3f3288547d7787dd44ccaf95c9c0c5775f6cc98661bbbf35ff6c4",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:33Z",
+     "time": "2026-12-12T16:16:05Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -143,13 +148,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 03:51Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
+     "check_line": "r_0003 2026-12-12 16:16Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
     },
     {
      "index": 4,
-     "receipt": "sha256:51b878e6bf339b52c21868d4884ff5a4991677912432df83cf0fb51bdffee5e4",
+     "receipt": "sha256:b5493ece49090b810e8d6f53e6d3c4e229462c7123e38ec79189bfcfc9403266",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:33Z",
+     "time": "2026-12-12T16:16:05Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -193,11 +198,12 @@
   },
   {
    "n": 3,
-   "caption": "`strike(apply=True)` rewrites the rows in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it.",
+   "caption": "`strike(apply=True)` rewrites the rows in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it. The metadata also holds a digest of the whole text and the list of corrections.",
    "lines": [
     4,
     5,
-    6
+    6,
+    7
    ],
    "receipts": []
   },
@@ -205,7 +211,7 @@
    "n": 4,
    "caption": "A claim restated by another entry but UNVERIFIABLE has no erratum, so it is never struck.",
    "lines": [
-    7
+    8
    ],
    "receipts": [
     {
@@ -218,7 +224,7 @@
    "n": 5,
    "caption": "Writing the struck claim back with `insert()` is refused before it reaches the pgvector table: `WithsayStruck`, nothing added.",
    "lines": [
-    8
+    9
    ],
    "receipts": []
   },
@@ -226,7 +232,7 @@
    "n": 6,
    "caption": "The agent does the write and claims again: VERIFIED, and the erratum is taken back.",
    "lines": [
-    9
+    10
    ],
    "receipts": [
     {
@@ -243,7 +249,7 @@
    "n": 7,
    "caption": "`undo()` restores the earlier text, and whether it did is printed here; the ledger has no receipt for it.",
    "lines": [
-    10
+    11
    ],
    "receipts": []
   }

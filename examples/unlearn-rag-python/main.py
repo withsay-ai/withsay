@@ -21,6 +21,7 @@ C  the next retrieval returns the placeholders, and the model's input holds no c
 D  the model says the clause from memory; the guard sends the answer back
 M  a paraphrased chunk was not found, and the answer built from it is not caught: expected, listed as not reached
 E  verify: not observed on the tested route, with the control found; this is never a pass
+T  the connector's own recheck route hands each row's version tag to the check
 F  a copy planted in a nightly export nobody tested is listed, and found once the route is given
 G  restore puts the files and the rows back byte-identical
 V  the two vectors were saved, set to NULL and put back exactly
@@ -105,6 +106,10 @@ class FakePg:
     def rows(self) -> dict[str, tuple[Any, ...]]:
         return {r[0]: r for r in self.db.execute("SELECT id, document, cmetadata, embedding FROM chunks")}
 
+    def search(self, _question: str) -> list[tuple[str, str, str]]:
+        """What the connector's own recheck reads: every chunk with its metadata, which is where the version tag is."""
+        return list(self.db.execute("SELECT id, document, cmetadata FROM chunks WHERE collection_id = 'docs' ORDER BY id"))
+
     def retrieve(self, _question: str) -> list[tuple[str, str]]:
         """The pipeline's retriever: it has no embedding model here, so it returns every chunk of the collection."""
         return list(self.db.execute("SELECT id, document FROM chunks WHERE collection_id = 'docs' ORDER BY id"))
@@ -160,7 +165,7 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     # string `source_version` in a row's metadata is the tag the plan finds that row by.
     chunks = PgvectorConnector(pg, table="chunks", id_column="id", text_column="document", metadata_column="cmetadata",
                               where={"collection_id": "docs"}, session=None, client=c, vector_column="embedding",
-                              name="pgvector:chunks")  # fmt: skip
+                              name="pgvector:chunks", search=pg.search)  # fmt: skip
     # The subject is the memo: its text, a marker the caller chose, its version tag, and the summary the caller
     # knows was made from it. scope_file="whole" withholds the memo file whole rather than only the marker.
     subject = Subject("pricing-memo", text=MEMO, markers=[MARKER], tags=[TAG], scope="t-001",
@@ -233,6 +238,15 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
                        and list(result.reasons) == ["1 channel found and not reached",
                                                      "1 guard sighting since the last complete check",
                                                      "the check did not show every route empty: routes named as not tested: 1"]))  # fmt: skip
+
+    # T: the connector's own recheck route reads the same rows and hands each row's `source_version` to the check.
+    # The tag is the memo's version id, so a copy that still carries it is found by it, not only by a marker.
+    # The connector never sets `complete`: it cannot vouch that a search returned every row.
+    own = chunks.reprobe([question])
+    tags = {i["id"]: i["source_version"] for i in own["items"] if i.get("source_version")}
+    checks.append(line("T", "recheck route carries the tag", f"{len(own['items'])} rows read; only {', '.join(sorted(tags))} "
+                       f"carries the memo's tag; complete {str(own['complete']).lower()}, because the connector cannot vouch for it",
+                       tags == {"c2": TAG} and own["complete"] is False))  # fmt: skip
 
     # F: a nightly export, written after the apply, still holds the clause. Nobody tested that route.
     (root / EXPORT).parent.mkdir(exist_ok=True)

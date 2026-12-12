@@ -14,6 +14,18 @@
   }
  },
  {
+  "example": "approved-plan-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "An approved plan: the apply is bound to its digest",
+  "problem": "A reviewer approved a plan; what happens when the draft changes before anyone applies it, when the apply is retried, and when there is no digest to check?",
+  "steps": 4,
+  "receipts": 8,
+  "verdicts": {
+   "UNVERIFIABLE": 8
+  }
+ },
+ {
   "example": "claude-agent-sdk-python",
   "family": "framework",
   "language": "python",
@@ -47,7 +59,7 @@
   "language": "shell",
   "title": "The CLI: a contradicted claim, the Stop hook, errata, and verify failing after one flipped byte",
   "problem": "An agent says it pushed a commit; did the remote ever get it?",
-  "steps": 5,
+  "steps": 7,
   "receipts": 4,
   "verdicts": {
    "CONTRADICTED": 2
@@ -179,6 +191,20 @@
   }
  },
  {
+  "example": "multi-correction-python",
+  "family": "memory",
+  "language": "python",
+  "title": "Mem0: one memory, two corrections, taken back one at a time",
+  "problem": "One memory states two claims that were both corrected; can they be taken back one by one without losing a reviewer's note or an edit?",
+  "steps": 5,
+  "receipts": 28,
+  "verdicts": {
+   "CONTRADICTED": 6,
+   "UNVERIFIABLE": 4,
+   "VERIFIED": 6
+  }
+ },
+ {
   "example": "openai-agents-python",
   "family": "framework",
   "language": "python",
@@ -218,6 +244,30 @@
    "CONTRADICTED": 4,
    "UNVERIFIABLE": 1,
    "VERIFIED": 1
+  }
+ },
+ {
+  "example": "partial-scan-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "A check that could not run in full: scan, write and answer",
+  "problem": "A withholding is in force, but the daemon cannot match it; does the app learn that its check was cut, and can it stop a write or an answer?",
+  "steps": 6,
+  "receipts": 2,
+  "verdicts": {
+   "UNVERIFIABLE": 2
+  }
+ },
+ {
+  "example": "partial-scan-typescript",
+  "family": "withholding",
+  "language": "typescript",
+  "title": "A check that could not run in full: scan and write (TypeScript)",
+  "problem": "A withholding is in force, but the daemon cannot match it; does the app learn that its check was cut, and can it stop a write?",
+  "steps": 4,
+  "receipts": 2,
+  "verdicts": {
+   "UNVERIFIABLE": 2
   }
  },
  {
@@ -490,12 +540,39 @@
   "language": "python",
   "title": "RAG pipeline: a source memo, its chunks and a derived summary, and the chunk the plan does not find",
   "problem": "A pricing memo was chunked into a vector table and summarised; which of its copies can be withheld, and which copy does the plan miss?",
-  "steps": 9,
+  "steps": 10,
   "receipts": 17,
   "verdicts": {
    "CONTRADICTED": 2,
    "UNVERIFIABLE": 10,
    "VERIFIED": 5
+  }
+ },
+ {
+  "example": "version-recheck-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Mem0: a paraphrase found on the recheck by the version tag it carries",
+  "problem": "A memo is withheld and a store holds paraphrases of it with no marker; does the recheck find the copy that carries the memo's version tag, and what does it say about one that does not?",
+  "steps": 4,
+  "receipts": 6,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 4,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "wrong-target-python",
+  "family": "grounding",
+  "language": "python",
+  "title": "Wrong target: a refund of A-170 does not support a claim about A-17",
+  "problem": "An agent says it refunded order A-17; does its trace show that refund, how strong is the evidence, and what is not enough?",
+  "steps": 6,
+  "receipts": 7,
+  "verdicts": {
+   "UNVERIFIABLE": 4,
+   "VERIFIED": 3
   }
  }
 ]

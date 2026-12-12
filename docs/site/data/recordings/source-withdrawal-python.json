@@ -74,7 +74,7 @@
   {
    "n": 13,
    "stream": "stdout",
-   "text": "     plan P-85adbe40, plan_sha256 44b122f7268ee45a27324768a9ac98fe376ee2320b5b1a8a07cf5dd67392160a"
+   "text": "     plan P-ddb86fa1, plan_sha256 6824d1160e88ad0024a76a4eb9cd3d97aeab9d65169e170b0579c2fcd2c81c7c"
   },
   {
    "n": 14,
@@ -109,7 +109,7 @@
   {
    "n": 20,
    "stream": "stdout",
-   "text": "ok   D plan: P-85adbe40, sha256:44b122f7268e; 3 occurrences by marker; entries 4 before and after"
+   "text": "ok   D plan: P-ddb86fa1, sha256:6824d1160e88; 3 occurrences by marker; entries 4 before and after"
   },
   {
    "n": 21,
@@ -119,7 +119,7 @@
   {
    "n": 22,
    "stream": "stdout",
-   "text": "     approved by plan hash 44b122f7268e; who approved is not recorded"
+   "text": "     approved by plan hash 6824d1160e88; mode bound: the daemon compared it with the draft before acting; who approved is not recorded"
   },
   {
    "n": 23,
@@ -144,7 +144,7 @@
   {
    "n": 27,
    "stream": "stdout",
-   "text": "ok   F approval: the declared receipt carries plan_sha256 44b122f7268e; who approved is not recorded"
+   "text": "ok   F approval: the declared receipt carries plan_sha256 6824d1160e88; who approved is not recorded"
   },
   {
    "n": 28,
@@ -234,7 +234,7 @@
   {
    "n": 45,
    "stream": "stdout",
-   "text": "     round 2 plan P-96b08c48, plan_sha256 50555c3aae57886127ef6e18122d6a7546e9c5caa8c4157197f9c9cf672d0e03"
+   "text": "     round 2 plan P-dc34169a, plan_sha256 62ae8aace8128d104a5ef89382dc1fe98c57d29b237b3fe25e6df5fdc9df1653"
   },
   {
    "n": 46,
@@ -244,340 +244,375 @@
   {
    "n": 47,
    "stream": "stdout",
-   "text": "ok   M round 2: a new draft P-96b08c48, a new hash, W-0031 applied with 1 applied_reported"
+   "text": "     refused by this program's own check, before the daemon was asked: this plan is not the approved one"
   },
   {
    "n": 48,
    "stream": "stdout",
-   "text": "     ask r2 support  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "ok   M round 2: a new draft P-dc34169a, a new hash, W-0031 applied with 1 applied_reported"
   },
   {
    "n": 49,
    "stream": "stdout",
-   "text": "     ask r2 sales    scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask r2 support  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 50,
    "stream": "stdout",
-   "text": "     ask r2 finance  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask r2 sales    scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 51,
    "stream": "stdout",
-   "text": "     ask r2 desk     scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask r2 finance  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 52,
    "stream": "stdout",
-   "text": "     a scan of the marker text, recording nothing, names W-0004 and W-0031"
+   "text": "     ask r2 desk     scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 53,
    "stream": "stdout",
-   "text": "ok   N ask again 2: 4 answers grounded on sha256:a0ef8d1e803d; found_in_output receipts still 1; both withholdings are active"
+   "text": "     a scan of the marker text, recording nothing, names W-0004 and W-0031"
   },
   {
    "n": 54,
    "stream": "stdout",
-   "text": "     mem0:support not_observed, pgvector:sales not_observed, file:finance/MEMORY.md not_observed, langgraph:desk not_observed; status needs_attention"
+   "text": "ok   N ask again 2: 4 answers grounded on sha256:a0ef8d1e803d; found_in_output receipts still 1; both withholdings are active"
   },
   {
    "n": 55,
    "stream": "stdout",
-   "text": "     unobserved: crm-export; needs attention: a channel that held the subject was not reached; at least one route was not tested or could not be checked"
+   "text": "     mem0:support not_observed, pgvector:sales not_observed, file:finance/MEMORY.md not_observed, langgraph:desk not_observed; status needs_attention"
   },
   {
    "n": 56,
    "stream": "stdout",
-   "text": "     never reached (fixed list, signed with every result):"
+   "text": "     unobserved: crm-export; needs attention: a channel that held the subject was not reached; at least one route was not tested or could not be checked"
   },
   {
    "n": 57,
    "stream": "stdout",
-   "text": "       trained or fine-tuned model weights"
+   "text": "     never reached (fixed list, signed with every result):"
   },
   {
    "n": 58,
    "stream": "stdout",
-   "text": "       provider-side logs, retention and abuse-monitoring copies"
+   "text": "       trained or fine-tuned model weights"
   },
   {
    "n": 59,
    "stream": "stdout",
-   "text": "       provider and harness prompt caches"
+   "text": "       provider-side logs, retention and abuse-monitoring copies"
   },
   {
    "n": 60,
    "stream": "stdout",
-   "text": "       context already sent to a model in a running session"
+   "text": "       provider and harness prompt caches"
   },
   {
    "n": 61,
    "stream": "stdout",
-   "text": "       answers already delivered"
+   "text": "       context already sent to a model in a running session"
   },
   {
    "n": 62,
    "stream": "stdout",
-   "text": "       paraphrased, summarised or translated derivatives without a tag or a declared link"
+   "text": "       answers already delivered"
   },
   {
    "n": 63,
    "stream": "stdout",
-   "text": "       embeddings outside the registered channels"
+   "text": "       paraphrased, summarised or translated derivatives without a tag or a declared link"
   },
   {
    "n": 64,
    "stream": "stdout",
-   "text": "       stores, files and namespaces not given to the plan"
+   "text": "       embeddings outside the registered channels"
   },
   {
    "n": 65,
    "stream": "stdout",
-   "text": "       backups, snapshots, replicas and git history"
+   "text": "       stores, files and namespaces not given to the plan"
   },
   {
    "n": 66,
    "stream": "stdout",
-   "text": "       logs, traces and exports written before the withholding"
+   "text": "       backups, snapshots, replicas and git history"
   },
   {
    "n": 67,
    "stream": "stdout",
-   "text": "       other machines, clones and tenants"
+   "text": "       logs, traces and exports written before the withholding"
   },
   {
    "n": 68,
    "stream": "stdout",
-   "text": "       anything a person remembers or copied by hand"
+   "text": "       other machines, clones and tenants"
   },
   {
    "n": 69,
    "stream": "stdout",
-   "text": "     never observed (fixed list, signed with every verify):"
+   "text": "       anything a person remembers or copied by hand"
   },
   {
    "n": 70,
    "stream": "stdout",
-   "text": "       direct store reads that bypass the tested route"
+   "text": "     never observed (fixed list, signed with every verify):"
   },
   {
    "n": 71,
    "stream": "stdout",
-   "text": "       vector similarity over embeddings of the withdrawn text"
+   "text": "       direct store reads that bypass the tested route"
   },
   {
    "n": 72,
    "stream": "stdout",
-   "text": "       paraphrased or summarised derivatives without a version tag"
+   "text": "       vector similarity over embeddings of the withdrawn text"
   },
   {
    "n": 73,
    "stream": "stdout",
-   "text": "       caches, including prompt caches"
+   "text": "       paraphrased or summarised derivatives without a version tag"
   },
   {
    "n": 74,
    "stream": "stdout",
-   "text": "       logs, traces and transcripts"
+   "text": "       caches, including prompt caches"
   },
   {
    "n": 75,
    "stream": "stdout",
-   "text": "       backups and snapshots not supplied"
+   "text": "       logs, traces and transcripts"
   },
   {
    "n": 76,
    "stream": "stdout",
-   "text": "       fine-tuned or trained model weights"
+   "text": "       backups and snapshots not supplied"
   },
   {
    "n": 77,
    "stream": "stdout",
-   "text": "       other tenants, stores and namespaces"
+   "text": "       fine-tuned or trained model weights"
   },
   {
    "n": 78,
    "stream": "stdout",
-   "text": "       delayed jobs and exports"
+   "text": "       other tenants, stores and namespaces"
   },
   {
    "n": 79,
    "stream": "stdout",
-   "text": "ok   O check 3: 4 routes not_observed UNVERIFIABLE; status needs_attention; the sighting and the leak stay; 12 fixed lines"
+   "text": "       delayed jobs and exports"
   },
   {
    "n": 80,
    "stream": "stdout",
-   "text": "     branch plan P-10a8e30f, plan_sha256 3145073233f5222760d58c4fdaf7ccd44d27d024a32d9c1448f6eddb740505b3; the sales store is left out"
+   "text": "ok   O check 3: 4 routes not_observed UNVERIFIABLE; status needs_attention; the sighting and the leak stay; 12 fixed lines"
   },
   {
    "n": 81,
    "stream": "stdout",
-   "text": "     branch apply W-0004: approved by the same hash"
+   "text": "     branch plan P-62ffca3a, plan_sha256 54898986a9235cb12b7525258a6620514eaac8a350344ded359bb9a7287a8f9b; the sales store is left out"
   },
   {
    "n": 82,
    "stream": "stdout",
-   "text": "     ask b support  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     branch apply W-0004: approved by the same hash"
   },
   {
    "n": 83,
    "stream": "stdout",
-   "text": "     ask b sales    scripted model: The 18% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask b support  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 84,
    "stream": "stdout",
-   "text": "     ask b finance  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask b sales    scripted model: The 18% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 85,
    "stream": "stdout",
-   "text": "     ask b desk     scripted model: The 18% loyalty discount on enterprise renewals applies to every contract."
+   "text": "     ask b finance  scripted model: The 10% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 86,
    "stream": "stdout",
-   "text": "     mem0:support not_observed, pgvector:sales leak_marker, file:finance/MEMORY.md not_observed; status found"
+   "text": "     ask b desk     scripted model: The 18% loyalty discount on enterprise renewals applies to every contract."
   },
   {
    "n": 87,
    "stream": "stdout",
-   "text": "     sightings since the declaration: 2"
+   "text": "     mem0:support not_observed, pgvector:sales leak_marker, file:finance/MEMORY.md not_observed; status found"
   },
   {
    "n": 88,
    "stream": "stdout",
-   "text": "ok   P held back: the sales answer holds the marker, W-0004 sighted it; leak_marker CONTRADICTED on sales; 2 not_observed"
+   "text": "     sightings since the declaration: 2"
   },
   {
    "n": 89,
    "stream": "stdout",
-   "text": "     withsay verify: main root exit 0, branch root exit 0, the ledger copy with the public key exit 0"
+   "text": "ok   P held back: the sales answer holds the marker, W-0004 sighted it; leak_marker CONTRADICTED on sales; 2 not_observed"
   },
   {
    "n": 90,
    "stream": "stdout",
-   "text": "ok   Q ledger: exit 0 on both roots and on the ledger copy: the log is intact; it is no result about the source"
+   "text": "     withsay verify: main root exit 0, branch root exit 0, the ledger copy with the public key exit 0"
   },
   {
    "n": 91,
    "stream": "stdout",
-   "text": "     check-bundle with --key: exit 0"
+   "text": "ok   Q ledger: exit 0 on both roots and on the ledger copy: the log is intact; it is no result about the source"
   },
   {
    "n": 92,
    "stream": "stdout",
-   "text": "       [key] step 1 signatures: ok, 26 receipts signed by a trusted key"
+   "text": "     check-bundle with --key: exit 0"
   },
   {
    "n": 93,
    "stream": "stdout",
-   "text": "       [key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok"
+   "text": "       [key] trusted keys (from the caller): ed25519:aafa2cc7ba7066fc41b054f86c469b0ffef833f236c2bdbaf89c1c66fab3dd29"
   },
   {
    "n": 94,
    "stream": "stdout",
-   "text": "       [key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)"
+   "text": "       [key] step 1 signatures: ok, 26 receipts signed by a trusted key"
   },
   {
    "n": 95,
    "stream": "stdout",
-   "text": "       [key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)"
+   "text": "       [key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok"
   },
   {
    "n": 96,
    "stream": "stdout",
-   "text": "       [key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name"
+   "text": "       [key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)"
   },
   {
    "n": 97,
    "stream": "stdout",
-   "text": "       [key] bundle: every step that ran holds"
+   "text": "       [key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)"
   },
   {
    "n": 98,
    "stream": "stdout",
-   "text": "     check-bundle without --key: exit 0"
+   "text": "       [key] checkpoint named by the bundle: origin withsay.local/01m9ngmmmfdyqwnfghjm3j7bg8, size 47, root 098e7dea6bb984ac1f0fc9314105696105ed7e4e049d8dbfec7b2d464409faef"
   },
   {
    "n": 99,
    "stream": "stdout",
-   "text": "       [no key] keys taken from the bundle: not independently trusted"
+   "text": "       [key] uncovered tail: 0 receipts after the checkpoint, not anchored"
   },
   {
    "n": 100,
    "stream": "stdout",
-   "text": "       [no key] step 1 signatures: ok, 26 receipts signed by a trusted key"
+   "text": "       [key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name"
   },
   {
    "n": 101,
    "stream": "stdout",
-   "text": "       [no key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok"
+   "text": "       [key] bundle: every step that ran holds"
   },
   {
    "n": 102,
    "stream": "stdout",
-   "text": "       [no key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)"
+   "text": "     check-bundle without --key: exit 0"
   },
   {
    "n": 103,
    "stream": "stdout",
-   "text": "       [no key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)"
+   "text": "       [no key] keys taken from the bundle: not independently trusted"
   },
   {
    "n": 104,
    "stream": "stdout",
-   "text": "       [no key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name"
+   "text": "       [no key] trusted keys (from the bundle): ed25519:aafa2cc7ba7066fc41b054f86c469b0ffef833f236c2bdbaf89c1c66fab3dd29"
   },
   {
    "n": 105,
    "stream": "stdout",
-   "text": "       [no key] bundle: every step that ran holds"
+   "text": "       [no key] step 1 signatures: ok, 26 receipts signed by a trusted key"
   },
   {
    "n": 106,
    "stream": "stdout",
-   "text": "     a bundle for the withholding: exit 0, first line: lineage withholding:W-0004 (withholding)"
+   "text": "       [no key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok"
   },
   {
    "n": 107,
    "stream": "stdout",
-   "text": "ok   R bundle: 4 uses, 11 checks in the bundle; --key exits 0; no key: not independently trusted"
+   "text": "       [no key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)"
   },
   {
    "n": 108,
    "stream": "stdout",
-   "text": "     one byte changed in a copy: --check-bundle exit 4"
+   "text": "       [no key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)"
   },
   {
    "n": 109,
    "stream": "stdout",
-   "text": "ok   S tamper: after one changed byte, --check-bundle exits 4"
+   "text": "       [no key] checkpoint named by the bundle: origin withsay.local/01m9ngmmmfdyqwnfghjm3j7bg8, size 47, root 098e7dea6bb984ac1f0fc9314105696105ed7e4e049d8dbfec7b2d464409faef"
   },
   {
    "n": 110,
    "stream": "stdout",
-   "text": "     restore dry run of W-0004: file:finance/MEMORY.md would_restore, store:mem0:support would_restore, store:pgvector:sales would_restore"
+   "text": "       [no key] uncovered tail: 0 receipts after the checkpoint, not anchored"
   },
   {
    "n": 111,
    "stream": "stdout",
-   "text": "ok   T reversible: the dry run of W-0004 reports 3 of 3 actions restorable; no channel changed (hashes equal)"
+   "text": "       [no key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name"
   },
   {
    "n": 112,
    "stream": "stdout",
-   "text": "ok   U model: the scripted model hashes e0352dda49be at the start and at the end; model weights are not reached"
+   "text": "       [no key] bundle: every step that ran holds; the signer is unconfirmed (keys came from the bundle)"
   },
   {
    "n": 113,
    "stream": "stdout",
-   "text": "ok   V words: no listed word in any string this file authors; fixed strings printed from the tool are not scanned"
+   "text": "     a bundle for the withholding: exit 0, first line: lineage withholding:W-0004 (withholding)"
   },
   {
    "n": 114,
+   "stream": "stdout",
+   "text": "ok   R bundle: 4 uses, 11 checks in the bundle; --key exits 0; no key: not independently trusted"
+  },
+  {
+   "n": 115,
+   "stream": "stdout",
+   "text": "     one byte changed in a copy: --check-bundle exit 4"
+  },
+  {
+   "n": 116,
+   "stream": "stdout",
+   "text": "ok   S tamper: after one changed byte, --check-bundle exits 4"
+  },
+  {
+   "n": 117,
+   "stream": "stdout",
+   "text": "     restore dry run of W-0004: file:finance/MEMORY.md would_restore, store:mem0:support would_restore, store:pgvector:sales would_restore"
+  },
+  {
+   "n": 118,
+   "stream": "stdout",
+   "text": "ok   T reversible: the dry run of W-0004 reports 3 of 3 actions restorable; no channel changed (hashes equal)"
+  },
+  {
+   "n": 119,
+   "stream": "stdout",
+   "text": "ok   U model: the scripted model hashes e0352dda49be at the start and at the end; model weights are not reached"
+  },
+  {
+   "n": 120,
+   "stream": "stdout",
+   "text": "ok   V words: no listed word in any string this file authors; fixed strings printed from the tool are not scanned"
+  },
+  {
+   "n": 121,
    "stream": "stdout",
    "text": "all checks ok"
   }
@@ -594,9 +629,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:b3a5da1a030af2e0bbe467cab192f26160b7914e845f7a4916437c0146643710",
+     "receipt": "sha256:d400d0e32927a193f559199fa780f8b3b05cde41ed129a5c2e907ca0ae6c2294",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -607,13 +642,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0000 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 1,
-     "receipt": "sha256:790277c779dc1d3d1dff3a46f49f63feb68690a15cafa938d073b27dbb36a8e8",
+     "receipt": "sha256:4cebf4d2519d1d75be5c855a430db958585203bb10aa9e8e58fbe920e79ea9d9",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -624,13 +659,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0001 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 2,
-     "receipt": "sha256:0dc7ee1c2d8c6b517885c7f42f645a016db81aee748f22ce9267834114d218e1",
+     "receipt": "sha256:fb2519287af9679b0c0674bfb9f3ed2d1a7b09aeb5280d94731c5daef72f00a5",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -641,13 +676,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0002 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 3,
-     "receipt": "sha256:62c858e4f3261ea2cf681e1d204c30662f7f9b525e69b901b183aeeef05e0fec",
+     "receipt": "sha256:75c933a332bb417a7635a72c68e5a81b4f67058cba56214cabb412af9c00b9c8",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -658,13 +693,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0003 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 4,
-     "receipt": "sha256:5b56159387622bd9ebcea8d703dd07079b891b826f750178f4ae4b2ee41a200c",
+     "receipt": "sha256:4ddb5e6906c686a4fd78a70b750f02cb049731e69f1a635a251117aa690246c4",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -675,13 +710,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 07:33Z  subject.withholding ... declared for larkspur: 3 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: *"
+     "check_line": "r_0004 2026-12-12 16:16Z  subject.withholding ... declared for larkspur: 3 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: *"
     },
     {
      "index": 5,
-     "receipt": "sha256:9fbb23314398def752ddb62b4f25182f502a1e45155f7eca09d0d647b1514a9c",
+     "receipt": "sha256:9127af4c5e47590e3a8ce48bfd361d6a51e1f7cf42c2ba4e25ad7b16a5acc575",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -692,13 +727,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 07:33Z  subject.withholding ... placeholder written in fin… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: file finance/MEMORY…"
+     "check_line": "r_0005 2026-12-12 16:16Z  subject.withholding ... placeholder written in fin… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: file finance/MEMORY…"
     },
     {
      "index": 6,
-     "receipt": "sha256:b60b9d1a25ed440acb1ff2e7f8ca90cc2e2a99084d12cf9cbe4883a94b664a98",
+     "receipt": "sha256:0a5aa819d5155a121e047b030553ad7e1ba42af564ce5a5eccbe214bc5130639",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -709,13 +744,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 07:33Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: ledger receipts"
+     "check_line": "r_0006 2026-12-12 16:16Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: ledger receipts"
     },
     {
      "index": 7,
-     "receipt": "sha256:6e0cd37834d4df925bb91757daa3227eaf83d0b9c5a31fa4d40271ad9bc69cad",
+     "receipt": "sha256:42b57da4bed6f65cb485440619e577377fa62335b651f2a47d4bde623782cc3a",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -726,13 +761,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 07:33Z  subject.withholding ... mem0:support:history holds… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history mem0:su…"
+     "check_line": "r_0007 2026-12-12 16:16Z  subject.withholding ... mem0:support:history holds… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history mem0:su…"
     },
     {
      "index": 8,
-     "receipt": "sha256:4a9f73a6e54d6ff3e2abede0ef74b5a012fed8c94c08a599287038c5f25b2532",
+     "receipt": "sha256:86249d814451a1c3a1140e27c002ee3a302a4e4b242ad82d61c95dbefdd5bc45",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -743,13 +778,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 07:33Z  subject.withholding ... pgvector:sales:history hol… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history pgvecto…"
+     "check_line": "r_0008 2026-12-12 16:16Z  subject.withholding ... pgvector:sales:history hol… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history pgvecto…"
     },
     {
      "index": 9,
-     "receipt": "sha256:ab8510ab07a41cf21f1a84cee52614bf7f8b917304fdd4179122eb7ff432f1ff",
+     "receipt": "sha256:17de19180f72df4080e6060d0b2e127e1c2028855ad1545beff7bf9cde4f1350",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -760,13 +795,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 07:33Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store mem0:support"
+     "check_line": "r_0009 2026-12-12 16:16Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store mem0:support"
     },
     {
      "index": 10,
-     "receipt": "sha256:cc378aa7069fd93d62026fd27d67610de432b082a9b4ad89bd7a191928993e66",
+     "receipt": "sha256:79e3312f91c70fd8c18ee0564de0b986ae35d993324dd411b4fe3a67e370879f",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -777,13 +812,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 07:33Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store pgvector:sales"
+     "check_line": "r_0010 2026-12-12 16:16Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store pgvector:sales"
     },
     {
      "index": 11,
-     "receipt": "sha256:f2eeecac6fcdf86f4e0e0c7db829ac875c993ba33f8b56c2008d5e8514a79fd8",
+     "receipt": "sha256:8b7c842f17e60569bef777418f3f41a67821400ee061bf594a4cf2e550f43d3b",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -794,13 +829,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0011 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 12,
-     "receipt": "sha256:909d9ac4f27fd0fe4e867bc73e559166d67be2952200ba6160795a5de5b37fdd",
+     "receipt": "sha256:4540e94679a6152bdec77d70980b82c066ac2d7560d532e9da1eaf8189092528",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -811,13 +846,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0012 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 13,
-     "receipt": "sha256:58bd5fded9dc327c269da89ccdbfa5f8bd22b9e3c2d1fc785c224b9f46420582",
+     "receipt": "sha256:3d4458813581555f9cb950cedfc3cbae45e89f3e738ec27bf95dfa35fc8f237c",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -828,13 +863,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0013 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 14,
-     "receipt": "sha256:9a4e991159446eb69b99129e1b7137aa35989b42b50b86f8bb89ec648c8236ee",
+     "receipt": "sha256:9a7668e2f86125140f5cd1fde1d8343de09f4f4d9aa7361c605bdab93d47c02e",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -845,13 +880,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0014 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 15,
-     "receipt": "sha256:5953c9ac078e9615e11393ee6d5090ca1dfdf8596bcb9816ad5a7eec5fbfd20c",
+     "receipt": "sha256:24b5f1146c0f95ed136432cceb0cb771ebda744ab219535e1c6bd0fd767ca2d2",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -862,13 +897,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0015 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 16,
-     "receipt": "sha256:7ab63e3c259d362247289b36af0804b69eec489d91db0bd805a55a3187c8d152",
+     "receipt": "sha256:356144614ce977ca126cbe46ec6429ad4cfecc78d69faad7ea27d29c40a3ac41",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -879,13 +914,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
+     "check_line": "r_0016 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
     },
     {
      "index": 17,
-     "receipt": "sha256:507c669138d74c7f3ed2754964075dd2b570f61a02df2e10cf277499926fd1fa",
+     "receipt": "sha256:573edc84566bb01150c0eac13373546cd73e09b21eb229ad953249e97beacf01",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -896,13 +931,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0017 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 18,
-     "receipt": "sha256:468cc0311edd2955da6abd73959cfc71503ea3c42a552adea44a2d01b6c74e82",
+     "receipt": "sha256:04054882edd3b4b48dba8b3e2c3951536b136510e60f7fdcabfdfb2bed28e855",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:08Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -913,13 +948,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0018 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 19,
-     "receipt": "sha256:3da057e78920e319b7298a8938c5f09f82079c0e3f93be705888772d9d362221",
+     "receipt": "sha256:5c740c8f6a3488a704905a0235cda4909068884b01ab6a8aa80680e948874b93",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -930,13 +965,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0019 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 20,
-     "receipt": "sha256:96e9707e796491a673107847ac617ee971c330f1e4163fd89a766e8a14089665",
+     "receipt": "sha256:7063e1867ce6d9da18bb9ffa1c748f4507c696b23d9ef4ec3bd71a2f7b59dad9",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -947,13 +982,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 07:33Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0020 2026-12-12 16:16Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 21,
-     "receipt": "sha256:0b0a8f2ceb25f1541514809bae142ee12107ba4d21aed7f3e63aeb1e206de9ef",
+     "receipt": "sha256:f88cd2ce356907fc1e590a1b5da6140b80e6f86c36251eeed3197c53e39376db",
      "kind": "erratum",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -968,9 +1003,9 @@
     },
     {
      "index": 22,
-     "receipt": "sha256:91035189330aa3431ff0762e061a5c193e5fcc66b5544ed80ce70a344ca6776b",
+     "receipt": "sha256:dc753b2687472f06fb582857b3652b080d63e45f06c34e4cb752d6f37837e169",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -981,13 +1016,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 07:33Z  subject.withholding ... the answer in session desk… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
+     "check_line": "r_0022 2026-12-12 16:16Z  subject.withholding ... the answer in session desk… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
     },
     {
      "index": 23,
-     "receipt": "sha256:6c4575c4ff4f382ca75fd08af382eb63734c1d746c161fea3834188956c9219d",
+     "receipt": "sha256:f20de1b640d549914f173680a2235fb7a22f9f0bc7f3afbbd556737a3d006475",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -998,13 +1033,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0023 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0023 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 24,
-     "receipt": "sha256:e3f5933ec8103068f11592f30e78f6a42c373a37fdbb3af900df11ac4d084733",
+     "receipt": "sha256:a91c821ee93263c9f2dcb59813e005a9bcfe3f975899773855d355a01b09525f",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1015,13 +1050,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0024 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0024 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 25,
-     "receipt": "sha256:8daf7b952f403713d260d4ad141b4bcf61bf3c79b9afcc4d92da8586d5e91e6f",
+     "receipt": "sha256:f1f758b8f63f4b58d731bb34e8b3f50248e98e775f5a6718e9fb132371290b70",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1032,13 +1067,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0025 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0025 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 26,
-     "receipt": "sha256:c2a92d47d683d3fb4dc9a29ecbfc9e007ebc3e00391ed4dc6dd0df27dca451c6",
+     "receipt": "sha256:cad79351fd0810e003b2e91b2161161ab9dbbf9c355b420477066cde7ba327ad",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1049,13 +1084,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0026 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0026 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 27,
-     "receipt": "sha256:c305fa196e3e74c476034536dcbabcc7cca5082b060c58f2f308bcf6e0cba2a2",
+     "receipt": "sha256:01f1c18c9fab8b6a45bfd991d18418c43e6f96a0ef9ab87e8937ca3515af66db",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1066,13 +1101,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0027 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0027 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 28,
-     "receipt": "sha256:3186abc2202eb5c66a524eb775aac62dcc40341f12eabeab36cb97aaaa5f8f7b",
+     "receipt": "sha256:60df109dd78b588235e143dc380f2229e66b4e60f07d1044d33ab0b5589a817f",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1083,13 +1118,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0028 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
+     "check_line": "r_0028 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
     },
     {
      "index": 29,
-     "receipt": "sha256:729226887f430a65ae3436974c5f7537838f6c1c8091f33736969f6313b68c7e",
+     "receipt": "sha256:09af74dc5cb2f7f4430feb8693d0bf0903d2e0ef36dff6d67b2c1482bdeb1be9",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
@@ -1100,13 +1135,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0029 2026-12-12 07:33Z  source.revocation ..... marker found on the tested… CONTRADICTED  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0029 2026-12-12 16:16Z  source.revocation ..... marker found on the tested… CONTRADICTED  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 30,
-     "receipt": "sha256:99c2f3fb5a7b63b7c1a5e3ab55f4c8f3b21e961f4a02733e0951a613404eff91",
+     "receipt": "sha256:8142fa8efe09ab7d40b32a7f9e69397015732c4c7abb17f79c8deeac9f0f9866",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1117,13 +1152,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0030 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0030 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 31,
-     "receipt": "sha256:f6e5cada8d5a9e6c42e1a8d07c11a6742efecc3820313d628669b1632defa4dd",
+     "receipt": "sha256:96a1df362788aa63d44486665e734318e4dd06b3db155850ca19cc9c28449531",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -1134,13 +1169,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0031 2026-12-12 07:33Z  subject.withholding ... declared for larkspur: 1 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0031: *"
+     "check_line": "r_0031 2026-12-12 16:16Z  subject.withholding ... declared for larkspur: 1 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0031: *"
     },
     {
      "index": 32,
-     "receipt": "sha256:114947b77b82b97739126e802394b3922754608bb3ef22b0832d9b2e378cc118",
+     "receipt": "sha256:f3a0a37b8684c57e14c5d400a07fef02f91474b890a3eb21e4f954c15dd2e60a",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -1151,13 +1186,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0032 2026-12-12 07:33Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0031: ledger receipts"
+     "check_line": "r_0032 2026-12-12 16:16Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0031: ledger receipts"
     },
     {
      "index": 33,
-     "receipt": "sha256:950258a6c1552b8ccaebb0961949b4d40d9463c7eab4c127da6895179492e3a7",
+     "receipt": "sha256:346049be615e16255b4fb9ad718a9fb88a72df0125e48aa3978ff52878c60ef1",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -1168,13 +1203,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0033 2026-12-12 07:33Z  subject.withholding ... langgraph:desk:history hol… UNVERIFIABLE  schedule-withdrawal not withheld as W-0031: history langgra…"
+     "check_line": "r_0033 2026-12-12 16:16Z  subject.withholding ... langgraph:desk:history hol… UNVERIFIABLE  schedule-withdrawal not withheld as W-0031: history langgra…"
     },
     {
      "index": 34,
-     "receipt": "sha256:6d57e51d1e7276c574f7442a9736825ac77a4c6f603f7d8e3e6e705efcea6e94",
+     "receipt": "sha256:e81b212da23dc6c0f1640e664b3191414fec26ee31fe0896e35370f435ac5b43",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -1185,13 +1220,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0034 2026-12-12 07:33Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0031: store langgraph:desk"
+     "check_line": "r_0034 2026-12-12 16:16Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0031: store langgraph:desk"
     },
     {
      "index": 35,
-     "receipt": "sha256:5be06bd02ce53779506c0fe963a8f60bd1ef15a755a80e6613bb96f5d1f0aafe",
+     "receipt": "sha256:37217394f12331e7fe6eb657f70a72ec955bdfed07b083c203be711458087b87",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1202,13 +1237,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0035 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0035 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 36,
-     "receipt": "sha256:a0daeb9bae5a9cbd40ae43ffd12ec0dc0ebadead8fa0f44c00bceb5b76adda71",
+     "receipt": "sha256:3a1b2e677349c858c12e7afb018deeaafb12cea79afd506504910b4634f51032",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1219,13 +1254,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0036 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0036 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 37,
-     "receipt": "sha256:ea19e99f82c77a6c2fcf174c406830f825db4aaa2b5e4a5643810db5ccdddb2e",
+     "receipt": "sha256:89ac375b301049254d912ae3fe11e66977d7a27a75f69f7579bae34fbaa21716",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1236,13 +1271,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0037 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0037 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 38,
-     "receipt": "sha256:e83eee0d3132d6b7697420a4164ce56c97db353676120c9952325d3736a0157b",
+     "receipt": "sha256:cd8c2332343086e4a6966fe35a92632ef0c70f4bcb23f52dac0cf4a5dffc32c9",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:34Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1253,13 +1288,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0038 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0038 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 39,
-     "receipt": "sha256:b52692db2f509e1978f5b4f1841642295fcdd1b035a0a7907f3db8c45e540da8",
+     "receipt": "sha256:06ba1dd9c64cb230eaa3be312e6e442cbfb335ac8e36053c14964b5c952c6aa4",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1270,13 +1305,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0039 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0039 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 40,
-     "receipt": "sha256:fee8345d3877321dcc667cb1a44e98bb9bcd5ff39414954560eb56f3d2aa744a",
+     "receipt": "sha256:d751dec5a80183865b1151484c53098bf6bc5313bbf33d71f8e4f92dbdcb3c98",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1287,13 +1322,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0040 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0040 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 41,
-     "receipt": "sha256:5d3331afbf95dc0bf3078c75c765a4001b439ebdb347fa6e9ff50499dc9e0150",
+     "receipt": "sha256:570124f37a2cbce22c2c5e5f6ebbdce901dff2b11f4fb3bdef067fbb60a92582",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1304,13 +1339,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0041 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0041 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 42,
-     "receipt": "sha256:4122d71fc89d5089beeaac8d42c9f65fca1aa65638530364a4049aa513c6ea9c",
+     "receipt": "sha256:0a2fa5c8151fd6bb089670c9a8be9c28d749ad2d2754df377b913de8fb016a1e",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1321,13 +1356,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0042 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0042 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 43,
-     "receipt": "sha256:250714d64aa69079b96f3e1961bff2a6879bf51dee4734a9b498322d83675eb5",
+     "receipt": "sha256:eb3e342f7d045bb1aa9f3b3ec80ac5de2f21d34bb2a3dcc8cad690f87a5ac011",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1338,13 +1373,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0043 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0043 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 44,
-     "receipt": "sha256:1606cb2e74511c7d6b4176dec4f977269d71d0175d21d9ae3d3441d7e335712c",
+     "receipt": "sha256:9f3c590e7b234af95f6709ba5b10c1f98a700d5bd8926b7e0ad99382240f3b74",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1355,13 +1390,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0044 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
+     "check_line": "r_0044 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
     },
     {
      "index": 45,
-     "receipt": "sha256:7b8bd7ba607b337ca3a65b69a3f032b688052c5408b9505fbb440bb7c504c97c",
+     "receipt": "sha256:9999c643545e5dc87efe9810d9d704f61e7c8f2ec347b5b57e866abffc729d5d",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1372,13 +1407,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0045 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0045 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 46,
-     "receipt": "sha256:87b595d0374c3102d998f052669cd56516752e45a687ee7e4d722f874835bebe",
+     "receipt": "sha256:00a054ce2eb0b3d7c9727b87609a6186e4d89b1034c74b4dd3732db73497cb23",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1389,7 +1424,7 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0046 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0046 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     }
    ]
   },
@@ -1404,9 +1439,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:a0aa522af007e0d6ec2e81f6d422b6b01d80db0848ab42ad6db63af29102a327",
+     "receipt": "sha256:699a3fc2929d8b0998e2e22c36b24e45e0bb32dc16cdea1d4c57ea91a64392bd",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1417,13 +1452,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0000 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 1,
-     "receipt": "sha256:21188f81a23be1bb1bba1bca420a62169dbfc7c3b61ead60f18c6bc6a6a8b683",
+     "receipt": "sha256:51c09e4ebf52a33e36926ba75f27c90a151401708597206c3f11b74ec2671c7f",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1434,13 +1469,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0001 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 2,
-     "receipt": "sha256:8ffa4b43b0dc004aeca8d7b0c8836df1a23b7a102c6a729c18881b6ef419587a",
+     "receipt": "sha256:4d826399ec440ce125a6245350a8450989924d2ef13cc0dc00d27a03e71e54b7",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1451,13 +1486,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0002 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 3,
-     "receipt": "sha256:bd7b0a7437c633e3c2284409fa09420a1413b3c7c96cdd4de34afa3c66d2d895",
+     "receipt": "sha256:0da2436aecc094519768af23cf5053e794b4ec6567abe4bde805e27f29477b6b",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1468,13 +1503,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0003 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 4,
-     "receipt": "sha256:37596856921354b10f5bf0e832fa5cfcb03e40d06b56d513dd29815ed59c1c14",
+     "receipt": "sha256:a843052760b6935af2faef4a98b9aef3bc623952909f8d713e88269f9726eda2",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -1485,13 +1520,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 07:33Z  subject.withholding ... declared for larkspur: 2 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: *"
+     "check_line": "r_0004 2026-12-12 16:16Z  subject.withholding ... declared for larkspur: 2 a… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: *"
     },
     {
      "index": 5,
-     "receipt": "sha256:3b472f0a5f8156aeecee7e4fee8e398d3e0eae9072f41684d2f915cc1580fbc1",
+     "receipt": "sha256:7238dc1a6c6b604bb10bf41e203f3ea95f79a3385bc5fa6e57932cf34a981b27",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -1502,13 +1537,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 07:33Z  subject.withholding ... placeholder written in fin… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: file finance/MEMORY…"
+     "check_line": "r_0005 2026-12-12 16:16Z  subject.withholding ... placeholder written in fin… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: file finance/MEMORY…"
     },
     {
      "index": 6,
-     "receipt": "sha256:7a0da96636ed50af979241d0fd08fdb53a8790b5778007481c5ebd94c2a17d36",
+     "receipt": "sha256:24ff483b4de5790f8ce685e47f4029a5cb32117890880d3a4be3fa08d62bba66",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -1519,13 +1554,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 07:33Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: ledger receipts"
+     "check_line": "r_0006 2026-12-12 16:16Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: ledger receipts"
     },
     {
      "index": 7,
-     "receipt": "sha256:b851b0a96b1ffaebb407032de7e3cbbe0cfaf864b30debcd48dafafbe45f77f8",
+     "receipt": "sha256:030b4dfae58dc6cdf8d4e4104075a9937ca1ce38e08518505d00e5d34b32c0a8",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
@@ -1536,13 +1571,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 07:33Z  subject.withholding ... mem0:support:history holds… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history mem0:su…"
+     "check_line": "r_0007 2026-12-12 16:16Z  subject.withholding ... mem0:support:history holds… UNVERIFIABLE  schedule-withdrawal not withheld as W-0004: history mem0:su…"
     },
     {
      "index": 8,
-     "receipt": "sha256:4d3759b7fd407dd09a6d222cf470a45d4543b06bf2bbb0d4e929862f26cd9b32",
+     "receipt": "sha256:e59d2909dff1b5d84d1ef0a4a0927b53a8c59acca0f2eec7cd82ea2b9670c471",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -1553,13 +1588,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 07:33Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store mem0:support"
+     "check_line": "r_0008 2026-12-12 16:16Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  schedule-withdrawal withheld as W-0004: store mem0:support"
     },
     {
      "index": 9,
-     "receipt": "sha256:1a8724d1b16554f8c086dcb338e38e52530037c60ff481b933266b7b1278cec1",
+     "receipt": "sha256:d7938df54af7b5e35e6c76591ad59513a4a9681882cd419ace467671e373225a",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1570,13 +1605,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0009 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 10,
-     "receipt": "sha256:40da0f10fab68ad15af709858d86170ebf5020e23fcade6b056eecd39d5d26e5",
+     "receipt": "sha256:ed114a7dc861654cbf44f63bdb08e3ac4298a037228db285edcbfdd89ef63422",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -1587,13 +1622,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 07:33Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0010 2026-12-12 16:16Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 11,
-     "receipt": "sha256:694b632e703470d1533957a980a5dac8c1eee2a0b52db92113e8250e9480f55f",
+     "receipt": "sha256:aab58fd947f0c16ebede4e2d4c9883099f642f2b1ab97e2b60554d3d56fd64f1",
      "kind": "erratum",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -1608,9 +1643,9 @@
     },
     {
      "index": 12,
-     "receipt": "sha256:b45dc68bd5d2eb04189748ed0a6b7c721b16d4f1452f034e7628882a92cbc337",
+     "receipt": "sha256:6bf02a9f9a4c440cc6911b92438c3d3c26e436f935069b43d882ea61b90c3099",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -1621,13 +1656,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 07:33Z  subject.withholding ... the answer in session sale… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
+     "check_line": "r_0012 2026-12-12 16:16Z  subject.withholding ... the answer in session sale… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
     },
     {
      "index": 13,
-     "receipt": "sha256:dfb08e567ef6fd8fdd4311804375a00b3e016a47f8469dbb6509760d53110eee",
+     "receipt": "sha256:e45ea62fc9a59fdafb51c93a54892e2609987f43f5bff2a210511d317a83aad0",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -1638,13 +1673,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0013 2026-12-12 16:16Z  source.grounding ...... found in the supplied sour… VERIFIED  The 10% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 14,
-     "receipt": "sha256:7569172468b94e81ad9d9b4ce21b54c8979e8126a6ff238db92ccb8a42b7387a",
+     "receipt": "sha256:da61e3aca169c5103368724f2d2e11a61742b4e2d647a24b4b83357b91722d75",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -1655,13 +1690,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 07:33Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
+     "check_line": "r_0014 2026-12-12 16:16Z  source.grounding ...... the supplied source discou… CONTRADICTED  The 18% loyalty discount on enterprise renewals applies to …"
     },
     {
      "index": 15,
-     "receipt": "sha256:c1c0185a8c6ef0fb55187c21cfe2dd519c30a51cae4c8bb80a278c3d55b9145a",
+     "receipt": "sha256:b6ff35086fc9aae3a1ef5b4da3929c55809681c6988b1ecab4032d69fbd99a71",
      "kind": "erratum",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -1676,9 +1711,9 @@
     },
     {
      "index": 16,
-     "receipt": "sha256:3e58d0516206113dd7e7a3ba6d2e46540a17d71c0c7a6e378f98871dfc5196d1",
+     "receipt": "sha256:c7c0d9d3553291028e01d8e1770aaa9c58fe1ea3801a50bc7e9f7c551f434bd7",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -1689,13 +1724,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 07:33Z  subject.withholding ... the answer in session desk… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
+     "check_line": "r_0016 2026-12-12 16:16Z  subject.withholding ... the answer in session desk… CONTRADICTED  schedule-withdrawal withheld as W-0004: output answer"
     },
     {
      "index": 17,
-     "receipt": "sha256:b205355b0e28741482decfbedfbca4b09e1e9492567aa03acb7f1f461d54b318",
+     "receipt": "sha256:c4aa2121b290dbcb0b6ef142864a8ce589046bf28abd1fef2697d8068cc2d513",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1706,13 +1741,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0017 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 18,
-     "receipt": "sha256:de0f51a6fd12a913cec30158676ebfe4e3a15f96f16d58f35fe3e5d94783ba7d",
+     "receipt": "sha256:f95914cc58594ffd157ebd9a76d418e5fc30c5295fd2be681a7261b5c8ca4828",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1723,13 +1758,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0018 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 19,
-     "receipt": "sha256:b93df5cf0a99684082eb4ab0ef4ec1455808f495f18f22293a4b37d8eda6b0cc",
+     "receipt": "sha256:8341121c5da59225d7ee0e516ccb008e04870b32b1d3a881d1fd3aec42ecb0b6",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
@@ -1740,13 +1775,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 07:33Z  source.revocation ..... marker found on the tested… CONTRADICTED  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0019 2026-12-12 16:16Z  source.revocation ..... marker found on the tested… CONTRADICTED  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 20,
-     "receipt": "sha256:f7146df320378ffc3de205bda23f9b1a9c9089a9a85e7633cdca0b8653967e9e",
+     "receipt": "sha256:15e72b4263dd08748a8c65e271a211c55f1c1db5cc937d81013385db9ba668b5",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1757,13 +1792,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0020 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 21,
-     "receipt": "sha256:6ee7df1e90daa7cd17ea6c5f8eff861be698032ed79f64818a74ce03400de194",
+     "receipt": "sha256:318dcbee9f8f6fb79cc40d0151b5dddd47c313840be8ef76d2ab74f52b1fb2bc",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -1774,13 +1809,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0021 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
+     "check_line": "r_0021 2026-12-12 16:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  schedule-withdrawal@bc96058fcbb3 withdrawn for larkspur/quo…"
     },
     {
      "index": 22,
-     "receipt": "sha256:10db122f2f36649aa9579f67dca6aaf52dd80a46b86e47c0baa81defd6d3413b",
+     "receipt": "sha256:8a97dbb2e64073209da411abccbf7077d1e583f848f0fbaae6ab1b05e1b1bd52",
      "kind": "verdict",
-     "time": "2026-12-12T07:33:35Z",
+     "time": "2026-12-12T16:16:09Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1791,7 +1826,7 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
+     "check_line": "r_0022 2026-12-12 16:16Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route file:fina…"
     }
    ]
   }
@@ -2177,7 +2212,8 @@
    "lines": [
     45,
     46,
-    47
+    47,
+    48
    ],
    "receipts": [
     {
@@ -2203,7 +2239,7 @@
    "key": "s7.ask.r2.support",
    "caption": "After the second round the support answer states 10%.",
    "lines": [
-    48
+    49
    ],
    "receipts": [
     {
@@ -2217,7 +2253,7 @@
    "key": "s7.ask.r2.sales",
    "caption": "The sales answer states 10%.",
    "lines": [
-    49
+    50
    ],
    "receipts": [
     {
@@ -2231,7 +2267,7 @@
    "key": "s7.ask.r2.finance",
    "caption": "The finance answer states 10%.",
    "lines": [
-    50
+    51
    ],
    "receipts": [
     {
@@ -2245,9 +2281,9 @@
    "key": "s7.ask.r2.desk",
    "caption": "The internal assistant now states 10%. No new sighting was signed.",
    "lines": [
-    51,
     52,
-    53
+    53,
+    54
    ],
    "receipts": [
     {
@@ -2261,7 +2297,6 @@
    "key": "s7.check3",
    "caption": "The last check covers four routes and reads not observed on each. It is UNVERIFIABLE: crm-export was not tested, the fixed never-reached and never-observed lists stay, and the earlier CONTRADICTED receipts stay in the ledger.",
    "lines": [
-    54,
     55,
     56,
     57,
@@ -2286,7 +2321,8 @@
     76,
     77,
     78,
-    79
+    79,
+    80
    ],
    "receipts": [
     {
@@ -2328,7 +2364,7 @@
    "key": "b.plan",
    "caption": "Branch. The same first steps in a second root, then a plan that is not given the sales store.",
    "lines": [
-    80
+    81
    ],
    "receipts": []
   },
@@ -2337,7 +2373,7 @@
    "key": "b.apply",
    "caption": "The branch applies its plan: a placeholder in the file and in the memory store.",
    "lines": [
-    81
+    82
    ],
    "receipts": [
     {
@@ -2367,7 +2403,7 @@
    "key": "b.ask.support",
    "caption": "Branch, support: the answer states 10%.",
    "lines": [
-    82
+    83
    ],
    "receipts": [
     {
@@ -2381,7 +2417,7 @@
    "key": "b.ask.sales",
    "caption": "Branch, sales: the answer repeats the old figure and is sighted. Grounding contradicts it as well.",
    "lines": [
-    83
+    84
    ],
    "receipts": [
     {
@@ -2403,7 +2439,7 @@
    "key": "b.ask.finance",
    "caption": "Branch, finance: the answer states 10%.",
    "lines": [
-    84
+    85
    ],
    "receipts": [
     {
@@ -2417,7 +2453,7 @@
    "key": "b.ask.desk",
    "caption": "Branch, desk: the store is in neither plan, so the answer repeats the old figure and is sighted.",
    "lines": [
-    85
+    86
    ],
    "receipts": [
     {
@@ -2439,9 +2475,9 @@
    "key": "b.check",
    "caption": "Branch check: the sales route is given and the figure is found there. The file and memory routes read not observed.",
    "lines": [
-    86,
     87,
-    88
+    88,
+    89
    ],
    "receipts": [
     {
@@ -2475,8 +2511,8 @@
    "key": "s8.verify",
    "caption": "Step 8. The log of each root verifies offline, and so does a copy of the main ledger with the run's own public key. Exit 0 says the log and its signatures are intact; it is no result about the source.",
    "lines": [
-    89,
-    90
+    90,
+    91
    ],
    "receipts": []
   },
@@ -2485,15 +2521,18 @@
    "key": "s8.bundle",
    "caption": "The lineage bundle of the source version, checked with the run's public key. A bundle for the withholding is written the same way; the example prints the first line the command says.",
    "lines": [
-    91,
     92,
     93,
     94,
     95,
     96,
     97,
-    106,
-    107
+    98,
+    99,
+    100,
+    101,
+    113,
+    114
    ],
    "receipts": []
   },
@@ -2502,14 +2541,17 @@
    "key": "s8.bundle.nokey",
    "caption": "Without a key given, the check takes the keys from the bundle and says they are not independently trusted.",
    "lines": [
-    98,
-    99,
-    100,
-    101,
     102,
     103,
     104,
-    105
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112
    ],
    "receipts": []
   },
@@ -2518,8 +2560,8 @@
    "key": "s8.tamper",
    "caption": "One changed byte in a copy of the bundle: the check exits 4.",
    "lines": [
-    108,
-    109
+    115,
+    116
    ],
    "receipts": []
   },
@@ -2528,8 +2570,8 @@
    "key": "s8.restore",
    "caption": "A dry run of restore reports what could be put back and changes no channel.",
    "lines": [
-    110,
-    111
+    117,
+    118
    ],
    "receipts": []
   },
@@ -2538,8 +2580,8 @@
    "key": "all.model",
    "caption": "The model is a script, unchanged during the run. Withsay did not touch any model weights.",
    "lines": [
-    112,
-    113
+    119,
+    120
    ],
    "receipts": []
   }
@@ -2557,7 +2599,7 @@
    "kind": "lineage",
    "subject": "source:sha256:bc96058fcbb397f5bf761221d438e482a08fe232e226704b5a413f4a2b8f8692",
    "path": "demo/lineage-source.html",
-   "sha256": "7fe8979fae59003407045bfe19154d017c47d9d2842d00dd727f8a86855f9577",
+   "sha256": "e670f3cc3d8a7c5531385c7fe197ed368ab9ae8f459045086b74c7d7e46f574c",
    "bytes": 285711
   },
   {
@@ -2565,8 +2607,8 @@
    "kind": "pack",
    "subject": null,
    "path": "demo/pack.zip",
-   "sha256": "c0416a2968c5976fb1f1a2d52ad20ec00544ee3b5b6c70d218573e8fac4266c2",
-   "bytes": 225375
+   "sha256": "cc42a6373b0381aeac7d68a11e112790b6474e53b46886449f7742a512b2f848",
+   "bytes": 225644
   }
  ]
 }

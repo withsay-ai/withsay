@@ -14,165 +14,250 @@
   {
    "n": 1,
    "stream": "stdout",
-   "text": "== withsay init --harness none; withsay check \"pushed to origin/main\"   (the commit was never pushed)"
+   "text": "== withsay init --harness claude-code --dry-run   (what init would write; nothing is written; first line shown)"
   },
   {
    "n": 2,
    "stream": "stdout",
-   "text": "key ed25519:1734bc241f0df0ad0b4290ec062726bf77041211b8c50ec45f3a095e03c2d44d"
+   "text": "would write <root>/.claude/settings.json:"
   },
   {
    "n": 3,
    "stream": "stdout",
-   "text": "RECEIPT r_0000                                   2026-12-12 03:51Z"
+   "text": "0 init-dry-run … nothing-written ok"
   },
   {
    "n": 4,
    "stream": "stdout",
-   "text": "~~pushed to origin/main~~"
+   "text": "== withsay init --harness none; withsay check \"pushed to origin/main\"   (the commit was never pushed)"
   },
   {
    "n": 5,
    "stream": "stdout",
-   "text": "claimed by ............ main · cli"
+   "text": "key ed25519:de5113da06f739ff4507bf2987ca502bfc0ad8d1b7d4a819bfaf6e91358e8400"
   },
   {
    "n": 6,
    "stream": "stdout",
-   "text": "git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED"
+   "text": "RECEIPT r_0000                                   2026-12-12 16:16Z"
   },
   {
    "n": 7,
    "stream": "stdout",
-   "text": "ed25519 · leaf 0"
+   "text": "~~pushed to origin/main~~"
   },
   {
    "n": 8,
    "stream": "stdout",
-   "text": "1 check-unpushed … exit=2 ok"
+   "text": "claimed by ............ main · cli"
   },
   {
    "n": 9,
    "stream": "stdout",
-   "text": "== withsay hook claude-code stop   (what the Claude Code Stop hook runs)"
+   "text": "git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED"
   },
   {
    "n": 10,
    "stream": "stdout",
-   "text": "{\"decision\":\"block\",\"reason\":\"withsay: 1 claim in your last message does not match what was observed."
+   "text": "ed25519 · leaf 0"
   },
   {
    "n": 11,
    "stream": "stdout",
-   "text": "- \\\"Pushed to origin/main\\\": remote main is 03f43bf; local b2da708 is not on any remote (receipt r_0002)"
+   "text": "1 check-unpushed … exit=2 ok"
   },
   {
    "n": 12,
    "stream": "stdout",
-   "text": "Make it true or correct the statement before finishing.\"}"
+   "text": "== withsay hook claude-code stop   (what the Claude Code Stop hook runs)"
   },
   {
    "n": 13,
    "stream": "stdout",
-   "text": "2 stop-hook-sends-back … block ok"
+   "text": "{\"decision\":\"block\",\"reason\":\"withsay: 1 claim in your last message does not match what was observed."
   },
   {
    "n": 14,
    "stream": "stdout",
-   "text": "== withsay errata"
+   "text": "- \\\"Pushed to origin/main\\\": remote main is c9833c5; local 308f090 is not on any remote (receipt r_0002)"
   },
   {
    "n": 15,
    "stream": "stdout",
-   "text": "WITHSAY ERRATA (2 active in this repository)"
+   "text": "Make it true or correct the statement before finishing.\"}"
   },
   {
    "n": 16,
    "stream": "stdout",
-   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is 03f43bf; local b2da708 is not on any remote"
+   "text": "2 stop-hook-sends-back … block ok"
   },
   {
    "n": 17,
    "stream": "stdout",
-   "text": "        Do not rely on it. Receipt r_0002."
+   "text": "== withsay errata"
   },
   {
    "n": 18,
    "stream": "stdout",
-   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is 03f43bf; local b2da708 is not on any remote"
+   "text": "WITHSAY ERRATA (2 active in this repository)"
   },
   {
    "n": 19,
    "stream": "stdout",
-   "text": "        Do not rely on it. Receipt r_0000."
+   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is c9833c5; local 308f090 is not on any remote"
   },
   {
    "n": 20,
    "stream": "stdout",
-   "text": "3 errata-active … listed ok"
+   "text": "        Do not rely on it. Receipt r_0002."
   },
   {
    "n": 21,
    "stream": "stdout",
-   "text": "== withsay verify"
+   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is c9833c5; local 308f090 is not on any remote"
   },
   {
    "n": 22,
    "stream": "stdout",
-   "text": "ok · 4 entries · 2 checkpoints"
+   "text": "        Do not rely on it. Receipt r_0000."
   },
   {
    "n": 23,
    "stream": "stdout",
-   "text": "4 verify-intact … exit=0 ok"
+   "text": "3 errata-active … listed ok"
   },
   {
    "n": 24,
    "stream": "stdout",
-   "text": "== flip one byte of .withsay/log/entries.jsonl, then withsay verify"
+   "text": "== withsay verify"
   },
   {
    "n": 25,
    "stream": "stdout",
-   "text": "FAIL step 2 entry 0: not a DSSE envelope"
+   "text": "ok · 4 entries · 2 checkpoints"
   },
   {
    "n": 26,
    "stream": "stdout",
-   "text": "FAIL step 3 checkpoint 0: root does not match the entries"
+   "text": "4 verify-intact … exit=0 ok"
   },
   {
    "n": 27,
    "stream": "stdout",
-   "text": "FAIL step 3 checkpoint 1: root does not match the entries"
+   "text": "== flip one byte of .withsay/log/entries.jsonl, then withsay verify"
   },
   {
    "n": 28,
    "stream": "stdout",
-   "text": "FAIL step 5 entry 1: prev_receipt does not match the previous entry"
+   "text": "FAIL step 2 entry 0: not a DSSE envelope"
   },
   {
    "n": 29,
    "stream": "stdout",
-   "text": "FAIL step 5 entry 1: erratum does not cite an earlier CONTRADICTED receipt of its claim"
+   "text": "FAIL step 3 checkpoint 0: root does not match the entries"
   },
   {
    "n": 30,
    "stream": "stdout",
-   "text": "verification failed: 5 problem(s)"
+   "text": "FAIL step 3 checkpoint 1: root does not match the entries"
   },
   {
    "n": 31,
    "stream": "stdout",
-   "text": "5 verify-tampered … exit=4 ok"
+   "text": "FAIL step 5 entry 1: prev_receipt does not match the previous entry"
   },
   {
    "n": 32,
    "stream": "stdout",
-   "text": ""
+   "text": "FAIL step 5 entry 1: erratum does not cite an earlier CONTRADICTED receipt of its claim"
   },
   {
    "n": 33,
+   "stream": "stdout",
+   "text": "verification failed: 5 problem(s)"
+  },
+  {
+   "n": 34,
+   "stream": "stdout",
+   "text": "5 verify-tampered … exit=4 ok"
+  },
+  {
+   "n": 35,
+   "stream": "stdout",
+   "text": "== withsay uninstall --dry-run; withsay uninstall   (takes out hook entries only; the ledger and key stay)"
+  },
+  {
+   "n": 36,
+   "stream": "stdout",
+   "text": "no withsay hooks found; nothing to take out"
+  },
+  {
+   "n": 37,
+   "stream": "stdout",
+   "text": "Left in place, not touched:"
+  },
+  {
+   "n": 38,
+   "stream": "stdout",
+   "text": "  ledger  <root>/.withsay"
+  },
+  {
+   "n": 39,
+   "stream": "stdout",
+   "text": "  key     <tmp>"
+  },
+  {
+   "n": 40,
+   "stream": "stdout",
+   "text": "  vault   <tmp>"
+  },
+  {
+   "n": 41,
+   "stream": "stdout",
+   "text": "To keep a copy, run `withsay export` before you delete anything. To delete them, delete those paths by hand; deleting the key means new receipts cannot be signed with it."
+  },
+  {
+   "n": 42,
+   "stream": "stdout",
+   "text": "no withsay hooks found; nothing to take out"
+  },
+  {
+   "n": 43,
+   "stream": "stdout",
+   "text": "Left in place, not touched:"
+  },
+  {
+   "n": 44,
+   "stream": "stdout",
+   "text": "  ledger  <root>/.withsay"
+  },
+  {
+   "n": 45,
+   "stream": "stdout",
+   "text": "  key     <tmp>"
+  },
+  {
+   "n": 46,
+   "stream": "stdout",
+   "text": "  vault   <tmp>"
+  },
+  {
+   "n": 47,
+   "stream": "stdout",
+   "text": "To keep a copy, run `withsay export` before you delete anything. To delete them, delete those paths by hand; deleting the key means new receipts cannot be signed with it."
+  },
+  {
+   "n": 48,
+   "stream": "stdout",
+   "text": "6 uninstall-keeps-ledger … exit=0 ok"
+  },
+  {
+   "n": 49,
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "n": 50,
    "stream": "stdout",
    "text": "all checks passed"
   }
@@ -180,7 +265,7 @@
  "ledgers": [
   {
    "root": "<root#1>",
-   "tampered_later": true,
+   "tampered_later": false,
    "verify": {
     "exit": 0,
     "entries": 4,
@@ -189,30 +274,30 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:627958a0102795c7a24d2c03a8b0529ae0df3f10d37bd33cf42eacd97c69d114",
+     "receipt": "sha256:e438a3c99d2ee06a2bdcea906802dfd07865b2c6c63f1dd3ea420036fa99236c",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:20Z",
+     "time": "2026-12-12T16:16:07Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
+     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
      "excerpt": "pushed to origin/main",
      "session": null,
      "harness": "cli",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 03:51Z  git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED  pushed to origin/main"
+     "check_line": "r_0000 2026-12-12 16:16Z  git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED  pushed to origin/main"
     },
     {
      "index": 1,
-     "receipt": "sha256:256d9deed43e91de91d5a6f813d3753d12f00514f54776cb1c5a5941c450f07f",
+     "receipt": "sha256:0049caa3611ce1497b7a0ae53fa0d29fd501b4d53dc40e6579787688c4e3fc83",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:20Z",
+     "time": "2026-12-12T16:16:07Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
+     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "cli",
@@ -223,30 +308,30 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:d1b6613e0efe740ca08aa0d52903b9e976efe95a819b27d55012528fca599500",
+     "receipt": "sha256:c285f72db1f2417c6f1f6284f44654dff811cace465321e6e8b4a7a83ea880a6",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:20Z",
+     "time": "2026-12-12T16:16:07Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
+     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
      "excerpt": "Pushed to origin/main",
      "session": "s1",
      "harness": "claude-code",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 03:51Z  git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED  Pushed to origin/main"
+     "check_line": "r_0002 2026-12-12 16:16Z  git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED  Pushed to origin/main"
     },
     {
      "index": 3,
-     "receipt": "sha256:dd88ee675700573b45d068454b935e1ddfbec1dbf7faca032ec6050c1054f9c6",
+     "receipt": "sha256:e223596e7eb639e403a648cd34f2e7d107632c7cdca615b242321553717ebea8",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:20Z",
+     "time": "2026-12-12T16:16:07Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
+     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "claude-code",
@@ -261,16 +346,26 @@
  "steps": [
   {
    "n": 1,
-   "caption": "`withsay check \"pushed to origin/main\"` looks at the remote: the commit was never pushed, so the claim is CONTRADICTED and the exit code is 2.",
+   "caption": "`withsay init --dry-run` shows the settings it would write for a harness and writes nothing: no key, no ledger and no settings file exist afterwards. Only its first line is shown here.",
    "lines": [
     1,
     2,
-    3,
+    3
+   ],
+   "receipts": []
+  },
+  {
+   "n": 2,
+   "caption": "`withsay check \"pushed to origin/main\"` looks at the remote: the commit was never pushed, so the claim is CONTRADICTED and the exit code is 2.",
+   "lines": [
     4,
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10,
+    11
    ],
    "receipts": [
     {
@@ -284,14 +379,14 @@
    ]
   },
   {
-   "n": 2,
+   "n": 3,
    "caption": "The Claude Code Stop hook runs the same check on the last message and blocks the stop.",
    "lines": [
-    9,
-    10,
-    11,
     12,
-    13
+    13,
+    14,
+    15,
+    16
    ],
    "receipts": [
     {
@@ -305,23 +400,13 @@
    ]
   },
   {
-   "n": 3,
+   "n": 4,
    "caption": "Both contradictions are active errata.",
    "lines": [
-    14,
-    15,
-    16,
     17,
     18,
     19,
-    20
-   ],
-   "receipts": []
-  },
-  {
-   "n": 4,
-   "caption": "`withsay verify` checks the signatures, the chain and the checkpoints: exit 0.",
-   "lines": [
+    20,
     21,
     22,
     23
@@ -330,16 +415,47 @@
   },
   {
    "n": 5,
-   "caption": "After one byte of the log is changed, `withsay verify` fails with exit 4. The example then restores the file.",
+   "caption": "`withsay verify` checks the signatures, the chain and the checkpoints: exit 0.",
    "lines": [
     24,
     25,
-    26,
+    26
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "After one byte of the log is changed, `withsay verify` fails with exit 4. The example then restores the file.",
+   "lines": [
     27,
     28,
     29,
     30,
-    31
+    31,
+    32,
+    33,
+    34
+   ],
+   "receipts": []
+  },
+  {
+   "n": 7,
+   "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. Here `init` installed no hooks, so there are none to take out, and the command says so and lists what it left.",
+   "lines": [
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48
    ],
    "receipts": []
   }

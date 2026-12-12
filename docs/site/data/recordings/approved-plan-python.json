@@ -1,0 +1,261 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "approved-plan-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "An approved plan: the apply is bound to its digest",
+ "problem": "A reviewer approved a plan; what happens when the draft changes before anyone applies it, when the apply is retried, and when there is no digest to check?",
+ "how": "The plan reply carries `plan_sha256`. A bound apply sends that digest and an `operation_id`, and the daemon acts only if the draft still has the digest, before any store call. A retry with the same `operation_id` is answered as `replayed` and does nothing again. An apply with only a draft id is local mode, and the result says so. The daemon binds a digest; it does not know who approved it, and no approver is signed. The store is an in-memory fake of Mem0, not a real Mem0 store.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; memory: an in-memory fake of mem0.Memory, not a real Mem0 store"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "   reviewed: draft P-763d6a88, plan_sha256 f50d1925c90a58036c69ce139cd22fb6e9f67e4327877ac63ecb92d4633ddd2d, 1 occurrence"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "   extended: draft P-763d6a88, plan_sha256 eaf42d3f24196a795e0a5d943c2791d287ea9b68691ad660cdefc98db1cc3b6a, 2 occurrences"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   refused: invalid_state: the plan changed since it was approved: expected f50d1925c90a…, the draft is now eaf42d3f2419…"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "A bound apply after the draft grew … refused before any store call; neither store changed ok"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "B new digest, reviewed and applied … mode bound, plan_sha256 575abe2a26c5… applied on 2 stores; the old digest f50d1925c90a… is not the one applied ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "C retry with the same operation_id … replayed true; store writes before 2, after 2 ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "D apply with only a draft id … mode local: no digest was checked; it acted on 1 store ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 8,
+    "checkpoints": 4
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:fa8c3f3e2e0e8a3b7260a56b1e86ae9ee4fcef8b56044c836d06737cfa45cbf0",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for t-001: 2 actions planned on 2 channels; 2 channels found and not reached",
+     "excerpt": "globex-pricing withheld as W-0000: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 16:11Z  subject.withholding ... declared for t-001: 2 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:593c79c81bc97ef33dd9509cc33c66bb93547b0dfd68a62b239b67f48564cc0c",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "mem0:sales:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
+     "excerpt": "globex-pricing not withheld as W-0000: history mem0:sales:history",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 16:11Z  subject.withholding ... mem0:sales:history holds t… UNVERIFIABLE  globex-pricing not withheld as W-0000: history mem0:sales:h…"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:7ab1c7ab649c1cac0520f87a6f8f3e96842e495c2c1224f703dad61ad5d09bfb",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "mem0:support:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
+     "excerpt": "globex-pricing not withheld as W-0000: history mem0:support:history",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 16:11Z  subject.withholding ... mem0:support:history holds… UNVERIFIABLE  globex-pricing not withheld as W-0000: history mem0:support…"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:8a748a2fc530dce23c7570cb4179e0a091ca4ebfccec380a6b7619ee55ceb028",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in mem0:sales (1 item, readback match)",
+     "excerpt": "globex-pricing withheld as W-0000: store mem0:sales",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 16:11Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:sales"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:aa5b4f22f67798914bd02cefd9fb00fb2f44aa9051529d38774bb170301a2c25",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in mem0:support (1 item, readback match)",
+     "excerpt": "globex-pricing withheld as W-0000: store mem0:support",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 16:11Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:support"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:83bd52b2d52739c7ac4cadde38df756fb1e8c6dcf291b9f96298df60a4f46cca",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for t-001: 1 action planned on 1 channel; 1 channel found and not reached",
+     "excerpt": "acme-rebate withheld as W-0005: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 16:11Z  subject.withholding ... declared for t-001: 1 acti… UNVERIFIABLE  acme-rebate withheld as W-0005: *"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:f16052783f6f30460fc6fd113e62792fbebe14e5e66853699873565146f2d8ad",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:46Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "mem0:quotes:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
+     "excerpt": "acme-rebate not withheld as W-0005: history mem0:quotes:history",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 16:11Z  subject.withholding ... mem0:quotes:history holds … UNVERIFIABLE  acme-rebate not withheld as W-0005: history mem0:quotes:his…"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:75e9aa06de044e81ccab31087346cf0b8aa79a011c83ff66b84ae166627fe9e2",
+     "kind": "verdict",
+     "time": "2026-12-12T16:11:47Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in mem0:quotes (1 item, readback match)",
+     "excerpt": "acme-rebate withheld as W-0005: store mem0:quotes",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 16:11Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  acme-rebate withheld as W-0005: store mem0:quotes"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A reviewer approves the digest of a plan over one store. Then the same draft is extended with a second store, so its digest changes. The bound apply carries the approved digest, and the daemon refuses it before any store call.",
+   "lines": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "receipts": []
+  },
+  {
+   "n": 2,
+   "caption": "The plan as it stands has its own digest. That one is reviewed and applied; the result says `bound`, and the digest applied is the one reviewed.",
+   "lines": [
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The caller did not see the reply and sends the same request again with the same `operation_id`: the daemon says `replayed`, and no store is written a second time.",
+   "lines": [
+    7
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "An apply with only a draft id has no digest to compare. The result says `local`: the daemon acted on whatever the draft held when it was applied.",
+   "lines": [
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  }
+ ],
+ "lineage": null
+}

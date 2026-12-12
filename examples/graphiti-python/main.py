@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import os
 import sys
 from dataclasses import dataclass, field
@@ -164,6 +165,8 @@ async def scenarios(client: AsyncClient) -> list[bool]:
                        and e3["fact_embedding"] is not None and graphiti.embedder.calls == calls + 1
                        and graphiti.driver.props["e2"] == before["e2"]))  # fmt: skip
     print("   " + e3["fact"].replace("\n", "\n   "))
+    print(f"   metadata: withsay_digest {str(e3['withsay_digest'])[:19]}…, withsay_corrections "
+          f"{[c['erratum_id'] for c in json.loads(e3['withsay_corrections'])]}")
 
     # D: the UNVERIFIABLE claim has no erratum, so its fact was left alone by the same strike.
     checks.append(line("D", "unverifiable never struck", f"{u.verdict} {u.rule}, fact unchanged",
@@ -188,7 +191,7 @@ async def scenarios(client: AsyncClient) -> list[bool]:
     # G: undo() restores every fact whose erratum is no longer active, byte-identical.
     undone = await graph_guard.undo()
     e3 = graphiti.driver.props["e3"]
-    checks.append(line("G", "undo()", "e3 restored byte-identical, flag false",
+    checks.append(line("G", "undo()", "e3 restored byte-identical, flag false, the digest and corrections stay as the trail",
                        [c.id for c in undone.changes] == ["e3"] and e3["fact"] == FACT
                        and e3[META_STRUCK] is False and e3["reference_time"] == was["reference_time"]))  # fmt: skip
     return checks

@@ -50,6 +50,12 @@ export WITHSAY_BIN=$PWD/target/debug/withsay
 | [`unlearn-multiagent-python/`](unlearn-multiagent-python/) | A Deep Agents coordinator and sub-agent over one note and one team memory: the sub-agent's answer that repeats the subject is sent back, both agents get the notice, and a hand-off already delivered is listed as not reached | `uv run --locked main.py` |
 | [`unlearn-mcp-otel-python/`](unlearn-mcp-otel-python/) | `withsay mcp --withhold` replaces the subject in a tool result; an `--otel-file` that quotes it is reported as `log`, found and not edited | `uv run --locked main.py` |
 | [`source-withdrawal-python/`](source-withdrawal-python/) | One finance document used by four agents with four memory stores, then withdrawn: plan, apply an approved plan by hash, verify twice (the first check misses the store nobody listed, and the old figure resurfaces there), then a pack anyone can check with `withsay verify`. Answers are scripted; the page is at `/demo` | `uv run --locked main.py` |
+| [`wrong-target-python/`](wrong-target-python/) | A refund of A-170 does not support a claim about A-17 (`target_mismatch`), and what a right call earns: evidence E2, E1 for a null result (UNVERIFIABLE under `min_evidence="E2"`), E3 under a tool contract with `done`; a pending body and an `effect_mismatch` are never VERIFIED | `uv run --locked main.py` |
+| [`partial-scan-python/`](partial-scan-python/) | A check that could not run in full: the salt file is replaced, so `scan` shows no hits and `scan_detailed` says `complete: false`; a memory write goes through by default, `on_incomplete="stop"` raises `WithsayIncomplete` before the store is called, `strict=True` alone does not stop it, and a Stop hook holds the answer | `uv run --locked main.py` |
+| [`partial-scan-typescript/`](partial-scan-typescript/) | A to C of `partial-scan-python` with the TypeScript client: `scan`, `scanDetailed`, the default write and `onIncomplete: 'stop'` | `npm ci && npm start` |
+| [`multi-correction-python/`](multi-correction-python/) | `Mem0Connector` on an in-memory fake: one memory with two corrected claims, one taken back (it stays marked for the other), either order ending in the original text, a reviewer's note left alone (`changed`), and metadata edited during a hold kept on restore | `uv run --locked main.py` |
+| [`version-recheck-python/`](version-recheck-python/) | `Mem0Connector` on an in-memory fake: a paraphrase with no marker found by the version tag it carries, a tagged copy written back found on the recheck (`leak_tagged`), and an untagged paraphrase `not_observed`, printed as not evidence of absence | `uv run --locked main.py` |
+| [`approved-plan-python/`](approved-plan-python/) | A plan approved by its digest: the draft grows before apply and the bound apply is refused with nothing changed, the new digest is applied, a retry with the same `operation_id` does nothing twice, and an apply with only a draft id is labelled `local` | `uv run --locked main.py` |
 
 ## Scenarios
 
@@ -67,7 +73,7 @@ Each framework example prints one line per scenario, `<letter> <name> … <verdi
 Exceptions: `cli` shows the coding flow instead. `mcp` shows A, C and D, and B as `UNVERIFIABLE incomplete`. The
 OpenAI Agents examples omit F, because that adapter cannot stop a tool before it runs.
 
-`otel-python`, `summarizer-*`, `revocation-*`, `lineage-python`, `support-rag-python` and the memory examples (`mem0-*`, `graphiti-python`, `langgraph-store-python`, `pgvector-python`) have no agent loop and print their own lines. `otel-python` checks
+`otel-python`, `summarizer-*`, `revocation-*`, `lineage-python`, `support-rag-python`, `wrong-target-python`, `partial-scan-*`, `multi-correction-python`, `version-recheck-python`, `approved-plan-python` and the memory examples (`mem0-*`, `graphiti-python`, `langgraph-store-python`, `pgvector-python`) have no agent loop and print their own lines. `otel-python` checks
 OTLP/JSON spans: a true success is VERIFIED. A read-only trace with a refund claim is UNVERIFIABLE `incomplete`
 without a coverage vouch, because an export cannot prove it holds every call, and CONTRADICTED `read_only` with
 `"coverage": "full"`. A failed tool span with `"coverage": "path"` is CONTRADICTED `all_failed`, both in spans built

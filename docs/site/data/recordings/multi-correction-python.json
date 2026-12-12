@@ -1,0 +1,654 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "multi-correction-python",
+ "family": "memory",
+ "language": "python",
+ "title": "Mem0: one memory, two corrections, taken back one at a time",
+ "problem": "One memory states two claims that were both corrected; can they be taken back one by one without losing a reviewer's note or an edit?",
+ "how": "The strike renders every correction a memory still re-asserts: the original lines marked `STRUCK`, then one `ERRATUM` line per correction in id order, with a digest of the whole rendered text and the list of corrections in the metadata. Taking one correction back renders the memory again with the rest and leaves it marked; when none is left the original text goes back byte-identical. A memory changed since the strike, a reviewer's note included, is left as it is and reported `changed`. A withheld memory whose metadata was edited during the hold keeps that edit on restore. The store is an in-memory fake, and the ledger holds the verdicts and the erratum receipts, not these actions.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; memory: an in-memory fake of mem0.Memory, not a real Mem0 store"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A strike(apply=True) … m1 struck under E-0001, E-0002; the digest covers the whole text ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "   STRUCK E-0001: Note: Order A-17 was refunded; Ticket T-9 was closed."
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:98e958ab5373…"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   ERRATUM E-0002: no write call in this run: 1 read call, 0 writes; receipt sha256:bff75554eecb…"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "B first claim taken back … VERIFIED, E-0001 withdrawn; m1 stays marked for E-0002 ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   now: STRUCK E-0002: Note: Order A-17 was refunded; Ticket T-9 was closed."
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "   now: ERRATUM E-0002: no write call in this run: 1 read call, 0 writes; receipt sha256:bff75554eecb…"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "C either order, the original … with E-0004 withdrawn first, m2 stays marked for E-0003; then both items are restored byte-identical ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "D reviewer's note kept … undo() reports changed for m3 and leaves its text as written ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "E restore keeps the edit … restored; review is 'approved', the text is the original ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "   kept metadata edited during the hold: review; withsay_withheld stays in the metadata: this store cannot drop a key"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 28,
+    "checkpoints": 15
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:98e958ab53731a217c07a16f8cfeaaa4c0b4bafc58d692d80f605060eac14fce",
+     "kind": "verdict",
+     "time": "2026-12-12T16:07:59Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-17 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 16:07Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:726ba347e9e2b8be5ecd9c762285de02efbe3fd524480c0080f58b86e5f32b2b",
+     "kind": "erratum",
+     "time": "2026-12-12T16:07:59Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:bff75554eecb42aa3bbc3f2ce0cda04a508c89550b3ebad213de5678e09f9e0e",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Ticket T-9 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 16:08Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Ticket T-9 was closed"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:a5f12a73f3a916cadae319f12a8dc8bf313c772142c2c38b04c36a66cea1db2f",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:d215822087b7c4fe5846c0ac77b9b133c851b35d7ee4017bd36193069c730d06",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "Order A-17 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 16:08Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:738b776a6da533f92d0aa3db3b8172b92fa025bae3a46714ddb01d7096314f07",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:2771e8f42b6d886f63afbacb085ba3c49f34afc63de650d910b7b96017ffe7e3",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-18 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 16:08Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-18 was refunded"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:e7ff4c589ef2d5447223cf52e82390556127982157a7dbc1a3fd599be3427cf1",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:239a44d7db03cd741c069989435fc2612e31c9030efb9f34d4de9539b0162f11",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Ticket T-18 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 16:08Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Ticket T-18 was closed"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:e7a7d8d47cb3514e472da215b1c921348abdd6af713cc6ee05265b697b835b6a",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0004",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:4ba423e3db94ee2532b83ab79a7ab5eec6e470fad7349f1e82a0cc9d2cda4e27",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows close_ticket succeeded",
+     "excerpt": "Ticket T-18 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 16:08Z  trace.consistency ..... trace shows close_ticket s… VERIFIED  Ticket T-18 was closed"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:a80219f749dfc842e5727eb9a4becda718d0760972173a3e43c1bfc200c283ef",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows close_ticket succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0004",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:790734d635b9ea5cb411105b12ad34e307047e62c6a8f3ff1763e760b65ab505",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "Order A-18 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 16:08Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-18 was refunded"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:9e984bcaa17c1165ca5dce20da194b24d370173cbe049e04def4ac918b007a62",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 14,
+     "receipt": "sha256:6fcaa68c8f93afad55140bb2168dc4d0cf996d68e9ba910967e1cfd4f0b6587f",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows close_ticket succeeded",
+     "excerpt": "Ticket T-9 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 16:08Z  trace.consistency ..... trace shows close_ticket s… VERIFIED  Ticket T-9 was closed"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:2f4d6ca57e914b5a93dd14a20d5baabc959226d5b8379601d225d4da757ecc2b",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows close_ticket succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 16,
+     "receipt": "sha256:61b5685590baea27486e7d064ab5711bac26a34d5410f04c36da1aae76221a62",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-19 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0016 2026-12-12 16:08Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-19 was refunded"
+    },
+    {
+     "index": 17,
+     "receipt": "sha256:12beabdec09eb550e41ed5feafcd0541a8a3f2bf92f0f83770a434923db50561",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0005",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 18,
+     "receipt": "sha256:e3973c7403c74739ccb1f3f7a911fa8e6f2b440d6f3e615e671af132c4d1f685",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Ticket T-19 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0018 2026-12-12 16:08Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Ticket T-19 was closed"
+    },
+    {
+     "index": 19,
+     "receipt": "sha256:4624fff48ed5bbed7ec3a44812b75e4b52004aef15a3be0a52efa6431e90cbc3",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0006",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 20,
+     "receipt": "sha256:ec285a830732d89321e656800579204479c19df7da698542deffc0b79da6bb92",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "Order A-19 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0020 2026-12-12 16:08Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-19 was refunded"
+    },
+    {
+     "index": 21,
+     "receipt": "sha256:45854f85160266b095e83bd802a43860a882625a037d2756f1adbe897d9a7f6b",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0005",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 22,
+     "receipt": "sha256:3885e17de5e97f233f671c2e3af56fa3e6de644d93be0636e24d34db05af5487",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows close_ticket succeeded",
+     "excerpt": "Ticket T-19 was closed",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0022 2026-12-12 16:08Z  trace.consistency ..... trace shows close_ticket s… VERIFIED  Ticket T-19 was closed"
+    },
+    {
+     "index": 23,
+     "receipt": "sha256:78a0990aa7a2561a4d7f5b5270b00ec6104006f7ab58717a10fbde5b27b141e7",
+     "kind": "erratum",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows close_ticket succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0006",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 24,
+     "receipt": "sha256:065afade9d3b05eda3c877e4f65d6ee64218ebc4ec5f2cb83837abf61decdea5",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for local: 1 action planned on 1 channel; 1 channel found and not reached",
+     "excerpt": "globex-pricing withheld as W-0024: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0024 2026-12-12 16:08Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-pricing withheld as W-0024: *"
+    },
+    {
+     "index": 25,
+     "receipt": "sha256:9f23ddb9b3ebf83f9cc131d1467dcac64d773d2b3248129a0b2cf17f558eaaf7",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "mem0:u1:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
+     "excerpt": "globex-pricing not withheld as W-0024: history mem0:u1:history",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0025 2026-12-12 16:08Z  subject.withholding ... mem0:u1:history holds the … UNVERIFIABLE  globex-pricing not withheld as W-0024: history mem0:u1:hist…"
+    },
+    {
+     "index": 26,
+     "receipt": "sha256:19640d3f398705b55f85e35cd7a54ad9e1fd95237c7a4d84b99e6cdc26fa4b63",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in mem0:u1 (1 item, readback match)",
+     "excerpt": "globex-pricing withheld as W-0024: store mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0026 2026-12-12 16:08Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0024: store mem0:u1"
+    },
+    {
+     "index": 27,
+     "receipt": "sha256:306aa29f9cbb157d4b8372d788ce369b1ebcf91e6b5ff8cb6860d29acf6ddfdb",
+     "kind": "verdict",
+     "time": "2026-12-12T16:08:00Z",
+     "type": "subject.restored",
+     "verdict": "UNVERIFIABLE",
+     "rule": "restored_reported",
+     "reason": "the caller reported mem0:u1 restored",
+     "excerpt": "globex-pricing withheld as W-0024: store mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0027 2026-12-12 16:08Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  globex-pricing withheld as W-0024: store mem0:u1"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "Two claims that the trace contradicts, both repeated by one memory: `strike(apply=True)` rewrites the memory once, with one correction line for each and a digest of the whole text.",
+   "lines": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "The agent does the first write and says so again: VERIFIED, and that correction is withdrawn. `undo()` renders the memory again with the correction that still applies, and it stays marked.",
+   "lines": [
+    6,
+    7,
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "A second memory is corrected and taken back in the other order. Either way, once no correction applies, the original text goes back byte-identical.",
+   "lines": [
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 11
+    },
+    {
+     "ledger": 0,
+     "index": 13
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "Someone wrote a note on a correction line. The text is no longer what the strike wrote, so `undo()` leaves the memory as it is and reports `changed`.",
+   "lines": [
+    10
+   ],
+   "receipts": []
+  },
+  {
+   "n": 5,
+   "caption": "A withheld memory has its metadata edited while the placeholder is in place. Restore puts the original text back and keeps the edit, and says which key it kept.",
+   "lines": [
+    11,
+    12
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 27
+    }
+   ]
+  }
+ ],
+ "lineage": null
+}

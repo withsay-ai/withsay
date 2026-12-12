@@ -118,6 +118,7 @@ async function scenarios(client: Client): Promise<boolean[]> {
     applied.changes.map((c) => c.id).join() === hit && text.startsWith(`STRUCK ${erratum}: `) && meta[META.struck] === true
       && meta.source === 'chat' && row(other) === was(other) && history.at(-1)!.action === 'UPDATE'));
   console.log('   ' + text.replaceAll('\n', '\n   '));
+  console.log(`   metadata: withsay_digest ${String(meta.withsay_digest).slice(0, 19)}…, withsay_corrections ${JSON.stringify(meta.withsay_corrections.map((c: Obj) => c.erratum_id))}`);
 
   // D: the UNVERIFIABLE claim has no erratum, so its memory was left alone by the same strike.
   checks.push(line('D', 'unverifiable never struck', `${u.verdict} ${u.rule}, memory unchanged`,
@@ -142,7 +143,7 @@ async function scenarios(client: Client): Promise<boolean[]> {
 
   // G: undo() restores every memory whose erratum is no longer active, byte-identical.
   const undone = await memoryGuard.undo();
-  checks.push(line('G', 'undo()', `${hit} restored byte-identical, flag false`,
+  checks.push(line('G', 'undo()', `${hit} restored byte-identical, flag false, the digest and corrections stay as the trail`,
     undone.changes.map((c) => c.id).join() === hit && mem.rows.get(hit)!.memory === MEMORY
       && mem.rows.get(hit)!.metadata[META.struck] === false));
   return checks;

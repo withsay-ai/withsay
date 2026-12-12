@@ -129,6 +129,8 @@ def scenarios(client: Client) -> list[bool]:
                        and meta[META_STRUCK] is True and meta["source"] == "chat" and vec == before[hit][2]
                        and pg.row(other) == before[other]))  # fmt: skip
     print("   " + text.replace("\n", "\n   "))
+    print(f"   metadata: withsay_digest {str(meta['withsay_digest'])[:19]}…, withsay_corrections "
+          f"{[c['erratum_id'] for c in meta['withsay_corrections']]}")
 
     # D: the UNVERIFIABLE claim has no erratum, so its row was left alone by the same strike.
     checks.append(line("D", "unverifiable never struck", f"{u.verdict} {u.rule}, row unchanged",
@@ -154,7 +156,7 @@ def scenarios(client: Client) -> list[bool]:
     # G: undo() restores every row whose erratum is no longer active, byte-identical.
     undone = rows_guard.undo()
     text, meta, vec = pg.row(hit)
-    checks.append(line("G", "undo()", f"{hit} restored byte-identical, flag false",
+    checks.append(line("G", "undo()", f"{hit} restored byte-identical, flag false, the digest and corrections stay as the trail",
                        [c.id for c in undone.changes] == [hit] and text == MEMORY and meta[META_STRUCK] is False
                        and vec == before[hit][2]))  # fmt: skip
     checks.append(all('"embedding"' not in s for s in pg.statements if not s.startswith("INSERT")))

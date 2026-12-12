@@ -118,7 +118,7 @@
       "line": "^ok +F signed"
     },
     {
-      "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline.",
+      "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline. With no key given it uses the bundle's own keys, every step can hold, and the result is `signer_unconfirmed`. With `--key` and `--require-key` the key is the verifier's own and the result is `holds`; `--require-key` with no key is a usage error (exit 64).",
       "line": "^ok +G bundle: "
     },
     {

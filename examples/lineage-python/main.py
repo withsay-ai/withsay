@@ -165,7 +165,19 @@ def scenario(c: Client, daemon: Daemon, tmp: Path) -> list[bool]:
         assert made.returncode == 0, f"--bundle exit {made.returncode}: {made.stderr.strip()[:300]}"
         checked = lin.run("--check-bundle", str(bundle), out=None)
         assert checked.returncode == 0, f"--check-bundle exit {checked.returncode}: {checked.stdout.strip()[:300]}"
-        return "bundle written, and --check-bundle exits 0"
+        # With no key given the bundle's own keys are used: every step can hold and the signer is still unconfirmed.
+        own = json.loads(lin.run("--check-bundle", str(bundle), "--json", out=None).stdout)
+        assert (own["result"], own["trust"]["source"], own["trust"]["independent"]) == ("signer_unconfirmed", "bundle", False)
+        # With the verifier's own key, and --require-key so that a missing key is refused rather than replaced.
+        key = str(Path(daemon.env["WITHSAY_KEY_DIR"]) / "key.pub")
+        held = json.loads(lin.run("--check-bundle", str(bundle), "--key", key, "--require-key", "--json", out=None).stdout)
+        assert (held["result"], held["trust"]["source"], held["trust"]["independent"]) == ("holds", "caller", True)
+        assert [s["status"] for s in held["steps"]] == ["ok"] * 4 and held["uncovered_tail"] == []
+        refused = lin.run("--check-bundle", str(bundle), "--require-key", out=None)
+        assert refused.returncode == 64 and "--require-key needs at least one --key" in refused.stderr, refused.returncode
+        return (f"bundle written; --check-bundle exits 0 and says {own['result']} (keys from the bundle); with --key and "
+                f"--require-key it says {held['result']} on {len(held['steps'])} steps, {len(held['uncovered_tail'])} receipts "
+                f"after the checkpoint; --require-key alone exits {refused.returncode}")
 
     def h() -> str:
         log = bundle / "receipts.jsonl"

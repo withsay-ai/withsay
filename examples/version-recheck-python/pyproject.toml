@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-version-recheck"
+version = "0.0.0"
+description = "withsay + Mem0: a paraphrase with no marker found by the version tag it carries, on an in-memory fake"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }
