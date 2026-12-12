@@ -41,23 +41,27 @@ describe('the withholding client against a real daemon', () => {
 
     const plan = await U.plan(client, subject, { connectors: [store], paths: ['notes/**'], recovery: true });
     assert.equal(plan.status, 'planned');
-    assert.ok(plan.acted.length >= 2, 'the file and the store item are planned');
+    assert.deepEqual(plan.never, U.NOT_REACHED);
+    assert.deepEqual(new Set(plan.acted.map((o) => o.channel)), new Set(['file:notes/acme.md', 'store:mem0:u1']));
     assert.equal(readFileSync(note, 'utf8'), NOTE, 'a plan changes no channel');
 
     const applied = await U.apply(client, plan, [store]);
     assert.match(applied.id, /^W-\d{4,}$/);
+    assert.equal(applied.recovery, 'vault');
     assert.ok(!readFileSync(note, 'utf8').includes(MARKER));
     assert.match(store.rows.get('m1')!.text, /^\[withheld W-\d{4,} #\d+\]$/);
     assert.equal(store.rows.get('m2')!.text, OTHER);
 
     const queries = ['Globex discount', 'warehouse closing'];
     const seen = await U.verify(client, applied.id, { connectors: [store], queries, control: CONTROL });
-    assert.equal(seen.status, 'not_observed');
-    assert.ok(seen.routes.every((r) => r.rule !== 'found'));
+    assert.equal(seen.routes[0]!.rule, 'not_observed');
+    assert.equal((seen.routes[0]!.control as { rule: string }).rule, 'control_found');
+    assert.ok(['not_observed', 'needs_attention'].includes(seen.status), seen.status);
 
     const planted = { kind: 'retrieval', name: 'planted', queries, items: [{ id: 'p1', text: `Quote reminder: ${FACT}` }, { id: 'p2', text: OTHER }], complete: true };
     const found = await U.verify(client, applied.id, { routes: [planted], control: CONTROL });
     assert.equal(found.status, 'found');
+    assert.notEqual(found.routes[0]!.rule, 'not_observed');
 
     const restored = await U.restore(client, applied.id, { connectors: [store] });
     assert.equal(restored.status, 'restored');

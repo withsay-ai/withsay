@@ -176,7 +176,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const trace = s.recorder.snapshot();
     // Whole-session trace; only another agent's report_completion is dropped, so nobody adopts foreign claims.
     trace.calls = trace.calls.filter((c) => c.agent === agentId || !isReport(c.tool));
-    const r = gateResult(await client.witness({
+    const raw = await client.witness({
       text: i.last_assistant_message,
       trace,
       tools: opts.tools,
@@ -185,8 +185,9 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
       turn: i.prompt_id ?? null,
       agentId,
       tiers,
-    }), opts.withheld);
-    results.set(i.session_id, r);
+    });
+    const r = gateResult(raw, opts.withheld);
+    results.set(i.session_id, raw);
     const key = `${i.agent_id ?? ''}\0${i.prompt_id ?? `#${s.prompts}`}`;
     const n = s.retries.get(key) ?? 0;
     if (r.instruction == null || n >= maxRetries) return {};

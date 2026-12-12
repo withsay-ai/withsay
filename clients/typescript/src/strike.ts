@@ -1,5 +1,5 @@
 // Shared strike core of the memory connectors (frameworks.md §15.2): marker text, flags, write-back refusal.
-// Imports only the client core. Byte-identical with Python's `withsay._strike` (spec/conformance/strike/marker.json).
+// Imports the client core, and re-exports the connector types of unlearn.ts. Byte-identical with Python's `withsay._strike` (spec/conformance/strike/marker.json).
 import { failOpen, WithsayError, type Client, type Erratum } from './index.js';
 
 // What the connectors share with the withholding client (unlearn.ts): its connector types and the retrieval route builder.

@@ -67,6 +67,8 @@ export class Mem0Connector implements Connector {
   readonly channel: string;
   readonly can = ['placeholder', 'delete'] as const;
   readonly mode: 'placeholder' | 'delete';
+  /** Ids this connector dropped with `delete` in this process: a restore may re-add them even when the daemon's pending entry names no `act`. */
+  #dropped = new Set<string>();
   /** Text of each item as the last `locate` read it: the compare-and-set base of `remove`. */
   #located = new Map<string, string>();
   readonly memory: any;
@@ -115,7 +117,9 @@ export class Mem0Connector implements Connector {
         return { state: 'failed', why: message(e) };
       }
       const left = (await this.#scan()).items.some((it) => it.id === id);
-      return left ? { state: 'failed', why: 'the item is still in the store after delete' } : { state: 'applied', readback: null };
+      if (left) return { state: 'failed', why: 'the item is still in the store after delete' };
+      this.#dropped.add(id);
+      return { state: 'applied', readback: null };
     }
     const m = PLACEHOLDER.exec(action.placeholder ?? '');
     if (m === null) return { state: 'failed', why: 'the daemon sent no placeholder of the form [withheld W-0000 #n]' };
@@ -128,13 +132,13 @@ export class Mem0Connector implements Connector {
   /** Puts `original` back, only if the item still equals the placeholder written by `remove`. */
   async restore(action: Pending, original: Original): Promise<Outcome> {
     const meta = original.metadata ?? {};
-    if (action.act === 'delete') return this.#readd(original, meta);
+    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(original, meta);
     const now = (await this.#scan()).items.find((it) => it.id === action.locator);
     if (now === undefined) return { state: 'not_restored', why: 'the item is not in the store' };
     const key = now.meta[WITHHELD_KEY];
     const m = typeof key === 'string' ? /^(W-\d{4,})#(\d+)$/.exec(key) : null;
     const placeholder = m ? `[withheld ${m[1]} #${m[2]}]` : null;
-    if (placeholder === null || now.text !== placeholder || (action.placeholder != null && action.placeholder !== placeholder)) {
+    if (placeholder === null || Number(m![2]) !== action.n || now.text !== placeholder || (action.placeholder != null && action.placeholder !== placeholder)) {
       return { state: 'not_restored', why: 'changed since it was withheld' };
     }
     // OSS merges metadata flat and cannot drop the trail key; the platform is sent the exact original.

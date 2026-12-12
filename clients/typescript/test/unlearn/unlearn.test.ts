@@ -292,6 +292,28 @@ describe('no function swallows a daemon error (R17)', () => {
   });
 });
 
+describe('a malformed reply is the daemon\'s fault', () => {
+  test('a plan reply with no draft is internal, and nothing is invented', async () => {
+    const t = await setup({ unlearn_plan: () => ({ status: 'planned' }) });
+    try {
+      await assert.rejects(U.plan(t.client, subject()), (e) => e instanceof WithsayError && e.code === 'internal');
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('a manifest with no salt_present, and a list with no withholdings, are internal', async () => {
+    const { salt_present: _s, ...bad } = ex(SHOW).result;
+    const t = await setup({ unlearn_show: (p) => (p.id ? bad : {}) });
+    try {
+      await assert.rejects(U.show(t.client, 'W-0042'), (e) => e instanceof WithsayError && e.code === 'internal');
+      await assert.rejects(U.show(t.client), (e) => e instanceof WithsayError && e.code === 'internal');
+    } finally {
+      await t.done();
+    }
+  });
+});
+
 describe('verify', () => {
   test('routes go as given, never with `complete` added, and what could not be probed is listed', async () => {
     const t = await setup({ unlearn_verify: () => ex(VERIFY).result });

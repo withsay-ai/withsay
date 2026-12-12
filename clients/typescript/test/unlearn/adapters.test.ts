@@ -5,13 +5,13 @@ import { describe, test } from 'node:test';
 import { Agent, MemorySession, Runner, setTracingDisabled } from '@openai/agents';
 import { assistantMessage, ScriptedModel as OpenAIModel } from '@openai/agents/testing';
 import type { HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import { AIMessage, createAgent, HumanMessage } from 'langchain';
+import { AIMessage, createAgent, HumanMessage, tool, ToolMessage } from 'langchain';
 import { Client } from 'withsay';
-import { withsayHooks, type Options as SdkOptions } from 'withsay/claude-agent-sdk';
+import { lastResult, withsayHooks, type Options as SdkOptions } from 'withsay/claude-agent-sdk';
 import { withsayMiddleware, type Options as LcOptions } from 'withsay/langchain';
 import { runVerified, withErrata, withholdInput, withsayGuardrail } from 'withsay/openai-agents';
 import { StubServer, type Handler } from 'withsay/testing';
-import { ScriptedModel, seenText } from '../langchain/scripted.js';
+import { calls, ScriptedModel, seenText } from '../langchain/scripted.js';
 import { CONTRADICTED } from '../fixtures.js';
 
 setTracingDisabled(true);
@@ -67,6 +67,18 @@ describe('Claude Agent SDK hooks', () => {
       }
     });
   }
+
+  test('lastResult is the daemon\'s reply, not the adapter\'s send-back', async () => {
+    const t = await stub({ witness: () => SIGHTED });
+    try {
+      const s = sdkSession();
+      const stop = s.stop();
+      await fire(withsayHooks({ client: t.client }), stop);
+      assert.equal(lastResult((stop as { session_id: string }).session_id)?.instruction, null);
+    } finally {
+      await t.done();
+    }
+  });
 
   test('a contradiction is still sent back under report', async () => {
     const t = await stub({ witness: () => ({ ...CONTRADICTED, withheld: [{ text: 0, id: 'W-0042', marker: 0 }] }) });
@@ -158,6 +170,24 @@ describe('LangChain middleware', () => {
     }
   });
 
+  test('withholdContext replaces a tool result and keeps its message class; unchanged messages are not copied', async () => {
+    const lookup = tool(async () => `memo: ${MARKER}`, { name: 'lookup', description: 'Look up a memo.', schema: { type: 'object', properties: {} } });
+    const t = await stub({ unlearn_scan: scanner, witness: () => OK });
+    try {
+      const model = new ScriptedModel([calls(['lookup', {}]), new AIMessage('ok')]);
+      const mw = withsayMiddleware({ client: t.client, withholdContext: true });
+      await createAgent({ model, tools: [lookup], middleware: [mw] }).invoke({ messages: [new HumanMessage('go')] }, CFG);
+      const second = model.seen[1]!;
+      const tm = second.find((m) => ToolMessage.isInstance(m))!;
+      assert.equal(tm.text, 'memo: [withheld W-0042]');
+      assert.ok(ToolMessage.isInstance(tm) && tm.tool_call_id);
+      assert.ok(!seenText(second).includes(MARKER));
+      assert.equal(second[0]!.text, 'go');
+    } finally {
+      await t.done();
+    }
+  });
+
   test('by default no message is scanned', async () => {
     const { t, model } = await run({ unlearn_scan: scanner, witness: () => OK }, {}, [new AIMessage('ok')], `please apply the ${MARKER}`);
     try {
@@ -218,6 +248,29 @@ describe('OpenAI Agents', () => {
       await runVerified(agent, `apply the ${MARKER}`, { client: t.client, withholdContext: true, session: new MemorySession({ sessionId: 's4' }) });
       const sent = JSON.stringify(model.calls[0]!.request.input);
       assert.ok(sent.includes('apply the [withheld W-0042]') && !sent.includes(MARKER));
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('withholdInput replaces the output of a tool result item', async () => {
+    const t = await stub({ unlearn_scan: scanner });
+    try {
+      const filter = withholdInput({ client: t.client, session: 's7' });
+      const input = [{ type: 'function_call_result', callId: 'c1', name: 'lookup', output: { type: 'text', text: `memo: ${MARKER}` } }, { role: 'user', content: 'go' }];
+      const out = await filter({ modelData: { input: input as any }, agent: {} as any, context: undefined });
+      assert.deepEqual((out.input[0] as any).output, { type: 'text', text: 'memo: [withheld W-0042]' });
+      assert.equal(JSON.stringify(input).includes(MARKER), true); // the caller's items are not changed in place
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('withholdContext with a Runner you pass is refused, not ignored', async () => {
+    const t = await stub();
+    try {
+      const agent = new Agent({ name: 'a', model: new OpenAIModel([[assistantMessage('ok')]]), instructions: 'BASE' } as any);
+      await assert.rejects(runVerified(agent, 'go', { client: t.client, runner: new Runner(), withholdContext: true }), /withholdInput/);
     } finally {
       await t.done();
     }

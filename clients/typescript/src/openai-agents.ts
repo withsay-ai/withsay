@@ -149,9 +149,10 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
   const rec = recorderFor(st.session);
   record(rec, items);
+  let raw: WitnessResult;
   let result: WitnessResult;
   try {
-    result = gateResult(await st.client.witness({
+    raw = await st.client.witness({
       text: typeof output === 'string' ? output : JSON.stringify(output),
       trace: rec.snapshot(),
       tools: st.tools,
@@ -159,12 +160,13 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
       session: st.session,
       turn: st.turn,
       tiers: st.tiers,
-    }), st.withheld);
+    });
+    result = gateResult(raw, st.withheld); // `outputInfo` carries it: runVerified sends its `instruction` back
   } catch (e) {
     failOpen(e, st.strict);
     return PASS;
   }
-  results.set(st.session, result);
+  results.set(st.session, raw);
   return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise'), outputInfo: result };
 }
 
@@ -261,6 +263,7 @@ export async function runVerified(
   input: string | AgentInputItem[],
   opts: Omit<Options, 'session'> & { session?: Session; runner?: Runner; context?: unknown; maxTurns?: number } = {},
 ): Promise<RunResult<any, any>> {
+  if (opts.withholdContext && opts.runner) throw new Error('withsay: withholdContext cannot be applied to a Runner you pass; set callModelInputFilter: withholdInput(opts) on it and leave withholdContext off');
   const session = opts.session ?? new sdk.MemorySession();
   const st = state({ ...opts, session: await session.getSessionId() });
   st.turn = randomUUID();

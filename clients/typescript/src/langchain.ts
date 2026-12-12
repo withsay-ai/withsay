@@ -205,7 +205,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
           }),
         );
         const r = raw && gateResult(raw, opts.withheld);
-        if (r) results.set(sid, (latest = r));
+        if (raw) results.set(sid, (latest = raw));
         if (r?.instruction == null) return release(sid);
         const n = s._withsay_retries ?? 0;
         if (n < maxRetries) return { messages: [new lc.HumanMessage(r.instruction)], _withsay_retries: n + 1, jumpTo: 'model' as const };
@@ -216,32 +216,32 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
   }) as unknown as AgentMiddleware;
 }
 
-/** Copies of `messages` with withheld spans replaced in their text: a string `content`, or the `text` parts of a list. */
+/** `messages` with withheld spans replaced in their text (a string `content`, or the `text` parts of a list). Only a message whose text changed is copied. */
 async function scrubMessages(client: Client, messages: any[], session: string | null): Promise<any[]> {
   const texts: string[] = [];
   const slots: ((v: string) => void)[] = [];
-  const copies = messages.map((m) => {
-    const c = Object.assign(Object.create(Object.getPrototypeOf(m)), m);
-    const set = (content: unknown) => {
-      c.content = content;
-      c.lc_kwargs = { ...m.lc_kwargs, content };
+  const copies: any[] = messages.map((m) => m);
+  messages.forEach((m, at) => {
+    const copy = () => {
+      if (copies[at] === m) {
+        copies[at] = Object.assign(Object.create(Object.getPrototypeOf(m)), m);
+        if (Array.isArray(m.content)) copies[at].content = m.content.map((p: any) => (p !== null && typeof p === 'object' ? { ...p } : p));
+      }
+      return copies[at];
     };
+    const sync = (c: any) => (c.lc_kwargs = { ...m.lc_kwargs, content: c.content });
     if (typeof m.content === 'string') {
       texts.push(m.content);
-      slots.push((v) => set(v));
+      slots.push((v) => v !== m.content && sync(Object.assign(copy(), { content: v })));
     } else if (Array.isArray(m.content)) {
-      const parts = m.content.map((p: any) => (p !== null && typeof p === 'object' ? { ...p } : p));
-      set(parts);
-      for (const p of parts) {
+      m.content.forEach((p: any, k: number) => {
         if (p !== null && typeof p === 'object' && p.type === 'text' && typeof p.text === 'string') {
           texts.push(p.text);
-          slots.push((v) => (p.text = v));
+          slots.push((v) => v !== p.text && ((copy().content[k].text = v), sync(copies[at])));
         }
-      }
+      });
     }
-    return c;
   });
-  const out = await scrub(client, texts, session);
-  out.forEach((v, i) => slots[i]!(v));
+  (await scrub(client, texts, session)).forEach((v, i) => slots[i]!(v));
   return copies;
 }

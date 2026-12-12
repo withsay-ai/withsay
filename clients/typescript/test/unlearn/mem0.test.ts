@@ -5,7 +5,9 @@ import { describe, test } from 'node:test';
 import { Client, WithsayError } from 'withsay';
 import { Mem0Connector, WITHHELD_KEY, WithsayStruck } from 'withsay/mem0';
 import { StubServer, type Handler } from 'withsay/testing';
+import * as U from 'withsay/unlearn';
 import type { Pending } from 'withsay/unlearn';
+import { ops } from './fakes.js';
 import { FakeMemory, FakePlatform } from '../mem0/fakes.js';
 
 const USER = { user_id: 'u1' };
@@ -166,6 +168,44 @@ describe('Mem0Connector as a withholding connector', () => {
     assert.equal(o.state, 'restored');
     assert.match(o.why ?? '', /withsay_withheld/);
     assert.deepEqual(memory.row(ids[0]!).metadata, { source: 'memo', [WITHHELD_KEY]: null });
+  });
+
+  test('restore also needs the trail key to name this action', async () => {
+    const { memory, ids, c } = oss();
+    await c.locate();
+    await c.remove(pend({ locator: ids[0]! }));
+    const o = await c.restore({ n: 2, channel: c.channel, locator: ids[0]!, act: 'placeholder' }, { text: FACT, metadata: { source: 'memo' } });
+    assert.equal(o.state, 'not_restored');
+    assert.equal(text(memory, ids[0]!), PH);
+  });
+
+  test('delete mode through the client: restore re-adds although the daemon\'s pending entry names no act', async () => {
+    const memory = new OssMemory();
+    const id = memory.seed(FACT, { source: 'memo' });
+    const c = new Mem0Connector(memory, { filters: USER, session: null, mode: 'delete' });
+    const t = await StubServer.start({
+      handlers: {
+        unlearn_plan: () => ({ draft: 'P-1', plan_sha256: 'x', occurrences: [{ n: 0, channel: 'store:mem0:u1', locator: id, act: 'delete', actor: 'caller' }], not_reached: [], sessions: [], never: [], status: 'planned' }),
+        unlearn_apply: () => ({ id: 'W-0042', status: 'partly_applied', actions: [], pending: [{ n: 0, channel: 'store:mem0:u1', locator: id, act: 'delete', pre_hs: 'h' }], recovery: 'vault' }),
+        unlearn_report: (p) => ({ id: 'W-0042', status: 'applied', actions: p.results.map((r: Record<string, unknown>) => ({ n: r.n, state: r.state })) }),
+        unlearn_restore: () => ({ id: 'W-0042', status: 'partly_restored', actions: [], pending: [{ n: 0, channel: 'store:mem0:u1', locator: id, post_hs: 'h', original: { text: FACT, metadata: { source: 'memo' }, vector: null } }], recovery: 'vault' }),
+      },
+    });
+    const client = new Client({ endpoint: t.endpoint });
+    try {
+      const pl = await U.plan(client, { id: 's', text: FACT, markers: ['loyalty discount'] }, { connectors: [c] });
+      assert.equal(ops(t, 'unlearn_plan')[0]!.channels[0].mode, 'delete');
+      await U.apply(client, pl, [c]);
+      assert.equal(memory.rows.size, 0);
+      assert.deepEqual(ops(t, 'unlearn_report')[0]!.results, [{ n: 0, state: 'applied', readback: null, why: null }]);
+      await U.restore(client, 'W-0042', { connectors: [c] });
+      const [row] = ops(t, 'unlearn_report').slice(-1);
+      assert.deepEqual(row!.results.map((r: Record<string, unknown>) => [r.state, r.readback]), [['restored_new_id', FACT]]);
+      assert.ok(row!.results[0].new_id && row!.results[0].new_id !== id);
+    } finally {
+      await client.close();
+      await t.close();
+    }
   });
 
   test('platform: metadata returns to the exact original, with no trail key', async () => {

@@ -217,6 +217,16 @@ export const _limits = { channels: 8, items: 2000, bytes: 4 * 1024 * 1024 };
 const ACTS = new Set(['placeholder', 'delete']);
 const NOT_ACTED = new Set(['skipped', 'failed', 'pending', 'not_restored']);
 
+/** A required key of a daemon reply: a reply without it is the daemon's fault, as in the Python library (`internal`). */
+function req(r: Wire, key: string): any {
+  if (r === null || typeof r !== 'object' || r[key] === undefined || r[key] === null) throw new WithsayError('internal', `withsay: malformed daemon reply: no ${key}`);
+  return r[key];
+}
+const reqList = (r: Wire, key: string): Wire[] => {
+  if (!Array.isArray(req(r, key))) throw new WithsayError('internal', `withsay: malformed daemon reply: ${key} is not a list`);
+  return r[key];
+};
+
 const list = (v: unknown): readonly Wire[] => Object.freeze(Array.isArray(v) ? v.map((x) => Object.freeze(x)) : []);
 const never = (r: Wire): readonly string[] => (Array.isArray(r.never) ? Object.freeze([...r.never]) : NOT_REACHED);
 const shorten = (e: unknown): string => {
@@ -302,13 +312,13 @@ export async function plan(client: Client, subject: Subject, opts: PlanOptions =
       extend: draft,
       context: { ...(opts.session != null ? { session: opts.session } : {}), harness: 'sdk' },
     })) as Wire;
-    draft = String(raw.draft);
+    draft = String(req(raw, 'draft'));
   }
-  const occ = list(raw.occurrences);
+  const occ = list(reqList(raw, 'occurrences'));
   return Object.freeze({
-    status: String(raw.status),
+    status: String(req(raw, 'status')),
     draft: String(raw.draft),
-    planSha256: String(raw.plan_sha256),
+    planSha256: String(req(raw, 'plan_sha256')),
     occurrences: occ,
     sessions: Object.freeze([...(raw.sessions ?? [])]),
     acted: Object.freeze(occ.filter((o) => ACTS.has(o.act))),
@@ -381,8 +391,8 @@ function split(raw: Wire, why: string): [readonly Wire[], readonly Wire[]] {
 function outcome(raw: Wire, why: string) {
   const [acted, lookedAt] = split(raw, why);
   return Object.freeze({
-    status: String(raw.status),
-    id: String(raw.id),
+    status: String(req(raw, 'status')),
+    id: String(req(raw, 'id')),
     recovery: String(raw.recovery ?? ''),
     acted,
     lookedAt,
@@ -436,9 +446,9 @@ export async function verify(client: Client, id: string, opts: VerifyOptions = {
   const un: string[] = [...(raw.unobserved ?? [])];
   const notReached = list(raw.not_reached);
   return Object.freeze({
-    status: String(raw.status),
-    id: String(raw.id),
-    statement: String(raw.statement),
+    status: String(req(raw, 'status')),
+    id: String(req(raw, 'id')),
+    statement: String(req(raw, 'statement')),
     sightings: Number(raw.sightings ?? 0),
     routes: list(raw.routes),
     unobserved: Object.freeze(un),
@@ -462,12 +472,12 @@ export async function restore(client: Client, id: string, opts: RestoreOptions =
 
 function toManifest(d: Wire): Manifest {
   return Object.freeze({
-    id: String(d.id),
-    label: String(d.label),
-    state: String(d.state),
-    recovery: String(d.recovery),
-    saltPresent: Boolean(d.salt_present),
-    sightings: Number(d.sightings),
+    id: String(req(d, 'id')),
+    label: String(req(d, 'label')),
+    state: String(req(d, 'state')),
+    recovery: String(req(d, 'recovery')),
+    saltPresent: Boolean(req(d, 'salt_present')),
+    sightings: Number(req(d, 'sightings')),
     lastVerify: d.last_verify ?? null,
     actions: list(d.actions),
     notReached: list(d.not_reached),
@@ -481,7 +491,7 @@ export async function show(client: Client, id?: string | null): Promise<Manifest
   const raw = (await client.request('unlearn_show', { id: id ?? null })) as Wire;
   if (id != null) return toManifest(raw);
   const out: Manifest[] = [];
-  for (const w of raw.withholdings as Wire[]) out.push(toManifest((await client.request('unlearn_show', { id: String(w.id) })) as Wire));
+  for (const w of reqList(raw, 'withholdings')) out.push(toManifest((await client.request('unlearn_show', { id: String(w.id) })) as Wire));
   return Object.freeze(out);
 }
 
