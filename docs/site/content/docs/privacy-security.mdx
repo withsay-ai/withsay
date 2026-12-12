@@ -31,6 +31,15 @@ A fully adversarial agent with unrestricted shell access can defeat any local to
 - In library mode, the daemon receives your tool calls' arguments and results to check claims. A tier-0 receipt records a hash of the trace, the call counts, the deciding tool's name and at most 80 characters of its error message, not the calls themselves.
 - The MCP proxy appends each call it sees (strings truncated) to `.withsay/mcp/<session>.jsonl` at the ledger root, as a local record. It is never reloaded.
 
+## What a lineage file holds
+
+`withsay lineage` writes a file in the current directory. Unless you pass `--redact`, that file holds what the ledger holds about the subject: claim excerpts, verdict reasons, erratum text, file paths, session ids, tenant, purpose and route names, as they were stored (after the same secrets and email scan as the ledger). Treat it like the ledger: do not post it where the ledger itself would not go.
+
+- `--redact` draws kinds, standings, counts and hashes only. Excerpts, reasons, erratum text, objects, byte ranges, time of day, the ledger origin, key ids and the subject as typed are left out; session, path, route, tenant and id values become numbered placeholders (`session #1`, `file #2`). It is forced when `privacy.store_excerpts` is false, because a picture that showed reasons and paths while hiding the excerpt would give back what that setting keeps out. A hash that is kept still lets someone who holds a guess of a short text confirm it; the page says so in its footer.
+- The HTML is an unsigned rendering. Anyone who can write the file can change it after it is made, so it proves nothing by itself. What an auditor checks is the evidence bundle (`--bundle`, then `--check-bundle`), which carries the receipts and inclusion proofs. A bundle made without `--redact` holds the exact log lines of the receipts it cites, with their excerpts; a redacted bundle holds no receipts and no local rows.
+- Ledger text is escaped for every output. The HTML carries a content security policy, makes no network request, and its script writes ledger text only as text. The viewer can be opened with scripts off: the static page holds the same content.
+- `--check-bundle` takes the keys from the bundle unless you pass `--key`, and then prints that they are not independently trusted.
+
 ## What leaves the machine
 
 Only these, from your machine, with your credentials:

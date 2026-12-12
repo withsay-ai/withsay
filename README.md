@@ -141,6 +141,19 @@ The same strike, undo and write-back refusal, with the same `STRUCK <erratum>:` 
 
 A strike in any of these stores is not a ledger receipt; the trail is the `withsay_*` keys on the item.
 
+## Lineage: what a ledger recorded about one subject
+
+`withsay lineage E-0001` draws what the ledger holds about one claim, erratum, source version or file, in the order it was recorded: the claim and its session, the verdict, the erratum, each strike and the places it struck, later repeats of the same text, and what the checks of a withdrawn source found on the routes that were tested. It is a read-only report over evidence Withsay already keeps. It adds no receipt, contacts nothing and changes no model.
+
+```sh
+withsay lineage E-0001                                   # one self-contained HTML page, no network
+withsay lineage E-0001 --format json                     # the withsay-lineage/1 document (also svg, dot)
+withsay lineage E-0001 --redact                          # kinds, standings, counts and hashes only
+withsay lineage E-0001 --bundle bundle/ && withsay lineage --check-bundle bundle/
+```
+
+What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](docs/design/lineage.md), the [lineage page](http://rushabh.info/withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](examples/lineage-python/) and [`support-rag-python`](examples/support-rag-python/).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -149,7 +162,7 @@ A strike in any of these stores is not a ledger receipt; the trail is the `withs
 | 1 | Internal error |
 | 2 | At least one claim contradicted (CLI mode only) |
 | 3 | No contradiction, at least one claim unverifiable |
-| 4 | Ledger or signature verification failed |
+| 4 | Ledger or signature verification failed; in `lineage`, the document was written and verification of the ledger failed |
 | 64 | Usage error, or a command not available in this version |
 
 In hook mode (`withsay hook …`, `withsay errata --inject …`) the process always exits 0 and speaks through JSON. The one exception is `withsay hook claude-code stop --slow`, which exits 2 when a background probe contradicts a claim, so Claude Code wakes the agent.

@@ -43,6 +43,17 @@ Not confirmed:
 - OpenCode event shapes, and whether an idle handler can read the last assistant message. [v0.3]
 - Hook support in Cursor, Gemini CLI, Copilot CLI and other harnesses.
 
+## Lineage
+
+- A lineage draws what one ledger recorded. Whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write-back was refused and what a memory store holds now leave no record in the ledger, so they are drawn as gaps labelled "not recorded", never as events.
+- Local evidence (`occurrence` and `strike` rows of `index.sqlite`) is unsigned and is rewritten by every re-trace. `--signed-only` keeps it out of the picture.
+- `seen again` and `checked against` join on equal hashes. The first can join unrelated sessions that wrote the same text; the second cannot see a document that changed by one byte.
+- Verification state is a snapshot taken when the file was written. Anchoring to a git remote is not checked by this command, and the Rekor result is read from local files only.
+- A subject document draws at most 400 nodes by default (2,000 at most) and 2,000 evidence rows. What exceeds that is folded into counted nodes; a CONTRADICTED verdict, a leak, an erratum, an act, a gap and the summary are never folded.
+- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes), and it prints that list every time.
+- A log line this version cannot decode (for instance a claim type from a newer version) is drawn as an unreadable evidence row, not skipped.
+- It is a picture of one ledger. It says nothing about other ledger roots, machines or tenants, and it does not say a system, a tenant or an answer is fine.
+
 ## Design risks
 
 - **Harness churn.** Hook schemas change often. Each release is meant to state the minimum supported version of each harness.
