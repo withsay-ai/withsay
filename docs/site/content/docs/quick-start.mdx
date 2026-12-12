@@ -5,6 +5,26 @@ description: Witness a false "pushed to origin/main" in a scratch repository, ma
 
 This walk-through uses a scratch repository with a local bare remote, so it touches no real project and no network.
 
+## A first receipt in five steps
+
+These are the commands in this page, in order, in a scratch repository. They are not a timed path: no first-time user has been timed on them, and nothing here promises a time.
+
+1. **Install.** Build the binary from source (`cargo install --path crates/withsay-cli`; see [Install](/install)). There is no release binary yet.
+2. **Try.** In the scratch repository the walk-through below makes (it has a local bare remote), with `WITHSAY_HOME` set to a scratch directory, preview, then run, then witness a claim:
+
+   ```sh
+   export WITHSAY_HOME=/tmp/ws-demo/withsay-home
+   withsay init --dry-run          # prints what init would change; writes nothing
+   withsay init --harness none     # ledger and key only; no hooks yet
+   withsay check "pushed to origin/main"
+   ```
+
+3. **Inspect.** `withsay verify` checks the ledger offline, `withsay errata --list` shows the erratum a contradicted claim created, and `withsay lineage E-0001` writes a page that draws what was recorded about that erratum. The ids in your ledger will differ if other claims came first.
+4. **Connect.** Add the hooks (`withsay init --harness claude-code`), or run `withsay serve` and use a client and an adapter from the [framework flow](#the-framework-flow).
+5. **Take out.** `withsay uninstall --dry-run`, then `withsay uninstall`. The ledger, the key and the vault stay; see [Install](/install#uninstall).
+
+The walk-through below does the same with each output shown.
+
 ## Before you run `init`
 
 `withsay init` changes files outside the repository's `.withsay/` directory:
@@ -12,7 +32,7 @@ This walk-through uses a scratch repository with a local bare remote, so it touc
 - It installs hooks into Claude Code settings: `.claude/settings.json` in the repository with the default `--scope project`, or `~/.claude/settings.json` with `--scope user`. Existing keys are kept, and a handler that is already present is not added twice. A settings file that does not parse is left untouched and `init` exits 1.
 - It creates an Ed25519 signing key in the key directory (`~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set), if none exists.
 
-To keep the key out of your real config while you try it, set `WITHSAY_HOME` to a scratch directory. Every `withsay` process reads it, including the ones Claude Code starts. A process that cannot find the key records nothing.
+Run `withsay init --dry-run` first to see these changes without making them. To keep the key out of your real config while you try it, set `WITHSAY_HOME` to a scratch directory. Every `withsay` process reads it, including the ones Claude Code starts. A process that cannot find the key records nothing.
 
 ## The coding flow
 
@@ -120,6 +140,8 @@ Make it true or correct the statement before finishing.
 
 Each claim blocks at most once per session. Active errata are added to the agent's context at the next session start. The hooks are listed in the [CLI reference](/cli#withsay-hook).
 
+`withsay init --dry-run` prints the hook entries and the file each would go in, and the places it would create the ledger and key, without writing any of them.
+
 `init` also prints a hint to install at user scope (`withsay init --scope user`): an agent can edit project files more easily than your user settings.
 
 ## The framework flow
@@ -160,4 +182,6 @@ Make it true or correct the statement before finishing.
 
 Add a successful `refund_order` call for `A-17` to the trace and the same claim is VERIFIED (`matched`), which withdraws the erratum. A claim like `{"verb": "analysed", "object": "logs"}` is UNVERIFIABLE (`uncovered`): no tool call can show it.
 
-You rarely build the trace by hand. An [adapter](/frameworks) records the tool calls, adds a `report_completion` tool for the agent's claims, gates the final answer, and sends a contradicted one back.
+The trace above is scripted: it is written by hand for this page, and no agent ran. You rarely build the trace by hand. An [adapter](/frameworks) records the tool calls, adds a `report_completion` tool for the agent's claims, gates the final answer, and sends a contradicted one back.
+
+When you are done, `withsay uninstall` takes out the hook entries `init` wrote. It leaves `.withsay/`, the key and the vault in place; see [Install](/install#uninstall).

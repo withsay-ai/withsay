@@ -157,6 +157,16 @@ One line per request as §5.3 ✔; limits as §19.2 (4 MiB of text per request, 
 
 **`unlearn_report`** `{"id":"W-0042","phase":"apply"|"restore","results":[{"n":1,"state":"applied"|"skipped"|"failed"|"restored"|"restored_new_id"|"not_restored","readback":"…","why":null}]}` → one receipt per result and one checkpoint. `readback` is the item's text as the connector read it after its write; the daemon compares it with the placeholder (or the original) and records `readback: "match" | "differs" | "none"`. A result for an `n` that is not pending is `bad_request`.
 
+**Amended 2026-12-12 (review response W5; `docs/design/review-response.md` §3).** The apply is bound to the plan that was approved. The shipped behaviour:
+- `unlearn_plan` result gains `binds_digest: true`. A client sends a bound apply only to a daemon whose plan reply said so: an older daemon ignores the unknown field and applies, so the check comes before the request.
+- `unlearn_apply` request gains `expected_plan_sha256` (64 hex) and `operation_id` (1 to 64 of `[A-Za-z0-9._-]`), both optional. Result gains `plan_sha256` (the digest of the plan applied), `mode` (`"bound"` when a digest was given, `"local"` otherwise) and `replayed` (`true` when the same `operation_id` had already completed and nothing was done again; the stored result is returned).
+- Errors, both `invalid_state`: "the plan changed since it was approved: expected <12 hex>…, the draft is now <12 hex>…", raised before any signature or write; and an `operation_id` reused with another draft or digest.
+- Config `policy.unlearn.require_plan_digest` (default `false`; a repository may turn it on, never off): when `true`, an apply without `expected_plan_sha256` is refused with `invalid_state`.
+- The daemon binds a digest. It does not authenticate an approver: it runs as the same user as the caller. A signed "approved by" record is deferred (review response §2.2, item 4).
+- CLI: `withsay unlearn plan` prints `plan digest: <sha256>`; `withsay unlearn apply DRAFT --expect-plan SHA256 --operation-id ID`. A local apply prints `local mode: applied without a plan digest`.
+- Python `unlearn.apply(client, plan, connectors, operation_id=None, bound=True)` and TypeScript `apply(client, plan, connectors, { operationId, bound })`: given a `Plan` they send its digest and a generated operation id, and raise `unsupported` for a daemon whose plan reply lacks `binds_digest`. Given a draft id, or with `bound` false, they send none (local mode).
+- `unlearn_scan` is unchanged: `truncated` and `warnings` were already sent. `Client.scan_detailed` keeps them (frameworks.md §7.2).
+
 **`unlearn_verify`** `{"id":"W-0042","routes":[…§19.2…],"control":{…},"unobserved":["…"],"markers":null}` → the `revocation_check` result ✔ plus `"id"`, `"sightings"` (count since the declaration) and `"status"` widened by `needs_attention` (§1).
 
 **`unlearn_restore`** `{"id":"W-0042","channels":null,"dry_run":false,"release_only":false}` → as `unlearn_apply`: daemon channels are restored at once; `pending` carries, for caller channels, `{"n","locator","post_hs","original":{"text":"…","metadata":{…},"vector":null}}`. This response is the only one that carries withheld text; it travels only over the Unix socket or the loopback-with-token TCP endpoint the daemon already has ✔, is never logged, and is never written to `--otel-*`.

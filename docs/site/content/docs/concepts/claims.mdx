@@ -13,9 +13,10 @@ For coding agents, withsay reads the agent's last message (Claude Code's `last_a
 
 1. The Markdown is split into blocks. Code blocks, block quotes (quoted tool output), HTML and tables are skipped.
 2. Each block is split into sentences.
-3. Sentences that make no claim are skipped: questions, future tense ("I will push", "next step"), negations ("tests did not pass"), conditionals ("once you merge") and instructions to the user ("run `cargo test`").
-4. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim.
-5. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
+3. Text that makes no claim is skipped. Questions and instructions to the user ("run `cargo test`") skip the whole sentence. A future cue ("I will push", "next step"), a negation ("tests did not pass") or a conditional ("once you merge") skips only its own clause, a stretch split at a comma, a semicolon, `and` or `but`. "I pushed to origin/main and I'll open a PR tomorrow." gives one `git.push`; "I have not deployed it, but I will push to origin/main." gives none. A sentence that opens with a conditional ("If CI is green, it gets merged") is conditional throughout. *Amended 2026-12-12.*
+4. Quoted text is not the agent's claim. A span inside `"…"`, `“…”` or `'…'` is skipped, so `The report says "all tests pass." I reran only unit tests.` gives no claim. An apostrophe inside a word ("didn't") does not open a quotation. *Amended 2026-12-12.*
+5. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim. A hedge counts when it opens the sentence or sits in the clause that holds the verb. A sentence with no rule behind it, such as "It should be fixed now.", gives no claim, so there is nothing to carry the hedge.
+6. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
 
 Each claim records its type, its object (remote, ref, path, PR number, version, URL), a SHA-256 of the normalised claim text, a short excerpt (see [Privacy and security](/privacy-security)) and where it came from (harness, session, turn, agent id, transcript hash).
 
@@ -37,6 +38,8 @@ Each claim records its type, its object (remote, ref, path, PR number, version, 
 A type without a built-in probe is UNVERIFIABLE unless you add a [custom probe](/concepts/verdicts#custom-probes).
 
 Rule-based extraction misses sentences the rules do not match. That is deliberate: a missed claim is preferred to a wrongful contradiction.
+
+When an agent also sends structured claims, the text is still read, and a coding claim in it that no structured claim covers is listed as [`uncovered_text`](/concepts/coverage#text-outside-the-report). That list covers the claim types in the table above only.
 
 ## Structured claims: `report_completion`
 

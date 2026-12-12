@@ -56,7 +56,7 @@ A connector does the write and reports it. The daemon signs the report as `appli
 - **`context`.** Before each model call it scans the text of the request's messages and puts the placeholder over matched spans in copies of those messages. The checkpointed state is not edited by this scan.
 - **`tool_result`.** When a tool returns a `ToolMessage`, it scans that message and returns a copy with the placeholder over matched spans, so the saved state and the next model call hold the placeholder. The trace records what the tool returned.
 
-Not rewritten: a `Command` a tool returns is not scanned at the `tool_result` site, although the request scan still covers its messages on the next model call. If the daemon fails, the text is left as it is with one warning, or the call raises under `strict=True`.
+Not rewritten: a `Command` a tool returns is not scanned at the `tool_result` site, although the request scan still covers its messages on the next model call. If the daemon fails, the text is left as it is with one warning, or the call raises under `strict=True`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`, which holds an answer or refuses a write when the check of it was cut (see [When a check was cut](/frameworks#when-a-check-was-cut)).
 
 ## The agent that writes it back
 

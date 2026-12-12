@@ -55,6 +55,16 @@ def write(self, name: str, text: str) -> None:
         f.write(text + "\n")
 ```
 
+`U.scan` returns the hits only, so an empty list can mean "none found" or "stopped at a bound". A loop that must tell them apart reads `Client.scan_detailed`, which also returns `complete`, `truncated` and `warnings`:
+
+```python
+scan = self.client.scan_detailed([text], session="loop-run-1", site="write_back")
+if scan.hits or not scan.complete:      # refuse on a hit; here also when the scan was cut
+    raise Refused(scan.hits[0].id if scan.hits else "scan cut")
+```
+
+This example is not part of the shipped `loops` example, which uses `U.scan`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`, an option of the adapters and connectors, not of a hand-written write tool.
+
 A write that got past the check is found by the next `withsay unlearn verify` on that file, which exits 2 and names the route.
 
 ```sh

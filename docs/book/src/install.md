@@ -37,10 +37,27 @@ withsay --help
 
 Nothing is written until you run `withsay init`. `withsay check` never creates a key or a `.withsay/` directory.
 
+## Preview what `init` would change
+
+`withsay init --dry-run` prints the hook entries and the file each would go in, then says where it would create the ledger and the signing key if none exists. It writes nothing. Use `--harness` and `--scope` with it as you would with `init`.
+
 ## Uninstall
 
-There is no uninstall command yet. To remove Withsay.ai:
+*Added 2026-12-12.*
 
-1. Remove the `withsay` handler entries from the Claude Code settings file that `init` wrote (`<repo>/.claude/settings.json` or `~/.claude/settings.json`).
-2. Run `cargo uninstall withsay-cli`.
-3. Optionally keep or archive `<repo>/.withsay/` and the key directory. The ledger can only be verified with the public key, so keep `key.pub` if you want to verify old receipts later.
+```sh
+withsay uninstall --dry-run     # what would be taken out; writes nothing
+withsay uninstall               # take out the hook entries init wrote
+cargo uninstall withsay-cli     # the binary, if you installed it with cargo
+```
+
+`uninstall` takes out the handlers that `init` wrote into the Claude Code settings file and the Codex hooks file, at project scope by default and at user scope with `--scope user`. Every other setting and hook in the file is kept, and a file that held nothing else is deleted.
+
+What stays on disk, and why:
+
+- The ledger, `<repo>/.withsay/` in each repository where `init` ran. It is your record; run `withsay export` first if you want a copy.
+- The signing key, in the key directory. The ledger can be verified only with the public key, so keep `key.pub`. Deleting the private key means new receipts cannot be signed with it.
+- The vault, `<WITHSAY_HOME>/vault/`, which holds what a withholding replaced if you made one. It is a copy of that text on this machine.
+- The user config. `uninstall` does not read or edit it.
+
+Deleting any of these is by hand. `uninstall` does not stop a `withsay serve` that is running, and it does not remove the Python or TypeScript client.

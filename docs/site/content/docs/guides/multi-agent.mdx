@@ -18,7 +18,7 @@ A sub-agent returns the subject to the agent that called it. The guard sends tha
 | `context` | Each agent's next model request | A notice to every agent session; a placeholder with `withhold_context` where the framework lets the request be edited |
 | `output` | Each agent's final answer and each sub-agent's return | Sent back if it repeats a marker |
 | `store` and `file` | Memory shared by the agents | Withheld once, not once per agent |
-| hand-off payloads | What one agent passed to another | Delivered ones are not reached |
+| hand-off payloads | What one agent handed to another | Delivered ones are not reached |
 
 ## Withhold it
 
@@ -52,6 +52,8 @@ When a final answer repeats the subject, the middleware sends the reply back to 
 The plan lists every session whose transcript holds a marker, with the advice to restart or compact it: a resume reloads the transcript. The notice that reaches each agent is fixed text that does not quote the subject: "Content the operator withheld as `W-0042` (`<label>`) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it."
 
 Files written through `write_file` or `edit_file` to a Deep Agents `StateBackend` are agent state, not disk, so they are not a `file` channel. Pass the shared store through a connector instead.
+
+A check that was cut is a separate case: the guard stopped at a bound or the daemon could not answer in full, so the answer was not compared with every marker. By default it is released. With `on_incomplete="stop"` the middleware sends it back, as it does a match, and after `max_retries` raises `WithsayIncomplete`, whatever `on_exhausted` says. Each sub-agent that runs its own middleware needs its own setting. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`.
 
 ## What the example checks
 

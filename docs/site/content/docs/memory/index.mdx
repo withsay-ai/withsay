@@ -37,6 +37,28 @@ The struck text starts with `STRUCK <erratum id>:` followed by the erratum, byte
 Common pitfalls:
 
 - `undo()` without an erratum id restores every struck item whose erratum is not active **on the daemon it talks to**. Against a daemon for a different ledger root that is all of them, so pass the erratum id when unsure.
-- An item restating two errata is struck under one. Withdrawing that one lets `undo` restore text that still restates the other, until the next `strike`.
 - Errata whose excerpt is stored hashed (`privacy.store_excerpts = false`, or a redaction match) are never matched.
 - The connectors talk to `withsay serve`, so a daemon must be running.
+
+## Several corrections on one item
+
+*Amended 2026-12-12; Mem0 and LangGraph Store.* An item that restates two errata is struck under both. Every line of the original is marked `STRUCK <first id>: <line>`, and one `ERRATUM <id>: <reason>; receipt sha256:<12 hex>…` line follows for each correction, in id order. Alongside the existing keys the item keeps:
+
+- `withsay_digest`: `sha256:<hex>` of the entire rendered text the strike wrote.
+- `withsay_corrections`: a list of `{"erratum_id", "receipt"}`, in id order. `withsay_erratum` and `withsay_receipt` keep holding the first, so an older client still reads the item.
+
+`undo(erratum_id)` withdraws that correction and asks the daemon which corrections still apply to the stored original. If any do, the item is re-rendered under the rest and stays marked. If none do, the original goes back. `undo()` without an id does this for every item with a correction that is no longer active.
+
+An item is left as it is, and reported `changed`, when its text no longer hashes to `withsay_digest`: an edited reason, an appended line, a dropped correction line. A restore never overwrites an edit it cannot account for. An item struck by an older client has no digest. For it, `undo` compares the correction line with the one the daemon holds, and says in the report when the daemon cannot name it. A daemon that sends one correction per item (it lacks the `reasserts_all` capability) strikes under one, the report line says so, and `undo` puts the original back as before. The daemon needs the `errata_named` capability for the comparison above.
+
+**Graphiti and pgvector.** The connectors for these two stores have not had this change in this tree (work package WP7 is not merged). As they are today an item restating two errata is struck under one, `undo` of that one restores text that still restates the other until the next `strike`, and they take neither `on_incomplete` nor a digest. Read their pages with that in mind; this section will apply to them when WP7 lands.
+
+## When the check was cut
+
+*Amended 2026-12-12.* A guarded write calls the daemon twice: `reasserts` for the errata, and `unlearn_scan` for withheld content. By default a daemon error is logged once and the write goes through. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`.
+
+With `on_incomplete="stop"` (`onIncomplete: 'stop'` in TypeScript), Mem0's `add` and LangGraph Store's `put` raise `WithsayIncomplete` before writing when the check of the text did not run in full and found nothing: a daemon error, a daemon without `unlearn_scan`, a scan cut at a bound, or any guard warning. A text that does repeat an erratum or withheld content still raises `WithsayStruck`. The default is `"proceed"`.
+
+## What the connectors were run against
+
+*Amended 2026-12-12.* Every behaviour on these pages was shown on in-memory doubles; not run against the live provider. The doubles are read from each package's source, and the connectors never import the package. Mem0's OSS `Memory` and platform `MemoryClient`, LangGraph stores other than the in-memory one, Graphiti with a graph database and pgvector on PostgreSQL have not been run here. Running them is an owner action that is not done.

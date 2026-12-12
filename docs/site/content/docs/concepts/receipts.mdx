@@ -31,3 +31,9 @@ It never holds file contents, PR bodies or transcripts: only their hashes, plus 
 The ledger is local. Against an agent that can run any shell command as you, signatures make tampering leave evidence rather than prevent it; see [Privacy and security](/privacy-security).
 
 The file layout, the verification steps and the receipt format are in [Ledger and receipts](/ledger).
+
+## Who checked, and with which key
+
+*Amended 2026-12-12.* `withsay verify` trusts the key you point it at (by default the local one). An evidence bundle brings its own keys, and a check that trusts them cannot tell who signed. So `withsay lineage --check-bundle` reports its trust root: with `--key` the result can be `holds`, and with the bundle's own keys it is `signer_unconfirmed`. `--require-key` makes the command refuse to run without a supplied key. The result states, step by step, what ran and what was skipped (`--json`). A second, small verifier in another language is planned and is not in this tree yet; it would be written by the same project and is not an independent audit, which has not been done. See [Evidence bundle](/concepts/lineage#evidence-bundle).
+
+Whether a host acted on a decision is not recorded in any receipt: the lineage page draws it as "not recorded". See [What a lineage does not show](/concepts/lineage#what-a-lineage-does-not-show).

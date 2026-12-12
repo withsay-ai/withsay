@@ -27,7 +27,7 @@ No client starts the daemon for you. (`withsay.testing.Daemon`, used by the exam
 | [OpenAI Agents SDK](/frameworks/openai-agents) | `withsay.openai_agents` | `withsay/openai-agents` | yes | yes | no |
 | [Google ADK](/frameworks/google-adk) | `withsay.adk` | none | yes | yes | yes |
 | [MCP proxy](/frameworks/mcp) | `withsay mcp` (any client) | | as a failed tool call | no | no |
-| [OpenTelemetry GenAI](/frameworks/opentelemetry) | spans passed to `witness` | | no | no | no |
+| [OpenTelemetry GenAI](/frameworks/opentelemetry) | spans given to `witness` | | no | no | no |
 
 For a hand-built LangGraph `StateGraph`, or any other loop, call `Client.witness` yourself with a trace you record with `TraceRecorder`.
 
@@ -42,13 +42,34 @@ Python names shown; TypeScript uses camelCase in an options object.
 | `tiers` | `(0,)`; `(0, 1)` for the Claude Agent SDK | `1` also runs the coding probes on text claims. |
 | `max_retries` | `2` | How many times one turn can be sent back. |
 | `on_exhausted` | `"allow"` | After the last retry: `"allow"` releases the answer, `"raise"` raises `WithsayContradicted`. Not supported by the Claude Agent SDK adapter. |
-| `strict` | `False` | Re-raise daemon errors instead of failing open. |
+| `strict` | `False` | Re-raise daemon errors instead of failing open. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`. |
+| `on_incomplete` (`onIncomplete`) | `"proceed"` | `"stop"` holds an answer, or refuses a write, when the check of it was cut or did not run in full, and raises `WithsayIncomplete`. See [When a check was cut](#when-a-check-was-cut). Not an option of the MCP proxy or of OpenTelemetry ingest. |
 | `errata_scope` | `"session"` | `"session"` injects this session's errata; `"all"` injects every active erratum of the ledger. |
 | `tools` | none | Tool effects, `{"get_order": "read", "refund_order": "write"}`. See [Coverage](/concepts/coverage#tool-effects). |
 
 ## When the daemon is down
 
-An adapter never turns a daemon failure into a blocked answer. If the daemon cannot be reached, the adapter logs one warning per process and behaves as if nothing was contradicted. Pass `strict=True` to raise `WithsayUnavailable` instead.
+An adapter never turns a daemon failure into a blocked answer. If the daemon cannot be reached, the adapter logs one warning per process and behaves as if nothing was contradicted. Pass `strict=True` to raise `WithsayUnavailable` instead. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`.
+
+## When a check was cut
+
+*Amended 2026-12-12.* A daemon that is up can still answer with less than a full check. The guard that looks for withheld content scans at most 8 MiB and 12 million window hashes per call, and says so when it stops short. The client keeps what it says:
+
+- `Client.scan_detailed(texts, ...)` (`scanDetailed` in TypeScript) returns `ScanResult(hits, complete, truncated, warnings, reply)`. `complete` is `not truncated and not warnings`. `scan` still returns the hits only, so an empty list from `scan` can mean "none found" or "stopped before the end". Read `scan_detailed` where the difference matters.
+- `WitnessResult` carries `guard_error`, `guard_truncated` and `guard_warnings`, and `unresolved`: a short list of reasons, empty when the guard ran in full. It also carries `uncovered_text` (see [Coverage](/concepts/coverage#text-outside-the-report)), which adds nothing to `unresolved`. Older daemons send none of these members, and they read as absent.
+- `Verdict` carries `evidence`, `identity` and `reason_code` (see [Verdicts](/concepts/verdicts#evidence-levels)).
+
+By default a cut check changes nothing: the answer is released, and the write goes through. With `on_incomplete="stop"` (`onIncomplete: 'stop'`) an answer whose `unresolved` is not empty is held, and a guarded write whose check was cut, failed or could not run is refused with `WithsayIncomplete` (code `incomplete_check`, attribute `why`). Per adapter:
+
+| Adapter | Under `"stop"` |
+| --- | --- |
+| Claude Agent SDK (Python, TypeScript) | The Stop hook blocks the answer while retries remain, then raises `WithsayIncomplete`. The CLI decides what a hook error does, so the answer is not guaranteed to be held. |
+| LangChain and Deep Agents (Python, TypeScript) | The answer is sent back like a contradicted one; after `max_retries` the middleware raises, whatever `on_exhausted` says. |
+| OpenAI Agents SDK (Python, TypeScript) | The guardrail trips; `run_verified` sends the answer back and, after `max_retries`, raises. Outside `run_verified` the loop is yours. |
+| Google ADK (Python) | The final answer is replaced by the `withsay_check` call; after `max_retries` the plugin raises. |
+| Mem0, LangGraph Store connectors | `add` and `put` raise before the write. See [Memory connectors](/memory#when-the-check-was-cut). |
+
+A streamed answer has already left when its check returns, so `"stop"` cannot hold it. The default stays `"proceed"` because changing it would start failing writes for callers that never asked. Whether it should become the default is an owner decision.
 
 ## What tier 0 can and cannot tell you
 
