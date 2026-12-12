@@ -37,6 +37,8 @@ function session(id = `sess-${++n}`) {
   };
 }
 
+const CUT = { ...CONTRADICTED, verdicts: [], contradicted: false, instruction: null, guard_truncated: true };
+const HELD = (why: string) => `the check of this answer was cut or unavailable: ${why}; it is held until the check completes`;
 const report = { claims: [{ verb: 'refunded', object: 'order', id: 'A-17' }] };
 
 async function setup(handlers: Record<string, Handler> = {}, opts: Options = {}) {
@@ -92,6 +94,18 @@ describe('withsayHooks', STUB_ONLY, () => {
     assert.deepEqual(t.ops('witness')[0].context.tiers, [0]);
     assert.deepEqual(await fire(t.hooks, s.stop('again', 'p2')), block, 'a new prompt gets its own retries');
     assert.equal(lastResult(s.id)!.contradicted, true);
+    await t.done();
+  });
+
+  test('onIncomplete: a cut guard is delivered by default; "stop" sends it back, then halts', async () => {
+    const d = await setup({ witness: () => CUT });
+    assert.deepEqual(await fire(d.hooks, session().stop()), {});
+    await d.done();
+    const t = await setup({ witness: () => CUT }, { onIncomplete: 'stop', maxRetries: 1, tiers: [0] });
+    const s = session();
+    assert.deepEqual(await fire(t.hooks, s.stop()), { decision: 'block', reason: HELD('guard scan was cut') });
+    assert.deepEqual(await fire(t.hooks, s.stop()), { continue: false, stopReason: HELD('guard scan was cut') });
+    assert.throws(() => withsayHooks({ onIncomplete: 'hold' as any }), /onIncomplete/);
     await t.done();
   });
 

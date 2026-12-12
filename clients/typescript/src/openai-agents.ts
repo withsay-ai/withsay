@@ -39,6 +39,7 @@ import {
   TraceRecorder,
   WithsayContradicted,
   WithsayError,
+  WithsayIncomplete,
   WitnessResult,
 } from './index.js';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
@@ -61,6 +62,12 @@ export interface Options {
   maxRetries?: number;
   onExhausted?: 'allow' | 'raise';
   strict?: boolean;
+  /**
+   * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): under `runVerified` it is
+   * sent back like a contradicted one, then `WithsayIncomplete` is thrown; elsewhere the guardrail trips. Default
+   * `proceed`. A streamed answer has already left when the check returns: nothing here buffers it.
+   */
+  onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
   tools?: Record<string, 'read' | 'write'>;
   /** Outside runVerified: the session has history from before withsay was attached (the trace is partial). */
@@ -80,6 +87,7 @@ interface State {
   withheld: WithheldMode | null | undefined;
   errataScope: 'session' | 'all';
   onExhausted: 'allow' | 'raise';
+  onIncomplete: 'proceed' | 'stop';
   turn: string | null;
   /** Last attempt of runVerified: the guardrail releases unless onExhausted is "raise". */
   final: boolean;
@@ -90,6 +98,7 @@ interface State {
 const bound = new AsyncLocalStorage<State>();
 const recorders = new Map<string, TraceRecorder>(); // per session label, accumulated across runs in this process
 const results = new Map<string, WitnessResult>();
+const held = new WeakSet<WitnessResult>(); // results made from an incomplete check, not a contradiction
 
 const recorderFor = (session: string): TraceRecorder => {
   let r = recorders.get(session);
@@ -109,6 +118,7 @@ function state(opts: Options): State {
   if (opts.errataScope !== undefined && !['session', 'all'].includes(opts.errataScope)) throw new Error('withsay: errataScope must be "session" or "all"');
   checkMode(opts.withheld);
   if (opts.onExhausted !== undefined && !['allow', 'raise'].includes(opts.onExhausted)) throw new Error('withsay: onExhausted must be "allow" or "raise"');
+  if (opts.onIncomplete !== undefined && !['proceed', 'stop'].includes(opts.onIncomplete)) throw new Error('withsay: onIncomplete must be "proceed" or "stop"');
   // Earlier calls unseen, or every unlabelled conversation pooled in one trace: never claim full coverage.
   if (opts.resumed || opts.session === undefined) recorderFor(opts.session ?? 'default').markPartial();
   return {
@@ -120,6 +130,7 @@ function state(opts: Options): State {
     withheld: opts.withheld,
     errataScope: opts.errataScope ?? 'session',
     onExhausted: opts.onExhausted ?? 'allow',
+    onIncomplete: opts.onIncomplete ?? 'proceed',
     turn: null,
     final: false,
     gated: false,
@@ -162,12 +173,17 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
       tiers: st.tiers,
     });
     result = gateResult(raw, st.withheld); // `outputInfo` carries it: runVerified sends its `instruction` back
+    if (st.onIncomplete === 'stop' && result.instruction === null && raw.unresolved.length > 0) {
+      // A held answer: `held` is how runVerified tells it from a contradiction.
+      result = new WitnessResult({ ...raw.toDict(), instruction: `the check of this answer was cut or unavailable: ${raw.unresolved.join('; ')}; it is held until the check completes` });
+      held.add(result);
+    }
   } catch (e) {
     failOpen(e, st.strict);
     return PASS;
   }
   results.set(st.session, raw);
-  return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise'), outputInfo: result };
+  return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)), outputInfo: result };
 }
 
 /**
@@ -287,7 +303,7 @@ export async function runVerified(
           recorderFor(st.session).markPartial(); // the guardrail never saw this run's tool calls
           throw e;
         }
-        if (st.final) throw new WithsayContradicted(info);
+        if (st.final) throw held.has(info) ? new WithsayIncomplete(info.unresolved.join('; ')) : new WithsayContradicted(info);
         input = info.instruction; // the session already holds this attempt's tool calls
       }
     }

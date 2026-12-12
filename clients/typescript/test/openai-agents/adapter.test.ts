@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Agent, MemorySession, OutputGuardrailTripwireTriggered, Runner, setTracingDisabled, tool, type Tool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
-import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayUnavailable, WitnessResult } from 'withsay';
+import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable, WitnessResult } from 'withsay';
 import { lastResult, reportCompletion, runVerified, SDK_TOOL_ERROR, TESTED_WITH, toolError, withErrata, withsayGuardrail } from 'withsay/openai-agents';
 import { check, CONFORMANCE_DIR, RecordingClient, StubServer, type Handler, type Scenario } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM } from '../fixtures.js';
@@ -14,6 +14,8 @@ import { drive } from './drive.js';
 
 setTracingDisabled(true);
 const VERIFIED = { ...CONTRADICTED, verdicts: [{ ...CONTRADICTED.verdicts[0], verdict: 'VERIFIED', rule: 'matched' }], contradicted: false, instruction: null };
+const CUT = { ...VERIFIED, guard_truncated: true };
+const HELD = (why: string) => `the check of this answer was cut or unavailable: ${why}; it is held until the check completes`;
 const REPORT = { claims: [{ verb: 'refunded', object: 'order', id: 'A-17' }] };
 const params = { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: false } as any;
 const getOrder = tool({ name: 'get_order', description: 'Look up an order.', parameters: params, strict: false, execute: async (a: any) => ({ id: a.order_id, status: 'paid' }) });
@@ -120,6 +122,31 @@ for (const onExhausted of ['allow', 'raise'] as const) {
     }
   });
 }
+
+test('onIncomplete: a cut guard is delivered by default, sent back under "stop", then thrown', async () => {
+  const s = await stub([CUT]);
+  try {
+    const client = new RecordingClient({ endpoint: s.endpoint });
+    const { agent: a } = agent([[assistantMessage('first')]]);
+    assert.equal((await runVerified(a, 'go', { client })).finalOutput, 'first');
+    const { agent: b, model } = agent([[assistantMessage('first')], [assistantMessage('second')]]);
+    await assert.rejects(runVerified(b, 'go', { client, onIncomplete: 'stop', maxRetries: 1 }), (e) => e instanceof WithsayIncomplete && e.why === 'guard scan was cut');
+    assert.deepEqual((model.calls[1]!.request.input as any[]).at(-1), { type: 'message', role: 'user', content: HELD('guard scan was cut') });
+    assert.throws(() => withsayGuardrail({ onIncomplete: 'hold' as any }), /onIncomplete/);
+  } finally {
+    await s.close();
+  }
+});
+
+test('onIncomplete "stop": a contradiction keeps its own instruction and error', async () => {
+  const s = await stub([{ ...CONTRADICTED, guard_truncated: true }]);
+  try {
+    const { agent: a } = agent([[assistantMessage('x')], [assistantMessage('y')]]);
+    await assert.rejects(runVerified(a, 'go', { client: new RecordingClient({ endpoint: s.endpoint }), onIncomplete: 'stop', maxRetries: 1, onExhausted: 'raise' }), (e) => e instanceof WithsayContradicted);
+  } finally {
+    await s.close();
+  }
+});
 
 test('errata: injected per model call, scoped to the session unless errataScope "all"', async () => {
   const s = await stub([], { errata: (p) => (p.session === 'mine' || p.session === null ? { errata: [ERRATUM], text: ERRATUM.text } : { errata: [], text: '' }) });

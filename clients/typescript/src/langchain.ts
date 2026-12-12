@@ -21,7 +21,7 @@
  */
 import type { AgentMiddleware, ToolMessage as ToolMessageT } from 'langchain';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
-import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, type Erratum, type WitnessResult } from './index.js';
+import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, WithsayIncomplete, type Erratum, type WitnessResult } from './index.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/langchain needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -41,6 +41,12 @@ export interface Options {
   maxRetries?: number;
   onExhausted?: 'allow' | 'raise';
   strict?: boolean;
+  /**
+   * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): it is sent back like a
+   * contradicted one, then `WithsayIncomplete` is raised (under `MiddlewareError`, see above). Default `proceed`.
+   * A daemon that cannot be reached is not "incomplete": that stays `strict` / fail-open.
+   */
+  onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
   tools?: Record<string, 'read' | 'write'>;
   /** Tools whose written text is checked against active errata (Deep Agents' file tools by default). */
@@ -77,6 +83,7 @@ interface WState {
 
 export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
   checkMode(opts.withheld);
+  if (opts.onIncomplete !== undefined && !['proceed', 'stop'].includes(opts.onIncomplete)) throw new Error('withsay: onIncomplete must be "proceed" or "stop"');
   const client = opts.client ?? new Client();
   const maxRetries = opts.maxRetries ?? 2;
   const strict = opts.strict ?? false;
@@ -206,10 +213,16 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
         );
         const r = raw && gateResult(raw, opts.withheld);
         if (raw) results.set(sid, (latest = raw));
-        if (r?.instruction == null) return release(sid);
+        const why = opts.onIncomplete === 'stop' && raw ? raw.unresolved.join('; ') : '';
+        const instruction = r?.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);
+        if (instruction == null) return release(sid);
         const n = s._withsay_retries ?? 0;
-        if (n < maxRetries) return { messages: [new lc.HumanMessage(r.instruction)], _withsay_retries: n + 1, jumpTo: 'model' as const };
-        if (opts.onExhausted === 'raise') throw new WithsayContradicted(r);
+        if (n < maxRetries) return { messages: [new lc.HumanMessage(instruction)], _withsay_retries: n + 1, jumpTo: 'model' as const };
+        if (r?.instruction != null && opts.onExhausted === 'raise') throw new WithsayContradicted(r);
+        if (why) {
+          release(sid);
+          throw new WithsayIncomplete(why);
+        }
         release(sid); // the contradiction stays an active erratum
       },
     },

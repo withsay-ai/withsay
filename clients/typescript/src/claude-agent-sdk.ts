@@ -35,6 +35,13 @@ export interface Options {
   /** Only `"allow"`: a hook cannot raise into the caller. */
   onExhausted?: 'allow' | 'raise';
   strict?: boolean;
+  /**
+   * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): it is sent back like a
+   * contradicted one; after `maxRetries` the Stop hook answers `continue: false` with the reason as `stopReason`,
+   * because a hook cannot raise `WithsayIncomplete` into the caller (the CLI's reaction is DOC-ONLY). Default
+   * `proceed`. An answer already streamed to the user has left when the Stop hook runs.
+   */
+  onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
   /** Tool effects sent to the daemon; tools marked `"write"` also get write-back refusal (as do `Write` and `Edit`). */
   tools?: Record<string, 'read' | 'write'>;
@@ -76,6 +83,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     throw new Error('withsay: onExhausted "raise" is not supported by the Claude Agent SDK adapter (a hook cannot raise into the caller)');
   }
   checkMode(opts.withheld);
+  if (opts.onIncomplete !== undefined && !['proceed', 'stop'].includes(opts.onIncomplete)) throw new Error('withsay: onIncomplete must be "proceed" or "stop"');
   const client = opts.client ?? new Client();
   const tiers = opts.tiers ?? [0, 1];
   const maxRetries = opts.maxRetries ?? 2;
@@ -190,9 +198,12 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     results.set(i.session_id, raw);
     const key = `${i.agent_id ?? ''}\0${i.prompt_id ?? `#${s.prompts}`}`;
     const n = s.retries.get(key) ?? 0;
-    if (r.instruction == null || n >= maxRetries) return {};
+    const why = opts.onIncomplete === 'stop' ? raw.unresolved.join('; ') : '';
+    const instruction = r.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);
+    if (instruction === null) return {};
+    if (n >= maxRetries) return r.instruction === null ? { continue: false, stopReason: instruction } : {};
     s.retries.set(key, n + 1);
-    return { decision: 'block', reason: r.instruction };
+    return { decision: 'block', reason: instruction };
   });
 
   return {

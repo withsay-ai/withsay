@@ -4,7 +4,7 @@ import { after, describe, test } from 'node:test';
 import { Command, MemorySaver } from '@langchain/langgraph';
 import { createDeepAgent } from 'deepagents';
 import { AIMessage, createAgent, HumanMessage, SystemMessage, ToolMessage, tool } from 'langchain';
-import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayUnavailable } from 'withsay';
+import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletion, TESTED_WITH, withsayMiddleware, type Options } from 'withsay/langchain';
 import { StubServer, type Handler } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, STUB_ONLY } from '../fixtures.js';
@@ -12,6 +12,8 @@ import { calls, ScriptedModel, seenText } from './scripted.js';
 
 const INSTRUCTION = CONTRADICTED.instruction;
 const VERIFIED = { ...CONTRADICTED, verdicts: [], contradicted: false, instruction: null };
+const CUT = { ...VERIFIED, guard_truncated: true };
+const HELD = (why: string) => `the check of this answer was cut or unavailable: ${why}; it is held until the check completes`;
 const REPORT = { claims: [{ verb: 'refunded', object: 'order', id: 'A-17' }] };
 const CFG = { configurable: { thread_id: 't1' }, recursionLimit: 100 };
 const go = { messages: [new HumanMessage('go')] };
@@ -99,6 +101,31 @@ describe('createAgent', STUB_ONLY, () => {
     const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
     await assert.rejects(createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG), raised);
     await s.done();
+  });
+
+  test('onIncomplete: a cut guard is delivered by default, held under "stop" and then raised', async () => {
+    const d = await setup({ witness: seq(CUT) });
+    const delivered = await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [d.middleware] }).invoke(go, CFG);
+    assert.equal(delivered.messages.at(-1)!.text, 'a');
+    assert.equal(d.ops('witness').length, 1);
+    await d.done();
+    const s = await setup({ witness: seq(CUT) }, { onIncomplete: 'stop', maxRetries: 1 });
+    const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
+    await assert.rejects(createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG), (e) => {
+      const c = cause(e);
+      return c instanceof WithsayIncomplete && c.code === 'incomplete_check' && c.why === 'guard scan was cut';
+    });
+    assert.equal(s.ops('witness').length, 2);
+    assert.equal(seenText(model.seen[1]!).includes(HELD('guard scan was cut')), true, 'the hold is sent back as the instruction');
+    await s.done();
+  });
+
+  test('onIncomplete "stop": a complete check completes the hold, and a bad value is refused', async () => {
+    const s = await setup({ witness: seq(CUT, VERIFIED) }, { onIncomplete: 'stop' });
+    const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
+    assert.equal((await createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG)).messages.at(-1)!.text, 'b');
+    await s.done();
+    assert.throws(() => withsayMiddleware({ onIncomplete: 'hold' as any }), /onIncomplete/);
   });
 
   test('errata are appended to the system prompt on every model call, including after the jump', async () => {
