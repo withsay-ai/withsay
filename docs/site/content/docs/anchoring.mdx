@@ -50,7 +50,7 @@ After a submission, and on demand with `readback`, withsay asks the log three th
 | `tree_head_not_stale` | The tree head covers at least as many entries as the entry's tree. |
 | `tree_head_root` | At equal size, the head's root equals the proof's root. At a larger size this is `not_checked`: no consistency proof is requested. |
 
-The result is `verified` when every check is `ok`, `refused` when any is `fail`, and `incomplete` when none failed and some were not checked. Exit code 0 for `verified`, 4 otherwise. The reply is stored whether or not it checks. The record is written to `.withsay/anchors/rekor/<size>.readback.json` and holds the request, the replies as received, the key, each check and a `not_established` list. `node spec/verifier/anchor.mjs RECORD.json` reads the same record with a second implementation (Merkle proof, entry timestamp and checkpoint notes; see `spec/verifier/README.md`).
+The result is `verified` when every check is `ok`, `refused` when any is `fail`, and `incomplete` when none failed and some were not checked. Exit code 0 for `verified`, 4 otherwise. The reply is stored whether or not it checks. The record is written to `.withsay/anchors/rekor/<size>.readback.json` and holds the request, the replies as received, the key, each check a `scope` block (the endpoint, and `local stand-in (loopback address)` when the host is loopback) and a `not_established` list. `node spec/verifier/anchor.mjs RECORD.json` reads the same record with a second implementation (Merkle proof, entry timestamp and checkpoint notes; see `spec/verifier/README.md`).
 
 The Rust readback reads Ed25519 log keys only. A log whose key is another type is refused at the key, not guessed at; the Node reader also reads an ECDSA P-256 entry timestamp.
 

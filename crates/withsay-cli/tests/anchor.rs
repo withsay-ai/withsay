@@ -476,7 +476,7 @@ fn failed(rec: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Runs `node spec/verifier/anchor.mjs` on the record; None when node cannot be started.
+/// Runs `node spec/verifier/anchor.mjs` on the record; None only when node cannot be started.
 fn node_failed(repo: &Path) -> Option<(i32, Vec<String>)> {
     let rec = repo.join(format!(
         ".withsay/anchors/rekor/{}.readback.json",
@@ -488,8 +488,10 @@ fn node_failed(repo: &Path) -> Option<(i32, Vec<String>)> {
         .arg(rec)
         .output()
         .ok()?;
-    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
-    Some((out.status.code()?, failed(&v)))
+    // Node started, so its answer must parse: a silent skip would hide a broken reader.
+    let v: Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("node output: {e}: {}", String::from_utf8_lossy(&out.stderr)));
+    Some((out.status.code().expect("node exit code"), failed(&v)))
 }
 
 #[test]
@@ -589,6 +591,7 @@ fn submit_and_readback_hold_against_the_honest_stand_in() {
     let rec = record(&repo);
     assert_eq!(rec["result"], "verified");
     assert_eq!(rec["scope"]["host_class"], "loopback");
+    assert_eq!(rec["scope"]["kind"], "local stand-in (loopback address)");
     assert!(
         rec["checks"]
             .as_array()

@@ -442,6 +442,7 @@ fn read_back(ctx: &Ctx, dir: &Path, at: &Read) -> Out {
     let scope = json!({
         "endpoint": base,
         "host_class": if at.loopback { "loopback" } else { "other" },
+        "kind": if at.loopback { "local stand-in (loopback address)" } else { "endpoint given on the command line" },
         "log_key_source": "ledger.rekor_key, given by the operator",
         "size": at.latest.size,
     });
