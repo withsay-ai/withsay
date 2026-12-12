@@ -1,0 +1,1164 @@
+//! T5 (SVG, HTML), T6 (Rust half), T7 (Rust half), T9 (Rust half), T12 for the view crate.
+//! Built against the phase-0 fixtures only.
+use std::fs;
+use withsay_lineage::{
+    Chain, Class, Doc, EdgeKind, Failure, Stage, Standing, Status, TimeBasis, VerifyState,
+};
+use withsay_lineage_view::{CUTS, VIEWER_CSS, VIEWER_JS, esc, strings as s, to_html, to_svg};
+
+const NAMES: [&str; 5] = [
+    "claim-struck",
+    "source-found",
+    "capped",
+    "redacted",
+    "overview",
+];
+
+fn fixtures_dir() -> String {
+    format!("{}/../../spec/lineage/fixtures", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn load(name: &str) -> Doc {
+    let p = format!("{}/{name}.json", fixtures_dir());
+    serde_json::from_str(&fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"))).unwrap()
+}
+
+// ---------------------------------------------------------------------------------------------
+// helpers: a tiny tag scanner (no regex dependency)
+// ---------------------------------------------------------------------------------------------
+
+/// Removes the bodies of `<script>` and `<style>` elements (their tags stay).
+fn strip_raw(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(i) = rest.find('<') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let lower: String = rest
+            .chars()
+            .take(8)
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let close = if lower.starts_with("<script") {
+            Some("</script>")
+        } else if lower.starts_with("<style") {
+            Some("</style>")
+        } else {
+            None
+        };
+        match close {
+            Some(c) => {
+                let open_end = rest.find('>').unwrap() + 1;
+                out.push_str(&rest[..open_end]);
+                let body_end = rest.find(c).expect("closing tag");
+                out.push_str(c);
+                rest = &rest[body_end + c.len()..];
+            }
+            None => {
+                out.push('<');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// (tag name, attribute names) for every start tag outside raw-text bodies.
+fn tags(html: &str) -> Vec<(String, Vec<String>)> {
+    let src = strip_raw(html);
+    let b: Vec<char> = src.chars().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == '<' && i + 1 < b.len() && b[i + 1].is_ascii_alphabetic() {
+            let mut j = i + 1;
+            let mut name = String::new();
+            while j < b.len() && !b[j].is_whitespace() && b[j] != '>' && b[j] != '/' {
+                name.push(b[j]);
+                j += 1;
+            }
+            let mut attrs = vec![];
+            loop {
+                while j < b.len() && (b[j].is_whitespace() || b[j] == '/') {
+                    j += 1;
+                }
+                if j >= b.len() || b[j] == '>' {
+                    break;
+                }
+                let mut a = String::new();
+                while j < b.len()
+                    && !b[j].is_whitespace()
+                    && b[j] != '='
+                    && b[j] != '>'
+                    && b[j] != '/'
+                {
+                    a.push(b[j]);
+                    j += 1;
+                }
+                attrs.push(a.to_ascii_lowercase());
+                if j < b.len() && b[j] == '=' {
+                    j += 1;
+                    if j < b.len() && (b[j] == '"' || b[j] == '\'') {
+                        let q = b[j];
+                        j += 1;
+                        while j < b.len() && b[j] != q {
+                            j += 1;
+                        }
+                        j += 1;
+                    } else {
+                        while j < b.len() && !b[j].is_whitespace() && b[j] != '>' {
+                            j += 1;
+                        }
+                    }
+                }
+            }
+            out.push((name.to_ascii_lowercase(), attrs));
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Visible text: tags, scripts, styles and `<title>` elements removed.
+fn visible_text(html: &str) -> String {
+    let src = strip_raw(html);
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in src.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                out.push(' ');
+            }
+            c if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+}
+
+fn island_range(html: &str) -> (usize, usize) {
+    let marker = "id=\"withsay-lineage\">";
+    let a = html.find(marker).unwrap() + marker.len();
+    let b = a + html[a..].find("</script>").unwrap();
+    (a, b)
+}
+
+// ---------------------------------------------------------------------------------------------
+// T5: determinism, snapshots, completeness
+// ---------------------------------------------------------------------------------------------
+
+fn normalised(html: &str) -> String {
+    let (a, b) = island_range(html);
+    let _ = (a, b);
+    let mut h = html.to_string();
+    let csp_start = h.find("content=\"default-src").unwrap() + "content=\"".len();
+    let csp_end = csp_start + h[csp_start..].find('"').unwrap();
+    h.replace_range(
+        csp_start..csp_end,
+        "[csp: hashes of the embedded script and style]",
+    );
+    let st = h.find("<style>").unwrap() + "<style>".len();
+    let se = h.find("</style>").unwrap();
+    h.replace_range(st..se, "[viewer.css]");
+    let js = h.rfind("<script>").unwrap() + "<script>".len();
+    let je = h.rfind("</script>").unwrap();
+    h.replace_range(js..je, "[viewer.js]");
+    h.replace("><", ">\n<")
+}
+
+#[test]
+fn t5_output_is_deterministic() {
+    for n in NAMES {
+        let d = load(n);
+        assert_eq!(to_html(&d), to_html(&d), "{n} html");
+        assert_eq!(to_svg(&d), to_svg(&d), "{n} svg");
+        assert_eq!(
+            to_html(&d),
+            to_html(&serde_json::from_str::<Doc>(&serde_json::to_string(&d).unwrap()).unwrap())
+        );
+    }
+}
+
+#[test]
+fn t5_goldens() {
+    for n in NAMES {
+        let d = load(n);
+        insta::assert_snapshot!(format!("{n}.svg"), to_svg(&d));
+        insta::assert_snapshot!(format!("{n}.html"), normalised(&to_html(&d)));
+    }
+}
+
+#[test]
+fn csp_hashes_are_those_of_the_inline_bytes() {
+    use base64::{Engine, engine::general_purpose::STANDARD as B64};
+    let hash = |b: &[u8]| {
+        let hex = withsay_core::sha256_hex(b);
+        let raw: Vec<u8> = (0..32)
+            .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())
+            .collect();
+        format!("'sha256-{}'", B64.encode(raw))
+    };
+    let html = to_html(&load("claim-struck"));
+    let csp = withsay_lineage_view::csp();
+    assert!(csp.contains(&format!("script-src {}", hash(VIEWER_JS.as_bytes()))));
+    assert!(csp.contains(&format!("style-src {}", hash(VIEWER_CSS.as_bytes()))));
+    assert!(csp.starts_with("default-src 'none'; "));
+    assert!(csp.ends_with("img-src data:; base-uri 'none'; form-action 'none'"));
+    // the CSP meta is the first element of <head>, and the inline bytes are exactly the embedded files
+    assert!(html.contains("<head><meta http-equiv=\"Content-Security-Policy\""));
+    assert!(html.contains(&format!("<style>{VIEWER_CSS}</style>")));
+    assert!(html.contains(&format!("<script>{VIEWER_JS}</script>")));
+}
+
+#[test]
+fn t5_static_page_is_complete_without_script() {
+    for n in NAMES {
+        let d = load(n);
+        let html = to_html(&d);
+        for id in [
+            "wl-header",
+            "wl-graph",
+            "wl-outline",
+            "wl-story",
+            "wl-evidence",
+            "wl-edges",
+            "wl-details",
+        ] {
+            assert!(html.contains(&format!("id=\"{id}\"")), "{n}: {id}");
+        }
+        assert!(
+            html.contains(withsay_lineage::HEADER),
+            "{n}: header sentence"
+        );
+        for c in s::COMMANDS {
+            assert!(html.contains(c), "{n}: {c}");
+        }
+        // everything is visible by default: nothing the static page needs is `hidden`
+        let t = tags(&html);
+        for (name, attrs) in &t {
+            if attrs.iter().any(|a| a == "hidden") {
+                assert!(
+                    ["div", "aside", "p"].contains(&name.as_str()),
+                    "{n}: <{name}> is hidden"
+                );
+            }
+        }
+        assert!(
+            html.matches("data-node=\"").count() >= d.nodes.len() * 2,
+            "{n}: svg node and outline button per node"
+        );
+        assert_eq!(
+            html.matches("<li data-step=").count(),
+            d.story.len(),
+            "{n}: story steps"
+        );
+        assert_eq!(
+            html.matches("<tr data-class=").count(),
+            d.evidence.len() + d.edges.len(),
+            "{n}: table rows"
+        );
+        if !d.subjects.is_empty() {
+            assert!(html.contains("id=\"wl-subjects\""));
+        }
+    }
+}
+
+#[test]
+fn layout_is_sane() {
+    for n in NAMES {
+        let d = load(n);
+        let l = withsay_lineage_view::layout(&d);
+        assert_eq!(l.nodes.len(), d.nodes.len());
+        for (i, a) in l.nodes.iter().enumerate() {
+            assert!(
+                a.x >= 0 && a.x + a.w <= l.width && a.y >= 0 && a.y + a.h <= l.height,
+                "{n}: box in page"
+            );
+            for b in &l.nodes[i + 1..] {
+                let apart =
+                    a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+                assert!(apart, "{n}: boxes overlap");
+            }
+        }
+        for e in &l.edges {
+            assert!(e.points.len() >= 2);
+            for w in e.points.windows(2) {
+                assert!(
+                    w[0].0 == w[1].0 || w[0].1 == w[1].1,
+                    "{n}: edge is orthogonal"
+                );
+            }
+        }
+    }
+    // the capped fixture has edges longer than 12 rows: drawn as numbered stubs
+    let l = withsay_lineage_view::layout(&load("capped"));
+    assert!(
+        l.edges
+            .iter()
+            .any(|e| e.stub.as_ref().is_some_and(|s| s.at_source))
+    );
+    assert!(
+        l.edges
+            .iter()
+            .any(|e| e.stub.as_ref().is_some_and(|s| !s.at_source))
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// T6 (Rust half): escaping, structural checks, differential check
+// ---------------------------------------------------------------------------------------------
+
+/// Ten payloads of this crate's own; `spec/lineage/xss.json` is added when it exists.
+fn payloads() -> Vec<String> {
+    let mut v: Vec<String> = vec![
+        "<script>window.__x=1</script>".into(),
+        "\"><img src=x onerror=window.__x=1>".into(),
+        "</script><svg onload=window.__x=1>".into(),
+        "]]> --> <!-- <style>*{}</style>".into(),
+        "javascript:window.__x=1 data:text/html,<b>".into(),
+        "&lt;b&gt; &amp; &#60;script&#62; &#x3c;".into(),
+        "a\u{2028}b\u{2029}c\0d\u{202E}e\u{200B}f\r\ng".into(),
+        "' onfocus='window.__x=1' x='".into(),
+        "path/with \"quotes\" and\nnewlines</title></desc>".into(),
+        format!("{}{}", "<b>A&B</b>".repeat(10_000), "\u{202E}"),
+    ];
+    let p = format!("{}/../../spec/lineage/xss.json", env!("CARGO_MANIFEST_DIR"));
+    if let Ok(txt) = fs::read_to_string(&p) {
+        let j: serde_json::Value = serde_json::from_str(&txt).expect("xss.json is JSON");
+        fn collect(j: &serde_json::Value, out: &mut Vec<String>) {
+            match j {
+                serde_json::Value::String(s) => out.push(s.clone()),
+                serde_json::Value::Array(a) => a.iter().for_each(|x| collect(x, out)),
+                serde_json::Value::Object(o) => {
+                    for key in ["payload", "value", "text", "payloads", "cases"] {
+                        if let Some(x) = o.get(key) {
+                            collect(x, out);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        collect(&j, &mut v);
+    }
+    v
+}
+
+fn first_diff(a: &str, b: &str) -> String {
+    let i = a
+        .bytes()
+        .zip(b.bytes())
+        .position(|(x, y)| x != y)
+        .unwrap_or(a.len().min(b.len()));
+    let c = |s: &str| {
+        s.chars()
+            .skip(s[..i.min(s.len())].chars().count().saturating_sub(60))
+            .take(120)
+            .collect::<String>()
+    };
+    format!("at byte {i}:\n  got:  {}\n  want: {}", c(a), c(b))
+}
+
+fn sentinel(p: &str) -> String {
+    (0..p.chars().count())
+        .map(|i| ['Q', '7', 'Z', 'k'][i % 4])
+        .collect()
+}
+
+type Slot = (&'static str, fn(&mut Doc, &str));
+
+fn slots() -> Vec<Slot> {
+    vec![
+        ("node label", |d, v| d.nodes[0].label = v.into()),
+        ("node field value", |d, v| d.nodes[0].fields[2].1 = v.into()),
+        ("node field name", |d, v| d.nodes[0].fields[2].0 = v.into()),
+        ("node tag", |d, v| d.nodes[0].tags[0] = v.into()),
+        ("verdict node label", |d, v| d.nodes[2].label = v.into()),
+        ("subject label", |d, v| d.subject.label = v.into()),
+        ("subject query", |d, v| d.subject.query = Some(v.into())),
+        ("statement", |d, v| d.statement = v.into()),
+        ("story text", |d, v| d.story[0].text = v.into()),
+        ("generator", |d, v| d.generator = v.into()),
+        ("origin", |d, v| d.input.origin = Some(v.into())),
+        ("evidence kind", |d, v| d.evidence[0].kind = v.into()),
+        ("evidence receipt", |d, v| {
+            d.evidence[0].receipt = Some(v.into())
+        }),
+        ("evidence time", |d, v| d.evidence[0].time = Some(v.into())),
+        ("since", |d, v| d.input.since = Some(v.into())),
+        ("verify failure", |d, v| {
+            d.ledger.verify = VerifyState::Failed;
+            d.ledger.failures = vec![Failure {
+                step: 3,
+                at: v.into(),
+                message: v.into(),
+            }];
+        }),
+        ("node id", |d, v| {
+            let old = d.nodes[0].id.clone();
+            d.nodes[0].id = v.into();
+            for e in &mut d.edges {
+                if e.from == old {
+                    e.from = v.into();
+                }
+                if e.to == old {
+                    e.to = v.into();
+                }
+            }
+            for st in &mut d.story {
+                for n in &mut st.nodes {
+                    if *n == old {
+                        *n = v.into();
+                    }
+                }
+            }
+        }),
+        ("edge id", |d, v| d.edges[0].id = v.into()),
+    ]
+}
+
+/// Replaces every `esc(S)` of the sentinel output by `esc(P)` (island and page separately).
+fn substitute(out: &str, sent: &str, pay: &str, is_html: bool) -> String {
+    let page = |text: &str| -> String {
+        let mut t = text.to_string();
+        // the full value first, then each cut the emitters make (a cut depends on length only)
+        t = t.replace(&esc::text(sent), &esc::text(pay));
+        // longest cut first: a shorter cut of the sentinel is a substring of a longer one
+        let mut cuts = CUTS.to_vec();
+        cuts.sort_unstable_by(|a, b| b.cmp(a));
+        cuts.dedup();
+        for n in cuts {
+            let (cs, cp) = (esc::text(&esc::cut(sent, n)), esc::text(&esc::cut(pay, n)));
+            if cs != esc::text(sent) {
+                t = t.replace(&cs, &cp);
+            }
+        }
+        t
+    };
+    if !is_html {
+        return page(out);
+    }
+    let (a, b) = island_range(out);
+    let inner = |s: &str| {
+        let j = esc::json_str(s);
+        j[1..j.len() - 1].to_string()
+    };
+    format!(
+        "{}{}{}",
+        page(&out[..a]),
+        out[a..b].replace(&inner(sent), &inner(pay)),
+        page(&out[b..])
+    )
+}
+
+#[test]
+fn t6_differential_check() {
+    let base = load("claim-struck");
+    let pays = payloads();
+    assert!(pays.len() >= 10);
+    for (slot, set) in slots() {
+        for p in &pays {
+            let (mut dp, mut ds) = (base.clone(), base.clone());
+            let sent = sentinel(p);
+            set(&mut dp, p);
+            set(&mut ds, &sent);
+            let (hp, hs) = (to_html(&dp), to_html(&ds));
+            let (sp, ss) = (to_svg(&dp), to_svg(&ds));
+            let (wh, ws) = (
+                substitute(&hs, &sent, p, true),
+                substitute(&ss, &sent, p, false),
+            );
+            assert!(
+                hp == wh,
+                "html differs outside its slot: {slot} / {:?} {}",
+                p.chars().take(30).collect::<String>(),
+                first_diff(&hp, &wh)
+            );
+            assert!(
+                sp == ws,
+                "svg differs outside its slot: {slot} / {:?} {}",
+                p.chars().take(30).collect::<String>(),
+                first_diff(&sp, &ws)
+            );
+        }
+    }
+}
+
+#[test]
+fn t6_overview_subject_slots() {
+    let base = load("overview");
+    for p in payloads() {
+        let (mut dp, mut ds) = (base.clone(), base.clone());
+        let sent = sentinel(&p);
+        dp.subjects[0].label = p.clone();
+        ds.subjects[0].label = sent.clone();
+        dp.subjects[0].statement = p.clone();
+        ds.subjects[0].statement = sent.clone();
+        dp.subjects[0].id = p.clone();
+        ds.subjects[0].id = sent.clone();
+        assert!(to_html(&dp) == substitute(&to_html(&ds), &sent, &p, true));
+        let (a, b) = (to_svg(&dp), substitute(&to_svg(&ds), &sent, &p, false));
+        assert!(a == b, "overview svg {}", first_diff(&a, &b));
+    }
+}
+
+#[test]
+fn t6_structure_of_every_fixture() {
+    let banned_tags = [
+        "foreignobject",
+        "iframe",
+        "object",
+        "embed",
+        "base",
+        "link",
+        "form",
+        "a",
+        "pattern",
+        "marker",
+        "clippath",
+        "use",
+        "filter",
+    ];
+    for n in NAMES {
+        let d = load(n);
+        let html = to_html(&d);
+        let svg = to_svg(&d);
+        assert_eq!(
+            html.matches("<script").count(),
+            2,
+            "{n}: two script elements"
+        );
+        assert_eq!(html.matches("<style").count(), 1, "{n}: one style element");
+        assert!(
+            !svg.contains("<script") && !svg.contains("<style"),
+            "{n}: svg has no script or style"
+        );
+        for (label, out) in [("html", &html), ("svg", &svg)] {
+            for (name, attrs) in tags(out) {
+                assert!(
+                    !banned_tags.contains(&name.as_str()),
+                    "{n} {label}: <{name}>"
+                );
+                for a in attrs {
+                    let bad = a.starts_with("on")
+                        || a == "href"
+                        || a == "src"
+                        || a == "style"
+                        || a.starts_with("xlink:");
+                    assert!(!bad, "{n} {label}: attribute {a} on <{name}>");
+                }
+            }
+            assert!(!out.contains("url("), "{n} {label}: url(");
+        }
+        // the svg is well-formed enough to start with an XML declaration and one root
+        assert!(svg.starts_with("<?xml") && svg.trim_end().ends_with("</svg>"));
+        assert!(svg.contains("<title>") && svg.contains("<desc>"));
+        assert!(
+            svg.contains(withsay_lineage::HEADER),
+            "{n}: svg header sentence"
+        );
+    }
+}
+
+#[test]
+fn t6_assets_hold_no_markup_or_remote_loads() {
+    for (name, a) in [("viewer.js", VIEWER_JS), ("viewer.css", VIEWER_CSS)] {
+        for bad in [
+            "</script", "<script", "<style", "</style", "http", "url(", "@import", "srcset",
+        ] {
+            assert!(!a.contains(bad), "{name} holds {bad}");
+        }
+        assert!(a.is_ascii(), "{name} is plain ASCII");
+    }
+}
+
+#[test]
+fn t6_viewer_js_has_no_banned_token() {
+    assert!(
+        VIEWER_JS.len() <= 70 * 1024,
+        "viewer.js is {} bytes",
+        VIEWER_JS.len()
+    );
+    assert!(VIEWER_JS.lines().count() <= 1800);
+    let banned = [
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval",
+        "Function(",
+        "import(",
+        "fetch",
+        "XMLHttpRequest",
+        "WebSocket",
+        "EventSource",
+        "sendBeacon",
+        "Worker",
+        "localStorage",
+        "sessionStorage",
+        "indexedDB",
+        "cookie",
+        "postMessage",
+        ".href =",
+        ".src =",
+        "window.open",
+        "location =",
+        "setTimeout",
+    ];
+    for b in banned {
+        assert!(!VIEWER_JS.contains(b), "viewer.js holds banned token {b}");
+    }
+    // `.href=` / `.src=` / `location=` without the spaces are just as bad
+    for b in [
+        ".href=",
+        ".src=",
+        "location=",
+        "location.href",
+        "location.assign",
+        "location.replace",
+    ] {
+        assert!(!VIEWER_JS.contains(b), "viewer.js holds {b}");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T7 (Rust half): nothing remote
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn t7_no_network_strings() {
+    for n in NAMES {
+        let d = load(n);
+        for (label, out) in [("html", strip_raw(&to_html(&d))), ("svg", to_svg(&d))] {
+            let rest = out
+                .replace("xmlns=\"http://www.w3.org/2000/svg\"", "")
+                .replace("http-equiv", "")
+                .replace(&withsay_lineage_view::csp(), "");
+            assert!(
+                !rest.contains("http"),
+                "{n} {label}: http outside the svg namespace"
+            );
+            assert!(
+                !rest.contains("//"),
+                "{n} {label}: // near {:?}",
+                rest.find("//")
+                    .map(|i| rest[i.saturating_sub(60)..(i + 40).min(rest.len())].to_string())
+            );
+            for bad in ["@import", "srcset", "ftp:", "ws:"] {
+                assert!(!rest.contains(bad), "{n} {label}: {bad}");
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T9 (Rust half): structure and contrast
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn t9_outline_and_svg_structure() {
+    for n in NAMES {
+        let d = load(n);
+        let html = to_html(&d);
+        let mut at = 0;
+        for (k, node) in d.nodes.iter().enumerate() {
+            let marker = format!("<button type=\"button\" id=\"ob-{k}\"");
+            let i = html[at..]
+                .find(&marker)
+                .unwrap_or_else(|| panic!("{n}: outline button {k} in order"))
+                + at;
+            let tag_end = i + html[i..].find('>').unwrap();
+            let tag = &html[i..tag_end];
+            let a = tag.find("aria-label=\"").unwrap() + "aria-label=\"".len();
+            let name = &tag[a..a + tag[a..].find('"').unwrap()];
+            assert!(
+                name.contains(s::standing_words(node.standing)),
+                "{n}: name of button {k} lacks its standing: {name}"
+            );
+            assert!(name.contains(s::stage_words(node.stage)));
+            at = tag_end;
+            let g = format!("<g id=\"n-{k}\" data-node=\"{k}\"");
+            let gi = html.find(&g).unwrap_or_else(|| panic!("{n}: svg node {k}"));
+            let after = &html[gi..];
+            assert!(
+                after[after.find('>').unwrap() + 1..].starts_with("<title>"),
+                "{n}: node {k} has a title"
+            );
+        }
+        assert_eq!(html.matches("class=\"ob\"").count(), d.nodes.len());
+        // heading levels never skip
+        let mut prev = 0;
+        for (name, _) in tags(&html) {
+            if name.len() == 2 && name.starts_with('h') && name.as_bytes()[1].is_ascii_digit() {
+                let lvl = (name.as_bytes()[1] - b'0') as usize;
+                assert!(lvl <= prev + 1, "{n}: heading jumps from h{prev} to h{lvl}");
+                prev = lvl;
+            }
+        }
+        assert_eq!(html.matches("<h1").count(), 1);
+    }
+}
+
+fn hex(c: &str) -> (f64, f64, f64) {
+    let v = |i: usize| f64::from(u8::from_str_radix(&c[i..i + 2], 16).unwrap()) / 255.0;
+    (v(1), v(3), v(5))
+}
+
+fn luminance(c: &str) -> f64 {
+    let lin = |x: f64| {
+        if x <= 0.03928 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let (r, g, b) = hex(c);
+    0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+fn contrast(a: &str, b: &str) -> f64 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+fn vars(block: &str) -> std::collections::BTreeMap<String, String> {
+    let mut m = std::collections::BTreeMap::new();
+    for part in block[block.find('{').unwrap() + 1..].split(';') {
+        if let Some((k, v)) = part.split_once(':') {
+            let k = k.trim().rsplit('{').next().unwrap_or("");
+            if let (true, Some(h)) = (k.starts_with("--"), v.trim().strip_prefix('#')) {
+                m.insert(
+                    k.trim_start_matches("--").to_string(),
+                    format!("#{}", &h[..6]),
+                );
+            }
+        }
+    }
+    m
+}
+
+fn theme_blocks() -> (
+    std::collections::BTreeMap<String, String>,
+    std::collections::BTreeMap<String, String>,
+    std::collections::BTreeMap<String, String>,
+) {
+    let light = &VIEWER_CSS[VIEWER_CSS.find(":root{").unwrap()..];
+    let light = &light[..light.find('}').unwrap()];
+    let dm = VIEWER_CSS.find(":root:not([data-theme=light]){").unwrap();
+    let dark_media = &VIEWER_CSS[dm..];
+    let dark_media = &dark_media[..dark_media.find('}').unwrap()];
+    let dt = VIEWER_CSS.find(":root[data-theme=dark]{").unwrap();
+    let dark_toggle = &VIEWER_CSS[dt..];
+    let dark_toggle = &dark_toggle[..dark_toggle.find('}').unwrap()];
+    (vars(light), vars(dark_media), vars(dark_toggle))
+}
+
+#[test]
+fn t9_contrast_in_both_themes() {
+    let (light, dark_media, dark_toggle) = theme_blocks();
+    assert!(light.contains_key("paper"), "light vars: {light:?}");
+    assert_eq!(
+        dark_media, dark_toggle,
+        "dark under the media query and under the toggle are the same palette"
+    );
+    for (theme, v) in [("light", &light), ("dark", &dark_toggle)] {
+        for bg in ["paper", "sheet"] {
+            for fg in ["ink", "mute", "verm", "blue"] {
+                let c = contrast(&v[fg], &v[bg]);
+                assert!(c >= 4.5, "{theme}: text {fg} on {bg} is {c:.2}");
+            }
+        }
+        for fg in ["ink", "mute", "verm", "blue"] {
+            for bg in ["paper", "sheet"] {
+                assert!(
+                    contrast(&v[fg], &v[bg]) >= 3.0,
+                    "{theme}: outline {fg} on {bg}"
+                );
+            }
+        }
+        // the story highlight and the struck fill carry ink text
+        assert!(
+            contrast(&v["ink"], &v["yel"]) >= 4.5,
+            "{theme}: ink on the highlight"
+        );
+    }
+    // the standalone svg uses the light palette as presentation attributes
+    let svg = to_svg(&load("claim-struck"));
+    for c in [
+        "#1c1b19", "#fffdf8", "#f7f4ee", "#5d584d", "#1f4fb5", "#b5301a", "#f2dd7e",
+    ] {
+        assert!(svg.contains(c), "svg palette {c}");
+    }
+    assert_eq!(
+        (light["ink"].as_str(), light["paper"].as_str()),
+        ("#1c1b19", "#f7f4ee")
+    );
+    assert_eq!(light["sheet"], "#fffdf8");
+    assert_eq!(light["verm"], "#b5301a");
+}
+
+#[test]
+fn t9_no_green_is_defined() {
+    let mut colours: Vec<String> = vec![];
+    let all = format!("{VIEWER_CSS}\n{}", to_svg(&load("claim-struck")));
+    let b = all.as_bytes();
+    for i in 0..b.len().saturating_sub(7) {
+        if b[i] == b'#' && all[i + 1..i + 7].chars().all(|c| c.is_ascii_hexdigit()) {
+            colours.push(all[i..i + 7].to_string());
+        }
+    }
+    assert!(colours.len() > 20);
+    for c in colours {
+        let (r, g, bl) = hex(&c);
+        let (mx, mn) = (r.max(g).max(bl), r.min(g).min(bl));
+        if mx - mn < 0.08 {
+            continue; // grey
+        }
+        let d = mx - mn;
+        let h = if mx == r {
+            ((g - bl) / d).rem_euclid(6.0)
+        } else if mx == g {
+            (bl - r) / d + 2.0
+        } else {
+            (r - g) / d + 4.0
+        } * 60.0;
+        assert!(
+            !(75.0..=170.0).contains(&h),
+            "{c} has a green hue ({h:.0} degrees)"
+        );
+    }
+    for word in ["green", "lime", "teal", "olive"] {
+        assert!(
+            !VIEWER_CSS.to_lowercase().contains(word),
+            "css names {word}"
+        );
+    }
+}
+
+#[test]
+fn css_respects_motion_and_forced_colors() {
+    assert!(VIEWER_CSS.contains("prefers-reduced-motion"));
+    assert!(VIEWER_CSS.contains("forced-colors"));
+    assert!(VIEWER_CSS.contains("@media print"));
+    // transitions only exist inside the no-preference query
+    let t = VIEWER_CSS.find("transition").unwrap();
+    assert!(
+        VIEWER_CSS[..t]
+            .rfind("prefers-reduced-motion:no-preference")
+            .is_some()
+    );
+    assert!(VIEWER_CSS.matches("transition").count() == 1);
+    assert!(!VIEWER_CSS.contains("animation"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// T12 (view crate): wording
+// ---------------------------------------------------------------------------------------------
+
+const BANNED_PREFIX: [&str; 2] = ["unlearn", "forgot"];
+const BANNED_WORDS: [&str; 13] = [
+    "clean",
+    "deleted",
+    "erased",
+    "purged",
+    "removed",
+    "compliant",
+    "compliance",
+    "safe",
+    "passed",
+    "blocked",
+    "resolved",
+    "fixed",
+    "gone",
+];
+
+fn words(t: &str) -> Vec<String> {
+    t.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+fn check_words(origin: &str, text: &str) {
+    // the one allowed use of "gone" (the fixed not-observed sentence)
+    // the fixture's NEVER_OBSERVED line quotes a receipt verbatim (ledger text); reported to the coordinator
+    let text = text
+        .replace("this does not show the source is gone", "")
+        .replace("embeddings of the withdrawn text", "");
+    let w = words(&text);
+    for (i, x) in w.iter().enumerate() {
+        assert!(
+            !BANNED_PREFIX.iter().any(|p| x.starts_with(p)),
+            "{origin}: banned word {x}"
+        );
+        assert!(
+            !BANNED_WORDS.contains(&x.as_str()),
+            "{origin}: banned word {x}"
+        );
+        if x == "withdrawn" {
+            let prev = if i > 0 { w[i - 1].as_str() } else { "" };
+            assert!(
+                prev == "declared"
+                    || prev == "source"
+                    || (prev == "it" && i > 1 && w[i - 2] == "declared"),
+                "{origin}: bare withdrawn after {prev:?}"
+            );
+        }
+    }
+}
+
+/// String literals of a JS file (comments skipped).
+fn js_literals(js: &str) -> Vec<String> {
+    let c: Vec<char> = js.chars().collect();
+    let (mut i, mut out) = (0, vec![]);
+    while i < c.len() {
+        match c[i] {
+            '/' if c.get(i + 1) == Some(&'/') => {
+                while i < c.len() && c[i] != '\n' {
+                    i += 1;
+                }
+            }
+            '/' if c.get(i + 1) == Some(&'*') => {
+                i += 2;
+                while i + 1 < c.len() && !(c[i] == '*' && c[i + 1] == '/') {
+                    i += 1;
+                }
+                i += 2;
+            }
+            q @ ('\'' | '"') => {
+                let mut lit = String::new();
+                i += 1;
+                while i < c.len() && c[i] != q {
+                    if c[i] == '\\' {
+                        i += 1;
+                    }
+                    lit.push(c[i]);
+                    i += 1;
+                }
+                out.push(lit);
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+    out
+}
+
+#[test]
+fn t12_wording() {
+    use withsay_lineage::NodeKind;
+    // fixed strings of the library and of this crate
+    check_words("HEADER", withsay_lineage::HEADER);
+    for (code, t) in withsay_lineage::GAP_TEXT {
+        check_words(code, t);
+    }
+    for t in [
+        s::TITLE,
+        s::SUBTITLE,
+        s::UNSIGNED,
+        s::UNSIGNED_SHORT,
+        s::EMPTY_GRAPH,
+        s::NO_TIME,
+        s::DERIVED_TIME,
+        s::FAIL_BAR,
+        s::NOT_RUN_BAR,
+        s::REDACT_NOTE,
+        s::SIGNED_ONLY,
+        s::LEGEND_TITLE,
+        s::OUTLINE,
+        s::GRAPH,
+        s::STORY,
+        s::EVIDENCE,
+        s::EDGES,
+        s::SUBJECTS,
+        s::DETAILS,
+        s::FOOTER_LABEL,
+        s::LEGEND_ALARM,
+    ] {
+        check_words(t, t);
+    }
+    for c in s::COMMANDS {
+        check_words(c, c);
+    }
+    for (_, t) in s::LEGEND {
+        check_words(t, t);
+    }
+    for st in [
+        Standing::Recorded,
+        Standing::Declared,
+        Standing::Local,
+        Standing::Derived,
+        Standing::NotObserved,
+        Standing::Undecided,
+        Standing::NotTested,
+        Standing::NotRecorded,
+        Standing::NotShown,
+    ] {
+        check_words("standing", s::standing_words(st));
+        check_words("standing tag", s::standing_tag(st).unwrap_or(""));
+    }
+    for st in [
+        Stage::Origin,
+        Stage::Found,
+        Stage::Action,
+        Stage::Output,
+        Stage::Now,
+    ] {
+        check_words("stage", s::stage_words(st));
+        check_words("stage", s::stage_question(st));
+    }
+    for c in [Class::Signed, Class::Declared, Class::Local, Class::None] {
+        check_words("class", s::class_words(c));
+    }
+    for c in [
+        Chain::Ok,
+        Chain::UncheckedTail,
+        Chain::Failed,
+        Chain::NotRun,
+        Chain::Unsigned,
+    ] {
+        check_words("chain", s::chain_words(c));
+        check_words("chain", s::chain_tag(c).unwrap_or(""));
+    }
+    for b in [TimeBasis::Probe, TimeBasis::Inherited, TimeBasis::None] {
+        check_words("basis", s::basis_words(b));
+    }
+    for k in [
+        EdgeKind::MadeIn,
+        EdgeKind::Judged,
+        EdgeKind::CorrectedBy,
+        EdgeKind::Acted,
+        EdgeKind::StruckAt,
+        EdgeKind::FoundAt,
+        EdgeKind::CopiedFrom,
+        EdgeKind::SamePlace,
+        EdgeKind::SeenAgain,
+        EdgeKind::CheckedAgainst,
+        EdgeKind::UsesClaim,
+        EdgeKind::Declares,
+        EdgeKind::CheckedOn,
+        EdgeKind::ControlFor,
+        EdgeKind::DeclaredUntested,
+        EdgeKind::Gap,
+        EdgeKind::Folds,
+    ] {
+        check_words("edge phrase", s::edge_phrase(k));
+    }
+    check_words("kind", s::kind_words(NodeKind::Gap));
+    for st in [
+        Status::Struck,
+        Status::ErratumActive,
+        Status::CorrectionTakenBack,
+        Status::StrikeUndone,
+        Status::Contradicted,
+        Status::NoContradiction,
+        Status::Found,
+        Status::NotObserved,
+        Status::Incomplete,
+        Status::NoCheck,
+        Status::Listed,
+        Status::Overview,
+    ] {
+        check_words("status", &s::status_words(st));
+    }
+    // the script's string literals and the stylesheet's content values
+    for lit in js_literals(VIEWER_JS) {
+        check_words("viewer.js literal", &lit);
+    }
+    let mut rest = VIEWER_CSS;
+    while let Some(i) = rest.find("content:") {
+        rest = &rest[i + 8..];
+        if let Some(q) = rest.find('"') {
+            let end = rest[q + 1..].find('"').unwrap();
+            check_words("viewer.css content", &rest[q + 1..q + 1 + end]);
+        }
+    }
+    // the text a reader sees in each fixture's page and drawing
+    for n in NAMES {
+        let d = load(n);
+        check_words(&format!("{n} html"), &visible_text(&to_html(&d)));
+        check_words(&format!("{n} svg"), &visible_text(&to_svg(&d)));
+    }
+    // the page says what it is
+    let html = visible_text(&to_html(&load("claim-struck")));
+    assert!(html.contains("what this ledger recorded"));
+    assert!(html.contains("An empty space is not evidence of absence."));
+}
+
+#[test]
+fn t12_no_public_item_named_ok_passed_or_clean() {
+    for f in [
+        "lib.rs",
+        "esc.rs",
+        "strings.rs",
+        "layout.rs",
+        "svg.rs",
+        "html.rs",
+    ] {
+        let src = fs::read_to_string(format!("{}/src/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        for line in src.lines() {
+            let l = line.trim_start();
+            for kw in [
+                "pub fn ",
+                "pub const ",
+                "pub struct ",
+                "pub enum ",
+                "pub mod ",
+            ] {
+                if let Some(rest) = l.strip_prefix(kw) {
+                    let name: String = rest
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+                    assert!(
+                        !["ok", "passed", "clean"].contains(&name.as_str()),
+                        "{f}: pub item {name}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_failure_bar_is_drawn_and_cannot_be_dismissed() {
+    let mut d = load("claim-struck");
+    d.ledger.verify = VerifyState::Failed;
+    d.ledger.failures = vec![Failure {
+        step: 2,
+        at: "#9".into(),
+        message: "hash chain broken".into(),
+    }];
+    let html = to_html(&d);
+    assert!(html.contains("<div class=\"bar\" role=\"alert\">"));
+    assert!(html.contains("hash chain broken"));
+    assert!(!html.contains("dismiss"));
+    d.ledger.verify = VerifyState::NotRun;
+    assert!(to_html(&d).contains(s::NOT_RUN_BAR));
+}
+
+#[test]
+fn redacted_pages_say_so() {
+    let html = to_html(&load("redacted"));
+    assert!(
+        html.contains("redacted because the ledger&#39;s configuration does not store excerpts")
+            || html.contains("redacted because the ledger's configuration")
+    );
+    assert!(html.contains(s::REDACT_NOTE));
+}
+
+#[test]
+fn unused_class_import_guard() {
+    // keeps the imports above honest if a test is removed
+    let _ = (Class::None, Status::Overview);
+}
