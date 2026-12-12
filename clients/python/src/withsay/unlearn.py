@@ -216,6 +216,7 @@ class Result:
     looked_at: tuple[Mapping[str, Any], ...]
     not_reached: tuple[Mapping[str, Any], ...]
     never: tuple[str, ...]
+    reasons: tuple[str, ...]  # why a `needs_attention` or `incomplete` status is not calm; empty when there is none
     raw: Mapping[str, Any]
 
 
@@ -587,7 +588,7 @@ def _result(raw: dict[str, Any]) -> Result:
         status=str(raw["status"]), id=str(raw["id"]), statement=str(raw["statement"]),
         sightings=int(raw.get("sightings") or 0), routes=routes, unobserved=un, acted=(), looked_at=routes,
         not_reached=_lst(raw, "not_reached") or tuple({"channel": u, "reason": "not tested on this call"} for u in un),
-        never=_never(raw), raw=raw,
+        never=_never(raw), reasons=tuple(str(r) for r in raw.get("reasons") or ()), raw=raw,
     )  # fmt: skip
 
 

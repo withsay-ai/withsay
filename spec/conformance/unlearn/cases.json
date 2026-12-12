@@ -32481,5 +32481,1007 @@
     }
    }
   ]
+ },
+ {
+  "id": "vf-20-needs-attention-statement-follows-a-sighting",
+  "why": "section 1: the statement of needs_attention says what its reasons say; a guard sighting is never answered with the not_observed sentence or with a route that was not tested",
+  "tags": [
+   "verify",
+   "guard-block",
+   "channel:output",
+   "op:plan",
+   "op:apply",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "witness",
+    "params": {
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "needs_attention",
+     "sightings": 1,
+     "statement_contains": [
+      "needs attention:",
+      "the guard saw the subject again"
+     ],
+     "statement_lacks": [
+      "this does not show the source is gone",
+      "not tested"
+     ],
+     "reasons_contain": [
+      "1 guard sighting since the last complete check"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "vf-21-needs-attention-statement-names-a-route-not-tested",
+  "why": "section 1: a standing reason and a route named as not tested give a statement that says both",
+  "tags": [
+   "verify",
+   "guard-block",
+   "channel:output",
+   "op:plan",
+   "op:apply",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "witness",
+    "params": {
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [
+      "file:archive/old.md"
+     ],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "needs_attention",
+     "statement_contains": [
+      "the guard saw the subject again",
+      "at least one route was not tested or could not be checked"
+     ],
+     "reasons_contain": [
+      "1 guard sighting",
+      "routes named as not tested: 1"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "vf-22-route-with-no-control-fact-is-counted-by-that-name",
+  "why": "section 1: a tested route that had no control fact is counted as that, never as a route not shown beside a list that says none",
+  "tags": [
+   "verify",
+   "channel:store",
+   "op:plan",
+   "op:apply",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null
+    },
+    "expect": {
+     "status": "incomplete",
+     "statement": "at least one route was not tested or could not be checked",
+     "reasons_contain": [
+      "routes with no control fact: 1"
+     ],
+     "reasons_lack": [
+      "1 route not shown"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "vf-23-verify-reports-the-distinct-channels-not-reached",
+  "why": "section 6 row 3: a store's history listed once per reason is one channel found and not reached, in the declaration and in the verify reasons",
+  "tags": [
+   "verify",
+   "history",
+   "rule:declared",
+   "channel:history",
+   "channel:store",
+   "wire-extension",
+   "op:plan",
+   "op:apply",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [
+      {
+       "kind": "store",
+       "name": "mem0:u1",
+       "items": [
+        {
+         "id": "m1",
+         "text": "Per the call, the Zorvane retainer rate is 4.75 per cent for year two.",
+         "source_version": null
+        }
+       ],
+       "complete": true,
+       "mode": "placeholder",
+       "can": [
+        "placeholder",
+        "delete"
+       ],
+       "not_reached": [
+        "history rows keep the old text",
+        "the vector keeps the old text"
+       ]
+      }
+     ],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "not_reached": [
+      {
+       "channel": "history:mem0:u1:history",
+       "reason_contains": "history rows"
+      },
+      {
+       "channel": "history:mem0:u1:history",
+       "reason_contains": "vector"
+      }
+     ]
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [
+      {
+       "channel": "store:mem0:u1",
+       "id": "m1",
+       "text": "Per the call, the Zorvane retainer rate is 4.75 per cent for year two.",
+       "metadata": {},
+       "vector": null
+      }
+     ]
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "declared"
+      }
+     ],
+     "reason_contains": [
+      "1 channel found and not reached"
+     ]
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "needs_attention",
+     "reasons_contain": [
+      "1 channel found and not reached"
+     ],
+     "reasons_lack": [
+      "2 channels"
+     ],
+     "statement_contains": [
+      "a channel that held the subject was not reached"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "gd-40-sighting-without-a-session-is-signed-once-per-text",
+  "why": "section 8 and U19: a text sent again with no session is the same sighting; another text, turn or channel is another",
+  "tags": [
+   "guard-block",
+   "scan",
+   "channel:output",
+   "wire-extension",
+   "op:plan",
+   "op:apply",
+   "op:scan",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "record": true,
+     "site": "write_back"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "record": true,
+     "site": "write_back"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 0
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "Again: the Zorvane retainer rate is 4.75 per cent."
+     ],
+     "record": true,
+     "site": "write_back"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        11,
+        49
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "record": true,
+     "site": "context"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "needs_attention",
+     "sightings": 3,
+     "reasons_contain": [
+      "3 guard sightings since the last complete check"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "vf-24-two-withholdings-have-two-withdrawal-identities",
+  "why": "receipt spec section 6.6: withdrawal_sha256 of a withholding's verify covers the withholding id, so two declared in one second are two declarations",
+  "tags": [
+   "verify",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/a.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-first",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/a.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "not_observed"
+    },
+    "as": "v1"
+   },
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/b.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-second",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/b.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "unobserved": [],
+     "markers": null,
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     }
+    },
+    "expect": {
+     "status": "not_observed",
+     "withdrawal_sha256_differs_from": "v1"
+    },
+    "as": "v2"
+   }
+  ]
  }
 ]

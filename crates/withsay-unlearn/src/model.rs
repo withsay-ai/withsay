@@ -292,6 +292,21 @@ pub struct Plan {
     pub sessions: Vec<String>,
 }
 
+impl Plan {
+    /// The channels found and not reached, each once, with every reason given for it, in the order first listed.
+    /// `not_reached` holds one entry per (channel, reason), so its length counts entries, not channels.
+    pub fn unreached_channels(&self) -> Vec<(&Channel, Vec<&str>)> {
+        let mut out: Vec<(&Channel, Vec<&str>)> = Vec::new();
+        for (c, why) in &self.not_reached {
+            match out.iter_mut().find(|(o, _)| *o == c) {
+                Some((_, ws)) => ws.push(why),
+                None => out.push((c, vec![why])),
+            }
+        }
+        out
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Original {

@@ -662,6 +662,25 @@ impl Index {
             .is_some())
     }
 
+    /// True if a claim with no session already has a CONTRADICTED receipt for the same (type, text_sha256).
+    pub fn already_contradicted_unsessioned(
+        &self,
+        claim_type: ClaimType,
+        text_sha256: &str,
+    ) -> Result<bool, LedgerError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT 1 FROM receipt r JOIN claim c ON c.id = r.claim_id
+                 WHERE c.session IS NULL AND c.type = ?1 AND c.text_sha256 = ?2
+                   AND r.kind = 'verdict' AND r.verdict = 'CONTRADICTED' LIMIT 1",
+                (claim_type.as_str(), text_sha256),
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    }
+
     pub fn erratum(&self, erratum_id: &str) -> Result<Option<ErratumRow>, LedgerError> {
         Ok(self
             .conn

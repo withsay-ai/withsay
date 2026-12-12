@@ -1419,3 +1419,227 @@ fn lineage_draws_one_withholding_from_the_ledger_and_after_a_restore() {
     }
     assert_eq!(code(&fx.run(&["unlearn", "lineage"])), 64);
 }
+
+// ---------------------------------------------------------------- reasons, statements and identities
+
+fn clear_route() -> (Value, Value) {
+    let route = json!({"kind": "retrieval", "name": "store:mem0:u1", "queries": ["discount"],
+        "items": [{"id": "c1", "text": OTHER}], "complete": true});
+    let control = json!({"source": {"id": "holiday-calendar", "text": OTHER},
+                         "markers": ["closed on the first Monday of September"]});
+    (route, control)
+}
+
+#[test]
+fn history_listed_twice_for_two_reasons_counts_as_one_channel() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    // A connector that lists the history channel once per reason, as Mem0's does.
+    let mut req = plan_req(&["notes/**"], &[("m1", ITEM)]);
+    req["channels"][0]["not_reached"] = json!([
+        "history rows keep the old text",
+        "the vector keeps the old text"
+    ]);
+    let plan = c.ok("unlearn_plan", req);
+    assert_eq!(plan["not_reached"].as_array().unwrap().len(), 2, "{plan}");
+    let applied = c.ok(
+        "unlearn_apply",
+        apply_req(plan["draft"].as_str().unwrap(), &[("m1", ITEM)]),
+    );
+    let w = applied["id"].as_str().unwrap();
+    let declared: Vec<String> = fx
+        .receipts()
+        .iter()
+        .filter(|s| s["predicate"]["probe"]["observed"]["rule"] == "declared")
+        .map(|s| s["predicate"]["reason"].as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        declared
+            .iter()
+            .all(|r| r.ends_with("1 channel found and not reached")),
+        "{declared:?}"
+    );
+    let (route, control) = clear_route();
+    let v = c.ok(
+        "unlearn_verify",
+        json!({"id": w, "routes": [route], "control": control, "unobserved": [], "markers": null}),
+    );
+    let reasons = v["reasons"].to_string();
+    assert!(
+        reasons.contains("1 channel found and not reached"),
+        "{reasons}"
+    );
+    assert!(!reasons.contains("2 channels"), "{reasons}");
+}
+
+#[test]
+fn the_needs_attention_statement_follows_its_reasons() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let (route, control) = clear_route();
+    let check = |c: &mut Client, unobserved: Value| {
+        c.ok(
+            "unlearn_verify",
+            json!({"id": w, "routes": [route.clone()], "control": control.clone(), "unobserved": unobserved, "markers": null}),
+        )
+    };
+    let calm = check(&mut c, json!([]));
+    assert_eq!(calm["status"], "not_observed");
+    assert_eq!(
+        calm["statement"],
+        "not observed on the tested routes; this does not show the source is gone"
+    );
+    c.ok(
+        "unlearn_scan",
+        json!({"texts": [format!("As agreed: {M0}.")], "session": "s-1", "turn": "t-1"}),
+    );
+    let seen = check(&mut c, json!([]));
+    assert_eq!(seen["status"], "needs_attention", "{seen}");
+    let statement = seen["statement"].as_str().unwrap();
+    assert!(
+        statement.contains("guard saw the subject again"),
+        "{statement}"
+    );
+    assert!(
+        !statement.contains("does not show the source is gone")
+            && !statement.contains("not tested"),
+        "{statement}"
+    );
+    assert_eq!(
+        seen["reasons"],
+        json!(["1 guard sighting since the last complete check"])
+    );
+    // A route that was not tested adds its own sentence beside the sighting.
+    c.ok(
+        "unlearn_scan",
+        json!({"texts": [format!("As agreed again: {M0}.")], "session": "s-1", "turn": "t-2"}),
+    );
+    let both = check(&mut c, json!(["file:archive/old.md"]));
+    let statement = both["statement"].as_str().unwrap();
+    assert!(
+        statement.contains("guard saw the subject again")
+            && statement.contains("at least one route was not tested"),
+        "{statement}"
+    );
+}
+
+#[test]
+fn a_route_with_no_control_fact_is_counted_by_that_name() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let (route, _) = clear_route();
+    let v = c.ok(
+        "unlearn_verify",
+        json!({"id": w, "routes": [route], "unobserved": [], "markers": null}),
+    );
+    assert_eq!(v["status"], "incomplete", "{v}");
+    assert_eq!(
+        v["reasons"],
+        json!(["the check did not show every route empty: routes with no control fact: 1"])
+    );
+}
+
+#[test]
+fn two_withholdings_declared_in_one_second_have_different_identities() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    fx.write("other/b.md", &format!("again. {M0} here.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let mut ids = Vec::new();
+    for (label, paths) in [("first", "notes/**"), ("second", "other/**")] {
+        let mut req = plan_req(&[paths], &[]);
+        req["subject"]["id"] = json!(label);
+        let plan = c.ok("unlearn_plan", req);
+        let applied = c.ok(
+            "unlearn_apply",
+            apply_req(plan["draft"].as_str().unwrap(), &[]),
+        );
+        ids.push(applied["id"].as_str().unwrap().to_string());
+    }
+    let (route, control) = clear_route();
+    let hashes: Vec<String> = ids
+        .iter()
+        .map(|w| {
+            let v = c.ok(
+                "unlearn_verify",
+                json!({"id": w, "routes": [route.clone()], "control": control.clone(), "unobserved": [], "markers": null}),
+            );
+            v["withdrawal_sha256"].as_str().unwrap().to_string()
+        })
+        .collect();
+    assert_ne!(hashes[0], hashes[1]);
+    // A plain source withdrawal still hashes its four fields only: one declaration, one hash.
+    let plain = |c: &mut Client| {
+        c.ok(
+            "revocation_check",
+            json!({"withdrawal": {"source": {"id": "s", "text": SUBJECT}, "markers": [M0], "tenant": "t-001",
+                                  "effective": "2020-01-01T00:00:00Z"},
+                   "routes": [route.clone()], "control": control.clone(), "unobserved": []}),
+        )["withdrawal_sha256"]
+            .clone()
+    };
+    assert_eq!(plain(&mut c), plain(&mut c));
+}
+
+#[test]
+fn sightings_sent_with_no_session_are_signed_once_per_text_and_stop_at_a_cap() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let count = |fx: &Fx| count_of(&fx.rules(), "found_in_output");
+    let text = format!("As agreed: {M0}.");
+    for _ in 0..5 {
+        let r = c.ok(
+            "unlearn_scan",
+            json!({"texts": [text], "site": "write_back"}),
+        );
+        assert_eq!(r["hits"].as_array().unwrap().len(), 1);
+    }
+    assert_eq!(count(&fx), 1, "a repeat of one text is signed once");
+    // Another text, another turn and another channel are other sightings.
+    c.ok(
+        "unlearn_scan",
+        json!({"texts": [format!("{text} Also.")], "site": "write_back"}),
+    );
+    c.ok(
+        "unlearn_scan",
+        json!({"texts": [text], "site": "write_back", "turn": "t-9"}),
+    );
+    c.ok("unlearn_scan", json!({"texts": [text], "site": "context"}));
+    assert_eq!(count(&fx), 4);
+    // A loop of different texts is bounded.
+    for i in 0..110 {
+        let r = c.ok(
+            "unlearn_scan",
+            json!({"texts": [format!("{text} loop {i}")], "site": "write_back"}),
+        );
+        assert_eq!(
+            r["hits"].as_array().unwrap().len(),
+            1,
+            "a capped sighting is still returned as a hit"
+        );
+    }
+    assert_eq!(count(&fx), 100);
+    let (route, control) = clear_route();
+    let v = c.ok(
+        "unlearn_verify",
+        json!({"id": w, "routes": [route], "control": control, "unobserved": [], "markers": null}),
+    );
+    assert_eq!(v["status"], "needs_attention");
+    assert_eq!(
+        v["reasons"],
+        json!(["100+ guard sightings (capped) since the last complete check"])
+    );
+    verify(&fx.env, &fx.root);
+}

@@ -83,6 +83,7 @@ describe('the story of wire.json', () => {
       assert.deepEqual([vr.status, vr.sightings], ['needs_attention', 0]); // as the daemon gave it, not upgraded
       assert.deepEqual(vr.unobserved, ['vector-index:quotes', 'store:langgraph:memories']);
       assert.equal(vr.statement, ex(VERIFY).result.statement);
+      assert.deepEqual([...vr.reasons], ex(VERIFY).result.reasons);
       assert.equal(vr.routes[0]!.rule, 'not_observed');
       assert.deepEqual([rs.status, rs.id], ['restored', 'W-0042']);
       assert.deepEqual(rs.acted.map((a) => a.n), [0, 1, 2]);

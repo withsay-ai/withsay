@@ -263,7 +263,7 @@ Looks for the subject in what the routes you give it returned. It builds a revoc
  "unobserved": ["file:archive/old.md"]}
 ```
 
-`status` is `found`, `needs_attention` (a failed, skipped or pending action, a channel found and not reached, a missing salt, or a guard sighting since the last check that covered every route), `incomplete` or `not_observed`, in that order of precedence. `reasons` says why a result is not calm; the same inputs give the same status.
+`status` is `found`, `needs_attention` (a failed, skipped or pending action, a channel found and not reached, a missing salt, or a guard sighting since the last check that covered every route), `incomplete` or `not_observed`, in that order of precedence. `reasons` says why a result is not calm; the same inputs give the same status. The `statement` of a `needs_attention` result begins `needs attention:` and says what its `reasons` say (a sighting, a channel not reached, a route not tested); only `not_observed` carries the sentence that ends `this does not show the source is gone`. Counts of channels are counts of distinct channels, and a tested route with no control fact is counted as `routes with no control fact`. `withdrawal_sha256` of a verify covers the withholding id, so two withholdings declared in one second are two declarations.
 
 Verify never exits 0, because not finding the subject on the routes you tested shows nothing about the routes you did not.
 

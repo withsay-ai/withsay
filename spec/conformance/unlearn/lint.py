@@ -197,7 +197,8 @@ WIRE_EXPECT = {"error", "status", "state", "recovery", "occurrences", "actions",
                "never_observed", "plan_sha256_equals", "plan_sha256_differs_from", "draft_equals", "draft_prefix",
                "names_withholding", "reason_contains", "reason_max_chars", "pending_placeholder_matches",
                "pending_has_post_hs", "withheld_has_no_ranges", "sessions_contain", "list_order", "result_lacks_keys",
-               "result_lacks_substrings", "guard_error_contains", "fail_mode_applies", "no_erratum"}
+               "result_lacks_substrings", "statement_contains", "statement_lacks", "reasons_contain", "reasons_lack",
+               "withdrawal_sha256_differs_from", "guard_error_contains", "fail_mode_applies", "no_erratum"}
 CLI_EXPECT = {"exit", "exit_not", "exit_in", "first_line", "header_count", "stdout_contains", "stdout_lacks",
               "stderr_or_stdout_contains", "stdout_order", "stdout_lacks_words", "stdout_or_stderr_lacks",
               "if_exit_64_contains"}

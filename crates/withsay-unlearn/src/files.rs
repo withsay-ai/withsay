@@ -401,6 +401,21 @@ fn batch(
             il
         })
         .collect();
+    // A resume that makes the batch again does not announce it twice: an `intent` the journal already holds for
+    // the same bytes, before and after, stands for it.
+    let held = statuses(&vault.journal_lines(w).unwrap_or_default());
+    let announced = |l: &Line| {
+        held.get(&l.n).is_some_and(|s| {
+            matches!(s.phase, Phase::Intent)
+                && s.intent.as_ref().is_some_and(|i| {
+                    i.pre == l.pre
+                        && i.post == l.post
+                        && i.range == l.range
+                        && i.placeholder == l.placeholder
+                })
+        })
+    };
+    let intents: Vec<Line> = intents.into_iter().filter(|l| !announced(l)).collect();
     if log_batch(vault, w, &intents).is_err() {
         return;
     }

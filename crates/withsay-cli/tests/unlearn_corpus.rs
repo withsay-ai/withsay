@@ -776,6 +776,34 @@ impl Run {
                 "salt_present" | "salt" | "sightings" | "statement" => {
                     want(r[k.as_str()] == *v, &format!("{} {}", k, r[k.as_str()]))?
                 }
+                "statement_contains" | "statement_lacks" => {
+                    let st = r["statement"].as_str().unwrap_or("");
+                    for n in strs(v) {
+                        want(
+                            st.contains(&n) == (k == "statement_contains"),
+                            &format!("statement {st:?} and {n:?}"),
+                        )?;
+                    }
+                }
+                "reasons_contain" | "reasons_lack" => {
+                    let rs = strs(&r["reasons"]);
+                    for n in strs(v) {
+                        want(
+                            rs.iter().any(|x| x.contains(&n)) == (k == "reasons_contain"),
+                            &format!("reasons {rs:?} and {n:?}"),
+                        )?;
+                    }
+                }
+                "withdrawal_sha256_differs_from" => {
+                    let other = self
+                        .vars
+                        .get(v.as_str().unwrap())
+                        .map(|o| o["withdrawal_sha256"].clone());
+                    want(
+                        other.is_some() && other.as_ref() != Some(&r["withdrawal_sha256"]),
+                        "withdrawal_sha256",
+                    )?
+                }
                 "occurrence_count" => want(
                     r["occurrences"].as_array().map(Vec::len) == v.as_u64().map(|n| n as usize),
                     &format!("{} occurrences", r["occurrences"]),

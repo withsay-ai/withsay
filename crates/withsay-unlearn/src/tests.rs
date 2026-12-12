@@ -637,6 +637,19 @@ fn t5_every_kill_point_ends_applied_with_an_original_and_no_double_edit() {
             3,
             "k={k}"
         );
+        // a resume does not announce a batch the journal already announced
+        let lines = v.journal_lines(W).unwrap();
+        for a in &acts {
+            let intents = lines
+                .iter()
+                .filter(|l| l.n == a.n && l.step == crate::vault::Step::Intent)
+                .count();
+            assert_eq!(
+                intents, 1,
+                "k={k} action {} has {intents} intent lines",
+                a.n
+            );
+        }
         for a in &acts {
             assert!(
                 matches!(a.state, ActionState::Applied | ActionState::Failed(_)),
@@ -992,6 +1005,27 @@ fn a_log_file_is_the_log_channel_found_and_not_edited() {
             .iter()
             .all(|(c, _)| c.kind == ChannelKind::Log)
     );
+}
+
+#[test]
+fn a_channel_listed_for_two_reasons_is_one_channel() {
+    let ch = |n: &str| Channel {
+        kind: ChannelKind::History,
+        name: n.into(),
+    };
+    let mut p = case(RecoveryMode::Vault).plan;
+    p.not_reached = vec![
+        (ch("mem0:u1:history"), "rows keep the old text".into()),
+        (ch("mem0:u2:history"), "rows keep the old text".into()),
+        (
+            ch("mem0:u1:history"),
+            "the vector keeps the old text".into(),
+        ),
+    ];
+    let u = p.unreached_channels();
+    assert_eq!(u.len(), 2);
+    assert_eq!(u[0].1.len(), 2);
+    assert_eq!(u[1].1.len(), 1);
 }
 
 #[test]

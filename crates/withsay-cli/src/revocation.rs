@@ -347,12 +347,15 @@ impl Engine {
         let bound = w.source.text.is_some() || withholding.is_some_and(|x| x.2);
         let tested: Vec<String> = p.routes.iter().map(|r| red(r.name())).collect();
         let unobserved: Vec<String> = p.unobserved.iter().map(|n| red(n)).collect();
+        // A withholding's own id is part of the hash: `effective` has second precision, so two withholdings declared in
+        // the same second would otherwise share one identity. A plain source withdrawal hashes the four fields only.
         let withdrawal_sha256 = sha256_hex(
             format!(
-                "{version}\n{}\n{}\n{}",
+                "{version}\n{}\n{}\n{}{}",
                 w.tenant,
                 w.purpose.as_deref().unwrap_or(""),
-                w.effective
+                w.effective,
+                withholding.map_or(String::new(), |x| format!("\n{}", x.1))
             )
             .as_bytes(),
         );

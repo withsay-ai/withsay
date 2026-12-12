@@ -84,6 +84,9 @@ Wire results:
 | `withheld_empty`, `notices_empty` | The result's `withheld` (or `notices`) is empty. `withheld_has_no_ranges` means no hit in `withheld` carries a range. |
 | `plan_sha256_equals`, `plan_sha256_differs_from`, `draft_equals` | Compare with the response bound under that name; `draft_prefix` is the prefix of the draft id. |
 | `names_withholding` | An `invalid_state` answer names the withholding id (the draft was already applied). |
+| `statement_contains`, `statement_lacks` | Substrings the verify result's `statement` holds, or does not. The statement of a `needs_attention` result says what its reasons say (a standing cause, a sighting, a channel not reached, a route not tested) and is never the `not_observed` sentence. |
+| `reasons_contain`, `reasons_lack` | Substrings that some entry of the verify result's `reasons` holds, or that none holds. Counts of channels are counts of distinct channels; a route with no control fact is counted as `routes with no control fact: n`; a sighting count at the cap of 100 for a caller that sent no session reads `100+ guard sightings (capped)`. |
+| `withdrawal_sha256_differs_from` | The verify result's `withdrawal_sha256` differs from that of the response bound under that name: a withholding's verify hashes its id too, so two withholdings declared in one second are two declarations. |
 | `reason_contains`, `reason_lacks`, `reason_max_chars` | On the reasons of the receipts the step appended (or, on a hook, on the text sent back). |
 | `pending_placeholder_matches`, `pending_has_post_hs` | Every `pending` placeholder matches `[withheld W-0042 #3]` with this run's id; every restore `pending` entry carries `post_hs`. |
 | `sessions_contain` | The plan's `sessions` hold the session ids. |

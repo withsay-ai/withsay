@@ -77,6 +77,8 @@ def _story_checks(
     assert (vr.status, vr.sightings) == ("needs_attention", 0)  # as the daemon gave it, not upgraded
     assert vr.unobserved == ("vector-index:quotes", "store:langgraph:memories") and vr.acted == ()
     assert vr.statement == ex(VERIFY)["result"]["statement"] and vr.routes[0]["rule"] == "not_observed"
+    assert vr.reasons == tuple(ex(VERIFY)["result"]["reasons"]) and len(vr.reasons) == 2
+    assert vr.statement.startswith("needs attention: ") and "does not show the source is gone" not in vr.statement
     assert (rs.status, rs.id) == ("restored", "W-0042") and [a["n"] for a in rs.acted] == [0, 1, 2]
     assert isinstance(one, U.Manifest) and (one.state, one.salt_present, one.last_verify) == (
         "restored",

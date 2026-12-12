@@ -631,11 +631,20 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         },
         source: Source {
             harness: Harness::Sdk,
-            session: r.session.as_ref().map(|s| s.0.clone()),
+            // A key with an empty session is a sighting sent with no session: the claim holds none, and its turn
+            // is the part of the key before the text's hash.
+            session: r
+                .session
+                .as_ref()
+                .map(|s| s.0.clone())
+                .filter(|s| !s.is_empty()),
             turn: r
                 .session
                 .as_ref()
-                .map(|s| s.1.trim_end_matches(DELIVERED_KEY).to_string())
+                .map(|s| {
+                    let t = s.1.trim_end_matches(DELIVERED_KEY);
+                    t.split_once('\n').map_or(t, |(t, _)| t).to_string()
+                })
                 .filter(|t| !t.is_empty()),
             agent_id: None,
             transcript_sha256: None,
@@ -1733,8 +1742,8 @@ fn first_action(acts: &[&Action]) -> Option<(u32, &'static str, &'static str)> {
 }
 
 fn names(who: &Who, privacy: &Privacy, plan: &Plan) -> Vec<String> {
-    plan.not_reached
-        .iter()
+    plan.unreached_channels()
+        .into_iter()
         .take(32)
         .map(|(c, _)| format!("{}:{}", c.kind.as_str(), who.name(privacy, &c.name)))
         .collect()
@@ -1745,7 +1754,7 @@ fn declaration(who: &Who, plan: &Plan, meta: &Meta, privacy: &Privacy, salt: &[u
         scope: meta.scope.clone(),
         planned: plan.actions.len() as u32,
         channels: by_channel(plan, &plan.actions).len() as u32,
-        unreached: plan.not_reached.len() as u32,
+        unreached: plan.unreached_channels().len() as u32,
         ..Counts::default()
     };
     let mut o = base_observed(Rule::Declared);
@@ -3016,6 +3025,9 @@ impl Site {
 const DELIVERED: &str = "delivered_after_block";
 /// Added to the turn of the dedupe key of a `delivered_after_block` sighting, so it is signed once beside the block.
 const DELIVERED_KEY: &str = "#delivered_after_block";
+/// Sightings kept for one withholding when the caller sends no session. A refused write in a loop is signed once per
+/// (withholding, channel, text, turn) and, past this many sightings, not again: verify then says `N+ (capped)`.
+const SIGHTING_CAP: u32 = 100;
 const TRUNCATED_NOTE: &str = "truncated: the scan stopped at a limit (8 MiB of one text, the work bound, or 1,024 active markers); what it did not read was not checked";
 
 /// What a guard run found. `error` is a daemon-side failure: the caller's fail mode decides (U18).
@@ -3182,6 +3194,7 @@ pub(crate) fn guard(
         &signer,
         loaded,
         &g.hits,
+        (texts, &salt),
         src,
         site,
         (reply, g.truncated, after_block),
@@ -3199,6 +3212,7 @@ fn record_sightings(
     signer: &Signer,
     loaded: &Loaded,
     hits: &[wu::Sighting],
+    (texts, salt): (&[&str], &[u8; 32]),
     src: &Source,
     site: Site,
     (reply, truncated, after_block): (&'static str, bool, bool),
@@ -3216,6 +3230,20 @@ fn record_sightings(
     let mut bodies = Vec::new();
     let (mut fresh, mut delivered) = (false, false);
     for id in ids {
+        // With no session the repeat of a sighting is told by the text it was found in: the turn, then the salted
+        // hash of the texts that hold this withholding (the receipt holds neither text nor plain hash).
+        let key = key.clone().or_else(|| {
+            let mut hs: Vec<String> = hits
+                .iter()
+                .filter(|h| h.id == id)
+                .filter_map(|h| texts.get(h.text as usize))
+                .map(|t| wu::hs(salt, t))
+                .collect();
+            hs.sort();
+            hs.dedup();
+            Some((String::new(), format!("{turn}\n{}", hs.join(","))))
+        });
+        let again = src.session.is_some().then(|| again.clone()).flatten();
         let sha = |k: Option<&(String, String)>| {
             claim_sha(
                 ClaimType::SubjectWithheld,
@@ -3226,17 +3254,31 @@ fn record_sightings(
             )
         };
         let (mut reply, mut session) = (reply, key.clone());
-        if let Some((s, _)) = &key
-            && ledger
+        let row = ledger
+            .index()
+            .withholding(id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("no withholding {id}"))?;
+        let seen = match &key {
+            Some((s, _)) if s.is_empty() => ledger
+                .index()
+                .already_contradicted_unsessioned(ClaimType::SubjectWithheld, &sha(key.as_ref()))
+                .map_err(|e| e.to_string())?,
+            Some((s, _)) => ledger
                 .index()
                 .already_contradicted(s, ClaimType::SubjectWithheld, &sha(key.as_ref()))
-                .map_err(|e| e.to_string())?
-        {
+                .map_err(|e| e.to_string())?,
+            None => false,
+        };
+        if key.as_ref().is_some_and(|k| k.0.is_empty()) && row.sightings >= SIGHTING_CAP {
+            continue;
+        }
+        if seen {
             // Blocked for this session and turn already: a repeat is not signed again, except the first time the
             // text comes back after the block, which says it was delivered.
-            if !after_block {
+            let Some(s) = src.session.as_deref().filter(|_| after_block) else {
                 continue;
-            }
+            };
             delivered = true;
             if ledger
                 .index()
@@ -3249,11 +3291,6 @@ fn record_sightings(
         } else {
             fresh = true;
         }
-        let row = ledger
-            .index()
-            .withholding(id)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("no withholding {id}"))?;
         let who = Who::indexed(&row.id, &row.draft, &row.label, &row.scope, &row.recovery);
         let n = hits.iter().filter(|h| h.id == id).count();
         let mut o = base_observed(Rule::FoundInOutput);
@@ -3457,7 +3494,7 @@ impl Engine {
     pub(crate) fn unlearn_verify(&self, p: &Value) -> Result<Value, OpError> {
         let p: VerifyP = params(p)?;
         // What the vault and the index know, read under the lock; the check takes its own.
-        let (req, salt, sightings, why, acted, bound, salt_word) = {
+        let (req, salt, sightings, why, says, acted, bound, salt_word) = {
             let _g = lock();
             let env = self.uenv()?;
             let vault = env.open_vault()?;
@@ -3492,8 +3529,14 @@ impl Engine {
             };
             // Why the result is not calm, from what stands now: the same inputs give the same list.
             let mut why: Vec<String> = Vec::new();
+            // What each reason means for the statement, in the same order.
+            let mut says: Vec<&'static str> = Vec::new();
             let beyond = wu::guard::beyond_bound(&active_set(env.ledger.index()));
-            why.extend(guard_notes(salt_word, &p.id, &beyond));
+            let notes = guard_notes(salt_word, &p.id, &beyond);
+            if !notes.is_empty() {
+                says.push("the guard cannot match all of this withholding");
+            }
+            why.extend(notes);
             let open = m
                 .actions
                 .iter()
@@ -3509,18 +3552,26 @@ impl Engine {
                     "{} failed, skipped, pending or not restored",
                     withsay_core::plural(open, "action")
                 ));
+                says.push("an action is not applied");
             }
             if !m.plan.not_reached.is_empty() {
                 why.push(format!(
                     "{} found and not reached",
-                    withsay_core::plural(m.plan.not_reached.len(), "channel")
+                    withsay_core::plural(m.plan.unreached_channels().len(), "channel")
                 ));
+                says.push("a channel that held the subject was not reached");
             }
             if row.sightings > meta.verified_sightings {
+                let n = row.sightings - meta.verified_sightings;
                 why.push(format!(
                     "{} since the last complete check",
-                    withsay_core::plural(row.sightings - meta.verified_sightings, "guard sighting")
+                    if row.sightings >= SIGHTING_CAP {
+                        format!("{n}+ guard sightings (capped)")
+                    } else {
+                        withsay_core::plural(n, "guard sighting")
+                    }
                 ));
+                says.push("the guard saw the subject again since the last complete check");
             }
             let registered: BTreeSet<String> = env
                 .ledger
@@ -3583,7 +3634,7 @@ impl Engine {
                 .iter()
                 .map(|a| channel_label(&occ_of(&m.plan, a).channel))
                 .collect();
-            (req, salt, row.sightings, why, acted, bound, salt_word)
+            (req, salt, row.sightings, why, says, acted, bound, salt_word)
         };
         let mut req = req;
         if req["context"].is_null() {
@@ -3601,7 +3652,7 @@ impl Engine {
         let leak = res["status"] == "leak";
         let incomplete = res["status"] == "incomplete";
         // found, then needs_attention (a standing cause), then incomplete, then not_observed.
-        let mut reasons = why;
+        let (mut reasons, mut says) = (why, says);
         let status = if leak {
             reasons = vec!["a tested route holds the subject".into()];
             "found"
@@ -3613,17 +3664,39 @@ impl Engine {
             "not_observed"
         };
         if incomplete && !leak {
-            let open = res["routes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|r| r["rule"] != "not_observed")
-                .count()
-                + res["unobserved"].as_array().map_or(0, Vec::len);
+            // Name what is counted: a tested route with no control fact is not the same as a route named as not tested.
+            let tested_rule = |no_control: bool| {
+                res["routes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|r| {
+                        r["rule"] != "not_observed" && (r["rule"] == "route_unproven") == no_control
+                    })
+                    .count()
+            };
+            let parts: Vec<String> = [
+                ("routes with no control fact", tested_rule(true)),
+                ("tested routes not shown empty", tested_rule(false)),
+                (
+                    "routes named as not tested",
+                    res["unobserved"].as_array().map_or(0, Vec::len),
+                ),
+            ]
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(what, n)| format!("{what}: {n}"))
+            .collect();
             reasons.push(format!(
-                "the check did not show every route empty: {} not shown",
-                withsay_core::plural(open, "route")
+                "the check did not show every route empty: {}",
+                parts.join(", ")
             ));
+            says.push("at least one route was not tested or could not be checked");
+        }
+        // A result with a reason never carries the calm sentence of `not_observed`: the statement says what the
+        // reasons say.
+        if status == "needs_attention" {
+            res["statement"] = json!(format!("needs attention: {}", says.join("; ")));
         }
         res["status"] = json!(status);
         res["reasons"] = json!(reasons);
@@ -3838,16 +3911,20 @@ fn s_of(v: &Value) -> &str {
 
 fn print_lists(v: &View, plan: &Value) -> String {
     let mut out = String::new();
-    let nr = plan["not_reached"].as_array().cloned().unwrap_or_default();
+    // One line per channel: a channel listed for two reasons says both.
+    let mut nr: Vec<(String, Vec<&str>)> = Vec::new();
+    for r in plan["not_reached"].as_array().into_iter().flatten() {
+        let (c, why) = (s_of(&r["channel"]), s_of(&r["reason"]));
+        match nr.iter_mut().find(|(o, _)| o == c) {
+            Some((_, ws)) => ws.push(why),
+            None => nr.push((c.to_string(), vec![why])),
+        }
+    }
     if nr.is_empty() {
         out += "found, not reached: none\n";
     }
-    for r in &nr {
-        out += &format!(
-            "found, not reached: {}: {}\n",
-            v.s(s_of(&r["channel"])),
-            s_of(&r["reason"])
-        );
+    for (c, ws) in &nr {
+        out += &format!("found, not reached: {}: {}\n", v.s(c), ws.join("; "));
     }
     if let Some(ss) = plan["sessions"].as_array().filter(|s| !s.is_empty()) {
         for s in ss {
@@ -4304,10 +4381,10 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
             text.push('\n');
         }
     }
+    text += &format!("status: {status}\n{}\n", s_of(&res["statement"]));
     if status == "found" {
         text += "found on the tested route\n";
     }
-    text += &format!("status: {status}\n{}\n", s_of(&res["statement"]));
     for r in res["reasons"].as_array().into_iter().flatten() {
         text += &format!("reason: {}\n", s_of(r));
     }
@@ -4315,10 +4392,18 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
         ("unobserved", "routes not observed"),
         ("not_tested", "not tested"),
     ] {
+        // "routes not observed" holds the routes named as not tested and the tested ones the check did not show empty.
+        let tested = res["routes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| k == "unobserved" && r["rule"] != "not_observed")
+            .map(|r| &r["name"]);
         let l: Vec<String> = res[k]
             .as_array()
             .into_iter()
             .flatten()
+            .chain(tested)
             .map(|x| v.s(s_of(x)))
             .collect();
         text += &format!(

@@ -153,6 +153,8 @@ export interface Result {
   readonly lookedAt: Entries;
   readonly notReached: Entries;
   readonly never: readonly string[];
+  /** Why `needs_attention` or `incomplete` is not calm: a sighting, a channel not reached, a route not tested; empty when there is none. */
+  readonly reasons: readonly string[];
   readonly raw: Record<string, unknown>;
 }
 
@@ -464,6 +466,7 @@ export async function verify(client: Client, id: string, opts: VerifyOptions = {
     lookedAt: list(raw.routes),
     notReached: notReached.length > 0 ? notReached : list(un.map((channel) => ({ channel, reason: 'not tested on this call' }))),
     never: never(raw),
+    reasons: Object.freeze((raw.reasons as string[] | undefined)?.map(String) ?? []),
     raw,
   });
 }
