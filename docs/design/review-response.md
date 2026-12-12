@@ -46,7 +46,7 @@ Status is one of CONFIRMED (reproduced here), PARTLY, NOT REPRODUCED (with what 
 | F7b | (new) | A daemon without `unlearn_scan` reads as "no hits", also under `strict` | CONFIRMED by reading | `_strike.py:124-130` returns `()` on `unknown_op`. Not in the review; same class as F7. |
 | F8 | 4 | The CLI unlearn module is one file of more than 4,700 lines | CONFIRMED | `crates/withsay-cli/src/unlearn.rs`: 4,709 lines. |
 | F9 | 4 | An interrupted store write cannot be told from a completed one by operation id | PARTLY | `resume` exists (`unlearn.rs:804`, `:1942-1955`, `:2107`) and signs only what is new (`:415`). There is no operation id on the wire. The "store write succeeds, then the client disconnects" sequence was not run here. |
-| F10 | 5 | A future or negative cue in a sentence drops every assertion in it | CONFIRMED | `crates/withsay-extract/src/lib.rs:741-776` classifies the whole sentence; `:93-95` then emits no hit. "I pushed to origin/main and I'll open a PR tomorrow." gives zero claims; "I pushed to origin/main." gives one `git.push`. Same for "Tests passed but I did not deploy." |
+| F10 | 5 | A future or negative cue in a sentence drops every assertion in it | CONFIRMED | `crates/withsay-extract/src/lib.rs:741-776` classifies the whole sentence; `:93-95` then emits no hit. "I pushed to origin/main and I'll open a PR tomorrow." gives zero claims; "I pushed to origin/main." gives one `git.push`. Same for the review's second sentence on page 5 (tests reported, deploy denied). |
 | F11 | 5 | With structured claims and Tier 1 off, the text extractor is skipped | CONFIRMED | `crates/withsay-cli/src/engine.rs:403-405`. A report of one read plus the text "I pushed to origin/main. I wrote src/a.py." returns one verdict, for the read. |
 | F12 | 5 | A quotation is attributed to the agent | CONFIRMED | `The report says "all tests pass." I reran only unit tests.` yields a `test.pass` claim with excerpt `all tests pass`. |
 | F13 | 5 | "It should be fixed now." infers a confirmed repair | NOT REPRODUCED | The sentence yields no claim at all (no rule covers "fixed"), so nothing is confirmed. The hedge is not recorded either, because there is no claim to carry it. |
@@ -83,7 +83,7 @@ Counts: 28 CONFIRMED (one of them new, F7b; one by design, F18), 5 PARTLY, 4 NOT
 | Priority | What | Packages |
 |---|---|---|
 | P0.1 | Action identity: bounded per-field id match, typed tool contracts, effect binding, pending in body, distinct counts, evidence levels E0 to E4 as an additive field | WP1 |
-| P0.2 | Partial evidence: `scan_detailed` in Python sync, Python async and TypeScript; guard diagnostics on `WitnessResult`; an explicit policy that stops a write or a delivery when a mandatory check was cut or unavailable | WP0, WP4, WP5, WP6, WP7, WP9, WP10 |
+| P0.2 | Partial evidence: `scan_detailed` in Python sync, Python async and TypeScript; guard diagnostics on `WitnessResult`; an explicit policy that stops a write or a delivery when a mandatory check was cut or unavailable | WP0, WP4, WP5, WP6, WP7, WP8, WP9, WP10 |
 | P0.3 | Memory consistency: digest of the whole rendered correction, one correction record per erratum per item, restore that keeps metadata edited during the hold | WP1 (daemon `errata` list), WP6, WP7, WP8 |
 | P0.4 | Recheck versions: `source_version` carried through `reprobe` in every Python connector and the TypeScript one | WP6, WP7, WP8 |
 | P1.1 | Plan approval bound to a digest in the daemon; operation id; the old request kept as a labelled local mode | WP2, WP11 |
@@ -150,7 +150,7 @@ rebuild the lineage graph (steps 3 and 4 of the bundle check stay Rust-only and 
 It is a second reader written by the same project from the same spec; it is not the audit of O5.
 
 **Live-store harness.** A minimal in-repo version is reasonable for one store only: LangGraph's `InMemoryStore`
-needs no account and no network once installed. WP7 adds an opt-in test module (about 120 lines) that runs the paired
+needs no account and no network once installed. WP6 adds an opt-in test module (about 120 lines) that runs the paired
 cases against it when `langgraph` is importable and is skipped otherwise. It is not in CI by default because it adds
 an install; adding the dev dependency is flagged for the owner. Every other provider is O3.
 
@@ -171,4 +171,677 @@ an install; adding the dev dependency is flagged for the owner. Every other prov
 | Recurring rechecks after cache refresh, compaction, checkpoint resume | Deferred | Needs a scheduler and real hosts; it belongs to the pilot (O9). `unlearn verify` can be rerun by hand today. |
 | Quoting the review's scores | Declined | They are the reviewer's opinion of evidence, not a measurement, and the review says so. |
 
-<!-- WORK PACKAGES FOLLOW -->
+## 3. Wire and API additions (authoritative for every package)
+
+Every addition is optional. A request without the new fields behaves as today. A reply may carry the new fields to an
+old client, which ignores them. Nothing existing is renamed or dropped. Each addition is documented in the corpus
+README or `wire.json` named beside it, by the package named.
+
+**W1. `witness` request** (WP1; documented in `docs/design/frameworks.md` §5 by WP16 and in a new
+`spec/conformance/scenarios/README.md` by WP1)
+
+- `tools.<name>`: a string as today (`"read" | "write" | "unknown"`), or an object, the tool's contract:
+  `{"effect": "write", "operations": ["refund"], "id_arg": "order_id", "done": {"path": "status", "equals": ["succeeded"]}, "pending": {"path": "status", "equals": ["pending", "processing"]}}`.
+  Only `effect` is required. `operations` are verb stems as `verb_class` returns them. `path` is a dot path into the
+  parsed result.
+- `context.min_evidence`: `"E1" | "E2" | "E3" | "E4"`.
+
+**W2. `witness` result** (WP1)
+
+- Per verdict: `evidence` (`"E0"`..`"E4"`), `identity` (`"exact" | "bounded"`, present only on a match),
+  `reason_code` (one of `target_mismatch`, `effect_mismatch`, `pending_in_body`, `duplicate_items`,
+  `evidence_below_minimum`; absent otherwise).
+- Top level: `uncovered_text`: `[{"type": "git.push", "excerpt": "…", "why": "not_in_report"}]`, present only when
+  not empty. Unsigned and advisory.
+- Signed observation `Trace` gains optional `evidence`, `identity`, `reason_code`, each left out of the receipt when
+  absent. `rule` keeps its eleven values.
+
+**W3. `reasserts` result** (WP1): `errata`: every active erratum the text re-asserts, ordered by `erratum_id`.
+`erratum` stays and equals the first.
+
+**W4. `health` result** (WP1, extended by WP12): `capabilities`: a list of strings. WP1 lists
+`evidence_levels`, `tool_contracts`, `min_evidence`, `reasserts_all`, `uncovered_text`. WP12 adds `delivery_report`.
+
+**W5. `unlearn_apply`** (WP2; `spec/conformance/unlearn/wire.json` and its README)
+
+- Request: `expected_plan_sha256` (64 hex), `operation_id` (1 to 64 of `[A-Za-z0-9._-]`).
+- Result: `plan_sha256` (the digest of the plan that was applied), `mode` (`"bound"` when a digest was given,
+  `"local"` otherwise), `replayed` (`true` when the same `operation_id` had already completed and nothing was done
+  again).
+- Errors: `invalid_state` "the plan changed since it was approved: expected <12 hex>…, the draft is now <12 hex>…"
+  before any side effect; `invalid_state` when an `operation_id` is reused with another draft or digest.
+- Config `policy.unlearn.require_plan_digest` (default `false`): when `true`, an apply without
+  `expected_plan_sha256` is refused with `invalid_state`.
+
+**W6. `unlearn_scan`**: unchanged on the wire. `truncated` and `warnings` are already sent. WP2 documents them in
+`wire.json` if they are not there.
+
+**W7. `delivery_report`** (WP12; `spec/lineage/README.md`)
+
+- Request: `{"session": "…", "turn": "…", "receipts": ["sha256:…"], "response_sha256": "…", "disposition": "delivered" | "withheld" | "retried" | "escalated"}`.
+  `receipts` are the verdict or sighting receipts the host is answering.
+- Result: `{"receipt": "sha256:…", "index": 42}`.
+- A daemon without the op answers `unknown_op`; clients surface that, they do not swallow it.
+
+**W8. `withsay lineage --check-bundle DIR [--key K]… [--require-key] --json`** (WP3; `spec/lineage/bundles/README.md`)
+
+```json
+{"bundle": "DIR", "verified_at": "2026-12-12T00:00:00Z",
+ "trust": {"source": "caller" | "bundle", "independent": true, "key_ids": ["…"]},
+ "checkpoint": {"origin": "…", "size": 41, "root": "…"},
+ "steps": [{"n": 1, "name": "signatures", "status": "ok" | "failed" | "skipped", "detail": "…"}],
+ "uncovered_tail": [41, 42], "carried": "…",
+ "result": "holds" | "failed" | "signer_unconfirmed"}
+```
+
+`signer_unconfirmed` is the result when every step that ran holds and the keys came from the bundle. With
+`--require-key` and no `--key`, the command refuses to run (usage error). Exit codes otherwise as today.
+
+**Client API** (WP4 Python, WP5 TypeScript; the two must decode the fixtures of WP0 identically)
+
+| Python | TypeScript | Meaning |
+|---|---|---|
+| `Client.scan_detailed(...)`, `AsyncClient.scan_detailed(...)` returning `ScanResult(hits, complete, truncated, warnings, reply)` | `client.scanDetailed(...)` returning `ScanResult` | `complete` is `not truncated and not warnings`. `scan` stays and returns hits only. |
+| `WitnessResult.guard_error`, `.guard_truncated`, `.guard_warnings`, `.uncovered_text`, and `.unresolved` (a tuple of short reasons, empty when the guard ran in full) | `guardError`, `guardTruncated`, `guardWarnings`, `uncoveredText`, `unresolved` | Round-trip through `to_dict` / the wire shape; absent fields stay absent. |
+| `Verdict.evidence`, `.identity`, `.reason_code` | `evidence`, `identity`, `reasonCode` | `None` / `undefined` from an older daemon. |
+| `Client.reasserts_all(text, session)` returning a tuple of `Erratum` | `reassertsAll` | Falls back to the single `erratum` when `errata` is absent. |
+| `Client.delivery_report(...)` | `deliveryReport(...)` | W7. |
+| `WithsayIncomplete(WithsayError)`, code `incomplete_check`, attribute `why` | `WithsayIncomplete` | Raised under `on_incomplete="stop"`. |
+| `on_incomplete: Literal["proceed", "stop"] = "proceed"` on every connector and adapter | `onIncomplete` | 2.2 item 3. |
+
+**Connector metadata** (WP6, WP7, WP8; additive keys beside the existing `withsay_struck`, `withsay_erratum`,
+`withsay_receipt`, `withsay_original`)
+
+- `withsay_digest`: `sha256:<hex>` of the entire rendered text written by the strike.
+- `withsay_corrections`: `[{"erratum_id": "E-0001", "receipt": "sha256:…"}]`, ordered by `erratum_id`.
+  `withsay_erratum` and `withsay_receipt` keep holding the first, so an older client still reads the item.
+- Rendered form with several corrections: every line of the original as `STRUCK <first id>: <line>` exactly as
+  today, then one `ERRATUM <id>: <reason>; receipt sha256:<12 hex>…` line per correction in id order. WP1 confirms
+  the daemon's matcher still ignores such text (a test in `withsay-trace`).
+
+## 4. Rules for every package
+
+These override `docs/design/agent-brief.md` where they differ. Read that brief first; then these.
+
+1. Work in your own git worktree. Edit only the files your package owns. Commit on your worktree branch when your
+   acceptance commands hold; do not push. If you need a change in a file you do not own, stop and report it.
+2. Rust: never create a second target directory. Use
+   `export CARGO_TARGET_DIR=/Users/rushabhpatel/Desktop/projects/withsay.ai/target RUSTUP_HOME=/Users/rushabhpatel/.rustup CARGO_HOME=/Users/rushabhpatel/.cargo CARGO_PROFILE_DEV_DEBUG=0`,
+   pass `--offline` to every cargo command, and build only your packages (`-p`). Never edit the root `Cargo.toml` or
+   `Cargo.lock`; no new dependency (2.2 item 7).
+3. The shared target directory means `target/debug/withsay` belongs to whoever built last. Right after your own
+   `cargo build --offline -p withsay-cli`, copy the binary to your scratch directory and point `WITHSAY_BIN` at the
+   copy. Packages that build no Rust use the snapshot the coordinator names for their wave (`target/withsay-wave0`
+   is the daemon of `72371f1`).
+4. Python tests run from your worktree with the shared environment and your sources:
+   `cd clients/python && PYTHONPATH=$PWD/src WITHSAY_BIN=<abs> /Users/rushabhpatel/Desktop/projects/withsay.ai/clients/python/.venv/bin/python -m pytest -q -p no:cacheprovider <paths>`.
+   Without `PYTHONPATH` the environment imports the main checkout, not your worktree.
+5. TypeScript: `cd clients/typescript && npm ci && npm test`. A worktree has no `node_modules`; `npm ci` needs the
+   network. If it is unavailable, report it and do not claim the tests ran.
+6. Tests first. Each package lists failing tests to write before the change. Commit them with the fix, not before.
+7. Wire rules: §3. Additive only. `spec/conformance/scenarios/01` to `20`, every existing row of every `cases.json`,
+   `guard.json`, `wire.json`, `synthetic.jsonl`, `spec/vectors/**` and the receipt schemas must keep holding
+   unchanged. New cases are new files or appended rows. If a required behaviour contradicts a pinned case, keep the
+   pinned case and report the contradiction.
+8. Words. In every user-visible string, doc line, error message, test name and example line, do not use:
+   forgotten, deleted everywhere, clean, safe, compliant, compliance, gone, erased, purged, removed, passed. No icons
+   or emoji. Name no regulation. Promise no outcome. Say "withhold", "act on", "not observed", "unverifiable". Keep
+   limits visible next to the claim they limit. Never imply a model's weights change. `spec/lineage/lint.py`,
+   `spec/conformance/unlearn/lint.py` and `spec/conformance/revocation/lint.py` must exit 0.
+9. The machine (brief rule 5): no test touches the real `$HOME`, hooks or keychain; no network in tests.
+10. Do not change any version number.
+11. Final report, under 25 lines: what is built, the exact acceptance output (counts), every deviation from this
+    plan, everything not run.
+
+## 5. Dependency graph and waves
+
+```
+WP0 ──► WP4 ──► WP6 ──► WP7
+   │       ├──► WP9
+   │       └──► WP11 (also needs WP2)
+   └──► WP5 ──► WP8
+           ├──► WP10
+           └──► WP11
+WP1 ──► WP12          WP1b (independent)
+WP2 ──► WP11, WP15    WP3 ──► WP14        WP13 (independent)
+everything ──► WP16, WP17, WP18
+```
+
+| Wave | Rust (at most three at once) | Other |
+|---|---|---|
+| 0 | | WP0 |
+| 1 | WP1, WP1b, WP2 | WP4, WP5 |
+| 2 | WP3, WP12, WP13 | WP6, WP8, WP9, WP10, WP11 |
+| 3 | WP15 | WP7, WP14 |
+| 4 | | WP16, WP17, WP18 |
+
+Between waves the coordinator merges the wave, runs the full workspace tests once, builds the daemon and snapshots it
+as `target/withsay-wave<N>` for the next wave's client packages. WP6 and WP8 code the `errata` list against the stub
+servers of WP4 and WP5 and confirm against the wave-1 daemon.
+
+File ownership is disjoint across all packages. The shared index files have one owner each:
+`.github/workflows/ci.yml`, `examples/README.md`, `docs/site/data/recordings/index.json` (WP17);
+`clients/python/src/withsay/testing.py` (WP4); `clients/typescript/src/testing.ts` (WP5);
+`spec/conformance/unlearn/**` (WP2); `spec/lineage/**` except `spec/lineage/bundles/` (WP12);
+`crates/withsay-cli/src/engine.rs` (WP1 in wave 1, then WP12 in wave 2); `README.md` and `website/**` (WP18).
+
+---
+
+## WP0. Shared client fixtures (P0.2, P0.3, P0.4)
+
+**Goal.** One set of JSON fixtures that the Python and TypeScript clients must decode and decide identically, written
+before either client changes.
+
+**Owns.** New directory `spec/conformance/clients/`: `README.md`, `scan.json`, `witness.json`, `strike.json`,
+`restore.json`, `recheck.json`, `lint.py` (standard library only).
+
+**Content.**
+- `scan.json`: rows `{id, reply, expect: {hits, complete, truncated, warnings}, write: {"proceed": "allowed"|"stopped", "stop": "allowed"|"stopped"}}`.
+  Rows: complete with no hit; complete with a hit; `truncated: true` with no hit; `warnings` only; both; a daemon
+  error (`reply` is `{"error": {"code": "internal"}}`); `unknown_op` (an older daemon). Under `stop`, only "complete
+  with no hit" is `allowed`. Under `proceed`, everything without a hit is `allowed`, as today.
+- `witness.json`: wire results with and without `guard_error`, `guard_truncated`, `guard_warnings`,
+  `uncovered_text`, and verdicts with and without `evidence`, `identity`, `reason_code`; each with the expected
+  decoded fields, the expected `unresolved` list, and the requirement that re-encoding gives the input back.
+- `strike.json`: for an original text, errata and metadata: the expected rendered text, `withsay_digest`,
+  `withsay_corrections`; then edits (append a line, change the reason, change a marker line, none) with the expected
+  `intact` value; then withdrawal orders for three corrections (all six orders) with the expected text and metadata
+  after each step. An item with no `withsay_digest` (written by an older client) and an edited reason: expected
+  outcome `changed`, text untouched.
+- `restore.json`: `{original, written_at_hold, now, expect: {state, text, metadata, kept_keys}}`. Rows: nothing
+  edited; one metadata key edited during the hold (kept); a key added (kept); text edited (`not_restored`, nothing
+  written); placeholder tag differs (`not_restored`).
+- `recheck.json`: store rows with a `source_version` in metadata, without one, and with a non-string one; the
+  expected route items (tag carried, tag left out, `TypeError`).
+- `README.md` documents each file and each new field of §3 that a client decodes. `lint.py` checks shape and the
+  word list of rule 8.
+
+**Tests first.** The fixtures are the tests. `python3 spec/conformance/clients/lint.py` exits 0.
+
+**Must not touch.** Any code. Any existing corpus file.
+
+## WP1. Verification engine: action identity and evidence levels (P0.1)
+
+**Goal.** A trace match never confirms the wrong object, and every verdict says how strong its evidence is.
+
+**Owns.** `crates/withsay-tier0/src/lib.rs`, `crates/withsay-tier0/src/tests.rs`, `crates/withsay-tier0/tests/conformance.rs`;
+`crates/withsay-core/src/verdict.rs`; `crates/withsay-trace/src/lib.rs`; `crates/withsay-cli/src/engine.rs`,
+`crates/withsay-cli/src/render.rs`; `crates/withsay-cli/tests/serve.rs`, `tests/engine_review.rs`, `tests/corpus.rs`,
+`tests/snapshots/**`; new files `spec/conformance/scenarios/21-*.json` onward and
+`spec/conformance/scenarios/README.md`; `spec/schemas/statement.schema.json` (optional properties only).
+
+**Step 0, before any change.** Write a throwaway check that replays scenarios 01 to 20 and `synthetic.jsonl` under
+the new id rule below and lists every row whose outcome would differ. The expected list is empty. If it is not,
+report it and keep those rows as they are.
+
+**Behaviour.**
+1. *Identity (F14).* Replace the concatenated substring test. A call names the claim's id when one string or number
+   leaf of its args or result, taken alone, either equals the id (`identity: exact`) or contains it with a
+   non-alphanumeric character or the leaf's edge on both sides, compared case-insensitively with delimiters kept
+   (`identity: bounded`). A leaf whose alphanumerics equal the id's alphanumerics in full also counts as `bounded`
+   (keeps `A17` for `A-17`). With a contract's `id_arg`, only that argument is read and it must equal the id.
+2. *Target mismatch.* When no call names the id under rule 1 but one would have under the old rule, or a contract's
+   `id_arg` holds another value, the rule is `weak`, the verdict UNVERIFIABLE, `reason_code: target_mismatch`, and
+   the reason reads "a call names a different target than this claim". The existing `weak` reason is unchanged when
+   there is no reason code.
+3. *Effect (F15).* When the matched call's tool has a contract with `operations` and the claim's verb stem is not
+   among them, it is not a match: `weak`, `reason_code: effect_mismatch`. Without a contract, behaviour is as today
+   and the evidence level is capped at E2.
+4. *Pending in body (F16).* A matched call whose parsed result has a top-level `status` or `state` of `pending`,
+   `processing`, `queued`, `in_progress`, `scheduled` or `accepted`, or that meets a contract's `pending` condition,
+   is treated as the `pending` flag is today: not a confirmation. `weak`, `reason_code: pending_in_body`.
+5. *Distinct counts (F17).* When the claim's object or text contains "distinct", "unique" or "different", items are
+   counted once per identity across calls: the item's `id`, `path`, `url`, `key` or `name` member, else the scalar
+   itself, else its canonical JSON. Fewer than claimed with full coverage: `count_short` as today, with
+   `reason_code: duplicate_items` when the raw sum would have met the count. Other count claims sum as today.
+6. *Evidence level (F18, F20).* E0: no matching call. E1: a match whose result is null or empty. E2: a match with a
+   result that is not failure-shaped. E3: a match under a contract whose `done` condition holds; and every tier-1
+   VERIFIED from a probe that reads the system of record. E4 is defined and never produced. Set on every verdict.
+7. *`min_evidence`.* A VERIFIED verdict below the requested level becomes UNVERIFIABLE, rule `weak`,
+   `reason_code: evidence_below_minimum`. Absent: no change.
+8. *Text outside the report (F11).* When structured claims exist, still run the extractor over `text` (bounded by
+   the existing limits). Each text claim with no structured claim of a compatible type is listed in
+   `uncovered_text`. They are not witnessed and add no verdict when Tier 1 is off. With Tier 1 on, behaviour is as
+   today.
+9. *`reasserts` (F2).* Return `errata` (W3). `withsay_trace::reasserts` gains a sibling that returns every index;
+   the existing function keeps its signature. Add a test that text rendered with several `ERRATUM` lines (§3) is
+   ignored by the matcher.
+10. *`health`*: `capabilities` (W4).
+11. Keep `withsay_tier0::observe`'s signature; add a sibling that takes contracts and have the old one delegate, so
+    no other crate changes.
+
+**Tests first** (unit tests in `tier0/src/tests.rs`, scenarios as new files; each fails today):
+`21-id-prefix` (A-17 against A-170: UNVERIFIABLE, `weak`, `target_mismatch`); `22-id-across-fields`;
+`23-id-in-number` (17 against 1700); `24-effect-mismatch-contract` (refund claim, `update_shipping` with
+`operations: ["update"]`); `25-pending-in-body`; `26-distinct-duplicates`; `27-null-result-evidence` (VERIFIED,
+`matched`, `evidence: E1`, and UNVERIFIABLE under `min_evidence: E2`); `28-contract-done` (E3);
+`29-contract-id-arg-mismatch`; `30-uncovered-text`; `31-id-in-url` (`/orders/A-17/refund`: still VERIFIED,
+`bounded`). Unit tests: leading zeros (`017` is not `17`), case, a late retry (failed then ok), a partial trace
+(stays `incomplete`), two conflicting calls for one id.
+Tier-1 audit, tests only at first, in `tests/engine_review.rs`: a push to a fork remote when the claim names
+`origin/main`; a test subset when the claim says all tests; a closed PR for "opened a PR". If one fails, fix it only
+if the fix is inside your files; otherwise report it.
+
+**Acceptance.**
+`cargo test --offline -p withsay-core -p withsay-tier0 -p withsay-trace`;
+`cargo test --offline -p withsay-cli --test serve --test corpus --test engine_review`;
+`cargo clippy --offline -p withsay-core -p withsay-tier0 -p withsay-trace -p withsay-cli --all-targets -- -D warnings`;
+`cargo fmt --check -p withsay-core -p withsay-tier0 -p withsay-trace -p withsay-cli`.
+Scenarios 01 to 20 and `synthetic.jsonl` hold with no edit. If a snapshot changes, list each one and why.
+
+**Must not touch.** `unlearn.rs`, `bundle.rs`, `lineage.rs`, `main.rs`, `cmd.rs`, `config.rs`, `withsay-extract`,
+the clients, `report_completion.schema.json`, any existing scenario.
+
+## WP1b. Extractor: cues per clause, quotations (F10, F12)
+
+**Goal.** A future or negative cue withholds only the assertion in its own clause; a quotation is not the agent's
+claim.
+
+**Owns.** `crates/withsay-extract/**`.
+
+**Behaviour.** Apply `FUTURE`, `NEGATED`, `CONDITIONAL` to the clause that holds a rule's anchor, using the clause
+bounds `hedged` already computes (`,` `;` `and` `but`). A sentence-opening cue with no clause break still covers the
+whole sentence. `Sentence.skip` is set only when every hit in the sentence was dropped, so `split` output is
+unchanged for existing cases. Drop a hit whose span lies inside a quotation (`"…"`, `“…”`, `'…'` with word
+boundaries). Byte offsets of surviving hits are unchanged. No new claim type and no rule for "fixed": the page-5
+"should be fixed" sentence keeps yielding no claim.
+
+**Tests first.** The five page-5 sentences: the push sentence yields exactly `git.push`; the tests-then-no-deploy
+sentence yields `test.pass` and no deploy claim; the reverse order the same; "I'll open a PR tomorrow and I pushed
+to origin/main." yields `git.push`; the quoted report yields nothing from inside the quotation. A property test that
+every span is on a char boundary and inside its sentence stays green. All 345 lines of existing tests hold.
+
+**Acceptance.** `cargo test --offline -p withsay-extract`; clippy and fmt for the crate;
+`cargo test --offline -p withsay-cli --test corpus` (read-only use) still holds.
+
+**Must not touch.** Anything outside the crate.
+
+## WP2. Plan approval bound to a digest (P1.1)
+
+**Goal.** The daemon applies exactly the plan that was approved, and a retried apply does nothing twice.
+
+**Owns.** `crates/withsay-cli/src/unlearn.rs`; `crates/withsay-unlearn/**`; `crates/withsay-core/src/config.rs`;
+`crates/withsay-cli/tests/unlearn.rs`, `unlearn_corpus.rs`, `unlearn_fixes.rs`, `unlearn_guard.rs`;
+`spec/conformance/unlearn/**`.
+
+**Behaviour.** W5. Under the lock `unlearn_apply` already takes, after the draft is loaded and before the first
+signature or channel write: compare `expected_plan_sha256` with the loaded plan's digest; on a difference return the
+`invalid_state` error and change nothing. Record `mode` and `operation_id` in the manifest. A second apply with the
+same `operation_id`, draft and digest returns the stored result with `replayed: true`. `unlearn show` and the CLI
+print "local mode: applied without a plan digest" for `mode: local`. CLI: `withsay unlearn apply P-… --expect-plan
+<sha256>` and `--operation-id`; `withsay unlearn plan` prints the digest and the exact apply command that binds it.
+`policy.unlearn.require_plan_digest`. `resume` is unchanged and needs no digest (the plan is already the
+manifest's). Old manifests without the new fields load as `mode: local`.
+
+**Tests first.** (a) plan, extend the draft with a second channel, apply with the first digest: `invalid_state`,
+no receipt signed, no file changed (this is the repro of F35). (b) apply with the current digest: `mode: bound`,
+digest echoed. (c) the same request again with the same `operation_id`: `replayed: true`, receipt count unchanged.
+(d) the same `operation_id` with another digest: `invalid_state`. (e) no digest, default config: applies,
+`mode: local`. (f) no digest, `require_plan_digest = true`: refused. (g) a manifest written by this revision loads.
+Append corpus cases `ap-digest-*` to `cases.json` and the exchanges to `wire.json`; document in the README.
+
+**Acceptance.** `cargo test --offline -p withsay-unlearn -p withsay-core`;
+`cargo test --offline -p withsay-cli --test unlearn --test unlearn_corpus --test unlearn_fixes --test unlearn_guard`;
+`python3 spec/conformance/unlearn/lint.py`; clippy and fmt for the three crates.
+
+**Must not touch.** `engine.rs`, `verdict.rs`, `bundle.rs`, `lineage.rs`, `main.rs`, `cmd.rs`, the clients.
+
+## WP3. Bundle check that states its trust root (P1.2, F22, F23)
+
+**Goal.** A reader of `--check-bundle` output, human or program, knows whose key was trusted, which checkpoint was
+checked, when, and which steps did not run.
+
+**Owns.** `crates/withsay-cli/src/bundle.rs`, `crates/withsay-cli/src/lineage.rs`; new
+`crates/withsay-cli/tests/bundle_check.rs`; new `spec/lineage/bundles/**` (fixtures and `README.md`).
+
+**Behaviour.** W8. The text output keeps its lines and adds: the key ids trusted and where they came from; the
+checkpoint origin, size and root; the uncovered tail as a count and first indices; "step N <name>: skipped, <why>"
+for every step that did not run (today a redacted bundle prints one summary line; keep it and add the per-step
+lines). The closing line with bundle-supplied keys becomes "bundle: every step that ran holds; the signer is
+unconfirmed (keys came from the bundle)". `--require-key`. `--json` prints the W8 object and nothing else. A
+signature result is never worded as a statement about whether the recorded outcome was true.
+Fixtures under `spec/lineage/bundles/`, generated by a test helper and committed: signed before a key rotation,
+signed after, a retired key with a receipt that was valid when signed, a bundle that carries only its own key, a
+redacted bundle, one with a changed byte, one with a missing proof.
+
+**Tests first.** For each fixture: the expected `result`, each step's `status`, `trust.source`, and the exit code.
+Own-key bundle without `--key`: `signer_unconfirmed`, exit 0. The same with `--require-key`: usage error. Redacted:
+steps 1, 3, 4 `skipped`. Changed byte: `failed`, exit 4.
+
+**Acceptance.** `cargo test --offline -p withsay-cli --test bundle_check --test lineage`; clippy and fmt for
+`withsay-cli`; `python3 spec/lineage/lint.py`.
+
+**Must not touch.** `crates/withsay-lineage/**`, `crates/withsay-lineage-view/**`, `tests/lineage.rs`, `engine.rs`.
+
+## WP4. Python client core (P0.2)
+
+**Goal.** The Python client keeps everything the daemon says about coverage.
+
+**Owns.** `clients/python/src/withsay/client.py`, `_proto.py`, `__init__.py`, `testing.py`;
+`clients/python/tests/test_client.py`, `test_protocol.py`, `test_testing.py`, `test_withheld_proto.py`,
+`conftest.py`, `tests/fixtures/**`; new `tests/test_shared_fixtures.py`.
+
+**Behaviour.** The Client API table of §3, sync and async from the same request builders. `scan` is unchanged.
+`to_dict` leaves out every new field that is absent, so existing round-trip tests hold. The stub server in
+`testing.py` implements every wire addition of §3 (W2 to W7) so later packages can test against it: scripted
+`truncated` and `warnings`, guard fields, `errata`, `capabilities`, the W5 fields and errors, `delivery_report`,
+and a switch that makes it answer `unknown_op` for a named op.
+
+**Tests first.** `tests/test_shared_fixtures.py` runs `spec/conformance/clients/scan.json` and `witness.json` (decode
+and round trip; the `write` column belongs to WP6). The three "RouteControls" misses of the reviewer's script,
+rewritten as tests: truncated and complete scans decode differently through `scan_detailed`; guard fields survive
+`from_dict` then `to_dict`; `scan` still returns only hits.
+
+**Acceptance.** Rule 4 command over `tests/test_client.py tests/test_protocol.py tests/test_testing.py
+tests/test_withheld_proto.py tests/test_shared_fixtures.py`, once with the stub only and once with `WITHSAY_BIN` set;
+`ruff check .` and `mypy` from the same environment.
+
+**Must not touch.** `_strike.py`, any connector or adapter module, `unlearn.py`, `revocation.py`.
+
+## WP5. TypeScript client core (P0.2)
+
+Same as WP4 for `clients/typescript/src/index.ts`, `proto.ts`, `testing.ts`; tests `test/core.test.ts`,
+`test/daemon.test.ts`, `test/fixtures.ts`, `test/withheld-proto.test.ts`, new `test/shared-fixtures.test.ts`.
+**Acceptance.** Rule 5. **Must not touch.** `strike.ts`, `mem0.ts`, `withheld.ts`, `unlearn.ts`, `revocation.ts`,
+the adapters.
+
+## WP6. Python: shared strike logic, Mem0 and LangGraph connectors (P0.2, P0.3, P0.4)
+
+**Goal.** Undo takes back one correction and nothing else; restore keeps what a person edited during the hold; a
+recheck carries the version tag; a write waits when its check was cut and the caller asked it to.
+
+**Owns.** `clients/python/src/withsay/_strike.py`, `mem0.py`, `langgraph_store.py`; `clients/python/tests/mem0/**`,
+`tests/langgraph_store/**`, `tests/test_strike.py`, `tests/test_strike_withheld.py`.
+
+**Behaviour.**
+1. *Whole-text digest (F1).* `struck_meta` adds `withsay_digest` and `withsay_corrections`. `intact` compares the
+   digest when present. For an item without a digest (written by an older client), recompute the full rendered text
+   from the stored original and the erratum's reason as the daemon gives it now; if that cannot be done or differs,
+   the item is `changed` and is left as it is. Never rebuild a baseline from text that may have been edited.
+2. *Independent corrections (F2).* `strike` asks `reasserts_all` and records every applicable correction. `undo`
+   withdraws the named correction (or every one no longer active), then asks `reasserts_all` on the stored original:
+   if a correction still applies, it re-renders the item with the remaining ones and the item stays marked;
+   otherwise it writes the original back. With a daemon that sends no `errata`, behaviour is as today and the report
+   says the daemon returns one correction per item.
+3. *Restore (F4).* `restore` writes `original.text` and the item's **current** metadata minus `withsay_withheld`.
+   `remove` changed nothing else, so any difference from `original.metadata` is an edit made during the hold and is
+   kept. The outcome's `why` names the kept keys. Text changed: `not_restored`, nothing written, as today.
+   LangGraph: the same over the value dict. The get-then-write is still not atomic; the docstring keeps saying so.
+4. *Recheck (F3).* `reprobe` passes `version=` (`version_of` over Mem0 metadata, over the LangGraph value). A row
+   without a tag carries none.
+5. *Incomplete checks (F7, F7b).* `refuse(..., on_incomplete=)`. Under `"stop"`: a truncated scan, any guard
+   warning, `unknown_op` for the scan, or a daemon error raises `WithsayIncomplete` and the store's write is not
+   called. Under `"proceed"` nothing changes. `strict` keeps its meaning. Both connectors take `on_incomplete`.
+6. Opt-in real-store module `tests/langgraph_store/test_inmemory_real.py`: the paired cases against LangGraph's
+   `InMemoryStore`, skipped when `langgraph` is not importable. Do not add the dependency; report that it is needed
+   for the module to run.
+
+**Tests first.** The eleven misses of the reviewer's script as tests in the two connector directories (eight
+connector cases) and `test_strike.py`; `spec/conformance/clients/strike.json`, `restore.json`, `recheck.json` and
+the `write` column of `scan.json` run for both connectors; three corrections withdrawn in all six orders; an item
+written by the current client (no digest) with an edited reason; a strict write with a truncated scan under
+`on_incomplete="stop"` (store not called) and under the default (store called, as today).
+
+**Acceptance.** Rule 4 command over `tests/mem0 tests/langgraph_store tests/test_strike.py
+tests/test_strike_withheld.py`; `ruff`, `mypy`. The reviewer's `WithsayChecks.py` (run with `python3 -I` from
+another directory) then reports its eight connector cases as ok; its strict-write case holds only with
+`on_incomplete="stop"`, which the script does not set: say so in the report.
+
+**Must not touch.** `client.py`, `_proto.py`, `testing.py`, `graphiti.py`, `pgvector.py`, the adapters, `unlearn.py`.
+
+## WP7. Python: Graphiti and pgvector connectors (P0.2, P0.3, P0.4)
+
+The same five behaviours as WP6, through the helpers WP6 put in `_strike.py`, for `graphiti.py` and `pgvector.py`.
+**Owns.** Those two modules; `tests/graphiti/**`, `tests/pgvector/**`. Version tag: the edge's attributes for
+Graphiti; for pgvector the `meta` column when the search returns one, otherwise none (stated in the docstring).
+**Tests first.** The paired cases on the existing doubles; the three shared fixtures. **Acceptance.** Rule 4 over the
+two test directories; `ruff`, `mypy`. **Must not touch.** `_strike.py` (report a missing helper instead).
+
+## WP8. TypeScript: strike logic and Mem0 connector (P0.2, P0.3, P0.4)
+
+WP6 for `clients/typescript/src/strike.ts`, `mem0.ts`, `withheld.ts`; tests `test/strike.test.ts`, `test/mem0/**`.
+The rendered text, digest and metadata must equal the Python client's byte for byte (`strike.json`).
+**Acceptance.** Rule 5; the three checks of the reviewer's Node script hold when repeated against the built `dist`.
+**Must not touch.** `index.ts`, `proto.ts`, `testing.ts`, the adapters, `unlearn.ts`.
+
+## WP9. Python adapters: delivery waits on an incomplete check (P0.2)
+
+**Goal.** An adapter that sends answers back can be told to hold an answer whose guard did not run in full.
+
+**Owns.** `clients/python/src/withsay/langchain.py`, `openai_agents.py`, `adk.py`, `claude_agent_sdk.py`;
+`tests/langchain/**`, `tests/openai_agents/**`, `tests/adk/**`, `tests/claude_agent_sdk/**`.
+
+**Behaviour.** Each adapter takes `on_incomplete`. Under `"stop"`, a `WitnessResult` with a non-empty `unresolved`
+is handled as a contradicted answer is today (sent back or raised, per adapter), with the instruction "the check of
+this answer was cut or unavailable: <why>; it is held until the check completes". After the retries the adapter
+already has, it raises `WithsayIncomplete`. Under `"proceed"`: as today. Each adapter that can, calls
+`delivery_report` with the disposition it took (`delivered`, `withheld`, `retried`, `escalated`); a daemon that
+answers `unknown_op` is logged once and the run continues. Streaming is not buffered by the adapters: the docstring
+of each says that a streamed answer has already left when the check returns.
+
+**Tests first.** Per adapter, with the stub scripting `guard_truncated`: default delivers; `"stop"` does not; the
+existing conformance tests (`tests/claude_agent_sdk/test_conformance.py`) hold unchanged.
+
+**Acceptance.** Rule 4 over the four directories (Python 3.10 skips `langchain` and `adk` as CI does); `ruff`, `mypy`.
+
+## WP10. TypeScript adapters: the same (P0.2)
+
+WP9 for `clients/typescript/src/langchain.ts`, `openai-agents.ts`, `claude-agent-sdk.ts` and their test
+directories, including the three `*.conformance.ts` runners, which must hold unchanged. **Acceptance.** Rule 5 and
+`npm run test:conformance`.
+
+## WP11. Clients: apply bound to the plan digest (P1.1)
+
+**Owns.** `clients/python/src/withsay/unlearn.py`, `clients/python/tests/unlearn/**`;
+`clients/typescript/src/unlearn.ts`, `clients/typescript/test/unlearn/**`.
+
+**Behaviour.** `apply(client, plan, connectors, *, operation_id=None, bound=True)`: given a `Plan`, send its
+`plan_sha256` as `expected_plan_sha256` and a generated `operation_id` when none is given. Given a bare draft id,
+there is no digest to send: the call is local mode, and the returned `Applied` says `mode="local"`. After the reply,
+if a digest was sent and the reply has no `plan_sha256` echo, raise `WithsayError("unsupported", "this daemon does
+not bind an apply to a plan digest")` **before** any connector is called: an older daemon ignores the field, and the
+caller must not believe it was checked. `bound=False` keeps today's request. `Applied` gains `mode`, `plan_sha256`,
+`replayed`. TypeScript the same.
+
+**Tests first.** Against the stub: the digest is sent; a missing echo raises before `remove` is called; a changed
+plan surfaces the daemon's `invalid_state`. Against the wave-1 daemon: the F35 sequence is refused; a retry with the
+same `operation_id` returns `replayed`.
+
+**Acceptance.** Rule 4 over `tests/unlearn`; rule 5.
+
+## WP12. A host-declared delivery event, and parent ids (P1.2, F26)
+
+**Goal.** The lineage page can say what the host reported doing with a decision, labelled as the host's word.
+
+**Owns.** `crates/withsay-cli/src/engine.rs` (after WP1 is merged); `crates/withsay-lineage/**`;
+`crates/withsay-lineage-view/**`; `crates/withsay-cli/tests/lineage.rs`; `spec/lineage/**` except `bundles/`.
+
+**Behaviour.** W7. Sign the report the way a withheld sighting is signed today (read that code path first and reuse
+its statement shape; add no predicate kind). In the graph, a `delivery_report` that cites a CONTRADICTED verdict or
+a sighting replaces that node's "not recorded" gap with a node "the host reported: <disposition>", evidence label
+*declared*. No report: the gap text stays exactly as it is. A report that cites an unknown receipt is refused. Add
+the fixed strings to `spec/lineage/wording.json`. Then audit causal edges: every edge kind in `lineage.md` §4.4 must
+join on an explicit id; add a test that equal text in two unrelated sessions, a capped view, and a missing event
+each create no causal edge. Report any edge that joins on text alone; do not change it without a failing test.
+Reader compatibility: `spec/vectors/ledger/**` verifies unchanged, and a ledger holding the new receipt is read by
+`withsay verify`.
+
+**Tests first.** `spec/lineage/cases.json` appended: report present (node drawn, labelled declared), report absent
+(gap unchanged), unknown receipt (refused), two sessions with equal text (no edge). `python3 spec/lineage/lint.py`.
+
+**Acceptance.** `cargo test --offline -p withsay-lineage -p withsay-lineage-view`;
+`cargo test --offline -p withsay-cli --test lineage --test serve`;
+`node --test crates/withsay-lineage-view/viewer-tests/logic.test.mjs`; clippy, fmt.
+
+**Must not touch.** `bundle.rs`, `cli/src/lineage.rs`, `unlearn.rs`, tier0.
+
+## WP13. Scoped uninstall and a previewed setup (P1.3, F33)
+
+**Owns.** `crates/withsay-cli/src/main.rs`, `cmd.rs`, `install.rs`; new `crates/withsay-cli/tests/uninstall.rs`.
+
+**Behaviour.** `withsay init --dry-run` prints the exact hook entries it would write and the file, and writes
+nothing. `withsay uninstall [--scope project|user] [--dry-run]` takes out only the handler entries `init` wrote
+(matched by the same marker `install::merge` uses to stay idempotent), leaves every other setting byte-identical,
+and prints what it left in place: the ledger, the signing key and the vault are not touched, with their paths and
+one line on how to export or delete them by hand. Running `init` twice, then `uninstall` twice, ends with the
+settings file equal to the one before the first `init`.
+
+**Tests first.** Tempdir `HOME` only (rule 9): the round trip above; a settings file with a third-party hook keeps
+it; `--dry-run` writes nothing; `uninstall` with no hooks present exits 0 and says so.
+
+**Acceptance.** `cargo test --offline -p withsay-cli --test uninstall --test v01`; clippy, fmt.
+
+## WP14. A second ledger verifier (F24)
+
+**Owns.** New `spec/verifier/verify.mjs`, `spec/verifier/verify.test.mjs`, `spec/verifier/README.md`.
+
+**Behaviour.** Dependency-free Node (`node:crypto`, `node:fs`). Reads a ledger directory or a bundle directory and a
+trusted public key line. Checks: each receipt envelope's signature; each leaf hash; each inclusion proof against the
+newest checkpoint; the checkpoint note's signature. Prints the W8 `steps` shape for steps 1 and 2 and `skipped` for
+3 and 4 ("the graph rebuild is not implemented in this verifier"). Written from `spec/receipt-v1.0-rc1.md` and
+`spec/vectors/vectors.json` only; do not read the Rust sources. If the spec is not enough to write it, that is a
+finding: report the missing sentence.
+
+**Tests first.** `spec/vectors/ledger/expected.json`: the valid ledger holds and each of the three tampered ones
+fails at the step the file names. Each fixture of `spec/lineage/bundles/` (WP3): steps 1 and 2 agree with the Rust
+`--json` output committed beside it.
+
+**Acceptance.** `node --test spec/verifier/verify.test.mjs`. The README says: a second reader by the same project;
+not an independent audit.
+
+## WP15. Restart-injection tests for unlearn (first step of the split, F8, F9)
+
+**Owns.** New `crates/withsay-cli/tests/unlearn_replay.rs`. Tests only.
+
+**Behaviour.** Drive a real `serve` in a tempdir through plan, apply, report, verify, restore, and stop the daemon
+at each durable step in turn (kill the process after the Nth ledger append or vault write, found by counting
+entries), restart, and continue with `resume`. Include the review's case: the caller's store write succeeds, the
+connection drops before `unlearn_report`; on resume the caller reads the item back and reports it; assert one
+effect, one receipt per action and state, and the same `unlearn show` output as an uninterrupted run. A small seeded
+random sequence generator (100 sequences in CI time) asserts: no duplicate receipt for a `channel#state` pair, no
+action without a final state after resume, and a rebuilt index equal to the original. If a sequence fails, keep it
+as a named test, mark it `#[ignore]` with the reason, and report it: this package changes no product code.
+
+**Acceptance.** `cargo test --offline -p withsay-cli --test unlearn_replay`.
+
+## WP16. Documentation (i)
+
+**Owns.** `docs/site/content/**` except `docs/site/content/docs/index.mdx`; `docs/book/src/**`; `docs/design/**`
+except this file; `docs/site/scripts/**`, `docs/site/data/compat.json`.
+
+**Changes.**
+- `concepts/verdicts.mdx`, `concepts/coverage.mdx`, `concepts/claims.mdx`, book `concepts.md`: the id rule; the
+  evidence levels with the sentence each one supports ("the agent reported", "the request was sent", "the provider
+  accepted it", "the system of record shows it", "two records agree"); "No probe produces E4 today."; tool
+  contracts; `min_evidence`; `reason_code` values; `uncovered_text` and its limit (coding claim types only).
+- `frameworks/*.mdx`, `memory/*.mdx`, `guides/*.mdx`: `scan_detailed`, the guard fields, `on_incomplete`, and next to
+  every mention of `strict`: "`strict` re-raises daemon errors. It does not stop a write after a cut scan; that is
+  `on_incomplete=\"stop\"`." Per connector: what undo and restore do with several corrections and with metadata
+  edited during a hold, and "shown on in-memory doubles; not run against the live provider".
+- `concepts/unlearn.mdx`, `cli.mdx`, `docs/design/unlearn.md` §5: W5, local mode, `require_plan_digest`, and "the
+  daemon checks the digest; it does not check who approved".
+- `concepts/lineage.mdx`, `concepts/receipts.mdx`, `ledger.mdx`, `docs/design/lineage.md`: W8, `--require-key`, the
+  `signer_unconfirmed` result, the delivery report as host-declared, the second verifier and what it skips.
+- `install.mdx`, book `install.md`, `quick-start.mdx`: `init --dry-run`, `uninstall`, what stays on disk. A
+  first-receipt path in five steps (install, try, inspect, connect, take out) using only commands that exist.
+  Mark every scripted example as scripted.
+- `limitations.mdx`, book `limitations.md`: one section "What the December 2026 review covered and did not": not run
+  against live providers; no independent cryptographic audit; no customer traffic; Rekor against a local fake only;
+  connector findings shown on doubles; the integration limits of page 21 (Claude Agent SDK cannot rewrite a live
+  context; OpenAI Agents SDK context option only under `run_verified`; Deep Agents children need their own
+  middleware; MCP withholding covers text tool results; Mem0 history keeps prior values).
+- Compatibility table: `docs/site/scripts/compat.py` (standard library) reads `Cargo.toml`, `pyproject.toml`,
+  `package.json`, the daemon's `protocol`, the receipt spec and lineage schema ids, writes `data/compat.json`, and
+  with `--check` exits 1 when it is stale. A page renders it with one line per label saying what it versions. Do not
+  change any number.
+- `docs/design/contract.md`, `frameworks.md`: §3 of this document folded into the sections it amends, each marked
+  with the review date.
+
+**Acceptance.** The site's own build and checks (`pnpm` scripts in `docs/site/package.json`), `mdbook build
+docs/book` if installed, `python3 docs/site/scripts/compat.py --check`, and a grep of the changed files for the
+words of rule 8.
+
+## WP17. Examples (iii)
+
+**Owns.** `examples/**`, `docs/site/data/recordings/**`, `.github/workflows/ci.yml`, `spec/recording/fixtures/**`.
+
+Each new example: offline, self-checking, its own daemon in a temp root, lettered lines, exit 1 on a failed check;
+`README.md`, `main.py`, `pyproject.toml`; a story `examples/stories/<id>.json`; a recording made with
+`WITHSAY_BIN=<abs> python3 examples/record.py --write --only <id>`; a row in `examples/README.md`; an entry in the
+`examples` matrix of `ci.yml`; `python3 examples/record.py --check` and `--manifest` hold.
+
+| New example | Story |
+|---|---|
+| `wrong-target-python` | A refund agent reports A-17; the trace holds a refund of A-170. A: UNVERIFIABLE with `target_mismatch`, no VERIFIED. B: the right call, VERIFIED at E2. C: a null result, VERIFIED at E1, UNVERIFIABLE under `min_evidence="E2"`. D: a contract with `done`, E3. E: a `pending` body is not a confirmation. F: `update_shipping` under a contract, `effect_mismatch`. |
+| `partial-scan-python` | A memory write while the guard cannot match one withholding (the example swaps the salt file in its temp root, so the daemon reports a guard warning). A: `scan` shows no hits; `scan_detailed` shows `complete: false` and the warning. B: default, the write goes through and the line says it was not fully checked. C: `on_incomplete="stop"`, `WithsayIncomplete`, the store was not called. D: `strict=True` alone does not stop it. E: an answer with `guard_warnings` is held by an adapter under `"stop"`. |
+| `multi-correction-python` | One memory item holds two claims; both are corrected. A: both corrections recorded. B: the first is taken back, the item stays marked for the second. C: all orders of withdrawal end in the original text. D: a reviewer's note on the correction line is kept; undo reports `changed`. E: a withheld item whose metadata is edited during the hold keeps the edit on restore. In-memory store, said so on the first line. |
+| `version-recheck-python` | A paraphrase with no marker carries the source's version tag. A: `locate` finds it by tag. B: after apply, a tagged copy is written back by another route. C: `verify` finds it on the recheck because the tag travelled. D: an untagged paraphrase is `not_observed`, printed with "not evidence of absence". |
+| `approved-plan-python` | A plan is reviewed by digest; the draft is extended before apply. A: the bound apply is refused, nothing changed. B: the new digest is reviewed and applied. C: a retry with the same operation id does nothing twice. D: an apply without a digest is labelled local mode. |
+| `partial-scan-typescript` | A to C of `partial-scan-python` with the TypeScript client. |
+
+**Existing examples to change and record again.** `mem0-python`, `mem0-typescript`, `langgraph-store-python`,
+`graphiti-python`, `pgvector-python` (strike metadata and undo lines); `unlearn-multiagent-python` (pass the reviewed
+digest to the daemon; the application-side check becomes a second line of defence and the line says which one
+refused); `lineage-python` (`--check-bundle` lines; add `--require-key`); `cli` (`init --dry-run`, `uninstall`);
+`source-withdrawal-python` and `unlearn-rag-python` (the recheck now shows the tag). Run `record.py --check` over
+everything and record again whatever differs; list each one in the report with the reason.
+
+This package may be given to two agents split by directory; only the first edits `ci.yml`, `examples/README.md` and
+`recordings/index.json`, from lines the second reports.
+
+**Acceptance.** Every example in the matrix exits 0 with `WITHSAY_BIN` set; `python3 examples/record.py --check`;
+`python3 examples/record.py --manifest`.
+
+## WP18. README, website and landing page (ii, v)
+
+**Owns.** `README.md`, `website/**`, `docs/site/content/docs/index.mdx`, `SECURITY.md`.
+
+**Read first.** `website/brand.html`. Libre Franklin and Sometype Mono; square corners; 2px ink lines; stamps; no
+icons; the voice of a court reporter (what was recorded, by whom, when; no adjectives of praise); vermilion never on
+a button.
+
+**Statements that must change.**
+
+| Where | Now | Becomes |
+|---|---|---|
+| `README.md:40`, `index.mdx:37` | "find every place a claim was repeated" | "find where a claim was repeated in the locations you configured: memory files, instruction files, commit messages, pull requests, transcripts. A location that was not configured was not examined." |
+| `README.md:186` | anchoring "is not available yet (planned for v0.7+)" | "Checkpoint anchoring outside the machine is built and off by default (`withsay anchor`). Submission to Rekor has run only against a local fake; a real submission with an independent readback is unconfirmed." |
+| `README.md:58` | "`withsay unlearn lineage` is not available yet" | "`withsay lineage W-0042` and `withsay unlearn lineage W-0042` draw the same withholding." |
+| `README.md:75` | "There is no uninstall command yet" | "`withsay uninstall` takes out the hooks `init` wrote and nothing else. The ledger, the signing key and the vault stay where they are; the command prints their paths." |
+| `README.md:68` | source build only | Keep the source build as the one install path that exists. Add: "Packaged binaries are not published yet." Link the compatibility table. |
+
+**Statements to add** (README and the site, in this voice):
+- "VERIFIED means the evidence named in the receipt matched the claim. Each verdict states its evidence level: E0
+  asserted, E1 invoked, E2 accepted, E3 confirmed by the system of record, E4 reconciled against a second record. A
+  tool trace alone supports at most E2 unless you declare what a completed result looks like. No probe produces E4
+  today."
+- "A call that names another order is not a match. The verdict is UNVERIFIABLE, reason `target_mismatch`."
+- "A scan can be cut. `scan_detailed` says so. With `on_incomplete=\"stop\"` a write or an answer is held until the
+  check completes. The default proceeds and says the check was partial."
+- "An apply is bound to the digest of the plan that was reviewed. The daemon checks the digest. It does not check
+  who approved."
+- "`--check-bundle` reports whose key it trusted. With keys taken from the bundle, the signer is unconfirmed."
+- A status-table row labelled "next (unreleased)" listing the above as built, each with its limit. No version label.
+- A section "Reviewed 12 December 2026": "An external engineering review read revision `72371f1`. We reproduced 28
+  of its findings against the code, 5 in part, and could not reproduce 4. What changed is listed above. What the
+  review did not run, and we have not either: live providers, an independent cryptographic audit, customer traffic,
+  a real Rekor submission. The memory-connector fixes are shown on in-memory doubles."
+- Three runnable paths on the homepage, each marked "scripted, offline": check a Git claim (`examples/cli`),
+  evaluate a restricted workflow (`examples/approved-plan-python`), inspect a bundle (`examples/lineage-python`).
+
+**Claims to avoid.** Any accuracy, precision or recall figure. "Zero false confirmations". "Production-ready",
+"enterprise-ready", "audited", "tamper-proof", "guaranteed". The review's scores. That a provider is supported
+because a double holds. That a signature says the recorded outcome was true. That E3 follows from a trace without a
+contract. That anything is done to a model. Every word of rule 8.
+
+**Acceptance.** The repository's site checks for `website/` (see `website/README.md`); a grep of the three owned
+paths for the words of rule 8; every command shown exists in `withsay --help` output of the wave-3 daemon.
+
+---
+
+## 6. What this plan does not establish
+
+The fixes are specified against doubles and a local daemon. After every package lands, these stay unverified until
+an owner action closes them: behaviour on live Mem0, LangGraph, Graphiti and PostgreSQL stores (O3, O4); extraction
+precision and recall (O8); the bundle format under an independent audit (O5); a real anchor submission (O6); whether
+a first-time user reaches a receipt in five minutes (O7); any customer outcome (O9, O10).
