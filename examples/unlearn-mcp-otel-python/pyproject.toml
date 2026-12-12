@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-unlearn-mcp-otel"
+version = "0.0.0"
+description = "withsay unlearn with MCP and OTel: withsay mcp --withhold replaces a subject in a tool result; an --otel-file that quotes it is found and not edited"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

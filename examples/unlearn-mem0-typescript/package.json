@@ -1,0 +1,16 @@
+{
+  "name": "withsay-example-unlearn-mem0",
+  "version": "0.0.0",
+  "private": true,
+  "description": "withsay/unlearn with the Mem0 connector (TypeScript): withhold a subject from a note and two Mem0 scopes, verify, restore",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "withsay": "file:../../clients/typescript"
+  }
+}

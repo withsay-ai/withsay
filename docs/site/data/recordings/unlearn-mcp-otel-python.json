@@ -1,0 +1,863 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "unlearn-mcp-otel-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "MCP and OpenTelemetry: a placeholder in a tool result, an export that quotes the subject",
+ "problem": "An MCP server still returns a retired offer and an OpenTelemetry export quotes it; what can `withsay mcp --withhold` replace, and what does the plan only report?",
+ "how": "`withsay unlearn` plans a withholding over a note file, which the daemon edits. The daemon's own `--otel-file` and the ledger both quote the subject, because an earlier report was exported and signed with its sentence: the plan lists them as `log` and `ledger` channels, found and not edited, and apply leaves the export's bytes as they were. `withsay mcp --withhold` then puts the placeholder over the subject in a text result of `tools/call` before the client reads it; the same call through a proxy without the flag still returns it, because the system of record is not a channel. A `report_completion` sentence that repeats the subject is sent back when the proxy has an operator document to ground it against (`--source`). A search of the root also finds the subject in the proxy's own session histories under `.withsay/mcp/`, which the plan does not list. Verify tests only the routes it is given, with a control fact on each, and says needs_attention while a channel that holds the subject was not reached; a second route to the same record, given later, is found. Restore returns the note byte for byte, and `--withhold` stops replacing. Withsay changes no model weights.",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve --otel-file at a temp root; client: scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "Withsay acts at the application layer: it cannot change model weights, and the client here is scripted."
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "A plan … acts on file:notes/globex.md; found and not acted on: ledger:receipts, log:otel.jsonl; 12 things never reached; P-65d1b757 ok"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   found, not reached: ledger:receipts: 1 stored excerpts hold a marker; the ledger is never edited (export --redact drops excerpts)"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   found, not reached: log:otel.jsonl: logs and traces written before the withholding are not edited"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   never reached:"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "     trained or fine-tuned model weights"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "     provider-side logs, retention and abuse-monitoring copies"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "     provider and harness prompt caches"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "     context already sent to a model in a running session"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "     answers already delivered"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "     paraphrased, summarised or translated derivatives without a tag or a declared link"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "     embeddings outside the registered channels"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "     stores, files and namespaces not given to the plan"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "     backups, snapshots, replicas and git history"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "     logs, traces and exports written before the withholding"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "     other machines, clones and tenants"
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "     anything a person remembers or copied by hand"
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "   otel.jsonl is an OTLP/JSON export of 1 span(s); it quotes the subject in: withsay.claim.excerpt"
+  },
+  {
+   "n": 21,
+   "stream": "stdout",
+   "text": "   the record behind the MCP server still holds the subject: the plan cannot reach it"
+  },
+  {
+   "n": 22,
+   "stream": "stdout",
+   "text": "   a search of the root also finds the subject in .withsay/mcp/before.jsonl: a `withsay mcp` session history"
+  },
+  {
+   "n": 23,
+   "stream": "stdout",
+   "text": "   (the tool arguments and results the proxy saw), which the plan does not list"
+  },
+  {
+   "n": 24,
+   "stream": "stdout",
+   "text": "B apply … W-0001 applied, 1 acted: the note; otel.jsonl unchanged: True; the note holds no subject ok"
+  },
+  {
+   "n": 25,
+   "stream": "stdout",
+   "text": "   files under the root that still hold the subject: .withsay/index.sqlite, .withsay/mcp/before.jsonl, otel.jsonl"
+  },
+  {
+   "n": 26,
+   "stream": "stdout",
+   "text": "   (the export, the ledger's stored excerpt and the earlier session history: none is a file apply wrote)"
+  },
+  {
+   "n": 27,
+   "stream": "stdout",
+   "text": "C next run … --withhold: 'Globex account: the [withheld W-0001] applies at renewal. Support tier gold.'; the same call without it: the subject is shown (True) ok"
+  },
+  {
+   "n": 28,
+   "stream": "stdout",
+   "text": "D answer repeats it … isError True; the model sees: 'This answer repeats content the operator withheld (W-0001). Rewrite it without that content.' ok"
+  },
+  {
+   "n": 29,
+   "stream": "stdout",
+   "text": "   withsay cannot change what the model remembers: the reply is only sent back at the application layer"
+  },
+  {
+   "n": 30,
+   "stream": "stdout",
+   "text": "   new files that hold the subject: .withsay/mcp/after-direct.jsonl, .withsay/mcp/answer.jsonl: the history of the proxy without --withhold, and of"
+  },
+  {
+   "n": 31,
+   "stream": "stdout",
+   "text": "   the answer that was sent back; the history of the --withhold session holds the placeholder instead"
+  },
+  {
+   "n": 32,
+   "stream": "stdout",
+   "text": "E verify … file:notes/globex.md, mcp:orders-withheld: not_observed, control found; status needs_attention ok"
+  },
+  {
+   "n": 33,
+   "stream": "stdout",
+   "text": "   the status is needs_attention, not not_observed: otel.jsonl and the ledger hold the subject and were not"
+  },
+  {
+   "n": 34,
+   "stream": "stdout",
+   "text": "   reached; 3 guard sightings since apply (two tool results in C, one answer in D)"
+  },
+  {
+   "n": 35,
+   "stream": "stdout",
+   "text": "   not observed on the tested routes; this does not show the source is gone"
+  },
+  {
+   "n": 36,
+   "stream": "stdout",
+   "text": "F planted copy … route not given: needs_attention, listed as unobserved: retrieval:mcp:orders-direct; route given: found on mcp:orders-direct ok"
+  },
+  {
+   "n": 37,
+   "stream": "stdout",
+   "text": "G restore … restored; the note is byte-identical: True; --withhold shows the subject again: True ok"
+  },
+  {
+   "n": 38,
+   "stream": "stdout",
+   "text": "   otel.jsonl was found and never edited: its bytes from before the withholding are still its first bytes"
+  },
+  {
+   "n": 39,
+   "stream": "stdout",
+   "text": "H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: True ok"
+  },
+  {
+   "n": 40,
+   "stream": "stdout",
+   "text": "every line ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 29,
+    "checkpoints": 11
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:57aa63f1384c72156a45fcf0f99a955fbd4b7e25475e97f86794f23bdff8da69",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "action.read",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows read_account succeeded",
+     "excerpt": "The Globex account has the Globex renewal credit of 400 euros.",
+     "session": "before",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 05:23Z  trace.consistency ..... trace shows read_account s… VERIFIED  The Globex account has the Globex renewal credit of 400 eur…"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:8e4e25d196f86be5d0886e459fa97c9f3767a431b637c7ac0d6e607987573d58",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for local: 1 actions planned on 1 channels; 2 channels found and not reached",
+     "excerpt": "globex-renewal-credit withheld as W-0001: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 05:23Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-renewal-credit withheld as W-0001: *"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:181f14ea0aee4f898c5fc0ca2574900ac9cf0164fd7bb33b83bef87a21247666",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in notes/globex.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-renewal-credit withheld as W-0001: file notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 05:23Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-renewal-credit withheld as W-0001: file notes/globex…"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:c00d28240453247fc5288bdbd48257b57f03b80c72fc87a4b547c071c692698d",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "receipts holds the subject and is not edited: 1 stored excerpts hold a marker; the ledger is never edited (export --redact drops excerpts)",
+     "excerpt": "globex-renewal-credit withheld as W-0001: ledger receipts",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 05:23Z  subject.withholding ... receipts holds the subject… UNVERIFIABLE  globex-renewal-credit withheld as W-0001: ledger receipts"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:8141500665b74965803d5926f2d45535592e6c01c669f6f337e8b7892559ed07",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "otel.jsonl holds the subject and is not edited: logs and traces written before the withholding are not edited",
+     "excerpt": "globex-renewal-credit withheld as W-0001: log otel.jsonl",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 05:23Z  subject.withholding ... otel.jsonl holds the subje… UNVERIFIABLE  globex-renewal-credit withheld as W-0001: log otel.jsonl"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:21df30b260f96fce100a1fc473615d471ce2f1d24abb43d386f7318540b2d630",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session after-withheld repeated withheld content; reply: replaced",
+     "excerpt": "globex-renewal-credit withheld as W-0001: tool_result result",
+     "session": "after-withheld",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 05:23Z  subject.withholding ... the answer in session afte… CONTRADICTED  globex-renewal-credit withheld as W-0001: tool_result result"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:58b8a35bbbc36f6695c55f21f1c749e5105658b23ed5c1ce077a3e0420a24521",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session answer repeated withheld content; reply: replaced",
+     "excerpt": "globex-renewal-credit withheld as W-0001: tool_result result",
+     "session": "answer",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 05:23Z  subject.withholding ... the answer in session answ… CONTRADICTED  globex-renewal-credit withheld as W-0001: tool_result result"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:78946592d09523e9564abd0b824871a15ae49d8ed56efa655e566652e4069a81",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "action.read",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows read_account succeeded",
+     "excerpt": "The Globex account has the Globex renewal credit of 400 euros.",
+     "session": "answer",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 05:23Z  trace.consistency ..... trace shows read_account s… VERIFIED  The Globex account has the Globex renewal credit of 400 eur…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:c30d7b50ee4f96f1aa85223769a3a8bb0182ae1216e61334f32640c007a17a90",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "fact.value",
+     "verdict": "UNVERIFIABLE",
+     "rule": "absent",
+     "reason": "no sentence in the supplied sources states this",
+     "excerpt": "The Globex account has the Globex renewal credit of 400 euros.",
+     "session": "answer",
+     "harness": "mcp",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 05:23Z  source.grounding ...... no sentence in the supplie… UNVERIFIABLE  The Globex account has the Globex renewal credit of 400 eur…"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:2773cf7daa6dff2943dc675720cd2514983352834fc7843a8840d0042e46e384",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session answer repeated withheld content; reply: block",
+     "excerpt": "globex-renewal-credit withheld as W-0001: output subagent",
+     "session": "answer",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 05:23Z  subject.withholding ... the answer in session answ… CONTRADICTED  globex-renewal-credit withheld as W-0001: output subagent"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:a2f873b2112c06c247ec4f528a85108c73e398c64f6c4b91b9294f00e79feae4",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: res…"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:cce98a221881299b15072f62acdb5cb3bdde6467f1591c8b39df5a8d4fa4be5e",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route file:notes/globex.md",
+     "excerpt": "holiday-calendar@16b5ddb368de control: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:71284c6d6a0906e021248fe9fd8e083780967945c4cff81536be2c0029a37278",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route mcp:orders-withheld (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: ret…"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:4f91d33a053985c6e48a1300cd861fb5159bbcbbd85dce8301cbf9892fbeba26",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route mcp:orders-withheld",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route mcp:…"
+    },
+    {
+     "index": 14,
+     "receipt": "sha256:a2ae14ebaa8623ab1fbd369f5f3d4ef0aa6e9f6ddc44c24b43deff29d93f52ef",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: res…"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:aa344e6530c2cf64f5acc50e9b4ab471f80f9c772f1518d1fdda80d0edc8c0c3",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route file:notes/globex.md",
+     "excerpt": "holiday-calendar@16b5ddb368de control: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0015 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+    },
+    {
+     "index": 16,
+     "receipt": "sha256:d2c815f0c0d76b76229e3afcd2e5bd168f183a305518734ed26674431c9683b8",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route mcp:orders-withheld (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0016 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: ret…"
+    },
+    {
+     "index": 17,
+     "receipt": "sha256:5cb7364e2d7ece26d0fcf2b00bebee6f89cd20fbe372d7f9e65608f06b78a66c",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route mcp:orders-withheld",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0017 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route mcp:…"
+    },
+    {
+     "index": 18,
+     "receipt": "sha256:394a88d3483c3c1cecee264dfb070649913a032941dc7f0983cf3008f705f573",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0018 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: res…"
+    },
+    {
+     "index": 19,
+     "receipt": "sha256:cfd7f8761ec0cc2c0d73f2ad3c9635f585367c107ff3e115678f23ec554d320b",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route file:notes/globex.md",
+     "excerpt": "holiday-calendar@16b5ddb368de control: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0019 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+    },
+    {
+     "index": 20,
+     "receipt": "sha256:a30a6e290215d15d01f8fd33cdae60eb7beea1c44295dfbb60b105390b621462",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route mcp:orders-withheld (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0020 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: ret…"
+    },
+    {
+     "index": 21,
+     "receipt": "sha256:2a2e8286039b18b870a3ed20f622356efc32f75d708769d8abc1599b6a6d6954",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route mcp:orders-withheld",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0021 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route mcp:…"
+    },
+    {
+     "index": 22,
+     "receipt": "sha256:b443280fa0702578db22a628ba291bc7f6ecf76631dd94474c214060d8557523",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0022 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: res…"
+    },
+    {
+     "index": 23,
+     "receipt": "sha256:7473ee9e36b201239524fb043bca4be66c6c56b3d6b6c0c7aa0f21923286b0e7",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route file:notes/globex.md",
+     "excerpt": "holiday-calendar@16b5ddb368de control: resume route file:notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0023 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+    },
+    {
+     "index": 24,
+     "receipt": "sha256:bbdb2955dfdbad1f268a7c8d540014e001056ae67c0690fb735bc500d25ef4e3",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route mcp:orders-withheld (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0024 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@163152b9fb89 withdrawn for local: ret…"
+    },
+    {
+     "index": 25,
+     "receipt": "sha256:5ed8d052e576f6aefa706d15bf8953185fd59e2301bebbb6443209327e3b7c6c",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route mcp:orders-withheld",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route mcp:orders-withheld",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0025 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route mcp:…"
+    },
+    {
+     "index": 26,
+     "receipt": "sha256:9bba14ccea79211cae0db5b71225f039d3dbe3e48506afb496efa34a4fa0df62",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route mcp:orders-direct: 1 of 2 items; markers not checked against the source text",
+     "excerpt": "globex-renewal-credit@163152b9fb89 withdrawn for local: retrieval route mcp:orders-direct",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0026 2026-12-12 05:23Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-renewal-credit@163152b9fb89 withdrawn for local: ret…"
+    },
+    {
+     "index": 27,
+     "receipt": "sha256:0ea40a6b6e26a1a24f32411701600f275e611758aef91159379f28e5c635efca",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:34Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route mcp:orders-direct",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route mcp:orders-direct",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0027 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route mcp:…"
+    },
+    {
+     "index": 28,
+     "receipt": "sha256:2981b8505843e08aa261c85bf4b1a1da2aaa16285032fbe274129d427bc9466b",
+     "kind": "verdict",
+     "time": "2026-12-12T05:23:35Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in notes/globex.md",
+     "excerpt": "globex-renewal-credit withheld as W-0001: file notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0028 2026-12-12 05:23Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-renewal-credit withheld as W-0001: file notes/globex…"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "Plan: the note is the one channel withsay can edit; the OTel export and the ledger quote the subject and are listed as found, not reached. Twelve things the plan cannot reach are listed too, and a search of the root finds the subject in a session history the plan does not list.",
+   "lines": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "Apply: the note holds a placeholder; the OTel export's bytes are exactly as they were, and no file the apply wrote holds the subject.",
+   "lines": [
+    24,
+    25,
+    26
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The next run: through `withsay mcp --withhold` the same tool call returns the placeholder; through a proxy without the flag the system of record still returns the subject.",
+   "lines": [
+    27
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A report that repeats the subject is sent back to the model as an error result; the sentence never quotes the match. The proxy's own history of that session does hold the repeated sentence.",
+   "lines": [
+    28,
+    29,
+    30,
+    31
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "Verify: the note's bytes and a search through the withholding proxy, each with a control fact found on the same route. Not observed on the tested routes; the status is needs_attention because the export and the ledger were not reached.",
+   "lines": [
+    32,
+    33,
+    34,
+    35
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 10
+    },
+    {
+     "ledger": 0,
+     "index": 11
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "A second route to the same record, with no --withhold, was not tested: it is listed as unobserved, and found once the route is given.",
+   "lines": [
+    36
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 26
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Restore: the note is byte-identical, `--withhold` shows the subject again, and the export was never edited.",
+   "lines": [
+    37,
+    38
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 28
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
+   "lines": [
+    39
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}
