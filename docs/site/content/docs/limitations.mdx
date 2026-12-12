@@ -117,6 +117,7 @@ Where the guard looks is also limited. It sees the answer sent to the gate, the 
 - The salt is one file in the key directory. Without it, older withholdings cannot be guarded or planned against. With it and a receipt, a short marker can be guessed.
 - One plan request carries at most 2,000 items and 4 MiB of text per channel. A larger scope is planned in several calls, and a scope you sample is a sample, not a census. A scan cut by a limit is marked truncated, and its absence decides nothing.
 - Apply is not atomic across channels. A crash leaves a journal and the state `partly_applied`.
+- Restart behaviour has a test suite, not a proof. `crates/withsay-cli/tests/unlearn_replay.rs` stops the daemon after each durable change of one run, restarts it and continues, and runs 100 seeded sequences with up to two stops each. It found six places where a restart signed a receipt twice, offered no action or blocked the first plan; all six are fixed and pinned by a test. One window is still open: if a report of a skipped or failed result is cut between the manifest write and the meta write, a resume can sign one extra `skipped` or `failed` receipt. A run of a thousand sequences across every durable step is a release gate that has not been run.
 - Restore is refused where a channel changed since apply, and where a store rewrote the placeholder (a Mem0 consolidation). After `mode="delete"` it returns a new id on stores that assign ids.
 - A common marker makes the guard send back many answers. Markers under 12 folded characters are refused; `restore --release-only` is the way out of the rest.
 - The guard adds work to every witnessed answer and every Stop hook. A hook fails open when the daemon is down, unless the adapter is built with `strict=True`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`.
@@ -142,7 +143,7 @@ An engineering review of 12 December 2026 raised 36 findings. This repository's 
 - **Version labels are unaligned.** The workspace, the two clients, the daemon protocol, the receipt specification and the lineage document each carry their own number. See [Version labels](/compatibility). Whether to align them, and how binaries and client packages are published, is an owner decision.
 - **`on_incomplete="stop"` and `require_plan_digest` default to off.** Turning either on is a choice per caller or per repository. Making either a default in a later release is an owner decision.
 - **The daemon binds a plan digest and checks no approver.** See [Withholding a subject](/concepts/unlearn#approving-a-plan-the-digest).
-- **Graphiti and pgvector.** Their connectors have not had the changes to undo, restore and `on_incomplete` that the Mem0 and LangGraph Store connectors have (work package WP7 is not merged in this tree).
+- **Graphiti and pgvector.** Their connectors follow the same strike, undo, restore, recheck and `on_incomplete` rules as the Mem0 and LangGraph Store connectors and pass the same shared fixtures. They have only run against in-memory doubles: no graph database and no PostgreSQL was used.
 
 The integration limits found in the review, which are also on each framework's page:
 

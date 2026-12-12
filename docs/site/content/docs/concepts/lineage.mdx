@@ -140,7 +140,7 @@ withsay lineage --check-bundle ./bundle --key ./key.pub --require-key --json
 - The check does not follow a rotation from a key you give it. List every key that signed a cited receipt.
 - The fixtures in `spec/lineage/bundles/` cover an own-key bundle, before and after a rotation, a retired key, a redacted bundle, a changed byte and a missing proof. Their ledgers are synthetic, signed by keys made for the fixtures.
 
-A second reader of the ledger format, written in Node from the receipt specification and not from the Rust code, is planned (work package WP14). It is not in this tree yet. When it lands it will check signatures and inclusion proofs and report the graph rebuild as skipped. It is written by the same project from the same specification, so it checks that the specification is enough to write a reader from. It is not an independent audit, and none has been done.
+A second reader of the ledger format, written in Node from the receipt specification and not from the Rust code, is in `spec/verifier/verify.mjs`. It checks signatures, leaf hashes, inclusion proofs and checkpoints, and reports the graph rebuild as skipped. On the seven bundle fixtures it agrees with the Rust check on the first two steps and on the result. It is written by the same project from the same specification, so it checks that the specification is enough to write a reader from. It is not an independent audit, and none has been done.
 
 ## What a lineage does not show
 

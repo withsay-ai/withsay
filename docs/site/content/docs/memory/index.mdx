@@ -51,7 +51,7 @@ Common pitfalls:
 
 An item is left as it is, and reported `changed`, when its text no longer hashes to `withsay_digest`: an edited reason, an appended line, a dropped correction line. A restore never overwrites an edit it cannot account for. An item struck by an older client has no digest. For it, `undo` compares the correction line with the one the daemon holds, and says in the report when the daemon cannot name it. A daemon that sends one correction per item (it lacks the `reasserts_all` capability) strikes under one, the report line says so, and `undo` puts the original back as before. The daemon needs the `errata_named` capability for the comparison above.
 
-**Graphiti and pgvector.** The connectors for these two stores have not had this change in this tree (work package WP7 is not merged). As they are today an item restating two errata is struck under one, `undo` of that one restores text that still restates the other until the next `strike`, and they take neither `on_incomplete` nor a digest. Read their pages with that in mind; this section will apply to them when WP7 lands.
+**Graphiti and pgvector.** The connectors for these two stores follow the same rules and pass the same shared fixtures. Graphiti stores `withsay_corrections` as a JSON string because its attribute values must be primitive. Both have run only against in-memory doubles.
 
 ## When the check was cut
 

@@ -17,7 +17,9 @@ const BASELINE_OUT_BYTES = 10_788_228; // out/ before this round (measured with 
 // (10,801,339 bytes: out/ was 21,589,567). The unlearn round adds twelve example pages (family "withholding") and used
 // 4.82 MiB more (5,058,961 bytes: out/ was 26,648,528). The total, 15.13 MiB, is rounded up to the next whole MiB.
 // The walkthrough round adds the /demo page, its evidence pack and one 70-receipt example, and used 17.7 MiB in all; 20 MiB.
-const GROWTH_LIMIT_MIB = 20;
+// The review-response round adds six example pages and the compatibility page, and re-records the other 36; it used
+// 20.3 MiB in all (out/ was 32,100,000 bytes by `next build`); 24 MiB. Raising it again is the owner's call.
+const GROWTH_LIMIT_MIB = 24;
 const GROWTH_LIMIT = GROWTH_LIMIT_MIB * KB * KB;
 // Hosts found in the pre-round build: fonts, the repository, doc links, SVG namespaces, and the "open in" menu of the
 // docs layout. Anything else is a new request target and fails the check.
