@@ -15,11 +15,21 @@ Limits:
 6. Errata whose excerpt is stored hashed (a hashing privacy setting) are never matched by `reasserts`.
 7. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates
    the other, until the next `strike`.
+
+Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
+`store:mem0:<id>`. `remove` writes the daemon's placeholder with `memory.update` and the metadata key
+`withsay_withheld`, or, with `act="delete"`, calls `memory.delete` (this store only). What it cannot reach:
+Mem0's `history` rows keep `old_memory` (the connector never edits them), a consolidation may rewrite the item, and an
+immutable memory is reported `failed`. Compare-and-set is read, compare with what `locate` returned, write, read
+back; a write landing between the read and the write is still lost. `restore` puts the text and metadata back; OSS
+`update` merges metadata and cannot drop a key, so `withsay_withheld` stays and the outcome says so. A deleted
+memory is re-added with `infer=False` under a new id (`restored_new_id`). `reprobe` runs `search=` (default
+`memory.search(query, filters=...)`) and never sets `complete`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,14 +38,21 @@ from ._strike import (
     META_ORIGINAL,
     META_RECEIPT,
     META_STRUCK,
+    META_WITHHELD,
     WithsayStruck,
     intact,
+    placeholder_of,
     refuse,
     restored_meta,
     struck_meta,
     struck_text,
+    tag_of,
+    unsupported,
+    why,
 )
 from .client import Client
+from .revocation import retrieval_route
+from .unlearn import Item, Original, Outcome, Pending, Scan
 
 TESTED_WITH = "mem0ai 2.2.1"
 PAGE_SIZE = 100  # platform get_all page size
@@ -72,6 +89,9 @@ class Mem0Connector:
     `filters` is passed to Mem0 unchanged (Mem0 requires one of `user_id`, `agent_id`, `run_id` in it) and bounds
     what a strike can touch. `session` is the withsay session whose errata apply; `None` means every active erratum
     of the ledger root. `limit` bounds a scan; `strict` makes `add` raise instead of failing open.
+
+    For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `mem0:<the first value in filters>`)
+    and `search` the caller's own retrieval (`query -> results`, each a dict with `id` and `memory`).
     """
 
     def __init__(
@@ -84,9 +104,15 @@ class Mem0Connector:
         platform: bool | None = None,
         limit: int = 10_000,
         strict: bool = False,
+        name: str | None = None,
+        search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
+        self.can: tuple[str, ...] = ("placeholder", "delete")
+        self._search = search or self._native_search
+        self._located: dict[str, _Item] = {}
         self.memory = memory
         self.filters = filters
         self.session = session
@@ -151,6 +177,88 @@ class Mem0Connector:
         refuse(self.client, _texts(messages), self.session, strict=self.strict)
         return self.memory.add(messages, **kwargs)
 
+    # -- withsay.unlearn connector interface (design unlearn.md §10.2)
+
+    def locate(self) -> Scan:
+        """Read the scope again, as it is now. `complete` is false when `limit` cut the scan."""
+        items, _, complete = self._scan()
+        self._located = {it.id: it for it in items}
+        return Scan(tuple(Item(it.id, it.text, None, dict(it.meta)) for it in items), complete)
+
+    def remove(self, action: Pending) -> Outcome:
+        """Placeholder (`memory.update`) or delete (`memory.delete`), only if the memory still has the text `locate`
+        returned for it; the outcome carries the text read back after the write."""
+        if (refused := unsupported(self.can, action)) is not None:
+            return refused
+        seen = self._located.get(action.locator)
+        if seen is None:
+            return Outcome("skipped", why="the memory was not in the last locate")
+        try:
+            now = self._get(action.locator)
+            if now is None or now.text != seen.text:
+                return Outcome("skipped", why="changed")
+            if action.act == "delete":
+                self.memory.delete(action.locator)
+                if self._get(action.locator) is not None:
+                    return Outcome("failed", why="the memory is still there after delete")
+                return Outcome("applied")
+            meta = {**now.meta, META_WITHHELD: tag_of(action.placeholder)}
+            self.memory.update(action.locator, text=action.placeholder, metadata=meta)
+            back = self._get(action.locator)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        return Outcome("applied", readback=back.text if back else None)
+
+    def restore(self, action: Pending, original: Original) -> Outcome:
+        """Put `original` back only if the memory still holds exactly the placeholder (a deleted one is re-added with
+        `infer=False` and gets a new id)."""
+        try:
+            now = self._get(action.locator)
+            if action.act == "delete":
+                return self._readd(original) if now is None else Outcome("not_restored", why="the id exists again")
+            tag = None if now is None else now.meta.get(META_WITHHELD)
+            if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
+                return Outcome("not_restored", why="changed since it was withheld" if now else "the memory is absent")
+            self.memory.update(action.locator, text=original.text, metadata=dict(original.metadata))
+            back = self._get(action.locator)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        # OSS `update` merges metadata and cannot drop a key (framework-apis/mem0.md): say so.
+        note = (
+            f"{META_WITHHELD} stays in the metadata: this store cannot drop a key"
+            if META_WITHHELD in (back.meta if back else ())
+            else None
+        )
+        return Outcome("restored", readback=back.text if back else None, why=note)
+
+    def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
+        """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
+        return retrieval_route(
+            self.channel, self._search, queries, id=lambda r: str(r["id"]), text=lambda r: r.get("memory")
+        )
+
+    def _native_search(self, query: str) -> Iterable[Any]:
+        res = self.memory.search(query, filters=self.filters)
+        return list(res["results"] if isinstance(res, dict) else res)
+
+    def _get(self, memory_id: str) -> _Item | None:
+        raw = self.memory.get(memory_id)
+        found = _items([raw]) if isinstance(raw, dict) else []
+        return found[0] if found else None
+
+    def _readd(self, original: Original) -> Outcome:
+        """Re-add a deleted memory, verbatim; bypasses the guarded `add` (the text is the one being put back)."""
+        ident = {k: v for k, v in self.filters.items() if k in ("user_id", "agent_id", "run_id") and isinstance(v, str)}
+        res = self.memory.add(
+            [{"role": "user", "content": original.text}], infer=False, metadata=dict(original.metadata), **ident
+        )
+        results = res.get("results") if isinstance(res, dict) else res
+        new_id = str(results[0]["id"]) if isinstance(results, list) and results and "id" in results[0] else None
+        back = self._get(new_id) if new_id else None
+        if new_id is None or back is None:
+            return Outcome("failed", why="the memory was added but its new id could not be read back")
+        return Outcome("restored_new_id", readback=back.text, new_id=new_id)
+
     def _scan(self) -> tuple[list[_Item], int, bool]:
         """The memories with text among up to `limit` items of the scope, the item count, and whether that was all
         of them. Never a bare `get_all`."""
@@ -204,6 +312,7 @@ __all__ = [
     "META_ORIGINAL",
     "META_RECEIPT",
     "META_STRUCK",
+    "META_WITHHELD",
     "TESTED_WITH",
     "Mem0Change",
     "Mem0Connector",

@@ -31,6 +31,7 @@ class _Store:
         self.log: list[dict[str, Any]] = []
         self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
         self._ids = itertools.count(1)
+        self.allow_delete = False  # the strike tests keep the guard: only withholding may delete
 
     def seed(self, text: str, metadata: dict[str, Any] | None = None, **identity: str) -> str:
         """Plant a memory directly (not a recorded call)."""
@@ -46,8 +47,24 @@ class _Store:
         self.calls.append(("history", (memory_id,), {}))
         return copy.deepcopy([h for h in self.log if h["memory_id"] == memory_id])
 
-    def delete(self, *args: Any, **kwargs: Any) -> Any:
-        raise AssertionError("withsay must never delete a memory")
+    def delete(self, memory_id: str) -> Any:
+        assert self.allow_delete, "withsay must never delete a memory"
+        self.calls.append(("delete", (memory_id,), {}))
+        if memory_id not in self.rows:
+            raise ValueError(f"Memory with id {memory_id} not found")
+        old = self.rows.pop(memory_id)["memory"]
+        self._history(memory_id, old, "", "DELETE")
+        return {"message": "Memory deleted successfully!"}
+
+    def get(self, memory_id: str) -> dict[str, Any] | None:
+        self.calls.append(("get", (memory_id,), {}))
+        row = self.rows.get(memory_id)
+        if row is None:
+            return None
+        item = {"id": memory_id, "memory": row["memory"], **{k: row[k] for k in IDENTITY if k in row}}
+        if row["metadata"]:
+            item["metadata"] = row["metadata"]
+        return copy.deepcopy(item)
 
     def delete_all(self, *args: Any, **kwargs: Any) -> Any:
         raise AssertionError("withsay must never delete a memory")
@@ -145,6 +162,13 @@ class FakePlatform(_Store):
             "previous": f"https://api.mem0.invalid/v3/memories/?page={page - 1}" if page > 1 else None,
             "results": results,
         })  # fmt: skip
+
+    def add(self, messages: Any, **kwargs: Any) -> Any:
+        self.calls.append(("add", (messages,), copy.deepcopy(kwargs)))
+        ids = {k: v for k, v in kwargs.items() if k in IDENTITY and v}
+        assert ids, "One of user_id, agent_id or run_id is required"
+        out = [self.seed(m["content"], kwargs.get("metadata"), **ids) for m in messages if m.get("role") != "system"]
+        return [{"id": i, "event": "ADD"} for i in out]
 
     def update(self, memory_id: str, options: Any = None, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(("update", (memory_id,), copy.deepcopy(kwargs)))

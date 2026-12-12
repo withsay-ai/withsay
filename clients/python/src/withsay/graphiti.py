@@ -26,28 +26,45 @@ Limits:
 8. Not atomic. Just before each save the edge is read again (`graphiti.edges.entity.get_by_uuids`) and skipped as
    `"changed"` if any field the save writes back differs from the scan; a write landing between that read and the
    save (`SET e = $edge_data` replaces the whole map) is still lost.
+
+Withholding (`withsay.unlearn`; the four methods are coroutines, for the async twins): `locate`, `remove`, `restore`
+and `reprobe` make the connector a channel `store:graphiti:<group_ids>`. `remove` rewrites the edge's `fact` in
+place to the daemon's placeholder with the attribute `withsay_withheld`, re-embeds it with the caller's embedder and
+saves by F38's route; only `placeholder` is offered (`can`), a delete is refused as `skipped`. `restore` writes back
+the `fact` and the exact attributes (the whole attribute map travels as `Item.metadata`) and re-embeds the original.
+Not reached: episodes and entity or community summaries that state the fact, other edges that restate it, and the
+database's own history; the edge stays valid and retrievable (as the placeholder). `reprobe` runs `search=` (default
+`graphiti.search(query, group_ids=...)`) and never sets `complete`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import inspect
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
-from ._proto import WithsayError
+from ._proto import Hit, WithsayError
 from ._strike import (
     META_ERRATUM,
     META_ORIGINAL,
     META_RECEIPT,
     META_STRUCK,
+    META_WITHHELD,
     Change,
     Report,
     WithsayStruck,
     intact,
+    placeholder_of,
     restored_meta,
     struck_meta,
     struck_text,
+    tag_of,
+    unsupported,
+    why,
 )
 from .client import AsyncClient, fail_open
+from .revocation import retrieval_route
+from .unlearn import Item, Original, Outcome, Pending, Scan
 
 TESTED_WITH = "fakes of graphiti-core 0.32.1 (read from source)"
 PAGE_SIZE = 100  # get_by_group_ids page size
@@ -60,6 +77,9 @@ class GraphitiConnector:
     `group_ids` (required, non-empty) bounds what a strike can touch. `session` is the withsay session whose errata
     apply; `None` means every active erratum of the ledger root. `limit` bounds a scan; `strict` makes the guarded
     `add_*` methods raise on a daemon failure instead of failing open.
+
+    For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `graphiti:<group_ids joined by ,>`)
+    and `search` the caller's own retrieval (`query -> edges`, sync or async, each with `uuid` and `fact`).
     """
 
     def __init__(
@@ -71,6 +91,8 @@ class GraphitiConnector:
         client: AsyncClient | None = None,
         limit: int = 10_000,
         strict: bool = False,
+        name: str | None = None,
+        search: Callable[[str], Any] | None = None,
     ) -> None:
         if not group_ids:
             raise ValueError("group_ids must name at least one group")
@@ -82,6 +104,10 @@ class GraphitiConnector:
         self.client = client or AsyncClient()
         self.limit = limit
         self.strict = strict
+        self.channel = "store:" + (name or "graphiti:" + ",".join(self.group_ids))[:100]
+        self.can: tuple[str, ...] = ("placeholder",)
+        self._search = search or self._native_search
+        self._located: dict[str, str] = {}  # uuid -> the fact `locate` read
 
     async def strike(self, *, apply: bool = False) -> Report:
         """Mark every fact that repeats an active erratum. A dry run (`apply=False`) only reports.
@@ -147,6 +173,73 @@ class GraphitiConnector:
         await self._refuse([getattr(edge, "fact", None)])
         return await self.graphiti.add_triplet(source_node, edge, target_node, **kwargs)
 
+    # -- withsay.unlearn connector interface (design unlearn.md §10.2)
+
+    async def locate(self) -> Scan:
+        """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. `Item.metadata` is the
+        edge's attribute map, which is what `restore` writes back."""
+        edges, _, complete = await self._scan()
+        self._located = {str(e.uuid): e.fact for e in edges}
+        return Scan(tuple(Item(str(e.uuid), e.fact, None, dict(e.attributes or {})) for e in edges), complete)
+
+    async def remove(self, action: Pending) -> Outcome:
+        """Rewrite the fact to the placeholder, only if the edge still has the fact `locate` read; the outcome carries
+        the fact read back after the save. `delete` is not offered."""
+        if (refused := unsupported(self.can, action)) is not None:
+            return refused
+        fact = self._located.get(action.locator)
+        if fact is None:
+            return Outcome("skipped", why="the edge was not in the last locate")
+        try:
+            edge = await self._edge(action.locator)
+            if edge is None or edge.fact != fact:
+                return Outcome("skipped", why="changed")
+            meta = {**dict(edge.attributes or {}), META_WITHHELD: tag_of(action.placeholder)}
+            reason = await self._write(edge, str(action.placeholder), meta)
+            if reason is not None:
+                return Outcome("skipped" if reason == "changed" else "failed", why=reason)
+            back = await self._edge(action.locator)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        return Outcome("applied", readback=back.fact if back else None)
+
+    async def restore(self, action: Pending, original: Original) -> Outcome:
+        """Write the original fact and attributes back and re-embed, only if the edge still holds the placeholder."""
+        if action.act != "placeholder":
+            return Outcome("not_restored", why=f"this store does not offer {action.act}")
+        try:
+            edge = await self._edge(action.locator)
+            if edge is None:
+                return Outcome("not_restored", why="the edge is absent")
+            tag = (edge.attributes or {}).get(META_WITHHELD)
+            if edge.fact != placeholder_of(tag) or action.placeholder not in (None, edge.fact):
+                return Outcome("not_restored", why="changed since it was withheld")
+            reason = await self._write(edge, original.text, dict(original.metadata))
+            if reason is not None:
+                return Outcome("not_restored" if reason == "changed" else "failed", why=reason)
+            back = await self._edge(action.locator)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        return Outcome("restored", readback=back.fact if back else None)
+
+    async def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
+        """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
+        found: dict[str, list[Any]] = {}
+        for q in queries:
+            res = self._search(q)
+            found[q] = list(await res if inspect.isawaitable(res) else res)
+        return retrieval_route(
+            self.channel, lambda q: found[q], queries, id=lambda e: str(e.uuid), text=lambda e: e.fact
+        )
+
+    def _native_search(self, query: str) -> Any:
+        return self.graphiti.search(query, group_ids=self.group_ids)
+
+    async def _edge(self, uuid: str) -> Any | None:
+        """The edge as stored now, if it is in one of the groups."""
+        now = list(await self.graphiti.edges.entity.get_by_uuids([uuid]))
+        return now[0] if len(now) == 1 and now[0].group_id in self.group_ids else None
+
     async def _scan(self) -> tuple[list[Any], int, bool]:
         """Every edge with text among up to `limit` edges of the groups, the edge count, and whether that was all.
 
@@ -184,16 +277,26 @@ class GraphitiConnector:
         return None
 
     async def _refuse(self, texts: Iterable[Any]) -> None:
-        """§15.2's `refuse` over `AsyncClient`; non-`str` texts are not checked."""
+        """§15.2's `refuse` over `AsyncClient`: an erratum first, then withheld content; a non-`str` text is skipped."""
         hit = None
+        hits: tuple[Hit, ...] = ()
+        strs = [t for t in texts if isinstance(t, str)]
         try:
-            for text in texts:
-                if isinstance(text, str) and (hit := await self.client.reasserts(text, self.session)) is not None:
+            for text in strs:
+                if (hit := await self.client.reasserts(text, self.session)) is not None:
                     break
+            if hit is None and strs:
+                try:
+                    hits = await self.client.scan(strs, session=self.session)
+                except WithsayError as e:
+                    if e.code != "unknown_op":  # an older daemon has no withholdings to check
+                        raise
         except WithsayError as e:
             fail_open(e, strict=self.strict)
         if hit is not None:
             raise WithsayStruck(hit)
+        if hits:
+            raise WithsayStruck(withheld_id=hits[0].id)
 
 
 def _fields(edge: Any) -> tuple[Any, ...]:
@@ -206,6 +309,7 @@ __all__ = [
     "META_ORIGINAL",
     "META_RECEIPT",
     "META_STRUCK",
+    "META_WITHHELD",
     "TESTED_WITH",
     "Change",
     "GraphitiConnector",

@@ -1,17 +1,21 @@
 """Shared strike core of the memory connectors (frameworks.md §15.2): marker text, flags, write-back refusal.
 
-Imports only the client core. Every connector strikes, undoes and refuses with these, so the marker is the same
-byte for byte in every store and in both clients (`spec/conformance/strike/marker.json`).
+Imports only the client core and the stdlib-only `unlearn` types. Every connector strikes, undoes and refuses with
+these, so the marker is the same byte for byte in every store and in both clients
+(`spec/conformance/strike/marker.json`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import dataclasses
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ._proto import Erratum, WithsayError
+from ._proto import Errata, Erratum, Hit, WithsayError, WitnessResult
 from .client import Client, fail_open
+from .unlearn import Outcome, Pending, withhold_spans
 
 META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
     "withsay_struck",
@@ -21,12 +25,28 @@ META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
 )
 
 
-class WithsayStruck(WithsayError):
-    """Raised by a connector's guarded write when the text re-asserts an active erratum; nothing was written."""
+META_WITHHELD = "withsay_withheld"  # "W-0042#3": the withholding and the action that wrote the placeholder
+META_VECTOR = "withsay_vector"  # pgvector only: the saved vector travels in `Item.metadata`, which has no vector field
+_PLACEHOLDER = re.compile(r"\[withheld (W-\d{4,}) #(\d+)\]")
 
-    def __init__(self, erratum: Erratum) -> None:
-        super().__init__("struck", erratum.text)
-        self.erratum = erratum
+
+class WithsayStruck(WithsayError):
+    """Raised by a connector's guarded write when the text re-asserts an active erratum or repeats withheld content;
+    nothing was written. `withheld_id` (`W-0042`) is set for the second case, and `erratum` then raises
+    `AttributeError`: there is none."""
+
+    def __init__(self, erratum: Erratum | None = None, *, withheld_id: str | None = None) -> None:
+        if (erratum is None) == (withheld_id is None):
+            raise ValueError("pass an erratum or a withheld_id")
+        super().__init__("struck", erratum.text if erratum else f"the text repeats content withheld as {withheld_id}")
+        self._erratum = erratum
+        self.withheld_id = withheld_id
+
+    @property
+    def erratum(self) -> Erratum:
+        if self._erratum is None:  # shortcut: a property keeps `e.erratum.x` type-checking for existing callers
+            raise AttributeError(f"no erratum: the refusal is for content withheld as {self.withheld_id}")
+        return self._erratum
 
 
 @dataclass(frozen=True)
@@ -80,17 +100,104 @@ def restored_meta(meta: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def refuse(client: Client, texts: Iterable[str], session: str | None, *, strict: bool) -> None:
-    """Raise `WithsayStruck` for the first text that re-asserts an active erratum. A daemon failure fails open
-    (one warning per process) unless `strict`."""
-    hit = None
+    """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
+    withheld content (`unlearn_scan`). A daemon failure fails open (one warning per process) unless `strict`; a
+    daemon that predates withholdings (`unknown_op`) has none to check."""
+    hit: Erratum | None = None
+    hits: Sequence[Hit] = ()
+    texts = list(texts)
     try:
         for text in texts:
             if (hit := client.reasserts(text, session)) is not None:
                 break
+        if hit is None and texts:
+            hits = _scan_or_none(client.scan, texts, session)
     except WithsayError as e:
         fail_open(e, strict=strict)
     if hit is not None:
         raise WithsayStruck(hit)
+    if hits:
+        raise WithsayStruck(withheld_id=hits[0].id)
+
+
+def _scan_or_none(scan: Any, texts: list[str], session: str | None) -> Sequence[Hit]:
+    try:
+        return tuple(scan(texts, session=session))
+    except WithsayError as e:
+        if e.code == "unknown_op":
+            return ()
+        raise
+
+
+def why(e: BaseException) -> str:
+    """A connector's reason, at most 200 characters."""
+    return (str(e) or type(e).__name__)[:200]
+
+
+def tag_of(placeholder: str | None) -> str | None:
+    """`[withheld W-0042 #3]` -> `W-0042#3`, else None."""
+    m = _PLACEHOLDER.fullmatch(placeholder or "")
+    return f"{m[1]}#{m[2]}" if m else None
+
+
+def placeholder_of(tag: Any) -> str | None:
+    """`W-0042#3` -> `[withheld W-0042 #3]`, else None."""
+    m = re.fullmatch(r"(W-\d{4,})#(\d+)", tag) if isinstance(tag, str) else None
+    return f"[withheld {m[1]} #{m[2]}]" if m else None
+
+
+def unsupported(can: Sequence[str], action: Pending) -> Outcome | None:
+    """The refusal for a mode this store cannot do, or for a placeholder that is not the daemon's form."""
+    if action.act not in can:
+        return Outcome("skipped", why=f"this store does not offer {action.act}")
+    if action.act == "placeholder" and tag_of(action.placeholder) is None:
+        return Outcome("failed", why="the action carries no placeholder of the form [withheld W-id #n]")
+    return None
+
+
+def withheld_instruction(instruction: str | None, hits: Sequence[Hit], policy: str | None) -> str | None:
+    """What an adapter sends back for a gate result. `policy` is the adapter's `withheld` option: None follows the
+    daemon (its `instruction` as given); "block" adds the fixed sentence when withheld content was seen and the
+    daemon did not already send it; "report" and "off" drop that sentence and keep any other instruction."""
+    if policy is None:
+        return instruction
+    sentence = withheld_sentence(hits)
+    if policy == "block" and sentence:
+        if instruction is None:
+            return sentence
+        return instruction if sentence in instruction else f"{instruction}\n{sentence}"
+    if instruction is None:
+        return None
+    return instruction.replace(sentence, "").strip() or None if sentence else instruction
+
+
+def withheld_sentence(hits: Sequence[Hit]) -> str:
+    ids = ", ".join(dict.fromkeys(h.id for h in hits))
+    return f"This answer repeats content the operator withheld ({ids}). Rewrite it without that content." if ids else ""
+
+
+def gated(result: WitnessResult, policy: str | None) -> WitnessResult:
+    """The gate result with `instruction` as the adapter's `withheld` option decides (`withheld_instruction`)."""
+    instruction = withheld_instruction(result.instruction, result.withheld, policy)
+    return result if instruction == result.instruction else dataclasses.replace(result, instruction=instruction)
+
+
+def rewrite_withheld(texts: Sequence[str], hits: Sequence[Hit]) -> list[str]:
+    """`texts` with each hit's span replaced by the placeholder (`withsay.unlearn.withhold_spans`)."""
+    return [withhold_spans(t, hits, i) if any(h.text == i for h in hits) else t for i, t in enumerate(texts)]
+
+
+def injected_text(errata: Errata, policy: str | None) -> str:
+    """The errata text, then each withholding's notice unless the adapter's `withheld` option is "off"."""
+    parts = [errata.text] if errata else []
+    if policy != "off":
+        parts += [n.text for n in errata.notices]
+    return "\n\n".join(p for p in parts if p)
+
+
+def check_policy(withheld: str | None) -> None:
+    if withheld not in (None, "block", "report", "off"):
+        raise ValueError('withheld must be "block", "report", "off" or None')
 
 
 __all__ = [
@@ -98,12 +205,24 @@ __all__ = [
     "META_ORIGINAL",
     "META_RECEIPT",
     "META_STRUCK",
+    "META_VECTOR",
+    "META_WITHHELD",
     "Change",
     "Report",
     "WithsayStruck",
+    "check_policy",
+    "gated",
+    "injected_text",
     "intact",
+    "placeholder_of",
     "refuse",
     "restored_meta",
+    "rewrite_withheld",
     "struck_meta",
     "struck_text",
+    "tag_of",
+    "unsupported",
+    "why",
+    "withheld_instruction",
+    "withheld_sentence",
 ]

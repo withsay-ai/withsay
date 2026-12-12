@@ -42,6 +42,13 @@ Checked against google-adk 2.16.1 (google-genai 3.9.0) on CPython 3.11 and 3.14:
 - Model-side tools (`google_search`, code execution, `url_context`, ...: a `types.Tool` in the request config with
   no function declarations) never pass the tool callbacks, so the trace is marked partial when one is configured.
 - Not verified: Workflow nodes, live (bidi) mode.
+
+Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a gated answer that
+repeats withheld content does (`None` follows the daemon; "off" also drops the notices appended beside the errata).
+`withhold_context=True` makes `before_model_callback` send the text of `llm_request.contents` (text parts and the
+string values of function responses) to `unlearn_scan` and put the placeholder over matched spans, in deep copies:
+the events the session service holds keep their text. Hosted tools and what the model saw in earlier calls are not
+reached.
 """
 
 from __future__ import annotations
@@ -68,6 +75,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.adk needs the adk extra (Python >= 3.11): pip install 'withsay[adk]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WitnessResult
+from ._strike import check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -110,6 +118,26 @@ class ReportCompletionTool(BaseTool):
 report_completion = ReportCompletionTool()
 
 
+def _leaves(node: Any, out: list[tuple[Any, Any]]) -> None:
+    """(container, key) of every string in a JSON-like tree."""
+    for k, v in node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ():
+        if isinstance(v, str):
+            out.append((node, k))
+        else:
+            _leaves(v, out)
+
+
+def _read(box: Any, key: Any) -> str:
+    return str(getattr(box, key)) if key == "text" and not isinstance(box, (dict, list)) else str(box[key])
+
+
+def _write(box: Any, key: Any, text: str) -> None:
+    if key == "text" and not isinstance(box, (dict, list)):
+        box.text = text
+    else:
+        box[key] = text
+
+
 class WithsayGate(BaseAgent):
     """Loop gate for `verified_loop`: escalates (ends the loop) unless an instruction is pending."""
 
@@ -144,7 +172,10 @@ class WithsayPlugin(BasePlugin):
         strict: bool = False,
         errata_scope: str = "session",
         tools: dict[str, str] | None = None,
+        withheld: str | None = None,
+        withhold_context: bool = False,
     ) -> None:
+        check_policy(withheld)
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
         if errata_scope not in ("session", "all"):
@@ -154,6 +185,7 @@ class WithsayPlugin(BasePlugin):
         self.client = client or Client()
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.tools = strict, errata_scope, tools
+        self.withheld, self.withhold_context = withheld, withhold_context
         self.recorders: dict[str, TraceRecorder] = {}
         self.retries: dict[tuple[str, str, str], int] = {}
         self._done: set[str] = set()  # call ids whose outcome is recorded (refused or raised)
@@ -202,14 +234,39 @@ class WithsayPlugin(BasePlugin):
         if agent in self._looped and self._gated(agent) and (pending := callback_context.state.get(STATE_INSTRUCTION)):
             extra.append(str(pending))
         try:
-            errata = await self._call("errata", self._scope(sid))
-            if errata:
-                extra.append(errata.text)
+            if notice := injected_text(await self._call("errata", self._scope(sid)), self.withheld):
+                extra.append(notice)
         except WithsayError as e:
             fail_open(e, strict=self.strict)
         if extra:
             llm_request.append_instructions(extra)
+        if self.withhold_context:
+            await self._withhold(llm_request, sid)
         return None
+
+    async def _withhold(self, llm_request: LlmRequest, sid: str) -> None:
+        """Put the placeholder over withheld spans in copies of the request's contents."""
+        contents = [c.model_copy(deep=True) for c in llm_request.contents]
+        slots: list[tuple[Any, Any]] = []
+        for c in contents:
+            for part in c.parts or []:
+                if isinstance(part.text, str) and not part.thought:
+                    slots.append((part, "text"))
+                if part.function_response is not None and part.function_response.response is not None:
+                    _leaves(part.function_response.response, slots)
+        texts = [_read(box, key) for box, key in slots]
+        if not texts:
+            return
+        try:
+            hits = await self._call("scan", texts, session=sid)
+        except WithsayError as e:
+            fail_open(e, strict=self.strict)
+            return
+        if not hits:
+            return
+        for (box, key), text in zip(slots, rewrite_withheld(texts, hits), strict=True):
+            _write(box, key, text)
+        llm_request.contents = contents
 
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse
@@ -233,7 +290,7 @@ class WithsayPlugin(BasePlugin):
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return None
-        _last[sid] = result
+        _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn, agent)
         send = result.instruction is not None and self.retries.get(key, 0) < self.max_retries
         callback_context.state[STATE_CONTRADICTED] = result.contradicted

@@ -17,6 +17,12 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
   spec is `mode: "fork"` or lists it in its own `middleware`; sub-agent work shows up only as the `task` call.
   A forked sub-agent shares the parent's session and is gated like the parent.
 - Deep Agents' summarisation runs in `wrap_model_call` outside this middleware: errata are appended after it.
+
+Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
+repeats withheld content does (`None` follows the daemon; "off" also drops the notices that are injected beside the
+errata). `withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
+and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps what it holds.
+A daemon failure leaves the request as it is (one warning), or raises under `strict`.
 """
 
 from __future__ import annotations
@@ -40,6 +46,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WitnessResult
+from ._strike import check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -92,8 +99,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         tools: dict[str, str] | None = None,
         write_tools: tuple[str, ...] = ("write_file", "edit_file"),
         write_args: tuple[str, ...] = ("content", "new_string"),
+        withheld: str | None = None,
+        withhold_context: bool = False,
     ) -> None:
         super().__init__()
+        check_policy(withheld)
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
         if errata_scope not in ("session", "all"):
@@ -102,6 +112,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.effects = strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
+        self.withheld, self.withhold_context = withheld, withhold_context
         self.tools = [report_completion]
         self._recorders: dict[str, TraceRecorder] = {}
         self._generated: set[str] = set()  # sessions with no thread id: dropped once their run is released
@@ -168,22 +179,65 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
     # -- every model call, including after a jump: errata appended to the system prompt for this call only
 
     def _with_errata(self, request: ModelRequest[Any], errata: Any) -> ModelRequest[Any]:
-        if not errata:
+        text = injected_text(errata, self.withheld) if errata is not None else ""
+        if not text:
             return request
         base = request.system_message.text if request.system_message else ""
-        return request.override(
-            system_message=SystemMessage(content=f"{base}\n\n{errata.text}" if base else errata.text)
-        )
+        return request.override(system_message=SystemMessage(content=f"{base}\n\n{text}" if base else text))
+
+    @staticmethod
+    def _slots(messages: list[Any]) -> list[tuple[int, int | None, str]]:
+        """(message, block, text) for every text of the messages; block is None for a plain string content."""
+        out: list[tuple[int, int | None, str]] = []
+        for i, m in enumerate(messages):
+            if isinstance(m.content, str):
+                out.append((i, None, m.content))
+                continue
+            for j, b in enumerate(m.content):
+                if isinstance(b, str):
+                    out.append((i, j, b))
+                elif isinstance(b.get("text"), str):
+                    out.append((i, j, b["text"]))
+        return out
+
+    @staticmethod
+    def _withheld_request(
+        request: ModelRequest[Any], slots: list[tuple[int, int | None, str]], hits: Any
+    ) -> ModelRequest[Any]:
+        """A request whose messages carry the placeholder over the hit spans (copies; the state is not touched)."""
+        if not hits:
+            return request
+        messages = list(request.messages)
+        for (i, j, old), text in zip(slots, rewrite_withheld([t for _, _, t in slots], hits), strict=True):
+            if text == old:
+                continue
+            if j is None:
+                messages[i] = messages[i].model_copy(update={"content": text})
+                continue
+            content = list(messages[i].content)
+            block = content[j]
+            content[j] = text if isinstance(block, str) else {**block, "text": text}
+            messages[i] = messages[i].model_copy(update={"content": content})
+        return request.override(messages=messages)
 
     def wrap_model_call(
         self, request: ModelRequest[Any], handler: Callable[[ModelRequest[Any]], ModelResponse[Any]]
     ) -> Any:
-        return handler(self._with_errata(request, self._sync("errata", self._scope(request.state))))
+        request = self._with_errata(request, self._sync("errata", self._scope(request.state)))
+        if slots := (self._slots(request.messages) if self.withhold_context else []):
+            hits = self._sync("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"))
+            request = self._withheld_request(request, slots, hits)
+        return handler(request)
 
     async def awrap_model_call(
         self, request: ModelRequest[Any], handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]]
     ) -> Any:
-        return await handler(self._with_errata(request, await self._async("errata", self._scope(request.state))))
+        request = self._with_errata(request, await self._async("errata", self._scope(request.state)))
+        if slots := (self._slots(request.messages) if self.withhold_context else []):
+            texts = [t for _, _, t in slots]
+            hits = await self._async("scan", texts, session=request.state.get("withsay_session"))
+            request = self._withheld_request(request, slots, hits)
+        return await handler(request)
 
     # -- every tool call: record it; refuse a write that re-asserts a struck claim
 
@@ -273,6 +327,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
     def _decide(self, state: WithsayState, result: WitnessResult | None) -> dict[str, Any] | None:
         sid = state.get("withsay_session") or ""
         if result is not None:
+            result = gated(result, self.withheld)
             self._last[sid] = self._latest = result
         if result is None or result.instruction is None:
             self._release(sid)
