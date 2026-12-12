@@ -92,6 +92,7 @@ The guard matches the words of a marker, not their meaning. These misses are doc
 - A paraphrase, a figure written in words, a translation, or reversed text.
 - A different case folding (a sharp s against `SS`), a decomposed accent, full-width digits, a Cyrillic letter in place of a Latin one.
 - A zero-width space or a soft hyphen inside a word, letters spaced out, a word broken by a line wrap.
+- A window with a word added, left out or moved, or with only some of the marker's words. A zero-width space between words, or in place of a space, does not hide a match.
 - A marker in base64, in hex, percent-encoded, in rot13, as a Node `Buffer` array, as an HTML entity or as an escape sequence.
 - A CJK marker inside running text, which has no word boundary.
 - A marker split across two tool results.

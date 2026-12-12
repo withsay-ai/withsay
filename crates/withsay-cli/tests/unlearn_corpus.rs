@@ -518,6 +518,9 @@ impl Run {
             "salt_remove" => {
                 let _ = std::fs::remove_file(self.env.home().join("keys/withheld.salt"));
             }
+            "salt_replace" => {
+                std::fs::write(self.env.home().join("keys/withheld.salt"), [0x5au8; 32]).unwrap();
+            }
             "daemon_stop" => {
                 self.client = None;
                 self.daemon = None;
@@ -576,7 +579,7 @@ impl Run {
             }
             "hook_stop" | "hook_subagent_stop" => {
                 let mut input = json!({"session_id": params["session"], "cwd": self.root, "transcript_path": null,
-                    "hook_event_name": "Stop", "stop_hook_active": false,
+                    "hook_event_name": "Stop", "stop_hook_active": params["stop_hook_active"].as_bool().unwrap_or(false),
                     "last_assistant_message": params["message"], "prompt_id": params["turn"]});
                 if op == "hook_subagent_stop" {
                     input["agent_id"] = params["agent_id"].clone();
@@ -648,7 +651,7 @@ impl Run {
             &out,
             &expect,
             new,
-            self.checkpoints() - cp_before,
+            self.checkpoints().saturating_sub(cp_before),
         )
         .map_err(|e| format!("step {op}: {e}"))?;
         // The kill rule: no subject.withheld receipt is ever VERIFIED.
@@ -770,7 +773,7 @@ impl Run {
                 "recovery" if out.reply.is_none() => {
                     want(r["recovery"] == *v, &format!("recovery {}", r["recovery"]))?
                 }
-                "salt_present" | "sightings" | "statement" => {
+                "salt_present" | "salt" | "sightings" | "statement" => {
                     want(r[k.as_str()] == *v, &format!("{} {}", k, r[k.as_str()]))?
                 }
                 "occurrence_count" => want(
@@ -928,8 +931,16 @@ impl Run {
                 "guard_error_contains" => want(
                     r["guard_error"]
                         .as_str()
-                        .is_some_and(|e| e.contains(v.as_str().unwrap())),
-                    &format!("guard_error {}", r["guard_error"]),
+                        .into_iter()
+                        .chain(
+                            r["guard_warnings"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(Value::as_str),
+                        )
+                        .any(|e| e.contains(v.as_str().unwrap())),
+                    &format!("guard_error {} {}", r["guard_error"], r["guard_warnings"]),
                 )?,
                 "fail_mode_applies" => want(
                     r["withheld"].as_array().is_none_or(Vec::is_empty)
@@ -1370,9 +1381,9 @@ impl Run {
                 if recs.is_empty() {
                     bail!("no .rec file");
                 }
-                let sealed = recs
-                    .iter()
-                    .all(|f| std::fs::read(f).ok().and_then(|b| b.first().copied()) == Some(1));
+                let sealed = recs.iter().all(|f| {
+                    std::fs::read(f).ok().and_then(|b| b.first().map(|h| h & 1)) == Some(1)
+                });
                 if sealed != v.as_bool().unwrap() {
                     bail!("sealed = {sealed}");
                 }

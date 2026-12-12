@@ -116,6 +116,30 @@ impl Ledger {
         &self.index
     }
 
+    /// How the last checkpoint stands against the entries held, without checking a signature (`verify` does that).
+    /// `Ok(n)`: `n` entries follow the last checkpoint (0 when it covers all of them). `Err`: the log is shorter than
+    /// the checkpoint says, or no readable checkpoint covers the entries: entries were taken out, or the checkpoints
+    /// were damaged.
+    pub fn coverage(&self) -> Result<u64, String> {
+        let entries = self.size();
+        let cps = fs::read(checkpoints_path(&self.dir))
+            .map_err(|e| e.to_string())
+            .and_then(|b| String::from_utf8(b).map_err(|_| "not UTF-8".to_string()))
+            .and_then(|t| Checkpoint::parse_all(&t).map_err(|e| e.to_string()))
+            .map_err(|e| format!("log/checkpoints.txt cannot be read: {e}"))?;
+        match cps.last() {
+            None if entries > 0 => Err(format!(
+                "the log holds {entries} entries and no checkpoint covers any of them"
+            )),
+            None => Ok(0),
+            Some((cp, _, _)) if cp.size > entries => Err(format!(
+                "the last checkpoint covers {} entries and the log holds {entries}: entries are missing",
+                cp.size
+            )),
+            Some((cp, _, _)) => Ok(entries - cp.size),
+        }
+    }
+
     /// Takes the exclusive lock, polling every 5 ms up to `wait`; then LedgerError::Locked.
     pub fn writer<'a>(
         &'a mut self,

@@ -210,6 +210,7 @@ withsay unlearn plan    (--text STR | --text-file PATH | --file PATH[:START-END]
 withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume]
 withsay unlearn verify  ID [--request PATH|-] [--marker-file PATH]
 withsay unlearn restore ID [--channel NAME]... [--dry-run] [--release-only]
+withsay unlearn restore ID --from-vault --yes [--channel NAME]...
 withsay unlearn show    ID [--content [--out PATH]]
 withsay unlearn list    [--state STATE] [--drafts [--prune]]
 withsay unlearn lineage ID [FLAGS]
@@ -271,12 +272,13 @@ Puts back what a withholding replaced. A channel is put back only if it still ho
 - `--channel NAME` restores some channels. `--dry-run` prints what would be restored and what has changed since. The last line is `restored N of M`.
 - For a `--no-recovery` withholding, `restore` exits 64 with `no copy was kept; restoration is not possible. Other copies may exist: see not reached`.
 - `--release-only` stops the guard and the notice and leaves every channel as it is. For a `--no-recovery` withholding it is the only way to stop the guard.
+- `--from-vault --yes` is the recovery path for a ledger that no longer holds the declaration. It finds `W-id` in the vault by id (the vault of this ledger, else the one directory that holds it; more than one is refused), puts the files back under the same compare-and-set, reads nothing from the ledger and signs nothing. Store items need a connector and the declaration, and are listed as not restored here. It exits 64 without `--yes`.
 
 ### `show`, `list` and `lineage`
 
-`show ID` prints the manifest of a withholding or draft: its label, state, recovery mode, whether the salt is present, sightings, the last verify, and every action with its channel, locator and state. `--content` prints the withheld bytes, only to a terminal or to `--out PATH` (created with mode 0600, never overwritten), never with `--json`, and appends nothing to the ledger. A `--no-recovery` withholding has no content to print and exits 64.
+`show ID` prints the manifest of a withholding or draft: its label, state, recovery mode, whether the salt is `present`, `missing` or `mismatch` (the last two read `status: needs_attention`), sightings, the last verify, and every action with its channel, locator and state. `--content` prints the withheld bytes, only to a terminal or to `--out PATH` (created with mode 0600, never overwritten), never with `--json`, and appends nothing to the ledger. A `--no-recovery` withholding has no content to print and exits 64.
 
-`list` prints `W-id state label declared actions sightings last-verify`, newest first. `--state STATE` filters. `--drafts` lists drafts instead; `--drafts --prune` stops keeping drafts that were never applied. A draft made in recovery mode holds the subject text.
+`list` prints `W-id state label declared actions sightings last-verify`, newest first. `--state STATE` filters. `--drafts` lists drafts instead; `--drafts --prune` stops keeping drafts that were never applied. A draft made in recovery mode holds the subject text. When the last checkpoint covers more entries than the log holds, when no checkpoint covers the entries, or when the vault holds a withholding the ledger has no declaration for, `show` and `list` print an `integrity:` line and the same on stderr.
 
 `lineage ID [FLAGS]` draws one withholding end to end, from the ledger alone: it is `withsay lineage withholding:ID` with the same flags and the same four formats. `ID` is a withholding id such as `W-0042`; anything else, or an id the ledger does not hold, exits 64. It reads the ledger and nothing else: no vault, no lock, no daemon, and it appends nothing. It draws the subject as the declaration recorded it, the channels found, each action with its receipt, every sighting by the guard with the reply recorded, each restore, and what was not reached. A receipt the ledger does not hold is drawn as unverifiable, not left out. `--redact` placed before the subcommand (`withsay unlearn --redact lineage ID`) is the same flag.
 

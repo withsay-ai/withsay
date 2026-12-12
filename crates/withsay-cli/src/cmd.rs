@@ -791,11 +791,16 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
                 crate::unlearn::Site::Output {
                     subagent: *subagent,
                 },
+                *stop_hook_active,
             );
             if let Some((_, e)) = &guarded.error {
                 eprintln!("withsay: guard: {e}");
             }
-            // A repeat of a sighting already signed for this turn is not sent back again (no loop).
+            for n in guarded.notes() {
+                eprintln!("withsay: guard: {n}");
+            }
+            // A block is one retry: the text sent again (`stop_hook_active`) is delivered and signed as such, and
+            // a repeat of a sighting already signed for this turn is not sent back again (no loop).
             let withheld = guarded
                 .sentence(&loaded)
                 .filter(|_| guarded.fresh || !*stop_hook_active);
@@ -879,9 +884,13 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
                 &source,
                 new_text,
                 crate::unlearn::Site::WriteBack,
+                false,
             );
             if let Some((_, e)) = &guarded.error {
                 eprintln!("withsay: guard: {e}");
+            }
+            for n in guarded.notes() {
+                eprintln!("withsay: guard: {n}");
             }
             if let Some(s) = guarded.sentence(&loaded) {
                 return Ok(Handled::Reply(HookReply::Block { reason: s }));
