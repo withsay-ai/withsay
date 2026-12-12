@@ -177,7 +177,7 @@ def scan_words(wording):
     def bad(s):
         for a in allowed:
             s = s.replace(a, " ")
-        s = re.sub(r"unlearn_\w+|withsay unlearn|unlearn\.vault_key_env|unlearn\.md|conformance/unlearn|withsay-unlearn|withsay[./]unlearn", " ", s)
+        s = re.sub(r"unlearn_\w+|withsay unlearn|unlearn\.vault_key_env|policy\.unlearn\.require_plan_digest|unlearn\.md|conformance/unlearn|withsay-unlearn|withsay[./]unlearn", " ", s)
         found = [m.group(0) for m in pat.finditer(s)] + [m.group(0) for m in pre.finditer(s)]
         found += [p.pattern for p in phr if p.search(s)]
         found += ["unlearn" for _ in uni.finditer(s)]
@@ -198,7 +198,7 @@ WIRE_EXPECT = {"error", "status", "state", "recovery", "occurrences", "actions",
                "names_withholding", "reason_contains", "reason_max_chars", "pending_placeholder_matches",
                "pending_has_post_hs", "withheld_has_no_ranges", "sessions_contain", "list_order", "result_lacks_keys",
                "result_lacks_substrings", "statement_contains", "statement_lacks", "reasons_contain", "reasons_lack",
-               "withdrawal_sha256_differs_from", "guard_error_contains", "fail_mode_applies", "no_erratum"}
+               "withdrawal_sha256_differs_from", "guard_error_contains", "fail_mode_applies", "no_erratum", "result_has"}
 CLI_EXPECT = {"exit", "exit_not", "exit_in", "first_line", "header_count", "stdout_contains", "stdout_lacks",
               "stderr_or_stdout_contains", "stdout_order", "stdout_lacks_words", "stdout_or_stderr_lacks",
               "if_exit_64_contains"}
@@ -221,7 +221,7 @@ for _o in HARNESS_OPS - set(EXPECT_KEYS):
     EXPECT_KEYS[_o] = {"crashed"} if _o == "failpoint" else set()
 PARAM_KEYS = {
     "unlearn_plan": {"subject", "channels", "paths", "also", "scope_file", "recovery", "extend", "context"},
-    "unlearn_apply": {"draft", "resume", "items"}, "unlearn_report": {"id", "phase", "results"},
+    "unlearn_apply": {"draft", "resume", "items", "expected_plan_sha256", "operation_id"}, "unlearn_report": {"id", "phase", "results"},
     "unlearn_verify": {"id", "routes", "control", "unobserved", "markers"},
     "unlearn_restore": {"id", "channels", "dry_run", "release_only"}, "unlearn_show": {"id"},
     "unlearn_scan": {"texts", "session", "record", "site"}, "errata": {"session"},

@@ -191,6 +191,12 @@ pub struct Manifest {
     pub recovery: RecoveryMode,
     pub plan: Plan,
     pub actions: Vec<Action>,
+    /// `bound` when the apply named the plan digest it expected, `local` when it did not; absent in a manifest
+    /// written before this field existed, which reads as `local`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
 }
 
 /// One `journal.jsonl` line (§7.2). Hashes, locators and ranges only.
@@ -452,6 +458,8 @@ impl Vault {
                 recovery,
                 actions: plan.actions.clone(),
                 plan: plan.clone(),
+                mode: None,
+                operation_id: None,
             })?;
         }
         let _ = fs::remove_file(self.draft_path(draft)?);

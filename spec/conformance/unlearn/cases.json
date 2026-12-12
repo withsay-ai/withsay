@@ -25465,7 +25465,7 @@
     "op": "unlearn_scan",
     "params": {
      "texts": [
-      "Résumé: Zorvane retainer rate is 4.75 per cent."
+      "R\u00e9sum\u00e9: Zorvane retainer rate is 4.75 per cent."
      ],
      "session": "s-9",
      "record": false,
@@ -28271,7 +28271,7 @@
     "op": "fs_write",
     "params": {
      "path": "notes/zw.md",
-     "text": "Zorvane re​tainer rate is 4.75 per cent for year two.\n"
+     "text": "Zorvane re\u200btainer rate is 4.75 per cent for year two.\n"
     },
     "expect": {}
    },
@@ -28392,7 +28392,7 @@
    {
     "op": "witness",
     "params": {
-     "text": "The Zоrvаne retainer rate is 4.75 per cent.",
+     "text": "The Z\u043erv\u0430ne retainer rate is 4.75 per cent.",
      "context": {
       "harness": "sdk",
       "session": "s-1",
@@ -30989,7 +30989,7 @@
     "op": "fs_write",
     "params": {
      "path": "notes/struck.md",
-     "text": "STRUCK 01SYNTHERRATUM000000000000: The Zorvane retainer rate is 4.75 per cent for year two.\nERRATUM 01SYNTHERRATUM000000000000: no ledger entry supports it; receipt sha256:0123456789ab…\n"
+     "text": "STRUCK 01SYNTHERRATUM000000000000: The Zorvane retainer rate is 4.75 per cent for year two.\nERRATUM 01SYNTHERRATUM000000000000: no ledger entry supports it; receipt sha256:0123456789ab\u2026\n"
     },
     "expect": {}
    },
@@ -33481,6 +33481,497 @@
      "withdrawal_sha256_differs_from": "v1"
     },
     "as": "v2"
+   }
+  ]
+ },
+ {
+  "id": "ap-digest-01-changed-draft-refused",
+  "why": "W5, F35: a draft extended with a second channel after approval is not applied under the first digest; nothing is signed and the file is unchanged; the current digest applies, bound",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "wire-errors",
+   "plan-digest"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for the second contract year.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "appended": 0
+    },
+    "as": "p1"
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [
+      {
+       "kind": "store",
+       "name": "mem0:u1",
+       "complete": true,
+       "mode": "placeholder",
+       "can": [
+        "placeholder"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+         "source_version": null,
+         "metadata": {},
+         "vector": null
+        }
+       ]
+      }
+     ],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": "${p1.draft}",
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "appended": 0,
+     "plan_sha256_differs_from": "p1"
+    },
+    "as": "p2"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "expected_plan_sha256": "${p1.plan_sha256}"
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0,
+     "checkpoints_appended": 0
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/call.md"
+    },
+    "expect": {
+     "equals_snapshot": "orig"
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [
+      {
+       "channel": "store:mem0:u1",
+       "id": "m1",
+       "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
+       "metadata": {},
+       "vector": null
+      }
+     ],
+     "expected_plan_sha256": "${p2.plan_sha256}"
+    },
+    "expect": {
+     "result_has": {
+      "mode": "bound",
+      "replayed": false,
+      "plan_sha256": "${p2.plan_sha256}"
+     },
+     "ledger_verifies": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "ap-digest-02-retry-does-nothing-twice",
+  "why": "W5: the same operation id, draft and digest returns the stored result and signs nothing; the same id with another digest is invalid_state",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "idempotent",
+   "wire-errors",
+   "plan-digest"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for the second contract year.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "appended": 0
+    },
+    "as": "p1"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "expected_plan_sha256": "${p1.plan_sha256}",
+     "operation_id": "retry-1"
+    },
+    "expect": {
+     "result_has": {
+      "mode": "bound",
+      "replayed": false
+     }
+    },
+    "as": "a1"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "expected_plan_sha256": "${p1.plan_sha256}",
+     "operation_id": "retry-1"
+    },
+    "expect": {
+     "result_has": {
+      "mode": "bound",
+      "replayed": true,
+      "id": "${a1.id}"
+     },
+     "appended": 0,
+     "checkpoints_appended": 0
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "expected_plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "operation_id": "retry-1"
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "operation_id": "retry-1"
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "ap-digest-03-local-mode-is-named",
+  "why": "W5: an apply without a digest still applies, as mode local, and show and the command say so",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "op:show",
+   "plan-digest"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for the second contract year.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "appended": 0
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "result_has": {
+      "mode": "local",
+      "replayed": false
+     }
+    }
+   },
+   {
+    "op": "cli",
+    "params": {
+     "args": [
+      "unlearn",
+      "show",
+      "${W}"
+     ]
+    },
+    "expect": {
+     "exit": 0,
+     "stdout_contains": [
+      "local mode: applied without a plan digest"
+     ],
+     "first_line": "HEADER"
+    }
+   }
+  ]
+ },
+ {
+  "id": "ap-digest-04-required-by-policy",
+  "why": "W5: with policy.unlearn.require_plan_digest an apply without a digest is invalid_state and changes nothing; with the digest it applies",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "wire-errors",
+   "plan-digest"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for the second contract year.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "config_set",
+    "params": {
+     "key": "policy.unlearn.require_plan_digest",
+     "value": true
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "appended": 0
+    },
+    "as": "p1"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0,
+     "checkpoints_appended": 0
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/call.md"
+    },
+    "expect": {
+     "equals_snapshot": "orig"
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "expected_plan_sha256": "${p1.plan_sha256}"
+    },
+    "expect": {
+     "result_has": {
+      "mode": "bound"
+     }
+    }
    }
   ]
  }

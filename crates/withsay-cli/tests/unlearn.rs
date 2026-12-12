@@ -1643,3 +1643,189 @@ fn sightings_sent_with_no_session_are_signed_once_per_text_and_stop_at_a_cap() {
     );
     verify(&fx.env, &fx.root);
 }
+
+// ---------------------------------------------------------------- plan approval bound to a digest (W5)
+
+fn bound_apply(draft: &str, sha: &str, op: Option<&str>) -> Value {
+    let mut r = apply_req(draft, &[]);
+    r["expected_plan_sha256"] = json!(sha);
+    if let Some(op) = op {
+        r["operation_id"] = json!(op);
+    }
+    r
+}
+
+fn files_named(dir: &std::path::Path, name: &str, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            files_named(&p, name, out);
+        } else if p.file_name().is_some_and(|n| n == name) {
+            out.push(p);
+        }
+    }
+}
+
+#[test]
+fn a_bound_apply_refuses_a_draft_that_changed_and_a_retry_does_nothing_twice() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let plan = c.ok("unlearn_plan", plan_req(&["notes/**"], &[("m1", ITEM)]));
+    assert_eq!(plan["binds_digest"], json!(true));
+    let (draft, first) = (
+        plan["draft"].as_str().unwrap().to_string(),
+        plan["plan_sha256"].as_str().unwrap().to_string(),
+    );
+    // The draft is extended with a second channel after the first digest was approved (F35).
+    let mut more = plan_req(&["notes/**"], &[]);
+    more["channels"] = json!([{"kind": "store", "name": "langgraph:memories", "complete": true, "mode": "placeholder",
+        "can": ["placeholder"], "items": [{"id": "k7", "text": ITEM, "source_version": null}]}]);
+    more["extend"] = json!(draft);
+    let extended = c.ok("unlearn_plan", more);
+    let second = extended["plan_sha256"].as_str().unwrap().to_string();
+    assert_ne!(first, second);
+    let (r0, c0) = (lines(&fx.entries()), checkpoints(&fx.root));
+
+    // (a) the old digest: refused before any receipt or file change.
+    let refused = c.call("unlearn_apply", bound_apply(&draft, &first, None));
+    assert_eq!(refused["error"]["code"], "invalid_state", "{refused}");
+    let msg = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        msg.contains("the plan changed since it was approved")
+            && msg.contains(&first[..12])
+            && msg.contains(&second[..12]),
+        "{msg}"
+    );
+    assert_eq!((lines(&fx.entries()), checkpoints(&fx.root)), (r0, c0));
+    assert_eq!(fx.read("notes/a.md"), format!("before. {M0} after.\n"));
+    // A digest that is not 64 hex is a bad request.
+    let bad = c.call("unlearn_apply", bound_apply(&draft, "abc", None));
+    assert_eq!(bad["error"]["code"], "bad_request", "{bad}");
+
+    // (b) the current digest: bound, and the digest is echoed.
+    let a1 = c.ok("unlearn_apply", bound_apply(&draft, &second, Some("op-1")));
+    assert_eq!(
+        (&a1["mode"], &a1["plan_sha256"], &a1["replayed"]),
+        (&json!("bound"), &json!(second), &json!(false)),
+        "{a1}"
+    );
+    let n = lines(&fx.entries());
+    assert!(n > r0);
+    // (c) the same request again: the stored result, nothing signed or written again.
+    let a2 = c.ok("unlearn_apply", bound_apply(&draft, &second, Some("op-1")));
+    assert_eq!(a2["replayed"], json!(true), "{a2}");
+    assert_eq!(a2["id"], a1["id"]);
+    assert_eq!(lines(&fx.entries()), n);
+    // (d) the same operation id with another digest is refused.
+    let reuse = c.call("unlearn_apply", bound_apply(&draft, &first, Some("op-1")));
+    assert_eq!(reuse["error"]["code"], "invalid_state", "{reuse}");
+    // (g) the manifest this revision wrote loads, says it was bound, and an older one reads as local.
+    let shown = c.ok("unlearn_show", json!({"id": a1["id"]}));
+    assert_eq!(shown["mode"], json!("bound"), "{shown}");
+    let mut found = Vec::new();
+    files_named(&fx.env.home(), "manifest.json", &mut found);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let mut m: Value = serde_json::from_slice(&std::fs::read(&found[0]).unwrap()).unwrap();
+    let o = m.as_object_mut().unwrap();
+    assert!(o.remove("mode").is_some() && o.remove("operation_id").is_some());
+    std::fs::write(&found[0], serde_json::to_vec(&m).unwrap()).unwrap();
+    assert_eq!(
+        c.ok("unlearn_show", json!({"id": a1["id"]}))["mode"],
+        json!("local")
+    );
+}
+
+#[test]
+fn an_apply_without_a_digest_is_local_unless_the_policy_requires_one() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    // (e) default config: applies, and says so.
+    let plan = c.ok("unlearn_plan", plan_req(&["notes/**"], &[]));
+    let draft = plan["draft"].as_str().unwrap().to_string();
+    let applied = c.ok("unlearn_apply", apply_req(&draft, &[]));
+    assert_eq!(applied["mode"], json!("local"), "{applied}");
+    assert_eq!(applied["replayed"], json!(false));
+    drop(c);
+    drop(d);
+    // (f) policy.unlearn.require_plan_digest: refused without a digest, applied with one.
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let cfg = fx.env.home().join(".config/withsay/config.toml");
+    std::fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+    std::fs::write(cfg, "[policy.unlearn]\nrequire_plan_digest = true\n").unwrap();
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let plan = c.ok("unlearn_plan", plan_req(&["notes/**"], &[]));
+    let draft = plan["draft"].as_str().unwrap();
+    let n = lines(&fx.entries());
+    let refused = c.call("unlearn_apply", apply_req(draft, &[]));
+    assert_eq!(refused["error"]["code"], "invalid_state", "{refused}");
+    assert_eq!(lines(&fx.entries()), n);
+    let ok = c.ok(
+        "unlearn_apply",
+        bound_apply(draft, plan["plan_sha256"].as_str().unwrap(), None),
+    );
+    assert_eq!(ok["mode"], json!("bound"), "{ok}");
+}
+
+#[test]
+fn the_cli_prints_the_digest_and_the_command_that_binds_it() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    fx.write("subject.txt", SUBJECT);
+    let plan = fx.run(&[
+        "unlearn",
+        "plan",
+        "--text-file",
+        "subject.txt",
+        "--marker",
+        M0,
+        "--paths",
+        "notes/**",
+    ]);
+    let text = out(&plan);
+    let draft = draft_of(&text);
+    let sha = text
+        .lines()
+        .find_map(|l| l.strip_prefix("plan digest: "))
+        .unwrap()
+        .to_string();
+    assert!(
+        text.contains(&format!(
+            "withsay unlearn apply {draft} --expect-plan {sha}"
+        )),
+        "{text}"
+    );
+    let wrong = fx.run(&[
+        "unlearn",
+        "apply",
+        &draft,
+        "--yes",
+        "--expect-plan",
+        &"0".repeat(64),
+    ]);
+    assert_ne!(code(&wrong), 0);
+    assert!(
+        out(&wrong).contains("the plan changed since it was approved"),
+        "{}",
+        out(&wrong)
+    );
+    assert!(fx.read("notes/a.md").contains("loyalty"));
+    let bound = fx.run(&["unlearn", "apply", &draft, "--yes", "--expect-plan", &sha]);
+    assert_eq!(code(&bound), 0, "{}", out(&bound));
+    assert!(!out(&bound).contains("local mode"), "{}", out(&bound));
+    // Without a digest the command says the apply was local.
+    let fx2 = Fx::new();
+    fx2.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d2 = cli_plan(&fx2);
+    let local = fx2.run(&["unlearn", "apply", &d2, "--yes"]);
+    assert!(
+        out(&local).contains("local mode: applied without a plan digest"),
+        "{}",
+        out(&local)
+    );
+}

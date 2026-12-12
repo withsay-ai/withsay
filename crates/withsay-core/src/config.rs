@@ -151,6 +151,22 @@ pub struct Policy {
     pub block_stop_on: Vec<Verdict>,
     #[serde(default, skip_serializing_if = "WithheldPolicy::is_default")]
     pub withheld: WithheldPolicy,
+    /// Skipped when unset, so a config that does not use it hashes as before.
+    #[serde(default, skip_serializing_if = "UnlearnPolicy::is_default")]
+    pub unlearn: UnlearnPolicy,
+}
+
+/// `policy.unlearn`: a repository may turn `require_plan_digest` on, never off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnlearnPolicy {
+    /// An apply without `expected_plan_sha256` is refused.
+    pub require_plan_digest: bool,
+}
+
+impl UnlearnPolicy {
+    fn is_default(&self) -> bool {
+        !self.require_plan_digest
+    }
 }
 
 /// `[unlearn]`: user config only (the key names where a secret is, so a repository must not choose it).
@@ -226,6 +242,7 @@ impl Default for Config {
                 strike: StrikePolicy::Propose,
                 block_stop_on: vec![Verdict::Contradicted],
                 withheld: WithheldPolicy::Block,
+                unlearn: UnlearnPolicy::default(),
             },
             probes: Probes {
                 test: TestCfg {
@@ -286,10 +303,11 @@ pub enum ConfigError {
     Invalid { key: String, message: String },
 }
 
-const KEYS: [&str; 21] = [
+const KEYS: [&str; 22] = [
     "policy.strike",
     "policy.block_stop_on",
     "policy.withheld",
+    "policy.unlearn.require_plan_digest",
     "unlearn.vault_key_env",
     "probes.test.command",
     "probes.test.timeout_s",
@@ -415,6 +433,7 @@ fn env_value(key: &str, raw: &str) -> Result<toml::Value, String> {
         "probes.test.network"
         | "probes.test.allow_unsandboxed"
         | "trace.embeddings"
+        | "policy.unlearn.require_plan_digest"
         | "privacy.store_excerpts" => match raw {
             "true" => toml::Value::Boolean(true),
             "false" => toml::Value::Boolean(false),
@@ -440,6 +459,7 @@ fn set(c: &mut Config, key: &str, v: toml::Value) -> Result<bool, String> {
         "policy.strike" => c.policy.strike = de(v)?,
         "policy.block_stop_on" => c.policy.block_stop_on = de(v)?,
         "policy.withheld" => c.policy.withheld = de(v)?,
+        "policy.unlearn.require_plan_digest" => c.policy.unlearn.require_plan_digest = de(v)?,
         "unlearn.vault_key_env" => c.unlearn.vault_key_env = Some(de(v)?),
         "probes.test.command" => t.command = Some(de(v)?),
         "probes.test.timeout_s" => t.timeout_s = de(v)?,
@@ -529,6 +549,10 @@ fn tighten(c: &mut Config, base_command_set: bool, key: &str, v: toml::Value) ->
         "policy.withheld" => {
             c.policy.withheld = c.policy.withheld.max(r.policy.withheld);
             c.policy.withheld == r.policy.withheld
+        }
+        "policy.unlearn.require_plan_digest" => {
+            c.policy.unlearn.require_plan_digest |= r.policy.unlearn.require_plan_digest;
+            c.policy.unlearn.require_plan_digest == r.policy.unlearn.require_plan_digest
         }
         // Names where a secret is read from: the user's choice only.
         "unlearn.vault_key_env" => {
@@ -633,6 +657,31 @@ mod tests {
         assert_eq!(l.config.unlearn.vault_key_env.as_deref(), Some("K"));
         let l = load_with("", "", &[("WITHSAY_POLICY_WITHHELD", "off")]);
         assert_eq!(l.config.policy.withheld, WithheldPolicy::Off);
+    }
+
+    #[test]
+    fn require_plan_digest_repo_may_turn_on_never_off() {
+        let l = load("", "");
+        assert!(!l.config.policy.unlearn.require_plan_digest);
+        assert!(
+            !serde_json::to_string(&l.config)
+                .unwrap()
+                .contains("unlearn")
+        );
+        let l = load("", "[policy.unlearn]\nrequire_plan_digest = true\n");
+        assert!(l.config.policy.unlearn.require_plan_digest);
+        let l = load(
+            "[policy.unlearn]\nrequire_plan_digest = true\n",
+            "[policy.unlearn]\nrequire_plan_digest = false\n",
+        );
+        assert!(l.config.policy.unlearn.require_plan_digest);
+        assert_eq!(l.warnings.len(), 1, "{:?}", l.warnings);
+        let l = load_with(
+            "",
+            "",
+            &[("WITHSAY_POLICY_UNLEARN_REQUIRE_PLAN_DIGEST", "true")],
+        );
+        assert!(l.config.policy.unlearn.require_plan_digest);
     }
 
     #[test]
