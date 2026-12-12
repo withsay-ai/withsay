@@ -16,9 +16,9 @@ digraph lineage {
   subgraph cluster_2 {
     label="action";
     "verdict:0" [label="CONTRADICTED at #0 [CONTRADICTED]" ];
-    "erratum:E-0001" [label="erratum E-0001 correction taken back [withdraw, correction taken back]" ];
-    "act:3" [label="struck at 2 locations (signed) [strike]" ];
-    "act:5" [label="correction taken back at #5 [withdraw]" ];
+    "erratum:E-0001" [label="erratum E-0001 correction taken back [withdraw, correction taken back, derived time]" ];
+    "act:3" [label="struck at 2 locations (signed) [strike, derived time]" ];
+    "act:5" [label="correction taken back at #5 [withdraw, derived time]" ];
   }
   subgraph cluster_3 {
     label="output";

@@ -124,6 +124,19 @@
   }
  },
  {
+  "example": "lineage-python",
+  "family": "lineage",
+  "language": "python",
+  "title": "Lineage: what one ledger recorded about one claim",
+  "problem": "A claim was contradicted, struck in two memory files and later taken back; what did the ledger record, in order, and what did it never record?",
+  "steps": 14,
+  "receipts": 9,
+  "verdicts": {
+   "CONTRADICTED": 3,
+   "VERIFIED": 1
+  }
+ },
+ {
   "example": "mcp",
   "family": "framework",
   "language": "python",
@@ -287,6 +300,20 @@
   "verdicts": {
    "CONTRADICTED": 4,
    "VERIFIED": 2
+  }
+ },
+ {
+  "example": "support-rag-python",
+  "family": "lineage",
+  "language": "python",
+  "title": "A support agent end to end: grounding, a failed refund, a strike and a withdrawn source",
+  "problem": "A support agent quoted a pricing agreement and said it refunded an order; what do the signed receipts show about the quote, the refund, the memory note and the agreement's withdrawal?",
+  "steps": 9,
+  "receipts": 8,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 3
   }
  }
 ]

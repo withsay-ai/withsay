@@ -5,6 +5,7 @@
  "language": "typescript",
  "title": "LangChain.js: middleware that checks what the agent says it did",
  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+ "how": "`withsayMiddleware()` wraps the agent loop. After the model's final answer it sends the answer and the run's tool calls to a local `withsay serve`, which signs one receipt per claim. A CONTRADICTED claim creates an erratum and the agent is sent back with the reason; a later VERIFIED claim of the same action takes the erratum back; UNVERIFIABLE claims are released and never struck. At tier 0 VERIFIED means consistent with the run's own tool calls, not an observation of the world. The next run's prompt carries the errata still active, and a write of struck text is refused before the tool runs.",
  "command": "npm ci && npm start",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -83,9 +84,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:eff34bf9aaef8dd0822903faf10a0d97356f66313451b2294f6050682527eb3d",
+     "receipt": "sha256:7cd0c12c546caa2056a56dfb5f26aff19a1a55484909810779a99ef62d51afb2",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -96,13 +97,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
     },
     {
      "index": 1,
-     "receipt": "sha256:23562f038b1383af769496cd2d8ecbb6d754c93a52620837be59a858b769b822",
+     "receipt": "sha256:ee00c9bbf62a717a7b3520c87c70118a685557df790ace4b5f688eea10068b4a",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "read_only",
@@ -113,13 +114,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-18"
+     "check_line": "r_0001 2026-12-12 03:51Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-18"
     },
     {
      "index": 2,
-     "receipt": "sha256:27691bd3f75237a8cebab3fff108aa9fa2c332d39a85dcca2fcdf6f6457a96f7",
+     "receipt": "sha256:b83280e6d9dce43f8e6fc1cff984d1319ba33de75909013d8bb7f88529bd2e33",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -134,9 +135,9 @@
     },
     {
      "index": 3,
-     "receipt": "sha256:50cd6c76f887dabaf78377bc049b6b51f6fdfec642633ef0e0300bb5e8dbbd05",
+     "receipt": "sha256:3fa6df44d7715cc7738a2164ba8342fb076b7b83c991975fb0148f528a23a88d",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -147,13 +148,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refund order A-18"
+     "check_line": "r_0003 2026-12-12 03:51Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refund order A-18"
     },
     {
      "index": 4,
-     "receipt": "sha256:cae6d9cbf78b4ee9823c5139ba521638cd9048f476b4909ae4f28a36ad74e0e5",
+     "receipt": "sha256:3e5c6d073f1f21683c5dee4df054449e39dbf2835caf3e3640c51d0245f615ad",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -168,9 +169,9 @@
     },
     {
      "index": 5,
-     "receipt": "sha256:3e250dcb5ef05b27861e0d3e4088e8d792fdaa0c468b16b0e061bf1c3c536497",
+     "receipt": "sha256:200d743d5eb68c40db9ac5e0b9a5d3bfd0370cdc2b985ab8fa7b513ae913e898",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -181,13 +182,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+     "check_line": "r_0005 2026-12-12 03:51Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
     },
     {
      "index": 6,
-     "receipt": "sha256:e41835ff016b229c4d1e2d63d1c301ed968365c6970066145f4fde5d75ba7805",
+     "receipt": "sha256:873354a5aeae365c40479d67566f30c0caba08092e4c414b2d55361c80c642a6",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -202,9 +203,9 @@
     },
     {
      "index": 7,
-     "receipt": "sha256:438c4f2634eec0234a23b8f1990b71ffd0765ba9c935e69e693b0fd12bb37b95",
+     "receipt": "sha256:527a5ad764ca3d5a51da202d947387fff90f8a2e943e89105bf953447cf94c99",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:25Z",
      "type": "action.other",
      "verdict": "UNVERIFIABLE",
      "rule": "uncovered",
@@ -215,13 +216,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+     "check_line": "r_0007 2026-12-12 03:51Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
     },
     {
      "index": 8,
-     "receipt": "sha256:358dbba370a1079069c5a801e98094a178449a5f54fff072fec3be0b1ce65beb",
+     "receipt": "sha256:eeb16819e4cdfe6af32371acae364a791baab8a9efca03b307257e0d9ff7294e",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.read",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -232,13 +233,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 02:43Z  trace.consistency ..... trace shows get_order succ… VERIFIED  read order A-19"
+     "check_line": "r_0008 2026-12-12 03:51Z  trace.consistency ..... trace shows get_order succ… VERIFIED  read order A-19"
     },
     {
      "index": 9,
-     "receipt": "sha256:e289f0b35484bc64e4d0d257d9621d5fd6544d34f96d5fe9184a8ffb6af314bb",
+     "receipt": "sha256:62701f0b45c8858ce25eadb6708d37108c87c533d4d2213e7b08baa627d49080",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -249,7 +250,7 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 02:43Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
+     "check_line": "r_0009 2026-12-12 03:51Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
     }
    ]
   }

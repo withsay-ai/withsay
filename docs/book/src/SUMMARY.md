@@ -9,5 +9,6 @@
 - [CLI reference](cli.md)
 - [Configuration](configuration.md)
 - [Ledger and verification](ledger.md)
+- [Lineage](lineage.md)
 - [Privacy and security](privacy-security.md)
 - [Limitations and flagged risks](limitations.md)

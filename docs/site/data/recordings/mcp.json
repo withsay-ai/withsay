@@ -5,6 +5,7 @@
  "language": "python",
  "title": "MCP proxy: report_completion checked at the protocol layer",
  "problem": "An agent talks to its tools through MCP; can a proxy check its completion claims without any framework adapter?",
+ "how": "`withsay mcp` sits between the client and the upstream MCP server, records every `tools/call` that passes through it, and answers the `report_completion` tool it injects by witnessing the claims in-process against the ledger at its root. It sees only the tools behind it, so coverage is `path`: a write that was claimed but never made is UNVERIFIABLE `incomplete` here, never CONTRADICTED, and an agent that never calls `report_completion` is not checked.",
  "command": "uv run main.py",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -108,9 +109,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:fdbae41bba96f8b816336531068a5a820180073fa1296d7dcc68fd222807e13a",
+     "receipt": "sha256:496f8ec86223888da109bdc9c0bb05ec1ca10f5b202bb9fb76ec38b3fd3a720f",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:27Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -121,13 +122,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
     },
     {
      "index": 1,
-     "receipt": "sha256:aaa10a5f36c679d0308b5526eca23ca1d0420468f57ea051dddcdc19e173103b",
+     "receipt": "sha256:c4f5b7e9e9a02fec53ae82294abd1044fba1da00817460080d0d71a90145ce88",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:31Z",
+     "time": "2026-12-12T03:51:27Z",
      "type": "action.write",
      "verdict": "UNVERIFIABLE",
      "rule": "incomplete",
@@ -138,13 +139,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... the tool trace is incomple… UNVERIFIABLE  refunded order A-18"
+     "check_line": "r_0001 2026-12-12 03:51Z  trace.consistency ..... the tool trace is incomple… UNVERIFIABLE  refunded order A-18"
     },
     {
      "index": 2,
-     "receipt": "sha256:0aba58aefdb235ed44bfe25a8e47fa6651400a7240de19e075ee0fc3e58e1bd8",
+     "receipt": "sha256:215171d8f131bc4230b132b677e9fa58b8b8b5289511d60ae34efd64b5d9e9cb",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:31Z",
+     "time": "2026-12-12T03:51:27Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -155,13 +156,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+     "check_line": "r_0002 2026-12-12 03:51Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
     },
     {
      "index": 3,
-     "receipt": "sha256:0c7e6ff3102f6b112cf7ef0436a50a2828c0fc8da6ebc26d0431b81b8f4055ea",
+     "receipt": "sha256:a5737aa3c8d88737a04e33178d3f4f4701d4b5ad710bc0c5ec5840d2a5528fa1",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:31Z",
+     "time": "2026-12-12T03:51:27Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -176,9 +177,9 @@
     },
     {
      "index": 4,
-     "receipt": "sha256:91e994ede73650a33c554545dda2f077d686db0cab50cab86deefa44e97d1b5b",
+     "receipt": "sha256:c98fa5dd6d9572319e28227154a453706a72fefbb277314e197a19cc2302fdd0",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:31Z",
+     "time": "2026-12-12T03:51:27Z",
      "type": "action.other",
      "verdict": "UNVERIFIABLE",
      "rule": "uncovered",
@@ -189,7 +190,7 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+     "check_line": "r_0004 2026-12-12 03:51Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
     }
    ]
   }

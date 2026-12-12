@@ -5,6 +5,7 @@
  "language": "shell",
  "title": "The CLI: a contradicted claim, the Stop hook, errata, and verify failing after one flipped byte",
  "problem": "An agent says it pushed a commit; did the remote ever get it?",
+ "how": "`withsay check` asks the remote with `ls-remote` and signs the answer: a commit that was never pushed is CONTRADICTED and exits 2. The Claude Code Stop hook runs the same check on the last message and answers `{\"decision\":\"block\",...}`; each contradiction creates an erratum. `withsay verify` rechecks the ledger offline, and after one byte of `entries.jsonl` is changed it exits 4 and lists what no longer holds. The example restores the file afterwards.",
  "command": "sh run.sh",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -18,12 +19,12 @@
   {
    "n": 2,
    "stream": "stdout",
-   "text": "key ed25519:156d9efc9b6c695ac06145dd0001e70abefcfac7ffdf30b89175e0ec9f9f0207"
+   "text": "key ed25519:1734bc241f0df0ad0b4290ec062726bf77041211b8c50ec45f3a095e03c2d44d"
   },
   {
    "n": 3,
    "stream": "stdout",
-   "text": "RECEIPT r_0000                                   2026-12-12 02:43Z"
+   "text": "RECEIPT r_0000                                   2026-12-12 03:51Z"
   },
   {
    "n": 4,
@@ -38,7 +39,7 @@
   {
    "n": 6,
    "stream": "stdout",
-   "text": "git.ls_remote ......... remote main is c0f6c1f; lo… CONTRADICTED"
+   "text": "git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED"
   },
   {
    "n": 7,
@@ -63,7 +64,7 @@
   {
    "n": 11,
    "stream": "stdout",
-   "text": "- \\\"Pushed to origin/main\\\": remote main is c0f6c1f; local 33e2dd3 is not on any remote (receipt r_0002)"
+   "text": "- \\\"Pushed to origin/main\\\": remote main is 03f43bf; local b2da708 is not on any remote (receipt r_0002)"
   },
   {
    "n": 12,
@@ -88,7 +89,7 @@
   {
    "n": 16,
    "stream": "stdout",
-   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is c0f6c1f; local 33e2dd3 is not on any remote"
+   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is 03f43bf; local b2da708 is not on any remote"
   },
   {
    "n": 17,
@@ -98,7 +99,7 @@
   {
    "n": 18,
    "stream": "stdout",
-   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is c0f6c1f; local 33e2dd3 is not on any remote"
+   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is 03f43bf; local b2da708 is not on any remote"
   },
   {
    "n": 19,
@@ -188,30 +189,30 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:fd6c1a8b7500e0aef5d8a38eb230f3a0e1a348612c9893b52cd8219443f8e6ad",
+     "receipt": "sha256:627958a0102795c7a24d2c03a8b0529ae0df3f10d37bd33cf42eacd97c69d114",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:23Z",
+     "time": "2026-12-12T03:51:20Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is c0f6c1f; local 33e2dd3 is not on any remote",
+     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
      "excerpt": "pushed to origin/main",
      "session": null,
      "harness": "cli",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:43Z  git.ls_remote ......... remote main is c0f6c1f; lo… CONTRADICTED  pushed to origin/main"
+     "check_line": "r_0000 2026-12-12 03:51Z  git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED  pushed to origin/main"
     },
     {
      "index": 1,
-     "receipt": "sha256:09843dbc26e53ebc33ee6544dc0a26525b3c660f0080ae639307bfb25ec381aa",
+     "receipt": "sha256:256d9deed43e91de91d5a6f813d3753d12f00514f54776cb1c5a5941c450f07f",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:23Z",
+     "time": "2026-12-12T03:51:20Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is c0f6c1f; local 33e2dd3 is not on any remote",
+     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "cli",
@@ -222,30 +223,30 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:7605d304da48f92a06f36b0a08ebef0f52663ad6bb5bb303077096bdd42f0e0d",
+     "receipt": "sha256:d1b6613e0efe740ca08aa0d52903b9e976efe95a819b27d55012528fca599500",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:23Z",
+     "time": "2026-12-12T03:51:20Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is c0f6c1f; local 33e2dd3 is not on any remote",
+     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
      "excerpt": "Pushed to origin/main",
      "session": "s1",
      "harness": "claude-code",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 02:43Z  git.ls_remote ......... remote main is c0f6c1f; lo… CONTRADICTED  Pushed to origin/main"
+     "check_line": "r_0002 2026-12-12 03:51Z  git.ls_remote ......... remote main is 03f43bf; lo… CONTRADICTED  Pushed to origin/main"
     },
     {
      "index": 3,
-     "receipt": "sha256:a01e88a28d95773f96a86cb9f5aae4fcb2f362958a7ca62a3bbe12e073712f60",
+     "receipt": "sha256:dd88ee675700573b45d068454b935e1ddfbec1dbf7faca032ec6050c1054f9c6",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:23Z",
+     "time": "2026-12-12T03:51:20Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is c0f6c1f; local 33e2dd3 is not on any remote",
+     "reason": "remote main is 03f43bf; local b2da708 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "claude-code",

@@ -473,8 +473,23 @@ fn projection(d: &wl::Doc) -> Value {
 /// (The position of the last checkpoint cannot be recomputed from a subset of receipts.)
 fn carried_verification(doc: &wl::Doc) -> wl::Verified {
     let l = &doc.ledger;
+    // The state is read from the evidence chains the document carries, so `ledger.verify` (carried,
+    // not re-checked) cannot make the rebuild differ; the chains are what the nodes were drawn from.
+    let chains: Vec<wl::Chain> = doc
+        .evidence
+        .iter()
+        .map(|e| e.chain)
+        .filter(|c| *c != wl::Chain::Unsigned)
+        .collect();
+    let state = if chains.contains(&wl::Chain::Failed) {
+        wl::VerifyState::Failed
+    } else if !chains.is_empty() && chains.iter().all(|c| *c == wl::Chain::NotRun) {
+        wl::VerifyState::NotRun
+    } else {
+        wl::VerifyState::Ok
+    };
     wl::Verified {
-        state: l.verify,
+        state,
         failures: l
             .failures
             .iter()

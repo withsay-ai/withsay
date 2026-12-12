@@ -31,6 +31,7 @@ Colour is used only on the verdict word: `VERIFIED` green, `CONTRADICTED` red, `
 | `withsay watch` | `--session <id>`, `--no-follow` | v0.8 |
 | `withsay export` | `--redact`, `--since <YYYY-MM-DD>`, `--out <path>` | v0.8 |
 | `withsay revocation-check` | `--request <path or ->`, `--json` | v0.9 |
+| `withsay lineage [SUBJECT]` | `--format html\|svg\|json\|dot`, `--out <path or ->`, `--since <YYYY-MM-DD>`, `--session <id>`, `--redact`, `--signed-only`, `--no-verify`, `--key <pub>` (repeatable), `--max-nodes <n>`, `--open`, `--bundle <dir>`, `--check-bundle <dir>` | |
 
 ### `withsay init`
 
@@ -109,6 +110,29 @@ Reads one revocation request as JSON (the withdrawn source and its markers, tena
 
 It never exits 0. Exit 2: the withdrawn source was found on a tested route. Exit 3: anything else that ran. Exit 64: a usage error or a bad request, including a repeated key in the request. Exit 1: an internal error, or withsay is not initialised here. A not-observed answer is UNVERIFIABLE: it says nothing about routes you did not test. See `spec/receipt-v1.0-rc1.md` §6.5.
 
+### `withsay lineage [SUBJECT]`
+
+Draws what the ledger recorded about one subject, in the order it was recorded. It is a read-only report: it appends no receipt, takes no ledger lock, contacts nothing and writes nothing under `.withsay/` except what opening the ledger already does (it brings `index.sqlite` up to date, as `trace` and `check` do). With `--signed-only` the index is not opened at all.
+
+```text
+withsay lineage [SUBJECT] [--format html|svg|json|dot] [--out PATH|-] [--since YYYY-MM-DD] [--session ID]
+                [--redact] [--signed-only] [--no-verify] [--key KEY]... [--max-nodes N] [--open]
+withsay lineage SUBJECT --bundle DIR [--redact]
+withsay lineage --check-bundle DIR [--key KEY]...
+```
+
+`SUBJECT` is `erratum:E-0042` (or `E-0042`), `claim:<id or prefix>`, `source:sha256:<hex>`, `source:<id>@sha256:<hex>`, or `file:<path>`. With no subject the command draws the overview: one row per contradicted claim and per source with a declaration, newest first.
+
+- `--format` is `html` (default; one self-contained page with no network references), `svg` (the static drawing), `json` (the `withsay-lineage/1` document) or `dot` (plain Graphviz).
+- Output goes to `withsay-lineage-<subject>.<ext>` in the current directory, or to `--out`; `--out -` writes the document to stdout. It never overwrites: an existing file exits 64 before any work. A summary (subject, status, counts, what was folded, the verification state) is printed on stderr first.
+- `--signed-only` reads the log only, so no `local` node appears. `--no-verify` skips signature and chain verification and every chain state is drawn as `not_run`. `--key` names trusted public keys (default: the local key).
+- `--since` leaves out receipts of the subject dated before that day (UTC); one `boundary` node counts them. `--session` narrows the overview only. `--max-nodes` (50 to 2000, default 400) caps the drawn nodes; what exceeds it is folded into counted `aggregate` nodes, and the command exits 64 if what cannot be folded already exceeds the cap.
+- `--redact` draws kinds, standings, counts and hashes only, and is forced when `privacy.store_excerpts` is false. See Privacy and security.
+- `--bundle DIR` writes the evidence bundle for a subject (the directory must not exist): the document in both forms, the exact log line of every signed evidence item, an inclusion proof for each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle DIR` re-checks one offline in four steps (signatures, inclusion, citations, a rebuild of the document) and prints which fields it carries without re-checking them. A redacted bundle holds no receipts, and only the inclusion step runs.
+- `--open` starts the platform opener on the written HTML file and ignores its failure.
+
+Exit 0: the document was written; it decides nothing about the subject. Exit 4: the document was written and verification of the ledger failed (the failure is drawn). Exit 64: a usage error, an unknown or ambiguous subject, an output that exists, or a cap that cannot be met. With `--check-bundle`, exit 0 means every step that ran holds and 4 means a step failed. Exit 1: an internal error, or withsay is not initialised here. There is no exit 2 or 3. The same ledger and options give the same bytes.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -117,7 +141,7 @@ It never exits 0. Exit 2: the withdrawn source was found on a tested route. Exit
 | 1 | Internal error; `init` with an unparseable settings file; `strike --undo` with places not restored |
 | 2 | At least one claim contradicted (CLI mode only); in `revocation-check`, the withdrawn source was found |
 | 3 | No contradiction, at least one claim unverifiable; `revocation-check` ends here whenever nothing was found |
-| 4 | Ledger or signature verification failed, or no trusted key |
+| 4 | Ledger or signature verification failed, or no trusted key; in `lineage`, the document was written and verification failed, or a `--check-bundle` step failed |
 | 64 | Usage error; `init` outside a repository; a command or flag not available in this version |
 
 Hook mode (`withsay hook …` and `withsay errata --inject …`) always exits 0 and speaks through JSON, because a non-zero exit means different things in each harness. A usage error there also prints `{}` and exits 0. The single exception is `withsay hook claude-code stop --slow`, which exits 2 on a contradiction so Claude Code wakes the agent.

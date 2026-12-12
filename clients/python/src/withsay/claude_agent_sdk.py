@@ -16,6 +16,11 @@ the installed source:
   `{"content": [{"type": "text", "text": ...}]}`.
 Python has no SessionStart/PostCompact events: errata are injected on UserPromptSubmit, and after a
 PreCompact on the next PostToolUse. A resumed session cannot be detected, so pass `resumed=True`.
+
+Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a Stop or SubagentStop
+whose message repeats withheld content does (`None` acts as "block"; "off" also drops the notices injected beside
+the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
+reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ except ImportError as e:  # pragma: no cover
 
 from . import __version__
 from ._proto import WithsayError, WitnessResult
+from ._strike import check_policy, gated, injected_text
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -85,15 +91,20 @@ def withsay_hooks(
     tools: dict[str, str] | None = None,
     write_tools: tuple[str, ...] = ("Write", "Edit"),
     write_args: tuple[str, ...] = ("content", "new_string"),
+    withheld: str | None = None,
+    withhold_context: bool = False,
 ) -> dict[HookEvent, list[HookMatcher]]:
     """Value for `ClaudeAgentOptions(hooks=...)`. Options as in frameworks.md §7.3."""
+    check_policy(withheld)
+    if withhold_context:
+        raise ValueError("withhold_context: no Claude Agent SDK hook can rewrite the context a model reads")
     if on_exhausted != "allow":
         raise ValueError('on_exhausted must be "allow": a Claude Agent SDK hook cannot raise into the caller')
     if errata_scope not in ("session", "all"):
         raise ValueError('errata_scope must be "session" or "all"')
     # 5 s: the default tiers include tier-1 probes (up to 1.5 s) before recording.
     h = _Hooks(client or Client(timeout=5.0), resumed, tiers, session, max_retries, strict, errata_scope,
-               tools, write_tools, write_args)  # fmt: skip
+               tools, write_tools, write_args, withheld)  # fmt: skip
     return {
         "UserPromptSubmit": [HookMatcher(hooks=[h.user_prompt_submit])],
         "PreToolUse": [HookMatcher(hooks=[h.pre_tool_use])],
@@ -122,7 +133,9 @@ class _Hooks:
         tools: dict[str, str] | None,
         write_tools: tuple[str, ...],
         write_args: tuple[str, ...],
+        withheld: str | None,
     ) -> None:
+        self.withheld = withheld
         self.client, self.resumed, self.tiers, self.session = client, resumed, tiers, session
         self.max_retries, self.strict, self.errata_scope, self.tools = max_retries, strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
@@ -153,7 +166,7 @@ class _Hooks:
 
     async def _errata(self, sid: str, event: str, *, snapshot: bool = False, force: bool = False) -> HookJSONOutput:
         try:
-            text = (await self._call("errata", self._scope(sid), snapshot=snapshot)).text
+            text = injected_text(await self._call("errata", self._scope(sid), snapshot=snapshot), self.withheld)
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return {}
@@ -230,7 +243,7 @@ class _Hooks:
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return {}
-        _last[sid] = result
+        _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn or f"#{self.prompts.get(sid, 0)}", agent)
         if result.instruction is None or self.retries.get(key, 0) >= self.max_retries:
             return {}  # released; a contradiction left standing stays an active erratum

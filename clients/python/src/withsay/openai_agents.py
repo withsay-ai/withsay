@@ -24,6 +24,13 @@ Checked against openai-agents 0.27.0 (offline, `agents.testing.ScriptedModel`):
 - Output guardrails with `conversation_id`/`previous_response_id`/`auto_previous_response_id` raise
   `UserError` on Responses models, so `run_verified` refuses them up front.
 Unsupported (untested): streaming (`Runner.run_streamed`) and structured `output_type` agents.
+
+Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
+repeats withheld content does (`None` acts as "block"; "off" also drops the notices that `with_errata` appends).
+`withhold_context=True` is an option of `run_verified` only: it chains a `RunConfig.call_model_input_filter` after
+yours that sends the text of the model input to `unlearn_scan` and puts the placeholder over matched spans, in copies
+(the session keeps what it holds). The guardrail, the hooks and `with_errata` cannot rewrite a model input, so they
+refuse the option with `ValueError`. Hosted tools and their results never reach it.
 """
 
 from __future__ import annotations
@@ -54,12 +61,14 @@ try:
         Tool,
     )
     from agents.memory import Session
+    from agents.run_config import CallModelData, ModelInputData
 except ImportError as e:  # pragma: no cover
     raise ImportError(
         "withsay.openai_agents needs the openai-agents extra: pip install 'withsay[openai-agents]'"
     ) from e
 
 from ._proto import WithsayContradicted, WithsayError, WitnessResult
+from ._strike import check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -100,6 +109,8 @@ class _State:
     strict: bool = False
     errata_scope: str = "session"
     on_exhausted: str = "allow"
+    withheld: str | None = None
+    withhold_context: bool = False
     turn: str | None = None
     final: bool = False  # last attempt of run_verified: the guardrail releases unless on_exhausted="raise"
     gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
@@ -123,13 +134,20 @@ def _state(
     on_exhausted: str = "allow",
     max_retries: int = 2,
     resumed: bool = False,
+    withheld: str | None = None,
+    withhold_context: bool = False,
+    context_ok: bool = False,
 ) -> _State:
     """Validated §7.3 options. `max_retries` only matters to run_verified; `resumed` and `session` to unbound use."""
+    check_policy(withheld)
+    if withhold_context and not context_ok:
+        raise ValueError("withhold_context is an option of run_verified: only its model-input filter can rewrite")
     if errata_scope not in ("session", "all"):
         raise ValueError('errata_scope must be "session" or "all"')
     if on_exhausted not in ("allow", "raise"):
         raise ValueError('on_exhausted must be "allow" or "raise"')
-    st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted)
+    st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted,
+                withheld, withhold_context)  # fmt: skip
     if resumed or session is None:  # earlier calls unseen, or every unlabelled conversation pooled in one trace
         st.recorder.mark_partial()
     return st
@@ -215,7 +233,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
     except WithsayError as e:
         fail_open(e, strict=st.strict)
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
-    _last[st.session] = result
+    _last[st.session] = result = gated(result, st.withheld)
     trip = result.instruction is not None and (not st.final or st.on_exhausted == "raise")
     return GuardrailFunctionOutput(output_info=result, tripwire_triggered=trip)
 
@@ -254,9 +272,50 @@ def with_errata(instructions: str | Instructions | None, **options: Any) -> Call
         except WithsayError as e:
             fail_open(e, strict=st.strict)
             return str(base)
-        return f"{base}\n\n{errata.text}" if errata.text else str(base)
+        notice = injected_text(errata, st.withheld)
+        return f"{base}\n\n{notice}" if notice else str(base)
 
     return build
+
+
+def _context_filter(st: _State, inner: Any) -> Any:
+    """`call_model_input_filter`: `inner` first (if any), then the placeholder over withheld spans, in copies."""
+
+    async def filt(data: CallModelData[Any]) -> ModelInputData:
+        md = data.model_data
+        if inner is not None:
+            md = inner(data)
+            md = await md if inspect.isawaitable(md) else md
+        items = [_copy_item(i) for i in md.input]
+        holder: dict[str, Any] = {"instructions": md.instructions}
+        slots: list[tuple[dict[str, Any], str]] = [(holder, "instructions")] if md.instructions else []
+        for it in (i for i in items if isinstance(i, dict)):
+            slots += [(it, k) for k in ("output", "content") if isinstance(it.get(k), str)]
+            if isinstance(it.get("content"), list):
+                slots += [(b, "text") for b in it["content"] if isinstance(b, dict) and isinstance(b.get("text"), str)]
+        texts = [box[key] for box, key in slots]
+        try:
+            hits = await _call(st.client, "scan", texts, session=st.session) if texts else ()
+        except WithsayError as e:
+            fail_open(e, strict=st.strict)
+            return md
+        if not hits:
+            return md
+        for (box, key), text in zip(slots, rewrite_withheld(texts, hits), strict=True):
+            box[key] = text
+        return dataclasses.replace(md, input=items, instructions=holder["instructions"])
+
+    return filt
+
+
+def _copy_item(item: Any) -> Any:
+    """A copy of an input item with its `content` blocks copied, so a rewrite never reaches the session."""
+    if not isinstance(item, dict):
+        return item
+    out = dict(item)
+    if isinstance(out.get("content"), list):
+        out["content"] = [dict(b) if isinstance(b, dict) else b for b in out["content"]]
+    return out
 
 
 async def _ack(ctx: Any, args: str) -> str:
@@ -292,6 +351,8 @@ async def run_verified(
     strict: bool = False,
     errata_scope: str = "session",
     tools: dict[str, str] | None = None,
+    withheld: str | None = None,
+    withhold_context: bool = False,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -306,7 +367,8 @@ async def run_verified(
     if session is None:
         session = SQLiteSession(uuid.uuid4().hex)
     st = _state(client=client, session=session.session_id, tiers=tiers, tools=tools, strict=strict,
-                errata_scope=errata_scope, on_exhausted=on_exhausted)  # fmt: skip
+                errata_scope=errata_scope, on_exhausted=on_exhausted, withheld=withheld,
+                withhold_context=withhold_context, context_ok=True)  # fmt: skip
     st.turn = uuid.uuid4().hex
     if st.session not in _recorders:
         _recorders[st.session] = rec = TraceRecorder()
@@ -314,6 +376,8 @@ async def run_verified(
             rec.mark_partial()  # history from before withsay was attached
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
+    if withhold_context:
+        cfg = dataclasses.replace(cfg, call_model_input_filter=_context_filter(st, cfg.call_model_input_filter))
     run_hooks = hooks if isinstance(hooks, WithsayHooks) else WithsayHooks(hooks)
     token = _current.set(st)
     try:

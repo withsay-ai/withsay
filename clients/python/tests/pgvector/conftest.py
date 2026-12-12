@@ -1,8 +1,9 @@
 """`FakePg`: a strict PEP 249 connection over the standard library's sqlite3 in memory (frameworks.md §15.8).
 
-Every statement is checked before it runs: it must have one of the three shapes of §15.6 (written out here, not
-imported from the connector), carry no quote but `"`, no digit and no literal, name only columns the table has, never
-name the vector column outside an INSERT, and hold as many `%s` as parameters. Then it runs with `%s` → `?`.
+Every statement is checked before it runs: it must have one of the shapes of §15.6 or of the withholding methods
+(written out here, not imported from the connector), carry no quote but `"`, no digit and no literal, name only
+columns the table has, never name the vector column outside an INSERT unless `allow_vector` is set (a test that
+passes `vector_column`), and hold as many `%s` as parameters. Then it runs with `%s` → `?`.
 After a failed statement every further one is refused until `rollback`, as PostgreSQL does. No server, no network.
 """
 
@@ -26,9 +27,14 @@ I = r'"[A-Za-z_][A-Za-z0-9_]{0,62}"'  # noqa: E741
 T = rf"(?:{I}\.)?{I}"
 SHAPES = {
     "scan": re.compile(
-        rf"SELECT {I}, {I}, {I} FROM {T}(?: WHERE {I} [=>] %s(?: AND {I} [=>] %s)*)? ORDER BY {I} LIMIT %s"
+        rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T}"
+        rf"(?: WHERE {I} [=>] %s(?: AND {I} [=>] %s)*)? ORDER BY {I} LIMIT %s"
     ),
-    "update": re.compile(rf"UPDATE {T} SET {I} = %s, {I} = %s WHERE {I} = %s AND {I} = %s(?: AND {I} = %s)*"),
+    "get": re.compile(rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T} WHERE {I} = %s(?: AND {I} = %s)*"),
+    "update": re.compile(
+        rf"UPDATE {T} SET {I} = %s, {I} = %s(?:, {I} = %s)? WHERE {I} = %s AND {I} = %s(?: AND {I} = %s)*"
+    ),
+    "delete": re.compile(rf"DELETE FROM {T} WHERE {I} = %s AND {I} = %s(?: AND {I} = %s)*"),
     "insert": re.compile(rf"INSERT INTO {T} \({I}(?:, {I})*\) VALUES \(%s(?:, %s)*\)"),
 }
 VECTOR = "embedding"
@@ -59,7 +65,7 @@ class FakeCursor:
         names = set(re.findall(r'"([^"]*)"', sql))
         known = pg.columns() | {"main", "app", pg.table}
         assert names <= known, f"unknown identifier in {sql}: {names - known}"
-        if kind != "insert":
+        if kind != "insert" and not pg.allow_vector:
             assert f'"{VECTOR}"' not in sql, f"the vector column was named: {sql}"
         if kind == "update" and pg.before_update is not None:
             hook, pg.before_update = pg.before_update, None
@@ -67,9 +73,13 @@ class FakeCursor:
         if kind == "scan" and pg.fail_scan:
             pg.poisoned = True
             raise sqlite3.OperationalError("simulated failure of the scan")
-        if kind == "update" and params[2] in pg.fail_ids:
+        id_at = 3 if f'"{VECTOR}" = %s' in sql.split(" WHERE ")[0] else 2
+        if kind == "update" and params[id_at] in pg.fail_ids:
             pg.poisoned = True
-            raise sqlite3.OperationalError(f"simulated failure updating {params[2]}")
+            raise sqlite3.OperationalError(f"simulated failure updating {params[id_at]}")
+        if kind == "update" and id_at == 3 and params[2] is None and pg.not_null_vector:
+            pg.poisoned = True
+            raise sqlite3.IntegrityError(f'null value in column "{VECTOR}" violates not-null constraint')
         bound = [p.obj if isinstance(p, Jsonb) else p for p in params]
         bound = [json.dumps(p) if isinstance(p, dict) else p for p in bound]
         try:
@@ -79,8 +89,8 @@ class FakeCursor:
             raise
         self.rowcount = cur.rowcount
         rows = cur.fetchall()
-        if kind == "scan" and pg.meta_as == "dict":  # as a jsonb reader returns it
-            rows = [(r[0], r[1], None if r[2] is None else json.loads(r[2])) for r in rows]
+        if kind in ("scan", "get") and pg.meta_as == "dict":  # as a jsonb reader returns it
+            rows = [(r[0], r[1], None if r[2] is None else json.loads(r[2]), *r[3:]) for r in rows]
         self._rows = rows
 
     def fetchall(self) -> list[tuple[Any, ...]]:
@@ -107,6 +117,8 @@ class FakePg:
         self.poisoned = False
         self.fail_ids: set[Any] = set()
         self.fail_scan = False
+        self.allow_vector = False  # set by a test that passes vector_column
+        self.not_null_vector = False  # the vector column refuses NULL
         self.before_update: Callable[[], None] | None = None
 
     def cursor(self) -> FakeCursor:

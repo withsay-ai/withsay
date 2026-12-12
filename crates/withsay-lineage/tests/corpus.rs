@@ -1,9 +1,9 @@
-//! T3: the corpus runner and its kill rule. `spec/lineage/cases.json` is written by another
-//! package; while it is absent the runner passes and `corpus_is_populated` is red.
-//!
-//! Case shape: `{id, why, tags, entries: [<predicate JSON> | "<unreadable line>"], local: {occurrences, strikes} | null,
-//! verified, subject, options, expect: {status, nodes: [{kind, standing, key}], edges: [{kind, from, to, basis}],
-//! absent: [{kind, key}], folded?, error?}}`. A `key` matches a node whose id or label contains it.
+//! T3: the corpus runner and its kill rule, over `spec/lineage/cases.json` (shape and key grammar:
+//! `spec/lineage/README.md`). A node `key` is the id without its hashed part (`occ:`, `loc:`, `route:`
+//! and `agg:` keys are matched on fields; a trailing `*` is a prefix, `*` is any). A string entry or
+//! `{"unreadable": ...}` is a log line that does not decode, as is a verdict of an unknown claim type.
+//! `erratum.receipt: "@N"` is the hash of entry N. A strike row is `[erratum_id, strike_id, STATE]`.
+//! `expect.error` is `{exit, contains?, candidates?}` or one of `not_found|ambiguous|over_cap`.
 mod common;
 use common::*;
 use serde_json::{Value, json};
@@ -130,53 +130,321 @@ fn local(v: Option<&Value>) -> Option<Local> {
     })
 }
 
-fn find<'a>(d: &'a Doc, kind: &str, key: &str) -> Vec<&'a Node> {
-    d.nodes
+// ---- Key grammar (spec/lineage/README.md): a key names a node without the hashed part of its id.
+
+fn kind_of_key(key: &str) -> Option<&'static str> {
+    [
+        ("session:", "session"),
+        ("claim:", "claim"),
+        ("source:", "source"),
+        ("decl:", "declaration"),
+        ("use:", "use"),
+        ("verdict:", "verdict"),
+        ("act:", "act"),
+        ("check:", "check"),
+        ("erratum:", "erratum"),
+        ("occ:", "occurrence"),
+        ("route:", "route"),
+        ("loc:", "location"),
+        ("gap:", "gap"),
+        ("now:", "summary"),
+        ("agg:", "aggregate"),
+        ("boundary:", "boundary"),
+    ]
+    .iter()
+    .find(|(p, _)| key.starts_with(p))
+    .map(|(_, k)| *k)
+}
+
+fn field<'a>(n: &'a Node, name: &str) -> Option<&'a str> {
+    n.fields
         .iter()
-        .filter(|n| n.kind.as_str() == kind && (n.id.contains(key) || n.label.contains(key)))
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
+
+/// `<path or locator>@<start>-<end>` split into its parts.
+fn at_range(rest: &str) -> Option<(&str, &str)> {
+    rest.rsplit_once('@')
+}
+
+/// The nodes of `kind` a key names. `*` is every node of the kind, a trailing `*` a prefix.
+fn resolve_key<'a>(d: &'a Doc, kind: &str, key: &str) -> Vec<&'a Node> {
+    let of_kind = d.nodes.iter().filter(|n| n.kind.as_str() == kind);
+    if key == "*" {
+        return of_kind.collect();
+    }
+    if let Some(prefix) = key.strip_suffix('*') {
+        return of_kind.filter(|n| n.id.starts_with(prefix)).collect();
+    }
+    match kind {
+        "aggregate" => {
+            let p = format!("{key}:");
+            of_kind.filter(|n| n.id.starts_with(&p)).collect()
+        }
+        "occurrence" => {
+            // occ:<artifact_kind>:<locator>@<start>-<end>
+            let rest = key.strip_prefix("occ:").unwrap_or(key);
+            let Some((head, range)) = at_range(rest) else {
+                return vec![];
+            };
+            let Some((ak, locator)) = head.split_once(':') else {
+                return vec![];
+            };
+            of_kind
+                .filter(|n| {
+                    field(n, "artifact kind") == Some(ak)
+                        && field(n, "locator") == Some(locator)
+                        && field(n, "byte range") == Some(range)
+                })
+                .collect()
+        }
+        "location" => {
+            // loc:<act index>:<path>@<start>-<end>
+            let rest = key.strip_prefix("loc:").unwrap_or(key);
+            let Some((head, range)) = at_range(rest) else {
+                return vec![];
+            };
+            let Some((act, path)) = head.split_once(':') else {
+                return vec![];
+            };
+            let act_id = format!("act:{act}");
+            of_kind
+                .filter(|n| {
+                    field(n, "path") == Some(path)
+                        && field(n, "byte range") == Some(range)
+                        && d.edges.iter().any(|e| e.to == n.id && e.from == act_id)
+                })
+                .collect()
+        }
+        "route" => {
+            // route:<kind>:<name>; an untested name has kind `untested`
+            let rest = key.strip_prefix("route:").unwrap_or(key);
+            let Some((rk, name)) = rest.split_once(':') else {
+                return vec![];
+            };
+            of_kind
+                .filter(|n| {
+                    field(n, "name") == Some(name)
+                        && ((rk == "untested") == (n.standing == Standing::NotTested))
+                })
+                .collect()
+        }
+        _ => of_kind.filter(|n| n.id == key).collect(),
+    }
+}
+
+/// Nodes named by an edge end; the kind comes from the key's prefix.
+fn resolve_end<'a>(d: &'a Doc, key: &str) -> Vec<&'a Node> {
+    if key == "*" {
+        return d.nodes.iter().collect();
+    }
+    match kind_of_key(key) {
+        Some(k) => resolve_key(d, k, key),
+        None => vec![],
+    }
+}
+
+fn edges_between<'a>(d: &'a Doc, e: &Value) -> Vec<&'a Edge> {
+    let (from, to) = (resolve_end(d, s(e, "from")), resolve_end(d, s(e, "to")));
+    d.edges
+        .iter()
+        .filter(|x| {
+            x.kind.as_str() == s(e, "kind")
+                && from.iter().any(|n| n.id == x.from)
+                && to.iter().any(|n| n.id == x.to)
+        })
         .collect()
 }
 
-/// Runs one case; `Err` is the first thing that is wrong, naming the case.
-fn run_case(c: &Value) -> Result<(), String> {
-    let id = s(c, "id");
+fn node_matches(n: &Node, want: &Value, d: &Doc) -> bool {
+    if n.standing.as_str() != s(want, "standing") {
+        return false;
+    }
+    for t in want["tags"].as_array().into_iter().flatten() {
+        if !n.tags.iter().any(|x| Some(x.as_str()) == t.as_str()) {
+            return false;
+        }
+    }
+    let _ = d;
+    for c in want["contains"].as_array().into_iter().flatten() {
+        let c = c.as_str().unwrap_or("");
+        if !(n.label.contains(c)
+            || n.fields
+                .iter()
+                .any(|(k, v)| v.contains(c) || format!("{k}: {v}").contains(c)))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Every string of a JSON tree.
+fn strings(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(x) => out.push(x.clone()),
+        Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        Value::Object(o) => o.iter().for_each(|(k, x)| {
+            out.push(k.clone());
+            strings(x, out);
+        }),
+        _ => {}
+    }
+}
+
+fn without_path(mut v: Value, path: &str) -> Value {
+    let mut cur = &mut v;
+    let parts: Vec<&str> = path.split('.').collect();
+    for p in &parts[..parts.len() - 1] {
+        match cur.get_mut(*p) {
+            Some(x) => cur = x,
+            None => return v,
+        }
+    }
+    if let Some(o) = cur.as_object_mut() {
+        o.remove(parts[parts.len() - 1]);
+    }
+    v
+}
+
+/// Fills what the hand-written entries leave out (the files are trimmed to what lineage reads).
+fn complete(mut e: Value) -> Value {
+    fn set_default(o: &mut Value, k: &str, v: Value) {
+        if o.get(k).is_none() {
+            o[k] = v;
+        }
+    }
+    if e["kind"] == "verdict" {
+        let c = &mut e["claim"];
+        set_default(c, "hedged", json!(false));
+        set_default(c, "extracted_by", json!("rules@0.1.0"));
+        set_default(c, "state", json!("UNWITNESSED"));
+        set_default(c, "object", json!({}));
+        for k in ["turn", "agent_id", "transcript_sha256"] {
+            set_default(&mut c["source"], k, Value::Null);
+        }
+        if e.get("probe").is_some() {
+            let p = &mut e["probe"];
+            set_default(p, "version", json!("withsay 0.1.0"));
+            set_default(p, "duration_ms", json!(1));
+            set_default(p, "inputs", json!({}));
+            set_default(p, "observed", json!({}));
+        }
+    }
+    e
+}
+
+/// Builds the ledger of a case. `@N` in `erratum.receipt` is the hash of entry N; an entry that
+/// is `{"unreadable": text}`, or a verdict of a claim type this binary does not know, is a log
+/// line that does not decode (as an older binary would see it).
+fn ledger_of(c: &Value) -> Result<Led, String> {
     let mut l = Led::new();
     for e in c["entries"].as_array().ok_or("entries is an array")? {
-        match e.as_str() {
-            Some(junk) => {
-                let index = l.entries.len() as u64;
-                l.entries.push(Entry {
-                    index,
-                    hash: format!("sha256:{index:064x}"),
-                    line: junk.as_bytes().to_vec(),
-                    statement: None,
-                });
-            }
-            None => {
-                l.push(e.clone());
+        if let Some(junk) = e.as_str().or_else(|| e["unreadable"].as_str()) {
+            l.push_unreadable(junk.as_bytes());
+            continue;
+        }
+        let mut e = complete(e.clone());
+        if let Some(r) = e["erratum"]["receipt"]
+            .as_str()
+            .and_then(|r| r.strip_prefix('@'))
+        {
+            let n: usize = r
+                .parse()
+                .map_err(|_| format!("bad receipt reference @{r}"))?;
+            let h = l
+                .entries
+                .get(n)
+                .ok_or(format!("@{n} names a later entry"))?
+                .hash
+                .clone();
+            e["erratum"]["receipt"] = json!(h);
+        }
+        let raw = e.to_string();
+        if let Err(err) = l.try_push(e) {
+            if err.to_string().contains("unknown variant") {
+                l.push_unreadable(raw.as_bytes());
+            } else {
+                return Err(format!("entry {}: {err}", l.entries.len()));
             }
         }
     }
+    Ok(l)
+}
+
+fn build_case(c: &Value) -> Result<Result<Doc, LineageError>, String> {
+    let l = ledger_of(c)?;
     let lc = local(c.get("local"));
     let o = options(c.get("options").unwrap_or(&Value::Null));
     let v = verified(c.get("verified"));
     let arg = c.get("subject").and_then(Value::as_str);
+    Ok(resolve(&l.entries, lc.as_ref(), arg, &o)
+        .and_then(|sub| build(&l.entries, lc.as_ref(), &v, &sub, &o)))
+}
+
+fn case_named<'a>(cases: &'a [Value], id: &str) -> Option<&'a Value> {
+    cases.iter().find(|c| s(c, "id") == id)
+}
+
+/// Runs one case; `Err` is the first thing that is wrong, naming the case.
+fn run_case(c: &Value) -> Result<(), String> {
+    run_case_in(c, &[])
+}
+
+fn run_case_in(c: &Value, all: &[Value]) -> Result<(), String> {
+    let id = s(c, "id");
     let ex = &c["expect"];
-    let built = resolve(&l.entries, lc.as_ref(), arg, &o)
-        .and_then(|sub| build(&l.entries, lc.as_ref(), &v, &sub, &o));
-    if let Some(want) = ex.get("error").and_then(Value::as_str) {
-        let got = match &built {
-            Err(LineageError::NotFound(_)) => "not_found",
-            Err(LineageError::Ambiguous(_)) => "ambiguous",
-            Err(LineageError::OverCap { .. }) => "over_cap",
-            Err(LineageError::Io(_)) => "io",
-            Ok(_) => "none",
-        };
-        return if got == want {
-            Ok(())
-        } else {
-            Err(format!("{id}: expected error {want}, got {got}"))
-        };
+    let built = build_case(c).map_err(|e| format!("{id}: {e}"))?;
+    match ex.get("error") {
+        Some(Value::String(want)) => {
+            let got = match &built {
+                Err(LineageError::NotFound(_)) => "not_found",
+                Err(LineageError::Ambiguous(_)) => "ambiguous",
+                Err(LineageError::OverCap { .. }) => "over_cap",
+                Err(LineageError::Io(_)) => "io",
+                Ok(_) => "none",
+            };
+            return if got == want {
+                Ok(())
+            } else {
+                Err(format!("{id}: expected error {want}, got {got}"))
+            };
+        }
+        Some(want) => {
+            let e = built.err().ok_or(format!(
+                "{id}: expected a refusal (exit 64), the build succeeded"
+            ))?;
+            if matches!(e, LineageError::Io(_)) {
+                return Err(format!("{id}: expected a usage refusal, got {e}"));
+            }
+            let msg = e.to_string();
+            for t in want["contains"].as_array().into_iter().flatten() {
+                let t = t.as_str().unwrap_or("");
+                if !msg.contains(t) {
+                    return Err(format!("{id}: the refusal {msg:?} lacks {t:?}"));
+                }
+            }
+            if let Some(cands) = want["candidates"].as_array() {
+                let got: Vec<String> = match &e {
+                    LineageError::Ambiguous(c) => c.clone(),
+                    _ => vec![],
+                };
+                let norm = |x: &str| x.trim_start_matches("claim:").to_string();
+                let (a, b): (BTreeSet<_>, BTreeSet<_>) = (
+                    cands.iter().filter_map(Value::as_str).map(norm).collect(),
+                    got.iter().map(|x| norm(x)).collect(),
+                );
+                if a != b {
+                    return Err(format!("{id}: candidates {b:?}, expected {a:?}"));
+                }
+                if cands.is_empty() && !matches!(e, LineageError::NotFound(_)) {
+                    return Err(format!("{id}: expected not found, got {e}"));
+                }
+            }
+            return Ok(());
+        }
+        None => {}
     }
     let d = built.map_err(|e| format!("{id}: build failed: {e}"))?;
     // The kill rule: standing and evidence.
@@ -212,28 +480,64 @@ fn run_case(c: &Value) -> Result<(), String> {
             d.status.as_str()
         ));
     }
-    for n in ex["nodes"].as_array().into_iter().flatten() {
-        let hit = find(&d, s(n, "kind"), s(n, "key"))
-            .into_iter()
-            .any(|x| x.standing.as_str() == s(n, "standing"));
-        if !hit {
-            return Err(format!("{id}: missing node {n}"));
-        }
+    if let Some(want) = ex.get("statement").and_then(Value::as_str)
+        && d.statement != want
+    {
+        return Err(format!(
+            "{id}: statement {:?} but expected {want:?}",
+            d.statement
+        ));
     }
-    for e in ex["edges"].as_array().into_iter().flatten() {
-        let hit = d.edges.iter().any(|x| {
-            x.kind.as_str() == s(e, "kind")
-                && x.from.contains(s(e, "from"))
-                && x.to.contains(s(e, "to"))
-                && (s(e, "basis").is_empty() || x.basis.as_str() == s(e, "basis"))
-        });
-        if !hit {
-            return Err(format!("{id}: missing edge {e}"));
+    let mut named: BTreeSet<&str> = BTreeSet::new();
+    for n in ex["nodes"].as_array().into_iter().flatten() {
+        let hits = resolve_key(&d, s(n, "kind"), s(n, "key"));
+        if !hits.iter().any(|x| node_matches(x, n, &d)) {
+            let have: Vec<String> = hits
+                .iter()
+                .map(|x| format!("{} {}", x.id, x.standing.as_str()))
+                .collect();
+            return Err(format!("{id}: missing node {n} (found {have:?})"));
         }
+        named.extend(hits.iter().map(|x| x.id.as_str()));
+    }
+    let mut named_edges: BTreeSet<&str> = BTreeSet::new();
+    for e in ex["edges"].as_array().into_iter().flatten() {
+        let hits = edges_between(&d, e);
+        let hit = hits
+            .iter()
+            .any(|x| s(e, "basis").is_empty() || x.basis.as_str() == s(e, "basis"));
+        if !hit {
+            return Err(format!("{id}: missing edge {e} (between: {})", hits.len()));
+        }
+        named_edges.extend(hits.iter().map(|x| x.id.as_str()));
     }
     for a in ex["absent"].as_array().into_iter().flatten() {
-        if !find(&d, s(a, "kind"), s(a, "key")).is_empty() {
+        if !resolve_key(&d, s(a, "kind"), s(a, "key")).is_empty() {
             return Err(format!("{id}: node {a} must be absent"));
+        }
+    }
+    for a in ex["absent_edges"].as_array().into_iter().flatten() {
+        if !edges_between(&d, a).is_empty() {
+            return Err(format!("{id}: edge {a} must be absent"));
+        }
+    }
+    if ex["exact"].as_bool() == Some(true) {
+        let all_nodes: BTreeSet<&str> = ids.clone();
+        let all_edges: BTreeSet<&str> = d.edges.iter().map(|e| e.id.as_str()).collect();
+        if named != all_nodes || named_edges != all_edges {
+            return Err(format!(
+                "{id}: exact: nodes not listed {:?}, edges not listed {:?}",
+                all_nodes.difference(&named).collect::<Vec<_>>(),
+                all_edges.difference(&named_edges).collect::<Vec<_>>()
+            ));
+        }
+    }
+    if let Some(m) = ex["counts"].as_object() {
+        for (k, want) in m {
+            let got = d.nodes.iter().filter(|n| n.kind.as_str() == k).count() as u64;
+            if Some(got) != want.as_u64() {
+                return Err(format!("{id}: {got} {k} nodes, expected {want}"));
+            }
         }
     }
     if let Some(f) = ex.get("folded").filter(|f| f.is_object()) {
@@ -242,6 +546,190 @@ fn run_case(c: &Value) -> Result<(), String> {
             || e.is_some_and(|e| e != u64::from(d.folded.evidence))
         {
             return Err(format!("{id}: folded {:?} but expected {f}", d.folded));
+        }
+    }
+    if let Some(keys) = ex["order"].as_array() {
+        let mut last = None;
+        for k in keys.iter().filter_map(Value::as_str) {
+            let kind = kind_of_key(k).unwrap_or("");
+            let pos = resolve_key(&d, kind, k)
+                .first()
+                .and_then(|n| d.nodes.iter().position(|x| x.id == n.id))
+                .ok_or(format!("{id}: order names {k}, which is not a node"))?;
+            if last.is_some_and(|l| l >= pos) {
+                return Err(format!("{id}: {k} is out of order"));
+            }
+            last = Some(pos);
+        }
+    }
+    for want in ex["evidence"].as_array().into_iter().flatten() {
+        let hit = d.evidence.iter().any(|e| {
+            want.get("index")
+                .and_then(Value::as_u64)
+                .is_none_or(|i| e.index == Some(i))
+                && want
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .is_none_or(|k| e.kind == k && (e.index.is_none() || e.kind != "occurrence"))
+                && want
+                    .get("chain")
+                    .and_then(Value::as_str)
+                    .is_none_or(|k| e.chain.as_str() == k)
+                && want
+                    .get("time_basis")
+                    .and_then(Value::as_str)
+                    .is_none_or(|k| e.time_basis.as_str() == k)
+                && want
+                    .get("time")
+                    .is_none_or(|t| t.as_str() == e.time.as_deref())
+        });
+        if !hit {
+            return Err(format!(
+                "{id}: no evidence row matches {want}; rows: {:?}",
+                d.evidence
+                    .iter()
+                    .map(|e| (
+                        e.index,
+                        e.kind.as_str(),
+                        e.chain.as_str(),
+                        e.time_basis.as_str()
+                    ))
+                    .collect::<Vec<_>>()
+            ));
+        }
+    }
+    if let Some(v) = ex["ledger"]["verify"].as_str()
+        && d.ledger.verify.as_str() != v
+    {
+        return Err(format!("{id}: ledger.verify {}", d.ledger.verify.as_str()));
+    }
+    if let Some(code) = ex["exit"].as_u64() {
+        // The exit code the document implies: 4 when verification failed, else 0.
+        let got = if d.ledger.verify == VerifyState::Failed {
+            4
+        } else {
+            0
+        };
+        if got != code {
+            return Err(format!(
+                "{id}: the document implies exit {got}, expected {code}"
+            ));
+        }
+    }
+    if let Some(rows) = ex["subjects"].as_array() {
+        let got: Vec<(String, String, String)> = d
+            .subjects
+            .iter()
+            .map(|r| {
+                (
+                    r.kind.as_str().into(),
+                    r.id.clone(),
+                    r.status.as_str().into(),
+                )
+            })
+            .collect();
+        let want: Vec<(String, String, String)> = rows
+            .iter()
+            .map(|r| {
+                (
+                    s(r, "kind").into(),
+                    s(r, "id").into(),
+                    s(r, "status").into(),
+                )
+            })
+            .collect();
+        if got != want {
+            return Err(format!("{id}: subjects {got:?}, expected {want:?}"));
+        }
+    }
+    let json = serde_json::to_value(&d).unwrap();
+    let mut all_strings = Vec::new();
+    strings(&json, &mut all_strings);
+    let text = serde_json::to_string(&d).unwrap();
+    if let Some(words) = ex["forbid_text"].as_array() {
+        let mut shown = vec![d.statement.clone()];
+        shown.extend(d.nodes.iter().map(|n| n.label.clone()));
+        shown.extend(d.story.iter().map(|x| x.text.clone()));
+        for w in words.iter().filter_map(Value::as_str) {
+            if let Some(t) = shown
+                .iter()
+                .find(|t| t.to_lowercase().contains(&w.to_lowercase()))
+            {
+                return Err(format!("{id}: {w:?} occurs in {t:?}"));
+            }
+        }
+    }
+    for ch in ex["forbid_chars"].as_array().into_iter().flatten() {
+        let ch = ch.as_str().unwrap_or("");
+        if let Some(t) = all_strings.iter().find(|t| t.contains(ch)) {
+            return Err(format!("{id}: {ch:?} occurs in {t:?}"));
+        }
+    }
+    for sub in ex["forbid_substrings"].as_array().into_iter().flatten() {
+        let sub = sub.as_str().unwrap_or("");
+        if text.contains(sub) {
+            return Err(format!("{id}: the document holds {sub:?}"));
+        }
+    }
+    for want in ex["story_contains"].as_array().into_iter().flatten() {
+        let want = want.as_str().unwrap_or("");
+        // The design's sentences start with a capital; the corpus quotes them from the middle.
+        if !d
+            .story
+            .iter()
+            .any(|x| x.text.to_lowercase().contains(&want.to_lowercase()))
+        {
+            return Err(format!("{id}: no story sentence holds {want:?}"));
+        }
+    }
+    if let Some(m) = ex["max_label"].as_u64()
+        && let Some(n) = d.nodes.iter().find(|n| n.label.chars().count() as u64 > m)
+    {
+        return Err(format!("{id}: label of {} is over {m} characters", n.id));
+    }
+    if let Some(by) = ex.get("redacted_by").and_then(Value::as_str)
+        && d.input.redacted_by.map(RedactedBy::as_str) != Some(by)
+    {
+        return Err(format!("{id}: redacted_by {:?}", d.input.redacted_by));
+    }
+    if ex["query_absent"].as_bool() == Some(true) && d.subject.query.is_some() {
+        return Err(format!("{id}: subject.query is present"));
+    }
+    let other = |name: &str| -> Result<Doc, String> {
+        let oc = case_named(all, name).ok_or(format!("{id}: no case {name}"))?;
+        build_case(oc)?.map_err(|e| format!("{id}: {name} did not build: {e}"))
+    };
+    if let Some(name) = ex["same_shape_as"].as_str() {
+        let o = other(name)?;
+        let shape = |d: &Doc| {
+            let mut n: Vec<_> = d
+                .nodes
+                .iter()
+                .map(|n| (n.kind.as_str(), n.standing.as_str()))
+                .collect();
+            let mut e: Vec<_> = d.edges.iter().map(|e| e.kind.as_str()).collect();
+            n.sort();
+            e.sort();
+            (n, e)
+        };
+        if shape(&d) != shape(&o) {
+            return Err(format!("{id}: not the same shape as {name}"));
+        }
+    }
+    if let Some(name) = ex["same_doc_as"].as_str() {
+        let mut a = serde_json::to_value(&d).unwrap();
+        let mut b = serde_json::to_value(other(name)?).unwrap();
+        for p in ex["same_doc_except"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            a = without_path(a, p);
+            b = without_path(b, p);
+        }
+        if a != b {
+            return Err(format!("{id}: not the same document as {name}"));
         }
     }
     Ok(())
@@ -253,7 +741,10 @@ fn every_corpus_case_holds() {
         eprintln!("spec/lineage/cases.json is absent; the corpus runner has nothing to run");
         return;
     };
-    let failures: Vec<String> = cases.iter().filter_map(|c| run_case(c).err()).collect();
+    let failures: Vec<String> = cases
+        .iter()
+        .filter_map(|c| run_case_in(c, &cases).err())
+        .collect();
     assert!(
         failures.is_empty(),
         "{} of {} cases fail:\n{}",
@@ -435,24 +926,25 @@ fn sample_case(expect: Value) -> Value {
 
 #[test]
 fn the_runner_accepts_a_true_expectation_and_rejects_false_ones() {
+    let gap = format!("gap:block_not_recorded:claim:{CLAIM_A}");
     let ok = sample_case(json!({"status": "correction_taken_back",
-        "nodes": [{"kind": "gap", "standing": "not_recorded", "key": "block_not_recorded"},
+        "nodes": [{"kind": "gap", "standing": "not_recorded", "key": gap},
                   {"kind": "verdict", "standing": "recorded", "key": "verdict:0"}],
         "edges": [{"kind": "corrected_by", "from": "verdict:0", "to": "erratum:E-0001", "basis": "erratum.receipt"}],
-        "absent": [{"kind": "occurrence", "key": ""}], "folded": {"nodes": 0, "evidence": 0}}));
+        "absent": [{"kind": "occurrence", "key": "*"}], "folded": {"nodes": 0, "evidence": 0}}));
     assert_eq!(run_case(&ok), Ok(()));
     for (bad, what) in [
         (json!({"status": "struck"}), "status"),
         (
-            json!({"nodes": [{"kind": "gap", "standing": "recorded", "key": "block_not_recorded"}]}),
+            json!({"nodes": [{"kind": "gap", "standing": "recorded", "key": gap}]}),
             "standing",
         ),
         (
-            json!({"nodes": [{"kind": "boundary", "standing": "not_shown", "key": "since"}]}),
+            json!({"nodes": [{"kind": "boundary", "standing": "not_shown", "key": "boundary:since"}]}),
             "missing node",
         ),
         (
-            json!({"edges": [{"kind": "judged", "from": "claim", "to": "verdict:0", "basis": "claim.id"}, {"kind": "folds", "from": "a", "to": "b"}]}),
+            json!({"edges": [{"kind": "judged", "from": "claim:*", "to": "verdict:0", "basis": "claim.id"}, {"kind": "folds", "from": "agg:*", "to": "*"}]}),
             "missing edge",
         ),
         (
@@ -467,4 +959,44 @@ fn the_runner_accepts_a_true_expectation_and_rejects_false_ones() {
     let mut missing = sample_case(json!({"error": "not_found"}));
     missing["subject"] = json!("01JF3Z");
     assert_eq!(run_case(&missing), Ok(()));
+}
+
+/// `LINEAGE_CASE=<id> cargo test -p withsay-lineage --test corpus dump_case -- --ignored --nocapture`
+/// prints the nodes, edges and story a case builds, for reading a failure.
+#[test]
+#[ignore = "a reading aid, run by hand"]
+fn dump_case() {
+    let id = std::env::var("LINEAGE_CASE").expect("set LINEAGE_CASE");
+    let cases = load().unwrap();
+    let c = case_named(&cases, &id).expect("no such case");
+    let d = build_case(c).unwrap().expect("the case builds");
+    println!("status {} | {}", d.status.as_str(), d.statement);
+    for n in &d.nodes {
+        println!(
+            "N {} [{}] {} | {} | {:?} | {:?} | ev {:?}",
+            n.id,
+            n.stage.as_str(),
+            n.standing.as_str(),
+            n.label,
+            n.tags,
+            n.fields,
+            n.evidence
+        );
+    }
+    for e in &d.edges {
+        println!(
+            "E {} {} -> {} ({})",
+            e.kind.as_str(),
+            e.from,
+            e.to,
+            e.basis.as_str()
+        );
+    }
+    for e in &d.evidence {
+        println!("V {e:?}");
+    }
+    for x in &d.story {
+        println!("S {}", x.text);
+    }
+    println!("folded {:?}", d.folded);
 }

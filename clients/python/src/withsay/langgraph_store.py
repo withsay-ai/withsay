@@ -25,13 +25,23 @@ Limits:
    never match; an item restating two errata is struck under one (§14.5 limits 3, 5, 6, 7).
 7. Each write first re-reads the item with `store.get` and skips it as `"changed"` if it is gone or its value
    differs from the scan. `get` then `put` is not atomic: a write landing between the two is still overwritten.
+
+Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
+`store:langgraph:<namespace>`. An item's locator is its namespace labels (`%` and `/` escaped) joined by `.`, then
+`/`, then the key. `remove` re-`put`s the value with `text_key` set to the daemon's placeholder and the top-level key
+`withsay_withheld`, or, with `act="delete"`, calls `store.delete` (this store only); `restore` `put`s the exact
+earlier value (the whole value travels as `Item.metadata`), so no trail key is left, and a deleted item comes back
+under the same key. Not reached: a store a graph writes through directly, the store's own history or backups, and
+the vector of an indexed item the store did not re-embed (`index=False` keeps the earlier one). Compare-and-set is
+`get` then `put`, not atomic (limit 7). `reprobe` runs `search=` (default `store.search(namespace, query=...)`) and
+never sets `complete`.
 """
 
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ._strike import (
@@ -39,19 +49,36 @@ from ._strike import (
     META_ORIGINAL,
     META_RECEIPT,
     META_STRUCK,
+    META_WITHHELD,
     Change,
     Report,
     WithsayStruck,
     intact,
+    placeholder_of,
     refuse,
     restored_meta,
     struck_meta,
     struck_text,
+    tag_of,
+    unsupported,
+    why,
 )
 from .client import Client
+from .revocation import retrieval_route
+from .unlearn import Item, Original, Outcome, Pending, Scan
 
 TESTED_WITH = "langgraph-checkpoint 4.3.2"
 PAGE_SIZE = 100  # search page size; the store's default (10) is never relied on
+
+
+def _loc(namespace: tuple[str, ...], key: str) -> str:
+    """The locator of an item: labels (`%` and `/` escaped) joined by `.`, `/`, the key. A label holds no `.`."""
+    return ".".join(n.replace("%", "%25").replace("/", "%2F") for n in namespace) + "/" + key
+
+
+def _unloc(locator: str) -> tuple[tuple[str, ...], str]:
+    ns, _, key = locator.partition("/")
+    return tuple(n.replace("%2F", "/").replace("%25", "%") for n in ns.split(".")), key
 
 
 @dataclass(frozen=True)
@@ -75,6 +102,9 @@ class LangGraphStoreConnector:
     fields, `False` = not indexed, or a list of fields; with `False`, `InMemoryStore` keeps the item's earlier
     vectors, so a struck item is still found by a query matching the claim). `limit` bounds a scan; `strict` makes
     `put` raise instead of failing open.
+
+    For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `langgraph:<namespace joined by .>`)
+    and `search` the caller's own retrieval (`query -> results`, each with `namespace`, `key` and `value`).
     """
 
     def __init__(
@@ -88,6 +118,8 @@ class LangGraphStoreConnector:
         index: Any = None,
         limit: int = 10_000,
         strict: bool = False,
+        name: str | None = None,
+        search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
         if not namespace:
             raise ValueError("namespace must be a non-empty prefix")
@@ -102,6 +134,14 @@ class LangGraphStoreConnector:
         self.limit = limit
         self.strict = strict
         self._path = text_key.split(".")
+        self.channel = "store:" + (name or "langgraph:" + ".".join(self.namespace))[:100]
+        self.can: tuple[str, ...] = ("placeholder", "delete")
+        self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
+            "a store a graph writes through directly",
+            "the store's own history, backups and the earlier vectors of an index it did not re-embed",
+        )
+        self._search = search or self._native_search
+        self._located: dict[str, _Item] = {}
 
     def strike(self, *, apply: bool = False) -> Report:
         """Mark every item whose text repeats an active erratum. A dry run (`apply=False`) only reports.
@@ -156,6 +196,70 @@ class LangGraphStoreConnector:
         text = self._text(value)
         refuse(self.client, [text] if text is not None else [], self.session, strict=self.strict)
         self.store.put(namespace, key, value, *args, **kwargs)
+
+    # -- withsay.unlearn connector interface (design unlearn.md §10.2)
+
+    def locate(self) -> Scan:
+        """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. `Item.metadata` is the
+        whole value, which is what `restore` puts back."""
+        items, _, complete = self._scan()
+        self._located = {_loc(it.namespace, it.key): replace(it, value=copy.deepcopy(it.value)) for it in items}
+        return Scan(tuple(Item(k, it.text, None, copy.deepcopy(it.value)) for k, it in self._located.items()), complete)
+
+    def remove(self, action: Pending) -> Outcome:
+        """Placeholder (`put`) or delete, only if `get` still returns the value `locate` read; the outcome carries
+        the text read back after the write."""
+        if (refused := unsupported(self.can, action)) is not None:
+            return refused
+        seen = self._located.get(action.locator)
+        if seen is None:
+            return Outcome("skipped", why="the item was not in the last locate")
+        try:
+            now = self.store.get(seen.namespace, seen.key)
+            if now is None or now.value != seen.value:
+                return Outcome("skipped", why="changed")
+            if action.act == "delete":
+                self.store.delete(seen.namespace, seen.key)
+                if self.store.get(seen.namespace, seen.key) is not None:
+                    return Outcome("failed", why="the item is still there after delete")
+                return Outcome("applied")
+            value = {**self._with_text(seen.value, str(action.placeholder)), META_WITHHELD: tag_of(action.placeholder)}
+            self.store.put(seen.namespace, seen.key, value, self.index)
+            back = self.store.get(seen.namespace, seen.key)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        return Outcome("applied", readback=None if back is None else self._text(back.value))
+
+    def restore(self, action: Pending, original: Original) -> Outcome:
+        """Put the exact earlier value back, only if the item still holds the placeholder (a deleted item is
+        `put` again under the same key)."""
+        try:
+            ns, key = _unloc(action.locator)
+            now = self.store.get(ns, key)
+            if action.act == "delete":
+                if now is not None:
+                    return Outcome("not_restored", why="the key exists again")
+            else:
+                tag = None if now is None else now.value.get(META_WITHHELD)
+                if now is None or self._text(now.value) != placeholder_of(tag):
+                    return Outcome("not_restored", why="changed since it was withheld" if now else "the item is absent")
+                if action.placeholder not in (None, placeholder_of(tag)):
+                    return Outcome("not_restored", why="changed since it was withheld")
+            self.store.put(ns, key, self._with_text(dict(original.metadata), original.text), self.index)
+            back = self.store.get(ns, key)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        return Outcome("restored", readback=None if back is None else self._text(back.value))
+
+    def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
+        """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
+        return retrieval_route(
+            self.channel, self._search, queries, id=lambda r: _loc(tuple(r.namespace), str(r.key)),
+            text=lambda r: self._text(r.value),
+        )  # fmt: skip
+
+    def _native_search(self, query: str) -> Iterable[Any]:
+        return list(self.store.search(self.namespace, query=query, limit=PAGE_SIZE))
 
     def _scan(self) -> tuple[list[_Item], int, bool]:
         """Every item with text among up to `limit` items under the prefix, the item count, and whether that was
@@ -216,6 +320,7 @@ __all__ = [
     "META_ORIGINAL",
     "META_RECEIPT",
     "META_STRUCK",
+    "META_WITHHELD",
     "TESTED_WITH",
     "Change",
     "LangGraphStoreConnector",

@@ -409,7 +409,10 @@ impl<'a> Bld<'a> {
                 let f = &self.cx.fx.f[p];
                 match a {
                     ErratumAction::Strike => {
+                        // A strike lists the whole record after it, so only what the strike before it
+                        // did not already hold is new; after an undo every location is a fresh one.
                         let prior: Vec<_> = this_prev
+                            .filter(|&q| self.cx.fx.f[q].action() == Some(ErratumAction::Strike))
                             .and_then(|q| self.cx.fx.f[q].erratum())
                             .map(|e| e.locations.clone())
                             .unwrap_or_default();
@@ -613,7 +616,14 @@ impl<'a> Bld<'a> {
                 self.take(*p);
             }
         }
-        let first = *vpos.first()?;
+        let Some(&first) = vpos.first() else {
+            // A repeat of the claim's text inside the window is still drawn, without the edge back
+            // to an origin the window cuts away.
+            if let Some(&origin) = all.first() {
+                self.seen_again(cid, origin, false, &mut co);
+            }
+            return (!co.seen.is_empty()).then_some(co);
+        };
         let (cnode, session) = self.claim_head(cid, first);
         co.claim = cnode.clone();
         co.session = session;
@@ -633,7 +643,7 @@ impl<'a> Bld<'a> {
         self.erratum_nodes(cid, &cnode, &vnodes, &mut co);
         self.occurrences(cid, &cnode, &mut co);
         self.same_places();
-        self.seen_again(cid, first, &mut co);
+        self.seen_again(cid, first, true, &mut co);
         Some(co)
     }
 
@@ -729,7 +739,7 @@ impl<'a> Bld<'a> {
         }
     }
 
-    fn seen_again(&mut self, cid: &str, first: usize, co: &mut CO) {
+    fn seen_again(&mut self, cid: &str, first: usize, origin_drawn: bool, co: &mut CO) {
         let Some(c) = self.cx.fx.f[first].claim() else {
             return;
         };
@@ -754,13 +764,15 @@ impl<'a> Bld<'a> {
             let sess = f.session();
             let v = f.verdict().map_or("UNKNOWN", vword);
             let id = self.verdict_node(p, Stage::Output, true);
-            self.edge(
-                EdgeKind::SeenAgain,
-                &first_id,
-                &id,
-                Basis::ClaimTextHash,
-                Class::Signed,
-            );
+            if origin_drawn {
+                self.edge(
+                    EdgeKind::SeenAgain,
+                    &first_id,
+                    &id,
+                    Basis::ClaimTextHash,
+                    Class::Signed,
+                );
+            }
             *co.seen_counts.entry(v).or_insert(0) += 1;
             if let Some(s) = sess {
                 co.seen_sessions.insert(s);
