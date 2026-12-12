@@ -8,12 +8,13 @@ use withsay_lineage_view::{
     CUTS, FONT_FACES, VIEWER_CSS, VIEWER_JS, esc, page_css, strings as s, to_html, to_svg,
 };
 
-const NAMES: [&str; 5] = [
+const NAMES: [&str; 6] = [
     "claim-struck",
     "source-found",
     "capped",
     "redacted",
     "overview",
+    "withheld",
 ];
 
 fn fixtures_dir() -> String {

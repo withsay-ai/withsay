@@ -16,6 +16,42 @@ pub const ST_NO_CHECK: &str = "no revocation check is recorded for this source v
 pub const ST_LISTED: &str = "{} claims have a receipt or index row naming this path";
 pub const ST_OVERVIEW: &str = "{} subject{}: {} claim{}, {} source{}";
 
+// Statements of a withholding (unlearn design section 12). The first status that applies.
+pub const ST_WH_FOUND_AGAIN: &str =
+    "found again after the newest action: {} sighting{} and {} leaking check{} are newer than it";
+pub const ST_WH_UNVERIFIABLE: &str = "unverifiable: the ledger holds no receipt for {}";
+pub const ST_WH_WITHHELD_PARTLY: &str =
+    "withheld on {} of {} channels found (signed{}); the rest were not reached or not acted on";
+pub const ST_WH_WITHHELD: &str =
+    "withheld on {} channel{} (signed{}); nothing here shows the subject is absent elsewhere";
+pub const ST_WH_RESTORED_PARTLY: &str = "restored on {} of {} channels; the rest are not restored";
+pub const ST_WH_RESTORED: &str = "restored on {} channel{}; {} read back byte-identical";
+pub const ST_WH_RELEASED: &str =
+    "released: the guard and the notice stopped; the channels were left as they were";
+pub const ST_WH_DECLARED: &str = "declared; no placeholder is recorded on any channel";
+pub const ST_OVERVIEW_WH: &str = ", {} withholding{}";
+
+// Story of a withholding.
+pub const SY_WH_DECLARED: &str = "A caller declared a withholding of {} for {}. Withsay records the declaration; it does not check who made it.";
+pub const SY_WH_DECLARED_NONE: &str =
+    "No declaration of this withholding is recorded in this ledger.";
+pub const SY_WH_DOC: &str = "The subject is a document; its hash is {}.";
+pub const SY_WH_CHANNEL: &str = "On {}: {}. (Receipt #{}.)";
+pub const SY_WH_SIGHT: &str = "At #{} the guard matched it in {}; the reply was {}. Whether the harness honoured the reply is not recorded.";
+pub const SY_WH_RELEASED: &str =
+    "At #{} the guard and the notice were stopped; the channels were left as they were.";
+pub const SY_WH_NEVER: &str = "Places this withholding never reaches: {}.";
+pub const SY_WH_NEVER_HIDDEN: &str = "Places this withholding never reaches are not shown.";
+
+// Labels and fields of a withholding.
+pub const L_WH: &str = "withholding {}";
+pub const L_WH_CHANNEL: &str = "{} {}";
+pub const L_WH_SIGHT: &str = "found again in {} at #{}";
+pub const L_WH_ACT: &str = "{} at #{}";
+pub const L_WH_REPORTED: &str = "reported by the caller";
+pub const L_WH_NOT_REACHED: &str = "found, not reached";
+pub const NEVER_REACHED_FIELD: &str = "never reached";
+
 // Gap variants and labels.
 pub const NO_OCC_SIGNED_ONLY: &str = "The local index was not read.";
 pub const NEVER_OBSERVED_FIELD: &str = "never observed";
@@ -128,6 +164,30 @@ pub const ALL: &[&str] = &[
     L_AGG,
     L_CHECK_FOUND,
     L_CHECK_NOT_OBSERVED,
+    ST_WH_FOUND_AGAIN,
+    ST_WH_UNVERIFIABLE,
+    ST_WH_WITHHELD_PARTLY,
+    ST_WH_WITHHELD,
+    ST_WH_RESTORED_PARTLY,
+    ST_WH_RESTORED,
+    ST_WH_RELEASED,
+    ST_WH_DECLARED,
+    ST_OVERVIEW_WH,
+    SY_WH_DECLARED,
+    SY_WH_DECLARED_NONE,
+    SY_WH_DOC,
+    SY_WH_CHANNEL,
+    SY_WH_SIGHT,
+    SY_WH_RELEASED,
+    SY_WH_NEVER,
+    SY_WH_NEVER_HIDDEN,
+    L_WH,
+    L_WH_CHANNEL,
+    L_WH_SIGHT,
+    L_WH_ACT,
+    L_WH_REPORTED,
+    L_WH_NOT_REACHED,
+    NEVER_REACHED_FIELD,
 ];
 
 /// Fills each `{}` of `t`, left to right.

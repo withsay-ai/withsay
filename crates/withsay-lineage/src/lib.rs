@@ -9,6 +9,7 @@ pub mod model;
 mod resolve;
 pub mod strings;
 mod text;
+mod wh;
 
 pub use model::*;
 use std::io::{BufRead, BufReader};
@@ -167,6 +168,19 @@ pub const GAP_TEXT: [(&str, &str); 10] = [
         "other_ledgers",
         "Other ledger roots, machines and tenants are not part of this picture.",
     ),
+];
+
+/// The gap texts of a withholding (unlearn design section 12), verbatim.
+pub const WITHHELD_GAP_TEXT: [(&str, &str); 3] = [
+    (
+        "reply_not_honoured_not_recorded",
+        "Whether the harness honoured the reply is not recorded in the ledger.",
+    ),
+    (
+        "receipt_not_recorded",
+        "The ledger holds no receipt for this part of the withholding, so it cannot be verified from here.",
+    ),
+    ("never_reached", "Places this withholding never reaches."),
 ];
 
 /// §3, the static header sentence.

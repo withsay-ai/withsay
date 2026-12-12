@@ -301,7 +301,7 @@ Close: "This shows what was recorded. Which of these eight steps is the one you 
 | unlearn phase 0 | `unlearn.md` §15 | the `withholding` family in `record.py` and the schema; `Client.scan`, `WitnessResult.withheld` | start blocked |
 | unlearn `UC`, `UD`, `UP` | same | `plan`, `apply`, `verify`, `restore`, the guard in `witness`, receipts of §6 | lines D–P, T red |
 | unlearn `UK`, three connectors only (Mem0, pgvector, LangGraph Store) | same | the four connector methods | lines D–P red |
-| unlearn §12 lineage additions (`withholding` subject) | unowned follow-up | a second bundle and lineage link | page shows "not available in this version" (the CLI's exit 64 text); nothing else changes |
+| unlearn §12 lineage additions (`withholding` subject) | unowned follow-up | a second bundle and lineage link | built: `withsay unlearn lineage <W-id>` draws it; nothing else changes |
 | Not needed | unlearn `UT`, `CF`, `UX`; any adapter option of §10.4 | — | — |
 
 Shared files with in-flight work, each edited only by the coordinator after the whole unlearn round is merged: `spec/recording/recording.schema.json`, `.github/workflows/ci.yml`, `examples/README.md`, `docs/site/scripts/check-budget.mjs`, `docs/site/content/docs/meta.json`.

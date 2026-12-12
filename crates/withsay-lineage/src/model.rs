@@ -20,14 +20,14 @@ macro_rules! closed {
     };
 }
 
-closed!(SubjectKind { Claim = "claim", Source = "source", File = "file", Overview = "overview" });
+closed!(SubjectKind { Claim = "claim", Source = "source", File = "file", Overview = "overview", Withholding = "withholding" });
 
 // §4.2 (16 kinds)
 closed!(NodeKind {
     Session = "session", Claim = "claim", Source = "source", Declaration = "declaration", Use = "use",
     Occurrence = "occurrence", Route = "route", Verdict = "verdict", Erratum = "erratum", Act = "act",
     Check = "check", Location = "location", Gap = "gap", Summary = "summary", Aggregate = "aggregate",
-    Boundary = "boundary",
+    Boundary = "boundary", Withholding = "withholding", Channel = "channel", Sighting = "sighting",
 });
 
 // §4.1 (5 stages, in column order)
@@ -46,7 +46,7 @@ closed!(EdgeKind {
     StruckAt = "struck_at", FoundAt = "found_at", CopiedFrom = "copied_from", SamePlace = "same_place",
     SeenAgain = "seen_again", CheckedAgainst = "checked_against", UsesClaim = "uses_claim",
     Declares = "declares", CheckedOn = "checked_on", ControlFor = "control_for",
-    DeclaredUntested = "declared_untested", Gap = "gap", Folds = "folds",
+    DeclaredUntested = "declared_untested", Gap = "gap", Folds = "folds", FoundIn = "found_in",
 });
 
 // §4.4 `basis`: one variant per distinct equality, serialised as the dotted string.
@@ -66,6 +66,10 @@ closed!(Basis {
     RouteKindName = "inputs.route.kind+inputs.route.name",
     ControlFor = "withdrawal_sha256+inputs.route.sha256+probe.started",
     ObservedUnobserved = "observed.unobserved[]",
+    WithholdingId = "inputs.withholding.id",
+    ChannelKindName = "inputs.channel.kind+inputs.channel.name",
+    WithholdingSubjectSha256 = "inputs.withholding.subject.sha256",
+    WithdrawalRef = "inputs.withdrawal.ref",
     None = "none",
     Members = "members",
 });
@@ -81,6 +85,10 @@ closed!(Status {
     StrikeUndone = "strike_undone", Contradicted = "contradicted", NoContradiction = "no_contradiction",
     Found = "found", NotObserved = "not_observed", Incomplete = "incomplete", NoCheck = "no_check",
     Listed = "listed", Overview = "overview",
+    // Withholdings (unlearn design section 12), the statuses of a `withholding` subject.
+    FoundAgain = "found_again", Unverifiable = "unverifiable", Released = "released",
+    RestoredPartly = "restored_partly", Restored = "restored", WithheldPartly = "withheld_partly",
+    Withheld = "withheld", Declared = "declared",
 });
 
 // §5 `ledger.*`

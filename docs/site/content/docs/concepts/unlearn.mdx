@@ -62,7 +62,7 @@ The placeholder is `[withheld W-0042 #3]`. It holds no excerpt, no hash of the c
 
 **4. Restore.** `withsay unlearn restore W-0042` puts a channel back only if it still holds exactly what apply wrote. If it changed since, the action is `not_restored: changed since it was withheld` and the channel is left alone. A file is read back after the write; `restored byte-identical` is recorded only when it matches the original. `--release-only` stops the guard and the notice and leaves every channel as it is.
 
-`withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` is reserved: in this version `withsay unlearn lineage` exits 64 with `not available in this version`, and `withsay lineage` does not draw withholdings. A withholding's receipts are in the ledger, and `withsay verify` checks them there. The flags and exit codes of each are in the [CLI reference](/cli).
+`withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` draws one withholding from the ledger: the source version it names, the channels found, each action, every sighting by the guard with its reply, each restore and what was not reached. `withsay lineage W-0042` draws the same picture. A receipt the ledger lacks is drawn as unverifiable, not left out. A withholding's receipts are in the ledger, and `withsay verify` checks them there. The flags and exit codes of each are in the [CLI reference](/cli).
 
 ## The vault
 

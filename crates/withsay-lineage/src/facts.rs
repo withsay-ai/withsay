@@ -7,6 +7,7 @@ use withsay_core::{Claim, ClaimType, ErratumAction, PredicateKind, Statement, Ve
 
 pub(crate) const REVOCATION: &str = "source.revocation";
 pub(crate) const GROUNDING: &str = "source.grounding";
+pub(crate) const WITHHOLDING: &str = "subject.withholding";
 
 pub(crate) struct Fact<'a> {
     pub e: &'a Entry,
@@ -42,6 +43,33 @@ pub(crate) struct Rev<'a> {
     pub started: &'a str,
     pub rule: Option<&'a str>,
     pub unobserved: Vec<&'a str>,
+    pub never: Vec<&'a str>,
+    /// `inputs.withdrawal.ref`: the withholding a verify receipt belongs to.
+    pub wref: Option<&'a str>,
+}
+
+/// The fields of a `subject.withheld` or `subject.restored` receipt that lineage joins on (unlearn design section 6).
+pub(crate) struct Wh<'a> {
+    pub id: &'a str,
+    pub rule: &'a str,
+    /// `inputs.channel`; absent on the declaration and the release.
+    pub channel: Option<(&'a str, &'a str)>,
+    pub label: &'a str,
+    pub sha: Option<&'a str>,
+    pub hs: Option<&'a str>,
+    pub bytes: Option<u64>,
+    pub scope: &'a str,
+    pub purpose: Option<&'a str>,
+    pub recovery: &'a str,
+    pub draft: &'a str,
+    pub markers: Option<usize>,
+    pub act: Option<(&'a str, &'a str)>,
+    /// occurrences, applied, skipped, failed, pending
+    pub n: [u64; 5],
+    pub reply: Option<&'a str>,
+    pub pre: Option<&'a str>,
+    pub post: Option<&'a str>,
+    pub not_reached: Vec<&'a str>,
     pub never: Vec<&'a str>,
 }
 
@@ -140,6 +168,8 @@ impl<'a> Fact<'a> {
             PredicateKind::Verdict => {
                 if self.probe_kind() == Some(REVOCATION) {
                     "revocation"
+                } else if self.probe_kind() == Some(WITHHOLDING) {
+                    "withholding"
                 } else {
                     "verdict"
                 }
@@ -203,6 +233,54 @@ impl<'a> Fact<'a> {
             rule: s(&p.observed, "/rule"),
             unobserved: list(&p.observed, "/unobserved"),
             never: list(&p.observed, "/never_observed"),
+            wref: s(i, "/withdrawal/ref"),
+        })
+    }
+
+    pub fn wh(&self) -> Option<Wh<'a>> {
+        if !self.is_verdict() || self.probe_kind() != Some(WITHHOLDING) {
+            return None;
+        }
+        if !matches!(
+            self.claim()?.claim_type,
+            ClaimType::SubjectWithheld | ClaimType::SubjectRestored
+        ) {
+            return None;
+        }
+        let p = self.st?.predicate.probe.as_ref()?;
+        let (i, o) = (&p.inputs, &p.observed);
+        let n = |k: &str| o.get(k).and_then(Value::as_u64).unwrap_or(0);
+        Some(Wh {
+            id: s(i, "/withholding/id")?,
+            rule: s(o, "/rule")?,
+            channel: s(i, "/channel/kind").zip(s(i, "/channel/name")),
+            label: s(i, "/withholding/subject/id").unwrap_or(""),
+            sha: s(i, "/withholding/subject/sha256"),
+            hs: s(i, "/withholding/subject/hs"),
+            bytes: i
+                .pointer("/withholding/subject/bytes")
+                .and_then(Value::as_u64),
+            scope: s(i, "/withholding/scope").unwrap_or(""),
+            purpose: s(i, "/withholding/purpose"),
+            recovery: s(i, "/withholding/recovery").unwrap_or(""),
+            draft: s(i, "/withholding/draft").unwrap_or(""),
+            markers: i
+                .pointer("/withholding/markers")
+                .and_then(Value::as_array)
+                .map(Vec::len),
+            act: s(i, "/action/act").zip(s(i, "/action/actor")),
+            n: [
+                n("occurrences"),
+                n("applied"),
+                n("skipped"),
+                n("failed"),
+                n("pending"),
+            ],
+            reply: s(o, "/reply"),
+            pre: s(o, "/pre_sha256"),
+            post: s(o, "/post_sha256"),
+            not_reached: list(o, "/not_reached"),
+            never: list(o, "/never"),
         })
     }
 

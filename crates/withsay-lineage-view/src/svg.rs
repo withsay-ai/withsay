@@ -659,7 +659,7 @@ pub fn standalone(doc: &Doc, lay: &Layout) -> String {
     );
     let word = s::status_words(doc.status).to_uppercase();
     let stamp_col = match doc.status {
-        Status::Struck | Status::Contradicted | Status::Found => VERM_T,
+        Status::Struck | Status::Contradicted | Status::Found | Status::FoundAgain => VERM_T,
         _ => MUTE,
     };
     let sw = word.chars().count() as i32 * 9 + 20;

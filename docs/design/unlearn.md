@@ -125,7 +125,7 @@ Global `--json` and `--redact` apply to every subcommand. `--redact` (automatic 
 - **restore** prints one line per action and `restored N of M`; `--dry-run` reports what would be restored and what has changed since.
 - **show** prints the manifest: subject label, state, every action with its channel, locator and state, sightings, the last verify, recovery mode, the salt's presence. `--content` prints the withheld bytes, only to a TTY or `--out` (created 0600, never overwritten), never with `--json`, and appends nothing to the ledger.
 - **list**: `W-id state label declared actions sightings last-verify`, newest first.
-- **lineage** runs `withsay lineage withholding:<W-id>` with the remaining flags (§12); exit 64 "not available in this version" until lineage has the subject kind.
+- **lineage** `<W-id>` runs `withsay lineage withholding:<W-id>` with the remaining flags (§12). It reads the ledger only; an id that is not a withholding id, or that no receipt names, exits 64.
 
 | Exit | plan | apply | verify | restore | show, list |
 | --- | --- | --- | --- | --- | --- |
@@ -374,7 +374,7 @@ Each adapter gains two options and nothing else: `withheld: "block" | "report" |
 
 ## 12. The lineage seam
 
-Lineage is the visual and audit surface; this round draws nothing. It records, in signed receipts, everything lineage needs, with one join field per edge (L6), and asks `lineage.md` for these additions (a follow-up change to that design, owned by its packages):
+Lineage is the visual and audit surface. The receipts record, in signed form, everything it needs, with one join field per edge (L6), and `withsay-lineage/1` carries these additions. They are built; "What is built" below says where the build differs from this table.
 
 | Addition to `withsay-lineage/1` | Built from | Join (`basis`) |
 | --- | --- | --- |
@@ -388,6 +388,14 @@ Lineage is the visual and audit surface; this round draws nothing. It records, i
 | edge `declares` withholding → source (joins grounding `use` nodes, R1) | `declared` receipt, document subjects only | `inputs.withholding.subject.sha256` |
 | gap `reply_not_honoured_not_recorded` on each sighting; `never_reached` listing `NOT_REACHED` from the newest receipt | fixed text | `none` |
 | statuses, first that applies: `found_again` (a sighting or a leak rule newer than the newest apply), `withheld_partly`, `withheld`, `restored_partly`, `restored`, `released` | the receipts above | — |
+
+What is built. `withsay unlearn lineage <W-id> [lineage flags]` and `withsay lineage W-0042` (or `withholding:W-0042`) draw one withholding with the same four formats, the same viewer and the same flags as any other subject. The subcommand reads the ledger only (no vault, no lock, no daemon) and an id that is not `W-` and digits, or that no receipt names, exits 64. The additions to the document are the subject kind `withholding`, the node kinds `withholding`, `channel` and `sighting`, the edge kind `found_in` (withholding to sighting), four bases (`inputs.withholding.id`, `inputs.channel.kind+inputs.channel.name`, `inputs.withholding.subject.sha256`, `inputs.withdrawal.ref`) and eight statuses. Existing documents are unchanged byte for byte.
+
+- A sighting is drawn as a leak path from the withholding, in the alarm style, with its channel, its reply and its receipt number. It does not pass through the generic check-claim filter. The `source.withdrawn` and `source.control` receipts whose `inputs.withdrawal.ref` is the W-id are the withholding's checks (edge `checked_on`) and are not source rows in the overview.
+- Statuses: `found_again`, `withheld_partly`, `withheld`, `restored_partly`, `restored`, `released` as above, and two additions. `declared` is a declaration with no action recorded. `unverifiable` is a withholding whose ledger lacks a receipt it needs (the declaration, a channel's receipt, or the action before a restore): it is drawn with that status and a `receipt_not_recorded` gap, never hidden. `released` is checked first, because a release stops the guard and says nothing about the channels.
+- The `declares` edge goes to a source node only when the declaration holds a source hash. Subjects given as text carry a salted hash, not a source hash, so no source node and no grounding `use` join are drawn for them.
+- Channels and acts are not folded by the node cap; one withholding has the channels its plan named.
+- `never_reached` is drawn as a node standing `not_tested`, listing the fixed strings of the newest receipt, and as its own story step.
 
 Lineage words for these: "withheld on N channels (signed)", "the caller reported …", "found again in an answer", "restored byte-identical". Lineage never reads the vault, never shows content, and its redaction (§6.4 there) applies to labels and channel names. For withholdings, gaps 1–4 of `lineage.md` §1 become evidence; for errata they stay gaps (lineage Q1 is not decided here).
 

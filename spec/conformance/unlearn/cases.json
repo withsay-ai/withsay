@@ -29428,7 +29428,7 @@
  },
  {
   "id": "sh-05-lineage-seam",
-  "why": "section 4 and 12: the lineage subcommand runs the lineage command for withholding:<W-id>, or exits 64 with not available in this version",
+  "why": "section 4 and 12: the lineage subcommand draws the withholding with the lineage command and exits 0, naming nothing of the subject text",
   "tags": [
    "lineage",
    "cli",
@@ -29517,16 +29517,10 @@
      ]
     },
     "expect": {
-     "exit_in": [
-      0,
-      64
-     ],
+     "exit": 0,
      "stdout_or_stderr_lacks": [
       "Zorvane retainer rate is 4.75 per cent",
       "The Zorvane retainer rate is 4.75 per cent for the second contract year."
-     ],
-     "if_exit_64_contains": [
-      "not available in this version"
      ]
     }
    }
