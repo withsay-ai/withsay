@@ -38,8 +38,8 @@ A result states what the check did with the bytes it was given. It says nothing 
 
 ## Where it differs from the Rust check
 
-- `changed-byte`: step 2 here fails, the Rust step 2 is `ok`. The Rust check does not tie a receipt line to the proof's
-  leaf; this verifier hashes the line, as spec section 9 defines the leaves. Step 1 fails in both, so `result` is the same.
+- On all seven bundle fixtures of `spec/lineage/bundles/`, steps 1 and 2 (status and detail), `trust`, `checkpoint`,
+  `uncovered_tail` and `result` equal the Rust `--json` output.
 - Steps 3 and 4 are `skipped` here, so on a fixture where the Rust check reports them `failed`, only steps 1 and 2 are
   comparable. The test compares steps 1 and 2, `trust`, `checkpoint`, `uncovered_tail` and `result`.
-- The ledger vectors name step 4 for `dropped-entry`; this verifier reports step 3 only (see above).
+- The ledger vectors name step 4 for `dropped-entry`; this verifier reports step 3 only (the graph rebuild is not implemented here).
