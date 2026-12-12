@@ -34,7 +34,7 @@ the files, the daemon, the vault and the ledger are real. It exits 1 if a check 
 | N | The next prompt of the live session carries the notice (UserPromptSubmit) |
 | D | The live session's answer repeats the memo; the Stop hook sends it back; the second answer is released |
 | L | The live context was not rewritten: restart the session |
-| E | Verify: not observed on the tested route, control found; the status is needs_attention |
+| E | Verify: not observed on the tested route, control found; the status is needs_attention, and the `reason:` lines say why: the transcript is found and not reached, and the answer in D is a guard sighting |
 | F | A copy on an untested store is listed, then found once its route is given |
 | G | Restore returns the files and the store byte-identical |
 | H | `withsay verify` exits 0; the vault is under `WITHSAY_HOME`, outside the repository |

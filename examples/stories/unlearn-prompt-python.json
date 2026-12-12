@@ -33,7 +33,7 @@
       "receipt": {"type": "subject.withheld", "rule": "found_in_output"}
     },
     {
-      "caption": "Verify looks for the marker on the route that was tested. Not observed, with the control found: that is never a pass, and the status stays needs_attention because of the answer above.",
+      "caption": "Verify looks for the marker on the route that was tested. Not observed, with the control found: that is never a pass. The status is needs_attention, and the reasons say why: the guard sighting from the answer above, and a route that was not shown.",
       "line": {"from": "^   UNVERIFIABLE  not_observed", "to": "^E verify"},
       "receipt": [
         {"type": "source.withdrawn", "rule": "not_observed", "nth": 1},
@@ -41,7 +41,7 @@
       ]
     },
     {
-      "caption": "A copy pasted into a file nobody tested is listed as untested; once its route is given, it is found.",
+      "caption": "A copy pasted into a file nobody tested is listed as untested, and the status is still needs_attention for the same reasons; once its route is given, it is found.",
       "line": {"from": "^   listed:", "to": "^F planted copy"},
       "receipt": {"type": "source.withdrawn", "rule": "leak_marker"}
     },

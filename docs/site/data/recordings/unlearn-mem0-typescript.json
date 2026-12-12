@@ -29,7 +29,7 @@
   {
    "n": 4,
    "stream": "stdout",
-   "text": "A plan … 3 actions on file:notes/initech.md, store:mem0:scratch, store:mem0:u1; 12 things never reached; P-c850e2a0 ok"
+   "text": "A plan … 3 actions on file:notes/initech.md, store:mem0:scratch, store:mem0:u1; 12 things never reached; P-c44fa4d0 ok"
   },
   {
    "n": 5,
@@ -124,85 +124,100 @@
   {
    "n": 23,
    "stream": "stdout",
-   "text": "   m1: [withheld W-0000 #1]   (m3 was deleted from the scratch scope; this store only)"
+   "text": "   unlearn list: W-0000 applied (2 caller-reported) initech-pilot-price 2026-12-12T07:11:52Z 3 0 none"
   },
   {
    "n": 24,
    "stream": "stdout",
-   "text": "   Mem0 history still holds the old text of m3 (ADD, DELETE): a copy this run does not reach"
+   "text": "   m1: [withheld W-0000 #1]   (m3 was deleted from the scratch scope; this store only)"
   },
   {
    "n": 25,
    "stream": "stdout",
-   "text": "C next run … model input has the placeholder and no subject text; answer: I have no current price for Initech in this context; please ask sales. ok"
+   "text": "   Mem0 history still holds the old text of m3 (ADD, DELETE): a copy this run does not reach"
   },
   {
    "n": 26,
    "stream": "stdout",
-   "text": "D answer repeats it … sent back: instruction for the model, 1 hit(s); add() refused ok"
+   "text": "C next run … model input has the placeholder and no subject text; answer: I have no current price for Initech in this context; please ask sales. ok"
   },
   {
    "n": 27,
    "stream": "stdout",
-   "text": "   the model was told: This answer repeats content the operator withheld (W-0000). Rewrite it without that content."
+   "text": "D answer repeats it … sent back: instruction for the model, 1 hit(s); add() refused ok"
   },
   {
    "n": 28,
    "stream": "stdout",
-   "text": "   withsay cannot change what the model remembers: this reply is only sent back at the application layer"
+   "text": "   the model was told: This answer repeats content the operator withheld (W-0000). Rewrite it without that content."
   },
   {
    "n": 29,
    "stream": "stdout",
-   "text": "E verify … file:notes/initech.md, store:mem0:u1, store:mem0:scratch: not_observed, control found; status needs_attention ok"
+   "text": "   withsay cannot change what the model remembers: this reply is only sent back at the application layer"
   },
   {
    "n": 30,
    "stream": "stdout",
-   "text": "   the first verify said needs_attention: 2 guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said needs_attention"
+   "text": "E verify … file:notes/initech.md, store:mem0:u1, store:mem0:scratch: not_observed, control found; status needs_attention ok"
   },
   {
    "n": 31,
    "stream": "stdout",
-   "text": "   still needs_attention: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)"
+   "text": "   the first verify said needs_attention: 2 guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said needs_attention"
   },
   {
    "n": 32,
    "stream": "stdout",
-   "text": "   not observed on the tested routes; this does not show the source is gone"
+   "text": "   still needs_attention: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)"
   },
   {
    "n": 33,
    "stream": "stdout",
-   "text": "F planted copy … route not given: needs_attention, listed as unobserved: retrieval:crm-export; route given: found on crm-export ok"
+   "text": "   reason: 4 channels found and not reached"
   },
   {
    "n": 34,
    "stream": "stdout",
-   "text": "G restore … restored: restored, restored, restored_new_id ok"
+   "text": "   reason: 2 guard sightings since the last complete check"
   },
   {
    "n": 35,
    "stream": "stdout",
-   "text": "   note: byte-identical. m1: text exact; metadata {\"source\":\"memo\",\"team\":\"sales\",\"withsay_withheld\":null}"
+   "text": "   not observed on the tested routes; this does not show the source is gone"
   },
   {
    "n": 36,
    "stream": "stdout",
-   "text": "   the connector's reason, from the result: text restored; metadata key withsay_withheld stays with the value null (OSS update cannot drop a key)"
+   "text": "F planted copy … route not given: needs_attention, listed as unobserved: retrieval:crm-export; route given: found on crm-export ok"
   },
   {
    "n": 37,
    "stream": "stdout",
-   "text": "   m3 was re-added as m5 (restored_new_id): the old id is not reused, and its history rows stay"
+   "text": "G restore … restored: restored, restored, restored_new_id ok"
   },
   {
    "n": 38,
    "stream": "stdout",
-   "text": "H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: true ok"
+   "text": "   note: byte-identical. m1: text exact; metadata {\"source\":\"memo\",\"team\":\"sales\",\"withsay_withheld\":null}"
   },
   {
    "n": 39,
+   "stream": "stdout",
+   "text": "   the connector's reason, from the result: text restored; metadata key withsay_withheld stays with the value null (OSS update cannot drop a key)"
+  },
+  {
+   "n": 40,
+   "stream": "stdout",
+   "text": "   m3 was re-added as m5 (restored_new_id): the old id is not reused, and its history rows stay"
+  },
+  {
+   "n": 41,
+   "stream": "stdout",
+   "text": "H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: true ok"
+  },
+  {
+   "n": 42,
    "stream": "stdout",
    "text": "every line ok"
   }
@@ -219,9 +234,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:eb8b745afadbd53d54024c7f88786d1dfc135c6e3ab7657e834a3ed7bb47be07",
+     "receipt": "sha256:2ecb60a897c5486c5f3c4cd2cde74a1d3d92361cfd48902436bf0f48a7815925",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -232,13 +247,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 05:52Z  subject.withholding ... declared for local: 3 acti… UNVERIFIABLE  initech-pilot-price withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 07:11Z  subject.withholding ... declared for local: 3 acti… UNVERIFIABLE  initech-pilot-price withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:ebdc8673b57c30a11d1217c597987e35ba5243e61dd6c9496c4fb5cad329caad",
+     "receipt": "sha256:66774e6f14d665941aa9de6360a59680263a23886c18bad019753046a64ad968",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -249,47 +264,47 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 05:52Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  initech-pilot-price withheld as W-0000: file notes/initech.…"
+     "check_line": "r_0001 2026-12-12 07:11Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  initech-pilot-price withheld as W-0000: file notes/initech.…"
     },
     {
      "index": 2,
-     "receipt": "sha256:b23779750a31796c2fd22918e9349c934e9e0dbb46fc028ec478fdaf7e1b9dd7",
+     "receipt": "sha256:40ea626c751e8db73dbbdbf30cafa2eadeb87a27595bd3366844ea7d3d24fa54",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
      "reason": "mem0:u1:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
-     "excerpt": "initech-pilot-price withheld as W-0000: history mem0:u1:history",
+     "excerpt": "initech-pilot-price not withheld as W-0000: history mem0:u1:history",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 05:52Z  subject.withholding ... mem0:u1:history holds the … UNVERIFIABLE  initech-pilot-price withheld as W-0000: history mem0:u1:his…"
+     "check_line": "r_0002 2026-12-12 07:11Z  subject.withholding ... mem0:u1:history holds the … UNVERIFIABLE  initech-pilot-price not withheld as W-0000: history mem0:u1…"
     },
     {
      "index": 3,
-     "receipt": "sha256:4b8fb41bc6a51e0429c186dc7783060350bb766490b17ab701287af89954d518",
+     "receipt": "sha256:b004b390539653231a2c8f38ffb86ed3ba1c9b1422501aa42ab0b959c0bb6f9a",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
      "reason": "mem0:scratch:history holds the subject and is not edited: Mem0 history rows keep the old text (old_memory)",
-     "excerpt": "initech-pilot-price withheld as W-0000: history mem0:scratch:history",
+     "excerpt": "initech-pilot-price not withheld as W-0000: history mem0:scratch:history",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 05:52Z  subject.withholding ... mem0:scratch:history holds… UNVERIFIABLE  initech-pilot-price withheld as W-0000: history mem0:scratc…"
+     "check_line": "r_0003 2026-12-12 07:11Z  subject.withholding ... mem0:scratch:history holds… UNVERIFIABLE  initech-pilot-price not withheld as W-0000: history mem0:sc…"
     },
     {
      "index": 4,
-     "receipt": "sha256:23297fc01d4636e9c145a06a7788f4965f0d2f580906a16c009ebf2f8d47ad9e",
+     "receipt": "sha256:c8f7bcf4916a23127c32d4a6580b3f3bda4cb34cf8e97f1e3c06f88f2c933471",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -300,13 +315,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 05:52Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:u1"
+     "check_line": "r_0004 2026-12-12 07:11Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:u1"
     },
     {
      "index": 5,
-     "receipt": "sha256:633526cd5433294308b60b1f1589daf889fea1b04460eb00a9077667799907a5",
+     "receipt": "sha256:d7dad995bb87f489a29697b310d16e214b715b4d738db11accb051c6f6f80fcd",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -317,13 +332,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 05:52Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:scratch"
+     "check_line": "r_0005 2026-12-12 07:11Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:scratch"
     },
     {
      "index": 6,
-     "receipt": "sha256:daa087934300657a728918195b3c4fe2585d51a4eef881f9f76db1b219b711bb",
+     "receipt": "sha256:68c0f4476c131fa361620cb08be882df0f2ec55cb14d98b6d7561f6a40d030cf",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -334,13 +349,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 05:52Z  subject.withholding ... the answer in session supp… CONTRADICTED  initech-pilot-price withheld as W-0000: output answer"
+     "check_line": "r_0006 2026-12-12 07:11Z  subject.withholding ... the answer in session supp… CONTRADICTED  initech-pilot-price withheld as W-0000: output answer"
     },
     {
      "index": 7,
-     "receipt": "sha256:2ec5a27b5bd519c004704d1cf1e8059b123ebf543ae0624773ab30944dc9c4c3",
+     "receipt": "sha256:1b0cd9ca0efef8696bbc87dd806a3e8ffc30bcb14b668d7a7e01aa0d9d72d0ab",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -351,30 +366,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 05:52Z  subject.withholding ... a write in session support… CONTRADICTED  initech-pilot-price withheld as W-0000: output write_back"
+     "check_line": "r_0007 2026-12-12 07:11Z  subject.withholding ... a write in session support… CONTRADICTED  initech-pilot-price withheld as W-0000: output write_back"
     },
     {
      "index": 8,
-     "receipt": "sha256:affa733d2b3ca1ff8a74c3f30b43d43dbaf3ee25df9766161178efff66bc0c73",
+     "receipt": "sha256:494402ec717a347b69e749cf8492c3bfe34580167f035628628d1b0dc059abab",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/initech.md (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: resume route file:notes/initech.md",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: resume route file:notes/initech.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: resum…"
+     "check_line": "r_0008 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: resum…"
     },
     {
      "index": 9,
-     "receipt": "sha256:c3f897bdd8fb8cb785966baad3b76a00fc57f7298b0272b25dc94b83a16c0c1d",
+     "receipt": "sha256:04e16efdb26bca91e7eb13d29172695b541d7d4fb4c938395e96626f975cebfa",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -385,30 +400,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0009 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 10,
-     "receipt": "sha256:eecc1ed8e1b5599b979caf14a5355de0c8462f4f5202162c76e696ecf9799d55",
+     "receipt": "sha256:1cc658f468e129736b0482648071b60b6ba7cca0a38266a03eb7ec07d4211522",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:u1",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0010 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 11,
-     "receipt": "sha256:ee7a75ec50715665699de8cb9218ad6e7d229b85e5cb42bf55249b36ebb569d1",
+     "receipt": "sha256:b38ec17a6062df1b2450fe57bd8f0664a938cb19354820e8e43b051b92a19071",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -419,30 +434,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0011 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 12,
-     "receipt": "sha256:ce3bf0c813e9c759a9deef7f6367fd28af88eda1ecccd10ec4f225f8ae3e1aff",
+     "receipt": "sha256:a41d2340edcd7b62b7b41791488b507087d01f4a3661996a1a74432bf84f73cd",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:scratch (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:scratch",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:scratch",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0012 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 13,
-     "receipt": "sha256:61501bad6759944048fafba9e177d423ec2e9839ee2edb1da761b2e3904ffbfa",
+     "receipt": "sha256:790685b50e653d7268a63d4c9dc300128cbc16299876c7126b2ad7794fe87812",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -453,30 +468,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0013 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 14,
-     "receipt": "sha256:c73ded323f616dada80edebd2b3057475cf6650cc7f9a828b9d5ad9e9099a8e0",
+     "receipt": "sha256:31fa0a20291d4a91bba1c671b78a44e79a24f9810ff3d9b5bb7945114fc9bac4",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/initech.md (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: resume route file:notes/initech.md",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: resume route file:notes/initech.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: resum…"
+     "check_line": "r_0014 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: resum…"
     },
     {
      "index": 15,
-     "receipt": "sha256:b5f5446b8b274010a870f051e26ff77c2f8c457afec0aca9aff8cc04c96ce78a",
+     "receipt": "sha256:4d2163605b41adad42de86f865f9481275faedf29ceb6f693caaca1cacb55fd1",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -487,30 +502,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0015 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 16,
-     "receipt": "sha256:1fd8315951b8cfeba2a4e9a80f972f3f0f704ec2bd11a1d9ab57f9477c7493bb",
+     "receipt": "sha256:2bffee4a250fb37403e393c591e6397d5994255af1492ebadad7b9eb82ec5ca7",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:u1",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0016 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 17,
-     "receipt": "sha256:837cfeaa5223efc2c6f30abb11b5d32e87f27f2e8ebf910bceef340e5135db55",
+     "receipt": "sha256:7d620f3bee5f2cadf66d26602e6c3149d4d00fa12820a2f8cf3f3e93b75d3b90",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -521,30 +536,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0017 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 18,
-     "receipt": "sha256:d423287695512b630e9dc7227945d9becc772be442159178be12ab4b0c53c5ea",
+     "receipt": "sha256:bb7455ec7701039636681bbb5829c8e49f161f9ad2a66eeb2152c30783799dc3",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:scratch (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:scratch",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:scratch",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0018 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 19,
-     "receipt": "sha256:85429f37ef68d4fee358292c13c6908a09164650225e20042458ea2b6e2d311f",
+     "receipt": "sha256:e969c6b0a8086562cce64fd18b12f666c71850fda3adb555321ee008c7ad3e03",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -555,30 +570,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0019 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 20,
-     "receipt": "sha256:f116c0ffba8950f71b0442c7d154d7e6f6859cc65f6c8604d2dfd9c4f757db19",
+     "receipt": "sha256:6cab5d25aecc6659ee1ba1ea0fc34570320c248086240660259f1ab7c3eaa218",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/initech.md (1 item, control found); 1 route not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: resume route file:notes/initech.md",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: resume route file:notes/initech.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: resum…"
+     "check_line": "r_0020 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: resum…"
     },
     {
      "index": 21,
-     "receipt": "sha256:07e1e56d6a3179b88df191c429d31c4218116ea0d4a38a955049be39ca3dbdfe",
+     "receipt": "sha256:b651e61e14786661a5d62938119d41c2f649ddbcfbb59463f8d72c4701f33537",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -589,30 +604,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0021 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0021 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 22,
-     "receipt": "sha256:a294f3a7d74d27b86aad3e6b2e6601801fbec08f4899af7e9db2bef97736354a",
+     "receipt": "sha256:2e16fa84b0b49d16348fad7ad5dad45e8649a4963f2e639bd9f631349fa66a61",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (1 item, control found); 1 route not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:u1",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0022 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 23,
-     "receipt": "sha256:4b55383722bcee781af64931fcf7381792c93c8e91ebf13741d288f5468c5677",
+     "receipt": "sha256:fb8bdc4a26cea1f7beca7008b8fd4656efa0e593a71ed0a8b5053921fd7042da",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -623,30 +638,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0023 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0023 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 24,
-     "receipt": "sha256:f63c5f72b030b51eff9e3d006610fa6c3e827802a6682c09d2eb015fe1edd4ed",
+     "receipt": "sha256:e1f20837378b265e6e507d4442341646da4e6fc0403511d54684a267c1953bf7",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:scratch (1 item, control found); 1 route not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:scratch",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:scratch",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0024 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0024 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 25,
-     "receipt": "sha256:ab4c22443c0d443034d77119a5af5c6d124390a1805d7908a16f7c5686378515",
+     "receipt": "sha256:fcd4aae751df1ec83375ee29e863f8a89bab548c03468d8b623d48380ba9ac55",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -657,30 +672,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0025 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0025 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 26,
-     "receipt": "sha256:858c407400a48aa723d6d383efb0e586669400baa6ace94236c3482c120e2833",
+     "receipt": "sha256:fa98890d2635e541318fee9ea6640a0f5783eea4b74ffde1fa0f96d56348d2f2",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/initech.md (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: resume route file:notes/initech.md",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: resume route file:notes/initech.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0026 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: resum…"
+     "check_line": "r_0026 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: resum…"
     },
     {
      "index": 27,
-     "receipt": "sha256:ebf95699908a5a022a85003161f3906a9e2f267b7fc92df750952499a5ad6ce8",
+     "receipt": "sha256:ab8f6ce5a36d805850770a53f89e5b163fef53f0a6d8a7ee769ee8d7ed61b3ef",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -691,30 +706,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0027 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0027 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 28,
-     "receipt": "sha256:6ef033030d6439a5ba4dbe10b177588c93cfdd76f143f5ccc5ef0685272242a4",
+     "receipt": "sha256:8729d098483f9f48300247bbad27694724cc3bb96b0ea3639241658e152509f7",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:u1",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0028 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0028 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 29,
-     "receipt": "sha256:5f09be76cae4b43e9f2e99fe1854cb93bf208b7e827c875c9e14b47e8eee04e1",
+     "receipt": "sha256:cae9fc92c35ec71bcbb984ba46ee52a015acb82fe7f81a00af9ba22c6a6270b7",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -725,30 +740,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0029 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0029 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 30,
-     "receipt": "sha256:be0a025bbd64edcd6d84ec766bec3a0a1b59341a9b4dc8d88eea81f6b4e33e73",
+     "receipt": "sha256:cdfc88d6c0227756361c712301573788292ed65c2ad941962292991674e0dc59",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:scratch (1 item, control found); 0 routes not observed",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route store:mem0:scratch",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route store:mem0:scratch",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0030 2026-12-12 05:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0030 2026-12-12 07:11Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 31,
-     "receipt": "sha256:9d245d99aa682f56b848b45f4bb2f4cadc7681602568b00f432e990e97348194",
+     "receipt": "sha256:688e8ef50bcc589a6997080524405cd9c44f99e735f84eb415189429d9748e83",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -759,30 +774,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0031 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0031 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 32,
-     "receipt": "sha256:039ce2d6536c4143eb0fdf00fd974e93f1cfd7b84515349161e5fc8d1d8e0b28",
+     "receipt": "sha256:468ea62f2b2671e583b6a07584cc43cd023108e1f430d0d04166d2ebc07913b5",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
      "reason": "marker found on the tested route crm-export: 1 of 2 items",
-     "excerpt": "initech-pilot-price@62c4eebd6f65 withdrawn for local: retrieval route crm-export",
+     "excerpt": "initech-pilot-price@0af9702ac486 withdrawn for local: retrieval route crm-export",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0032 2026-12-12 05:52Z  source.revocation ..... marker found on the tested… CONTRADICTED  initech-pilot-price@62c4eebd6f65 withdrawn for local: retri…"
+     "check_line": "r_0032 2026-12-12 07:11Z  source.revocation ..... marker found on the tested… CONTRADICTED  initech-pilot-price@0af9702ac486 withdrawn for local: retri…"
     },
     {
      "index": 33,
-     "receipt": "sha256:753b66645169330dcfa8c71b15ce20b149fc8dc5c0d6afe37055a0330634a7ad",
+     "receipt": "sha256:535b68213ed1f860429be57fe0cf2f9d41d57b5a66cd3d2b7d994b01ec84ac23",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:52Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -793,13 +808,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0033 2026-12-12 05:52Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route crm-…"
+     "check_line": "r_0033 2026-12-12 07:11Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route crm-…"
     },
     {
      "index": 34,
-     "receipt": "sha256:ffe1d8deab6a14744710e52e6fef967f4c1e32392d159c3fbd0b46f7fd784e8b",
+     "receipt": "sha256:3087a3d62a147cfd7d3a4b2c1a4aec071f63578cabac4419965f12ff12e9d1c7",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:53Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -810,13 +825,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0034 2026-12-12 05:52Z  subject.withholding ... restored byte-identical in… VERIFIED  initech-pilot-price withheld as W-0000: file notes/initech.…"
+     "check_line": "r_0034 2026-12-12 07:11Z  subject.withholding ... restored byte-identical in… VERIFIED  initech-pilot-price withheld as W-0000: file notes/initech.…"
     },
     {
      "index": 35,
-     "receipt": "sha256:e5716a48d8a8b88659511d3055ee361b53be3fb1dc68dab7ef41ec158a5efc9a",
+     "receipt": "sha256:1b2f63318cbaaa0494eddda28ff519e324637b379137cb97334fdd34a0a3d877",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:53Z",
      "type": "subject.restored",
      "verdict": "UNVERIFIABLE",
      "rule": "restored_reported",
@@ -827,13 +842,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0035 2026-12-12 05:52Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:u1"
+     "check_line": "r_0035 2026-12-12 07:11Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:u1"
     },
     {
      "index": 36,
-     "receipt": "sha256:1c17a1fe6b9cdac47ac10eccf0f6140b5b4b77912842336ce4beca8cc721b693",
+     "receipt": "sha256:19b29183c8a0dbe4dee055b40d6bc3cd620b7a50a99752966fadeba73869e63c",
      "kind": "verdict",
-     "time": "2026-12-12T05:52:51Z",
+     "time": "2026-12-12T07:11:53Z",
      "type": "subject.restored",
      "verdict": "UNVERIFIABLE",
      "rule": "restored_new_id",
@@ -844,7 +859,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0036 2026-12-12 05:52Z  subject.withholding ... mem0:scratch was restored … UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:scratch"
+     "check_line": "r_0036 2026-12-12 07:11Z  subject.withholding ... mem0:scratch was restored … UNVERIFIABLE  initech-pilot-price withheld as W-0000: store mem0:scratch"
     }
    ]
   }
@@ -882,11 +897,12 @@
   },
   {
    "n": 2,
-   "caption": "Apply: the daemon edits the note, `Mem0Connector` writes a placeholder in one scope and drops the row in the other; Mem0's own history rows keep the old text and are listed as not reached.",
+   "caption": "Apply: the daemon edits the note, `Mem0Connector` writes a placeholder in one scope and drops the row in the other; `unlearn list` reads `applied (2 caller-reported)`: the daemon read nothing back from either store. Mem0's own history rows keep the old text and are listed as not reached.",
    "lines": [
     22,
     23,
-    24
+    24,
+    25
    ],
    "receipts": [
     {
@@ -907,7 +923,7 @@
    "n": 3,
    "caption": "The next run: what the scripted model is shown holds the placeholder and no subject text.",
    "lines": [
-    25
+    26
    ],
    "receipts": []
   },
@@ -915,9 +931,9 @@
    "n": 4,
    "caption": "A model that answers from its own memory repeats the subject: the answer is sent back, a write of it into Mem0 is refused, and the output says the weights are not reached.",
    "lines": [
-    26,
     27,
-    28
+    28,
+    29
    ],
    "receipts": [
     {
@@ -932,12 +948,14 @@
   },
   {
    "n": 5,
-   "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write. Not observed on the tested routes does not show the source is absent elsewhere.",
+   "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write; the reason lines say both. Not observed on the tested routes does not show the source is absent elsewhere.",
    "lines": [
-    29,
     30,
     31,
-    32
+    32,
+    33,
+    34,
+    35
    ],
    "receipts": [
     {
@@ -954,7 +972,7 @@
    "n": 6,
    "caption": "A copy planted on a route the example did not test is listed as unobserved; once the route is given, verify finds it.",
    "lines": [
-    33
+    36
    ],
    "receipts": [
     {
@@ -967,10 +985,10 @@
    "n": 7,
    "caption": "Restore: the note is byte-identical, the first scope's text is exact with its trail key set to null (the connector's reason comes back in the result), and the dropped row is re-added under a new id.",
    "lines": [
-    34,
-    35,
-    36,
-    37
+    37,
+    38,
+    39,
+    40
    ],
    "receipts": [
     {
@@ -991,7 +1009,7 @@
    "n": 8,
    "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
    "lines": [
-    38
+    41
    ],
    "receipts": []
   }

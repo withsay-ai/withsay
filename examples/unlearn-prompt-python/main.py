@@ -11,7 +11,7 @@ A  plan   finds the clause in both files and lists what it cannot reach
 B  apply  writes a placeholder in each file; no marker is left in the repository or in the ledger
 C  the next prompt the app builds holds the placeholder, and the model is shown no clause
 D  the model says the clause anyway; the guard sends the answer back, and the model says it again
-E  verify: not observed on the tested route, with the control found; this is never a pass
+E  verify: not observed on the tested route, with the control found; this is never a pass, and the reasons name the sighting
 F  a copy planted on a route nobody tested is listed, and found once the route is given
 G  restore puts both files back byte-identical
 H  `withsay verify` exits 0 and the recovery vault is outside the repository
@@ -151,11 +151,13 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     rr = result.routes[0]
     print(f"   {rr['verdict']:<13} {rr['rule']}: {rr['reason']}")
     print(f"   status {result.status}: {result.statement}")
+    for reason in result.raw["reasons"]:
+        print(f"   reason: {reason}")
     checks.append(line("E", "verify", f"route prompt:render {rr['rule']}, control {rr['control']['rule']}; "
                        f"status {result.status} ({result.sightings} sighting since D), never a pass",
                        rr["rule"] == "not_observed" and rr["verdict"] == "UNVERIFIABLE"
                        and rr["control"]["rule"] == "control_found" and result.sightings == 1
-                       and result.status == "needs_attention"))  # fmt: skip
+                       and result.status == "needs_attention" and "guard sighting" in result.raw["reasons"][0]))  # fmt: skip
 
     # F: someone pastes the clause into a file the plan was never given. It is listed, and found once its route is given.
     (root / LEFTOVER).parent.mkdir(exist_ok=True)
@@ -166,10 +168,13 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     found = verify(c, applied.id, routes=[route, leftover], control=control)
     hits = [r["name"] for r in found.routes if r["rule"] == "leak_marker"]
     print(f"   listed: {', '.join(listed.unobserved)}; status {listed.status}")
+    for reason in listed.raw["reasons"]:
+        print(f"   reason: {reason}")
     print(f"   given:  {found.routes[1]['reason']}")
     checks.append(line("F", "planted copy", f"listed while untested ({listed.status}), found once given ({found.status})",
                        listed.unobserved == (f"file:{LEFTOVER}",) and hits == [f"file:{LEFTOVER}"]
-                       and found.status == "found" and listed.status != "found"))  # fmt: skip
+                       and found.status == "found" and listed.status == "needs_attention"
+                       and "guard sighting" in listed.raw["reasons"][0]))  # fmt: skip
 
     # G: restore puts both files back, and the daemon read the bytes back.
     restored = restore(c, applied.id)

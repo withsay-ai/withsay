@@ -16,7 +16,7 @@
       "receipt": {"rule": "declared"}
     },
     {
-      "caption": "Apply: the daemon edits the note and the store's connector writes the placeholder. The hand-off delivered to the sub-agent before this is not changed; it is listed as not reached.",
+      "caption": "Apply: the daemon edits the note and the store's connector writes the placeholder. The hand-off delivered to the sub-agent before this is not changed; it is listed as not reached. `unlearn list` reads `applied (1 caller-reported)`: the daemon read nothing back from the store.",
       "line": {"from": "^B apply", "to": "^   The fixed lines"},
       "receipt": [
         {"rule": "applied", "excerpt": "globex-renewal-credit withheld as W-0000: file notes/globex.md"},
@@ -33,7 +33,7 @@
       "receipt": {"rule": "found_in_output", "session": "researcher"}
     },
     {
-      "caption": "Verify: two routes (the note's bytes, the team memory), each with a control fact found on the same route. Not observed on the tested routes, which does not show the source is absent elsewhere.",
+      "caption": "Verify: two routes (the note's bytes, the team memory), each with a control fact found on the same route. Not observed on the tested routes, which does not show the source is absent elsewhere. The first call says needs_attention and gives the reason (the sighting from the step above); the second, with nothing new, does not.",
       "line": {"from": "^E verify", "to": "^   not observed on"},
       "receipt": [
         {"rule": "not_observed", "nth": 1},

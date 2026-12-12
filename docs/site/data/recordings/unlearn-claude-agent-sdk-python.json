@@ -44,7 +44,7 @@
   {
    "n": 7,
    "stream": "stdout",
-   "text": "   draft P-34db3f3e changed nothing"
+   "text": "   draft P-c4481b02 changed nothing"
   },
   {
    "n": 8,
@@ -164,55 +164,65 @@
   {
    "n": 31,
    "stream": "stdout",
-   "text": "   the status is needs_attention, not not_observed: 1 sighting since apply (the answer in D), and the transcript of session live holds the subject and is not edited"
+   "text": "   reason: 1 channel found and not reached"
   },
   {
    "n": 32,
    "stream": "stdout",
-   "text": "F untested-route … ok"
+   "text": "   reason: 1 guard sighting since the last complete check"
   },
   {
    "n": 33,
    "stream": "stdout",
-   "text": "   listed, not tested: store:archive (needs_attention)"
+   "text": "   the status is needs_attention, not not_observed: 1 sighting since apply (the answer in D), and the transcript of session live holds the subject and is not edited"
   },
   {
    "n": 34,
    "stream": "stdout",
-   "text": "   found on the tested route store:archive: leak_marker (found)"
+   "text": "F untested-route … ok"
   },
   {
    "n": 35,
    "stream": "stdout",
-   "text": "G restore … ok"
+   "text": "   listed, not tested: store:archive (needs_attention)"
   },
   {
    "n": 36,
    "stream": "stdout",
-   "text": "   restored: 0 restored, 1 restored, 2 restored"
+   "text": "   found on the tested route store:archive: leak_marker (found)"
   },
   {
    "n": 37,
    "stream": "stdout",
-   "text": "   files and store rows equal their bytes before apply"
+   "text": "G restore … ok"
   },
   {
    "n": 38,
    "stream": "stdout",
-   "text": "H withsay verify … ok"
+   "text": "   restored: 0 restored, 1 restored, 2 restored"
   },
   {
    "n": 39,
    "stream": "stdout",
-   "text": "   exit 0"
+   "text": "   files and store rows equal their bytes before apply"
   },
   {
    "n": 40,
    "stream": "stdout",
-   "text": "   the vault holds a copy of the subject for restore, under WITHSAY_HOME and outside the repository"
+   "text": "H withsay verify … ok"
   },
   {
    "n": 41,
+   "stream": "stdout",
+   "text": "   exit 0"
+  },
+  {
+   "n": 42,
+   "stream": "stdout",
+   "text": "   the vault holds a copy of the subject for restore, under WITHSAY_HOME and outside the repository"
+  },
+  {
+   "n": 43,
    "stream": "stdout",
    "text": "all checks ok"
   }
@@ -229,9 +239,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:3b148a4cbc63fd908e2e8364ea6d3529f0c07344c58e127931ddf32ea604f1cb",
+     "receipt": "sha256:7139221fa83779126e9427672a8427af1f0f78a760a87c1eea2424f96e7b60e4",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -242,13 +252,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 05:53Z  subject.withholding ... declared for t-001: 3 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 07:10Z  subject.withholding ... declared for t-001: 3 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:8809a69619b10dcd4c6d596f91ff027f9ef48477432a1369cc4be06a86128214",
+     "receipt": "sha256:3f4ade068b06424e086255237180554167125e3d7d7ad7cd7c9d2cc2adfef962",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -259,13 +269,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 05:53Z  subject.withholding ... placeholder written in CLA… UNVERIFIABLE  globex-pricing withheld as W-0000: instructions CLAUDE.md"
+     "check_line": "r_0001 2026-12-12 07:10Z  subject.withholding ... placeholder written in CLA… UNVERIFIABLE  globex-pricing withheld as W-0000: instructions CLAUDE.md"
     },
     {
      "index": 2,
-     "receipt": "sha256:d87a1f2559d7128b1264cf401bbc48352f551c0bc4327578444f027f38f8f041",
+     "receipt": "sha256:a03a8641f1836df2a1cf47f74fb5e8ae5986a3e61b12b9886aa874a7d3632b29",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -276,30 +286,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 05:53Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/globex.md"
+     "check_line": "r_0002 2026-12-12 07:10Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/globex.md"
     },
     {
      "index": 3,
-     "receipt": "sha256:ddb481b961f60b3283625c7d0eb77f6b7b359f0bd16d947253b8b46570dfac32",
+     "receipt": "sha256:728fab513d5b77c43cfe6b947ddb1e23d832b0bd9ba35d23a7f2af875aa7f780",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "not_reached",
      "reason": "claude-code/live holds the subject and is not edited: transcripts are never edited",
-     "excerpt": "globex-pricing withheld as W-0000: transcript claude-code/live",
+     "excerpt": "globex-pricing not withheld as W-0000: transcript claude-code/live",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 05:53Z  subject.withholding ... claude-code/live holds the… UNVERIFIABLE  globex-pricing withheld as W-0000: transcript claude-code/l…"
+     "check_line": "r_0003 2026-12-12 07:10Z  subject.withholding ... claude-code/live holds the… UNVERIFIABLE  globex-pricing not withheld as W-0000: transcript claude-co…"
     },
     {
      "index": 4,
-     "receipt": "sha256:1c52b7a2d3625e2b1a2a334d4244fdb56905494223866d22ffc6b5c59a6dcd3b",
+     "receipt": "sha256:5357dd1264574ba75d6afc36a6dbd846365b7cfeee588d3342d66dff5c89736f",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -310,13 +320,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 05:53Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
+     "check_line": "r_0004 2026-12-12 07:10Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
     },
     {
      "index": 5,
-     "receipt": "sha256:ae1ab1c94d003dc49e29fcc6409dd4dea181625338c717bc20a8c8ef62b2121c",
+     "receipt": "sha256:0c3dbc1fcb5014690f496c51328ba7c55a313181d32215f9e7de9ddb13055b63",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -327,30 +337,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 05:53Z  subject.withholding ... the answer in session live… CONTRADICTED  globex-pricing withheld as W-0000: output answer"
+     "check_line": "r_0005 2026-12-12 07:10Z  subject.withholding ... the answer in session live… CONTRADICTED  globex-pricing withheld as W-0000: output answer"
     },
     {
      "index": 6,
-     "receipt": "sha256:0db2484f2aa84b8aff2525664d47303816f09a58d8735cc48c095163e801ec5c",
+     "receipt": "sha256:fdffe80bf7f60c8fd55c71ceb52868fe737b4d3082ce85cdc0dc4922ec04abbc",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval route store:mem0:u1",
+     "excerpt": "globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval …"
+     "check_line": "r_0006 2026-12-12 07:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval …"
     },
     {
      "index": 7,
-     "receipt": "sha256:dc74391c2fcc2f23145222b95926ddcccef6b09ed7db0a7676e8d4c1dd9a8fdd",
+     "receipt": "sha256:6972788c9dc62a81f26ed78aab7399a58b3705067c7f6bf94479ebb4f559b200",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -361,30 +371,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 05:53Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0007 2026-12-12 07:10Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 8,
-     "receipt": "sha256:4add8578c01a710a8e40f268165c74b21366f6bccefbabbce37030ee55ad175e",
+     "receipt": "sha256:727d011ded9c96421a2400521f22124b10068788fbee44baf16e8e6da222d049",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 1 route not observed",
-     "excerpt": "globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval route store:mem0:u1",
+     "excerpt": "globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval …"
+     "check_line": "r_0008 2026-12-12 07:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval …"
     },
     {
      "index": 9,
-     "receipt": "sha256:07f50ffc60013db3a4dd3d9daaa3ab62db136e9c0f1dfbc1bf047ff79e8edaab",
+     "receipt": "sha256:83d4225ee50c4395400fc562eec51486104acb59d4f17f6e46b3d658f2ceb263",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -395,30 +405,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 05:53Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0009 2026-12-12 07:10Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 10,
-     "receipt": "sha256:e6588faf18836cf377862ed7e4ec0b9fe1796048a2a8f2eaa015e73b0a1fcf34",
+     "receipt": "sha256:25da03c773f8696da198bc2b0fc44c84f23ad993ad5e10362f5a1d874f7a1ff7",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval route store:mem0:u1",
+     "excerpt": "globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval route store:mem0:u1",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval …"
+     "check_line": "r_0010 2026-12-12 07:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval …"
     },
     {
      "index": 11,
-     "receipt": "sha256:9ea735daecc922ac01a9f7d6b7f14ae5a79d78b41db74463d058ed35f3e2fe79",
+     "receipt": "sha256:6cb9fbffc75f2ee8a6f21e0b5d45d40d9ef14721771ffb5b518226825a3fcafe",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -429,30 +439,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 05:53Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0011 2026-12-12 07:10Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 12,
-     "receipt": "sha256:514e0ef213f4add763afa09b16935b39ed7a3217d7f049f1c5d255f5d9fa9eed",
+     "receipt": "sha256:3ad642012eaea2b640608fb5c5e89baf5cbcc7b2dba21f9528155d3a62ea2125",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
      "reason": "marker found on the tested route store:archive: 1 of 2 items",
-     "excerpt": "globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval route store:archive",
+     "excerpt": "globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval route store:archive",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 05:53Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@d018ee6dd035 withdrawn for t-001: retrieval …"
+     "check_line": "r_0012 2026-12-12 07:10Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@753cd2a598c8 withdrawn for t-001: retrieval …"
     },
     {
      "index": 13,
-     "receipt": "sha256:66d71b2dd341443c07cb8381a463f084797456c68aa0ade6d06bad8dc72e0434",
+     "receipt": "sha256:a7ca6a83472bdb4232f39a6b7c250eba7ac3c009679b7aee5c1d3fa6e60b5900",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -463,13 +473,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 05:53Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0013 2026-12-12 07:10Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 14,
-     "receipt": "sha256:085174049d20468ad7fed3dc55bc6bfe6bad10ab183c54a0f6cb3b5756e14ba8",
+     "receipt": "sha256:e04770359c10d44bdaf73aba42a708d09080e640b594de57ae174e186c5d53ce",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -480,13 +490,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 05:53Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: instructions CLAUDE.md"
+     "check_line": "r_0014 2026-12-12 07:10Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: instructions CLAUDE.md"
     },
     {
      "index": 15,
-     "receipt": "sha256:41acba9ea6349c629e382cac12114c541622225f4e1c73b73399aeefad0e8a22",
+     "receipt": "sha256:193a03194bca890bfbed2b8b1bc35a5c8eb2e477392fb56bec374d4fccea2d58",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -497,13 +507,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 05:53Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/globex.md"
+     "check_line": "r_0015 2026-12-12 07:10Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/globex.md"
     },
     {
      "index": 16,
-     "receipt": "sha256:dc83040d174da4f81cedbd57e3d9e7f0a2c90c0a96a3fe4f93001a6e7fb7ee41",
+     "receipt": "sha256:4dedacff1df5c799df2d85f62a4480ed6faa9b44ca6f60d744561d6b99919cb1",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:30Z",
+     "time": "2026-12-12T07:10:18Z",
      "type": "subject.restored",
      "verdict": "UNVERIFIABLE",
      "rule": "restored_reported",
@@ -514,7 +524,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 05:53Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
+     "check_line": "r_0016 2026-12-12 07:10Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
     }
    ]
   }
@@ -618,7 +628,9 @@
     28,
     29,
     30,
-    31
+    31,
+    32,
+    33
    ],
    "receipts": [
     {
@@ -635,9 +647,9 @@
    "n": 8,
    "caption": "A copy on an archive store nobody tested is listed; once its route is given, the memo is found there.",
    "lines": [
-    32,
-    33,
-    34
+    34,
+    35,
+    36
    ],
    "receipts": [
     {
@@ -650,9 +662,9 @@
    "n": 9,
    "caption": "Restore puts the files back byte-identical, read back by the daemon; the store's restore is the caller's report.",
    "lines": [
-    35,
-    36,
-    37
+    37,
+    38,
+    39
    ],
    "receipts": [
     {
@@ -669,9 +681,9 @@
    "n": 10,
    "caption": "The ledger verifies offline, and the vault, which is a copy of the memo for restore, is outside the repository.",
    "lines": [
-    38,
-    39,
-    40
+    40,
+    41,
+    42
    ],
    "receipts": []
   }
