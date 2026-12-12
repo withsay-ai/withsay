@@ -40,9 +40,10 @@ await guard.undo();                           // restore memories whose erratum 
 </Tab>
 </Tabs>
 
-- `filters` is passed to Mem0 unchanged and bounds what a strike can touch. `session` is required: the withsay session whose errata apply, or `None` / `null` for every active erratum of the ledger root.
+- `filters` is given to Mem0 unchanged and bounds what a strike can touch. `session` is required: the withsay session whose errata apply, or `None` / `null` for every active erratum of the ledger root.
 - `MemoryClient` works too: the connector pages through `get_all` and sends the full merged metadata on `update`.
 - `add` checks a string, the string `content` of each message of a list, or a single message, skipping `system` messages.
+- `on_incomplete="stop"` (`onIncomplete: 'stop'`) makes `add` raise `WithsayIncomplete` when the check of the text was cut or did not run in full. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`. See [When the check was cut](/memory#when-the-check-was-cut).
 
 ## Limits
 
@@ -51,7 +52,7 @@ await guard.undo();                           // restore memories whose erratum 
 3. `memory.update(...)` called directly is not guarded; only `Mem0Connector.add` is.
 4. A strike is not a ledger receipt. The trail is Mem0's own `history()` plus the `withsay_*` metadata keys.
 5. Errata stored with hashed excerpts never match.
-6. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates the other, until the next `strike`.
+6. A memory restating two errata is struck under both, and `undo` takes back one correction at a time: see [Several corrections on one item](/memory#several-corrections-on-one-item). A daemon that sends one correction per item strikes under one, and the report line says so.
 7. Importing `mem0` writes `~/.mem0` and turns telemetry on (set `MEM0_TELEMETRY=false` for the TypeScript package). The connector itself never imports it.
 
 ## Withholding a subject
@@ -74,10 +75,14 @@ const applied = await U.apply(client, plan, [sales]);
 
 - Mem0's `history` rows keep the replaced text (`old_memory`), and keep it after a delete.
 - A consolidation can rewrite a placeholder; an immutable memory is reported `failed`.
-- OSS restore: `Memory.update` merges metadata flat, so a key cannot be dropped. After `restore` the text is exact, but `withsay_withheld` stays, set to null, next to the original keys, so the metadata is not byte-for-byte. On the platform `MemoryClient` the connector sends the exact original metadata; whether the platform merges or replaces it is not confirmed.
+- Restore and metadata. A restore puts the original text back with the memory's current metadata, minus `withsay_withheld`, so a key a person set or changed during the hold is kept, and the outcome names it (`kept metadata edited during the hold: review`). OSS `Memory.update` merges metadata flat, so `withsay_withheld` cannot be dropped there: it stays, set to null, and the outcome says so. On the platform `MemoryClient` the connector sends the merged metadata whole; whether the platform merges or replaces it is not confirmed.
 - Anything that held the old id after a delete and restore (a link, a cache).
 
 </Callout>
+
+## What was run
+
+Undo with several corrections, the digest, restore with metadata edited during a hold and `on_incomplete` were shown on in-memory doubles (of `Memory` and `MemoryClient`); not run against the live provider. The recheck route carries a memory's `source_version` metadata tag, so a recheck still reads it.
 
 ## Examples
 

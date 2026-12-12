@@ -2,6 +2,16 @@
 
 This walk-through uses a scratch repository with a local bare remote, so nothing touches a real project or network.
 
+## A first receipt in five steps
+
+These are the commands on this page, in order, in a scratch repository. They are not a timed path: no first-time user has been timed on them.
+
+1. **Install.** Build from source: `cargo install --path crates/withsay-cli`. There is no release binary yet.
+2. **Try.** In the scratch repository of the walk-through below, with `WITHSAY_HOME` set to a scratch directory: `withsay init --dry-run` (prints what `init` would change and writes nothing), `withsay init --harness none`, then `withsay check "pushed to origin/main"`.
+3. **Inspect.** `withsay verify` checks the ledger offline, `withsay errata --list` shows the erratum a contradicted claim created, and `withsay lineage E-0001` writes a page that draws what was recorded about it. Ids will differ if other claims came first.
+4. **Connect.** `withsay init --harness claude-code` adds the hooks, or run `withsay serve` and use a client and an adapter.
+5. **Take out.** `withsay uninstall --dry-run`, then `withsay uninstall`. The ledger, the key and the vault stay; see [Install](install.md#uninstall).
+
 ## Before you run `init`
 
 `withsay init` changes files outside the repository's `.withsay/` directory:
@@ -82,3 +92,5 @@ Make it true or correct the statement before finishing.
 ```
 
 Each claim blocks at most once per session. Active errata are added to the agent's context at the next session start. See [Harnesses](harnesses.md) for every event.
+
+When you are done, `withsay uninstall` takes out the hook entries `init` wrote. It leaves `.withsay/`, the key and the vault in place.

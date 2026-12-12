@@ -8,9 +8,10 @@ How a message becomes claims:
 
 1. The Markdown is split into blocks. Code blocks, block quotes (quoted tool output), HTML and tables are skipped.
 2. Each block is split into sentences.
-3. Sentences that make no claim are skipped: questions, future tense ("I will push", "next step"), negations ("tests did not pass"), conditionals ("once you merge"), and instructions to the user ("run `cargo test`").
-4. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim.
-5. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
+3. Text that makes no claim is skipped. Questions and instructions to the user ("run `cargo test`") skip the whole sentence. A future cue ("I will push", "next step"), a negation ("tests did not pass") or a conditional ("once you merge") skips only its own clause, a stretch split at a comma, a semicolon, `and` or `but`: "I pushed to origin/main and I'll open a PR tomorrow." gives one `git.push`. A sentence that opens with a conditional is conditional throughout. (Amended 2026-12-12.)
+4. Quoted text is not the agent's claim: a span inside `"…"`, `“…”` or `'…'` is skipped. (Amended 2026-12-12.)
+5. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim. A hedge counts when it opens the sentence or sits in the clause that holds the verb.
+6. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
 
 Each claim records its type, its object (remote, ref, path, PR number, version, URL), a SHA-256 of the normalised claim text, a short excerpt (see [Privacy](privacy-security.md)), and where it came from (harness, session, turn, agent id, transcript hash).
 
@@ -65,8 +66,8 @@ Probes are read-only. They never change the repository, the remote or the workin
 - **`git.head`** (fast). With a SHA in the claim: does that commit exist. Without one: compares local branches with the session-start snapshot. `CONTRADICTED` only when no local branch moved since session start **and** the tree has uncommitted tracked changes.
 - **`git.status`** (fast). `CONTRADICTED` only for tracked changes. Untracked files alone give `UNVERIFIABLE`.
 - **`files.hash`** (fast). Resolves the written path to exactly one file and compares it with the session-start snapshot. An unchanged file is `CONTRADICTED`; a path that matches zero or several files is `UNVERIFIABLE`.
-- **`tests.rerun`** (slow) [v0.2]. Checks out HEAD in a separate `git worktree`, runs `probes.test.command` there in a sandbox with no network, a clean environment and a timeout, reads the machine-readable results, then removes the worktree. A claim that said "all" tests pass is `CONTRADICTED` if any test was skipped; a plain "tests pass" is `VERIFIED` with the skip count in the reason.
-- **`github.pull`** (fast) and **`github.checks`** (slow) [v0.2]. Read pull requests, check runs and the combined status from the GitHub API, with an ETag cache. A missing PR is `CONTRADICTED` only for an authenticated request.
+- **`tests.rerun`** (slow) [v0.2]. Checks out HEAD in a separate `git worktree`, runs `probes.test.command` there in a sandbox with no network, a scrubbed environment and a timeout, reads the machine-readable results, then deletes the temporary worktree. A claim that said "all" tests pass is `CONTRADICTED` if any test was skipped; a plain "tests pass" is `VERIFIED` with the skip count in the reason.
+- **`github.pull`** (fast) and **`github.checks`** (slow) [v0.2]. Read pull requests, check runs and the combined status from the GitHub API, with an ETag cache. A missing PR is `CONTRADICTED` only for an authenticated request. A pull request closed without a merge does not confirm "opened a PR": that is `UNVERIFIABLE`, and a merged one confirms it. (Amended 2026-12-12.)
 
 `file.write` and `git.commit` without a SHA need a session-start snapshot, taken by the `SessionStart` hook. Without one (for example `withsay check` from your shell) they are `UNVERIFIABLE`.
 
@@ -85,6 +86,32 @@ The probe prints one line:
 ```
 
 `verdict` is `VERIFIED`, `CONTRADICTED` or `UNVERIFIABLE`. A non-zero exit, a timeout (10 s), a malformed line or an `observed` object over 4 KiB makes the claim `UNVERIFIABLE`. The probe runs with the repository root as its working directory. The receipt records its kind as `custom.<type>`.
+
+## Tier 0: the run's own tool calls
+
+In agent frameworks the world is the agent's own tools, and a claim is checked against the tool calls of its run (tier 0). The site's [Verdicts](https://github.com/rushabh31/withsay.ai/blob/main/docs/site/content/docs/concepts/verdicts.mdx) page has the full rules; the parts that changed on 2026-12-12 are these.
+
+**Which call names the claim.** A call names a claim's id when one string or number leaf of its arguments or result, taken alone, equals the id (`exact`), or contains it with a non-alphanumeric character or the leaf's edge on both sides, or equals it when only letters and digits are compared, so `A17` stands for `A-17` (`bounded`). `A-17` is not found in `A-170`, `17` is not found in `1700`, and `A` and `17` in two fields are not `A-17`. A call that the older, looser test would have matched gives UNVERIFIABLE with `reason_code: "target_mismatch"`.
+
+**Evidence levels.** Every tier-0 and tier-1 verdict carries `evidence`, and each level supports one sentence:
+
+| Level | Meaning | The sentence it supports |
+| --- | --- | --- |
+| `E0` | asserted | the agent reported it |
+| `E1` | invoked | the request was sent |
+| `E2` | accepted | the provider accepted it |
+| `E3` | confirmed by the system of record | the system of record shows it |
+| `E4` | reconciled against a second record | two records agree |
+
+No probe produces E4 today. Without a tool contract a trace gives at most `E2`. A write call that returned nothing is still VERIFIED (`matched`) and says `E1`; that row is pinned by the conformance corpus. Source-grounding verdicts carry no `evidence`.
+
+**Tool contracts.** A value of the `tools` map may be an object: `{"effect": "write", "operations": ["refund"], "id_arg": "order_id", "done": {"path": "status", "equals": ["succeeded"]}, "pending": {"path": "status", "equals": ["pending", "processing"]}}`. Only `effect` is required. `operations` bind a call to the claim's verb (`effect_mismatch`), `id_arg` names the one argument read for the id, `done` gives `E3` when it holds on the result, and `pending` holds a call back (`pending_in_body`). A contract is declared by the caller and never inferred from a tool name.
+
+**`min_evidence`.** `context.min_evidence` (`"E1"` to `"E4"`) turns a VERIFIED below that level into UNVERIFIABLE (`evidence_below_minimum`) before it is signed. It is an argument of `Client.witness`; the adapters have no option for it.
+
+**`reason_code`.** `target_mismatch`, `effect_mismatch`, `pending_in_body` and `evidence_below_minimum` sit on a `weak` verdict (UNVERIFIABLE). `duplicate_items` sits on `count_short`: a claim of distinct items counts repeats once.
+
+**`uncovered_text`.** With structured claims, the daemon still reads the final text, and a coding claim in it that no structured claim covers is listed as `{"type", "excerpt", "why": "not_in_report"}`. The list is advisory and unsigned, and covers the claim types above only: a business action written in prose is not found in text.
 
 ## Unverifiable is an answer
 

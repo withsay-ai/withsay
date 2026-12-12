@@ -64,10 +64,33 @@ Entry points: `withsay` (the client), `withsay/claude-agent-sdk`, `withsay/langc
 
 Nothing is written until you run `withsay init`. `withsay check` never creates a key or a `.withsay/` directory.
 
+## Preview what `init` would change
+
+```sh
+withsay init --dry-run
+```
+
+`init --dry-run` prints the hook entries and the file each would go in, then says where it would create the ledger and the signing key if none exists. It writes nothing: no hook file, no `.withsay/`, no key. Use `--harness` and `--scope` with it as you would with `init`.
+
 ## Uninstall
 
-There is no uninstall command yet.
+*Added 2026-12-12.*
 
-1. Remove the `withsay` handler entries from the Claude Code settings file that `init` wrote (`.claude/settings.json` in the repository, or `~/.claude/settings.json`).
-2. Run `cargo uninstall withsay-cli`.
-3. Keep or archive `.withsay/` and the key directory as you like. The ledger can only be verified with the public key, so keep `key.pub` if you want to verify old receipts later.
+```sh
+withsay uninstall --dry-run     # what would be taken out; writes nothing
+withsay uninstall               # take out the hook entries init wrote
+cargo uninstall withsay-cli     # the binary, if you installed it with cargo
+```
+
+`uninstall` takes out the handlers that `init` wrote into the Claude Code settings file and the Codex hooks file, at project scope by default and at user scope with `--scope user`. Every other setting and hook in the file is kept, and a file that held nothing else is deleted. It then lists what it left in place.
+
+What stays on disk:
+
+| Left in place | Where | Why |
+| --- | --- | --- |
+| The ledger | `.withsay/` in each repository where `init` ran | It is your record. Run `withsay export` first if you want a copy. |
+| The signing key | the key directory (`key`, `key.pub`) | The ledger can be verified only with the public key. Deleting the private key means new receipts cannot be signed with it. |
+| The vault | `<WITHSAY_HOME>/vault/` | It holds what a withholding replaced, if you made one. It is a copy of that text on this machine. |
+| The user config | `$WITHSAY_HOME/config.toml` | `uninstall` does not read or edit it. |
+
+Deleting any of these is by hand. `uninstall` does not stop a `withsay serve` that is running, and it does not remove the Python or TypeScript client you installed from this repository (`pip uninstall withsay`, or `npm uninstall withsay`).

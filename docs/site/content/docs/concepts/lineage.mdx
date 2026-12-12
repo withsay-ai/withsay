@@ -119,12 +119,34 @@ withsay lineage E-0001 --bundle ./bundle
 withsay lineage --check-bundle ./bundle
 ```
 
-The bundle holds the document in both forms, the exact log line of every signed evidence item, an inclusion proof of each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle` works offline in four steps: signatures, inclusion, citations (every signed item of the document is in the receipts with the same hash), and a rebuild of the document from the receipts. It prints what it carries rather than re-checks. A redacted bundle holds no receipts, and only the inclusion step runs.
+The bundle holds the document in both forms, the exact log line of every signed evidence item, an inclusion proof of each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle` works offline in four steps: signatures, inclusion, citations (every signed item of the document is in the receipts with the same hash), and a rebuild of the document from the receipts. It prints what it carries rather than re-checks. A redacted bundle holds no receipts, so signatures, citations and the rebuild are skipped and only the inclusion step runs.
+
+### Who the check trusted
+
+*Amended 2026-12-12.* A check states what it did with the bytes it was given. It does not say whether the outcome a receipt records was true: a signature that verifies shows who signed the line and that it has not changed since.
+
+```sh
+withsay lineage --check-bundle ./bundle --key ./key.pub --require-key --json
+```
+
+| `result` | Meaning | Exit |
+| --- | --- | --- |
+| `holds` | Every step that ran holds, and the keys came from you (`--key`). | 0 |
+| `signer_unconfirmed` | Every step that ran holds, and the keys came from the bundle's own `proofs.json`. Whoever made the bundle chose those keys, so the check cannot tell who signed. | 0 |
+| `failed` | At least one step failed. | 4 |
+
+- `--require-key` with no `--key` refuses to run (exit 64). Use it wherever a bundle's own keys must not be the trust root.
+- `--json` prints the trust root (`trust.source`, `independent`, `key_ids`), the checkpoint the bundle names, one entry per step with `status` `ok`, `failed` or `skipped`, the cited receipts after that checkpoint (`uncovered_tail`, which have no inclusion proof) and what the check carried without re-checking. Read the steps, not `result` alone: a redacted bundle ends `holds` with three steps skipped.
+- The check does not follow a rotation from a key you give it. List every key that signed a cited receipt.
+- The fixtures in `spec/lineage/bundles/` cover an own-key bundle, before and after a rotation, a retired key, a redacted bundle, a changed byte and a missing proof. Their ledgers are synthetic, signed by keys made for the fixtures.
+
+A second reader of the ledger format, written in Node from the receipt specification and not from the Rust code, is planned (work package WP14). It is not in this tree yet. When it lands it will check signatures and inclusion proofs and report the graph rebuild as skipped. It is written by the same project from the same specification, so it checks that the specification is enough to write a reader from. It is not an independent audit, and none has been done.
 
 ## What a lineage does not show
 
 - What a model retains, what a store holds now, or what any file contains now.
 - Whether a block, an injection or a refused write-back happened: those leave no record.
+- Whether the host acted on a decision (dropped the answer, used the replacement) stays "not recorded". A signed shape for a host's delivery report is proposed in [`docs/design/delivery-report.md`](https://github.com/rushabh31/withsay.ai/blob/main/docs/design/delivery-report.md) (work package WP12; the file is not in this tree yet). It is a proposal: no operation writes it, and a page would draw it as the host's word, never as observed by Withsay.ai.
 - Anything about other ledger roots, other machines or other tenants.
 - Local evidence is unsigned and can be changed by anyone who can write `index.sqlite`. `--signed-only` keeps it apart.
 - `seen again` and `checked against` are hash equalities. The first can join unrelated sessions; the second cannot see a document that changed by one byte.

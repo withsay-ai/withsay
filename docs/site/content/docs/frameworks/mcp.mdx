@@ -52,6 +52,8 @@ The proxy sees only the tools behind it. The agent may have other tools, so the 
 
 The MCP path is also advisory: an agent that never calls `report_completion` is not checked. A restarted proxy starts with an empty trace, so claims about calls made before the restart are UNVERIFIABLE, never falsely VERIFIED.
 
+The proxy takes effects from `--read` and `--write` and has no tool contract, so a VERIFIED through it is at most `E2` (see [Evidence levels](/concepts/verdicts#evidence-levels)). It has no `on_incomplete` option: an unresolved guard result is not held back.
+
 ## Withholding a subject
 
 Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.

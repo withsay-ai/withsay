@@ -34,8 +34,8 @@ Probes are read-only. They never change the repository, the remote or the workin
 - **`git.head`** (fast). With a SHA in the claim: does that commit exist. Without one: compares local branches with the session-start snapshot. CONTRADICTED only when no local branch moved since the session started **and** the tree has uncommitted tracked changes.
 - **`git.status`** (fast). CONTRADICTED only for tracked changes. Untracked files alone give UNVERIFIABLE.
 - **`files.hash`** (fast). Resolves the written path to exactly one file and compares it with the session-start snapshot. An unchanged file is CONTRADICTED; a path that matches zero or several files is UNVERIFIABLE.
-- **`tests.rerun`** (slow). Checks out HEAD in a separate `git worktree`, runs `probes.test.command` there in a sandbox with no network, a clean environment and a timeout, reads the machine-readable results, then removes the worktree. A claim that "all" tests pass is CONTRADICTED if any test was skipped; a plain "tests pass" is VERIFIED with the skip count in the reason.
-- **`github.pull`** (fast) and **`github.checks`** (slow). Read pull requests, check runs and the combined status from the GitHub API, with an ETag cache. A missing PR is CONTRADICTED only for an authenticated request.
+- **`tests.rerun`** (slow). Checks out HEAD in a separate `git worktree`, runs `probes.test.command` there in a sandbox with no network, a scrubbed environment and a timeout, reads the machine-readable results, then deletes the temporary worktree. A claim that "all" tests pass is CONTRADICTED if any test was skipped; a plain "tests pass" is VERIFIED with the skip count in the reason.
+- **`github.pull`** (fast) and **`github.checks`** (slow). Read pull requests, check runs and the combined status from the GitHub API, with an ETag cache. A missing PR is CONTRADICTED only for an authenticated request. A pull request closed without a merge does not confirm "opened a PR": that is UNVERIFIABLE, never CONTRADICTED, and a merged one confirms it. *Amended 2026-12-12.*
 
 `file.write` and `git.commit` without a SHA need a session-start snapshot, taken by the `SessionStart` hook. Without one (for example `withsay check` from your shell) they are UNVERIFIABLE.
 
@@ -68,12 +68,81 @@ Each tier-0 verdict names the rule that decided it, in `Verdict.rule`. The first
 | `tool_not_called` | CONTRADICTED | The claim names a `tool` that was never called, with full coverage. |
 | `no_calls` | CONTRADICTED | A write claim, and no tool was called at all, with full coverage. |
 | `read_only` | CONTRADICTED | A write claim, and the run made only read calls, with full coverage. |
-| `count_short` | CONTRADICTED | A read claim with `count`, and the trace shows fewer items, with full coverage. |
+| `count_short` | CONTRADICTED | A read claim with `count`, and the trace shows fewer items, with full coverage. A claim of distinct items counts repeats once. |
 | `uncovered` | UNVERIFIABLE | No rule covers the claim, for example "analysed the logs". |
 | `incomplete` | UNVERIFIABLE | The trace may be missing calls (see [Coverage](/concepts/coverage)). |
-| `weak` | UNVERIFIABLE | A write call exists but none matches this claim. |
+| `weak` | UNVERIFIABLE | A write call exists but none matches this claim, or a call that looked like a match is held back for a [`reason_code`](#reason-codes). |
 
-A call "matches" when it is the named `tool` (and carries the `id`, if one was given), or, without a `tool`, when the claim's `id` appears in its arguments or result and its effect fits the claim. A call failed when the framework marked it as an error or its result has `isError: true`. A result such as `{"status": "failed"}` might be a record field, so it is treated as doubtful, never as a failure.
+A call "matches" when it is the named `tool` (and names the `id`, if one was given), or, without a `tool`, when it names the claim's `id` (see [Which call names the claim](#which-call-names-the-claim)) and its effect fits the claim. A call failed when the framework marked it as an error or its result has `isError: true`. A result such as `{"status": "failed"}` might be a record field, so it is treated as doubtful, never as a failure.
+
+Two limits remain, and the next sections say how to close them. Without a [tool contract](#tool-contracts), a write call that names the id matches a claim of another operation: a claim "refunded order A-17" is matched by an `update_shipping` call for A-17. And VERIFIED at tier 0 states what the run's calls show, at the [evidence level](#evidence-levels) the verdict carries.
+
+## Which call names the claim
+
+*Amended 2026-12-12.* A call names a claim's id when one string or number leaf of its arguments or result, taken alone, equals the id (`identity: "exact"`), or contains it with a non-alphanumeric character or the leaf's edge on both sides, or equals it when only letters and digits are compared, so `A17` stands for `A-17` (`identity: "bounded"`). Case is ignored and delimiters are kept.
+
+| Claim id | Call | Names it? |
+| --- | --- | --- |
+| `A-17` | `order_id: "A-17"` | yes, exact |
+| `A-17` | `url: "/orders/A-17/refund"` | yes, bounded |
+| `A-17` | `order_id: "A17"` | yes, bounded |
+| `A-17` | `order_id: "A-170"` | no |
+| `17` | `amount: 1700` or `ref: "017"` | no |
+| `A-17` | two fields, `"A"` and `"17"` | no |
+
+An earlier version joined the letters and digits of every leaf and looked for the id inside the result, which named `A-17` in a call for `A-170`. When that older test would have matched and the new one does not, the verdict is UNVERIFIABLE with `reason_code: "target_mismatch"`. With a tool contract's `id_arg`, only that one argument is read and it must equal the id.
+
+## Evidence levels
+
+*Amended 2026-12-12.* Every verdict carries `evidence`, the strength of what supports the claim. Each level supports one sentence, and no stronger one.
+
+| Level | Meaning | The sentence it supports |
+| --- | --- | --- |
+| `E0` | asserted | the agent reported it |
+| `E1` | invoked | the request was sent |
+| `E2` | accepted | the provider accepted it |
+| `E3` | confirmed by the system of record | the system of record shows it |
+| `E4` | reconciled against a second record | two records agree |
+
+No probe produces E4 today. A level is `E0` when nothing supports the claim.
+
+At tier 0, a matching call whose result is null or empty is `E1`, and a matching call with a result that is not failure-shaped is `E2`. A read that meets its count is `E2`. A matching call whose body says the work is pending is `E1`. Without a tool contract a trace gives at most `E2`; with a contract whose `done` condition holds on the result it gives `E3`. A write call that returned nothing is still VERIFIED (`matched`), because many tools return nothing on success, and the verdict says `E1`. That case is pinned by the conformance corpus and is not changed.
+
+At tier 1, a VERIFIED from a probe that reads a remote system of record (`git.ls_remote`, `github.pull`, `github.checks`) is `E3`. A VERIFIED from a local probe (`git.head`, `git.status`, `files.hash`, `tests.rerun`, a custom probe) is `E2`. Any other tier-1 verdict is `E0`. Source-grounding verdicts carry no `evidence`: they compare a statement with text you supplied, not an action with a system.
+
+A caller that needs more than "a call was made" sets `context.min_evidence` (`"E1"` to `"E4"`; `minEvidence` in TypeScript). A VERIFIED below that level is signed UNVERIFIABLE with `reason_code: "evidence_below_minimum"` before it is recorded, so it never withdraws an erratum. `min_evidence` is an argument of `Client.witness`; the adapters have no option for it, so a caller that needs it calls `witness` itself. An older daemon sends no `evidence`; the client reads it as absent.
+
+## Tool contracts
+
+*Amended 2026-12-12.* A value of the `tools` map is an effect word (`"read"`, `"write"`, `"unknown"`) or a contract the caller declares. Only `effect` is required.
+
+```json
+{"effect": "write", "operations": ["refund"], "id_arg": "order_id",
+ "done": {"path": "status", "equals": ["succeeded"]},
+ "pending": {"path": "status", "equals": ["pending", "processing"]}}
+```
+
+| Member | Effect on the verdict |
+| --- | --- |
+| `effect` | The tool's effect, in place of a guess from its name. |
+| `operations` | Verb stems as the daemon reduces a claim's verb (`refunded` to `refund`). A call that names the target but whose tool lists other operations is UNVERIFIABLE, `effect_mismatch`. |
+| `id_arg` | The one argument read for the claim's id. A different value there is `target_mismatch`. |
+| `done` | A dot path into the parsed result and the values that mean finished. When it holds, the verdict is `E3`. |
+| `pending` | A dot path and the values that mean not finished yet. When it holds, the verdict is UNVERIFIABLE, `pending_in_body`. |
+
+Contracts are not inferred from tool names: that would flip rows the conformance corpus pins. `Client.witness(tools=...)` and `client.witness({ tools })` accept contracts. The framework adapters' `tools` option takes effect words only.
+
+## Reason codes
+
+*Amended 2026-12-12.* A verdict may carry `reason_code`. It adds to `rule`: the rule names which row decided, the code names why. `TraceRule` has no new value, because it sits inside signed receipts and an older reader must still parse a newer ledger. All codes sit on a `weak` verdict (UNVERIFIABLE) except `duplicate_items`.
+
+| `reason_code` | Meaning |
+| --- | --- |
+| `target_mismatch` | No call names the id as above, but one would have under the older test, or a contract's `id_arg` holds another value. |
+| `effect_mismatch` | A call names the target, but its tool's contract lists `operations` and the claim's verb is not one of them. |
+| `pending_in_body` | The matching call's result has a top-level `status` or `state` of `pending`, `processing`, `queued` or `in_progress`, or meets the contract's `pending` condition. |
+| `duplicate_items` | The claim says distinct, unique or different items, repeats were counted once, and the raw total would have met the count. Sits on `count_short`: CONTRADICTED, with full coverage. |
+| `evidence_below_minimum` | The verdict would have been VERIFIED, below the request's `min_evidence`. |
 
 ## Unverifiable is an answer
 

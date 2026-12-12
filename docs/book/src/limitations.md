@@ -50,7 +50,8 @@ Not confirmed:
 - `seen again` and `checked against` join on equal hashes. The first can join unrelated sessions that wrote the same text; the second cannot see a document that changed by one byte.
 - Verification state is a snapshot taken when the file was written. Anchoring to a git remote is not checked by this command, and the Rekor result is read from local files only.
 - A subject document draws at most 400 nodes by default (2,000 at most) and 2,000 evidence rows. What exceeds that is folded into counted nodes; a CONTRADICTED verdict, a leak, an erratum, an act, a gap and the summary are never folded.
-- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes, the count of other versions of a source name), and it prints that list every time.
+- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds, against the keys you give it. With only the bundle's own keys the result is `signer_unconfirmed`, not `holds`, because whoever made the bundle chose them; `--require-key` refuses that case. It follows no key rotation from a key you give it.
+- `--check-bundle` does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes, the count of other versions of a source name), and it prints that list every time.
 - A log line this version cannot decode (for instance a claim type from a newer version) is drawn as an unreadable evidence row, not skipped.
 - It is a picture of one ledger. It says nothing about other ledger roots, machines or tenants, and it does not say a system, a tenant or an answer is fine.
 
@@ -110,7 +111,7 @@ Where the guard looks is also limited. It sees the answer sent to the gate, the 
 - Apply is not atomic across channels. A crash leaves a journal and the state `partly_applied`.
 - Restore is refused where a channel changed since apply, and where a store rewrote the placeholder (a Mem0 consolidation). After `mode="delete"` it returns a new id on stores that assign ids.
 - A common marker makes the guard send back many answers. Markers under 12 folded characters are refused; `restore --release-only` is the way out of the rest.
-- The guard adds work to every witnessed answer and every Stop hook. A hook fails open when the daemon is down, unless the adapter is built with `strict=True`.
+- The guard adds work to every witnessed answer and every Stop hook. A hook fails open when the daemon is down, unless the adapter is built with `strict=True`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`.
 - A ledger that holds one of these receipts cannot be verified by a withsay older than this version.
 
 ### Per integration
@@ -120,6 +121,28 @@ Where the guard looks is also limited. It sees the answer sent to the gate, the 
 - Deep Agents: a sub-agent does not inherit its parent's middleware; each one needs its own.
 - Mem0: `history` rows keep the replaced text, and an OSS restore leaves `withsay_withheld` set to null. `reprobe` never claims a route is complete.
 - MCP and OpenTelemetry: `--withhold` covers text results of `tools/call` only; an `--otel-file` is found and never edited.
+
+## What the December 2026 review covered and did not
+
+An engineering review of 12 December 2026 raised 36 findings; the response is `docs/design/review-response.md`.
+
+- **Not run against live providers.** No finding about a memory connector was run against a real store. Every connector behaviour (undo with several corrections, restore with metadata edited during a hold, `on_incomplete`, the recheck version tag) was shown on in-memory doubles. A live-provider matrix is an owner action and is not done.
+- **No independent cryptographic audit** of the receipt and bundle formats. A check inside this repository is not one.
+- **No customer traffic.** Nothing here was measured on a customer's agents, and no usability test with first-time users has been run.
+- **Rekor against a local fake only.** Submission to the real log has not been done.
+- **No extractor precision or recall figure.** No labelled set of claims from real projects has been scored.
+- **Version labels are unaligned.** The workspace, the two clients, the daemon protocol, the receipt specification and the lineage document each carry their own number. Aligning them is an owner decision.
+- **`on_incomplete="stop"` and `require_plan_digest` default to off.** Making either a default in a later release is an owner decision.
+- **The daemon binds a plan digest and checks no approver.**
+- **Graphiti and pgvector** have not had the undo, restore and `on_incomplete` changes of the Mem0 and LangGraph Store connectors (not merged in this tree).
+
+Integration limits from the review:
+
+- Claude Agent SDK: no hook can rewrite the context a live session holds.
+- OpenAI Agents SDK: the `withhold_context` option exists only under `run_verified`.
+- Deep Agents: a sub-agent does not inherit its parent's middleware; each child needs its own.
+- MCP: withholding covers the text results of `tools/call`.
+- Mem0: `history` rows keep prior values.
 
 ## Design risks
 

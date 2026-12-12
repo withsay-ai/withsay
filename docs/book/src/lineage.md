@@ -48,6 +48,8 @@ withsay lineage --check-bundle ./bundle
 
 The bundle holds the document in both forms, the exact log line of every signed evidence item, an inclusion proof of each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle` works offline in four steps: signatures, inclusion, citations (every signed item of the document is in the receipts with the same hash) and a rebuild of the document from the receipts. It prints the fields it carries without re-checking them. With `--redact` the bundle holds no receipts, and only the inclusion step runs. Without `--key`, the keys are the bundle's own, and the output says they are not independently trusted.
 
+*Amended 2026-12-12.* The check states who it trusted. With `--key` the result can be `holds`; with only the bundle's own keys it is `signer_unconfirmed`, because whoever made the bundle chose them. `--require-key` refuses to run without a `--key`, and `--json` prints the trust root and each step as `ok`, `failed` or `skipped`. It follows no key rotation from a key you give it. Whether a host acted on a decision stays "not recorded"; a signed shape for a host's delivery report is a proposal (`docs/design/delivery-report.md`, not in this tree yet).
+
 ## Redaction
 
 `--redact` draws kinds, standings, counts and hashes only. It is also forced when `privacy.store_excerpts` is false. See [Privacy and security](privacy-security.md).

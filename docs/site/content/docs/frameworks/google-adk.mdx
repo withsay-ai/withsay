@@ -46,6 +46,7 @@ The [common options](/frameworks#options-every-adapter-takes), plus:
 | `write_tools` | `("write_file", "edit_file")` | Tools that get write-back refusal. |
 | `write_args` | `("content", "new_string")` | The argument that holds the text being written. |
 | `gate_agents` | every `LlmAgent` | Names of the agents whose final answers are gated. |
+| `on_incomplete` | `"proceed"` | `"stop"` replaces a final answer whose check was cut by the `withsay_check` call; after `max_retries` the plugin raises `WithsayIncomplete`, whatever `on_exhausted` says. See [When a check was cut](/frameworks#when-a-check-was-cut). |
 
 ## Notes
 
