@@ -3301,6 +3301,16 @@ fn plan_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: PlanA) -> Out {
         }
         markers.push(text.trim().to_string());
     }
+    // `--label` names the subject (the wire's `subject.id`, 1 to 64 characters); without it the file name, the
+    // source name, or `passage-<8 hex>` stands in.
+    if let Some(l) = &a.label {
+        if !(1..=64).contains(&l.chars().count()) || l.chars().any(|c| c.is_control()) {
+            return Err(cmd::usage(
+                "--label: 1 to 64 characters, no control characters",
+            ));
+        }
+        label = Some(l.clone());
+    }
     label = label.or_else(|| Some(format!("passage-{}", &sha256_hex(text.as_bytes())[..8])));
     let params = json!({
         "subject": {

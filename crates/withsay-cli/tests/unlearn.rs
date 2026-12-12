@@ -1267,3 +1267,60 @@ fn mcp_report_completion_sentences_reach_the_output_guard_without_a_source() {
         "answer"
     );
 }
+
+#[test]
+fn label_names_the_subject_in_list_and_show_and_a_second_apply_is_invalid_state() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    fx.write("subject.txt", SUBJECT);
+    let plan = |label: Option<&str>| {
+        let mut a = vec![
+            "unlearn",
+            "plan",
+            "--text-file",
+            "subject.txt",
+            "--marker",
+            M0,
+            "--paths",
+            "notes/**",
+        ];
+        if let Some(l) = label {
+            a.extend(["--label", l]);
+        }
+        fx.run(&a)
+    };
+    // The label changes the draft id (it is part of the subject) and an empty one is a usage error.
+    let plain = draft_of(&out(&plan(None)));
+    let labelled = plan(Some("globex-pricing"));
+    assert_eq!(code(&labelled), 0, "{}", out(&labelled));
+    let draft = draft_of(&out(&labelled));
+    assert_ne!(draft, plain);
+    assert_eq!(code(&plan(Some(""))), 64);
+    let drafts = fx.run(&["unlearn", "list", "--drafts"]);
+    assert!(out(&drafts).contains("globex-pricing"), "{}", out(&drafts));
+    let applied = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&applied), 0, "{}", out(&applied));
+    let w = w_of(&out(&applied));
+    let list = fx.run(&["unlearn", "list"]);
+    assert!(
+        out(&list).contains(&format!("{w} applied globex-pricing")),
+        "{}",
+        out(&list)
+    );
+    let show = fx.run(&["unlearn", "show", &w]);
+    assert!(out(&show).contains("globex-pricing"), "{}", out(&show));
+    assert!(!out(&list).contains("passage-"), "{}", out(&list));
+    // The draft already applied: usage exit (§4: 64), the message says what to do, and the wire says invalid_state.
+    let again = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&again), 64, "{}", out(&again));
+    assert!(
+        out(&again).contains(&format!("already applied as {w}")),
+        "{}",
+        out(&again)
+    );
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    assert_eq!(
+        d.client().err("unlearn_apply", apply_req(&draft, &[])),
+        "invalid_state"
+    );
+}

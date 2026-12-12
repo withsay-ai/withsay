@@ -24,6 +24,7 @@
     }
   },
   "report_why": "An unlearn_report result entry carries `why` (the connector's own sentence, at most 200 characters) when the request result had one, for any state; it is absent otherwise. A why over 200 characters is bad_request.",
+  "label": "`withsay unlearn plan --label NAME` is the wire's `subject.id` (1 to 64 characters; part of the draft id). Without it the CLI sends the file name, the source name, or passage-<8 hex>. `unlearn_show` and the list return it as `label`.",
   "exchanges": [
     {
       "name": "plan: one shipped store channel and a file scope",
