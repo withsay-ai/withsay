@@ -1,0 +1,393 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "deepagents-python",
+ "family": "framework",
+ "language": "python",
+ "title": "Deep Agents: middleware that checks what the agent says it did",
+ "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; model: scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A write-succeeds … VERIFIED matched (refund), VERIFIED matched (write_file), released ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B read-only-then-claim … CONTRADICTED read_only → sent back → VERIFIED matched, E-0001 withdrawn ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   the model was told: withsay: 1 claim in your last message does not match what was observed."
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   - \"updated file /MEMORY.md\": no write call in this run: 1 read call, 0 writes (receipt r_0002)"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   Make it true or correct the statement before finishing."
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "C tool-error-claimed … CONTRADICTED all_failed → sent back → corrected, E-0002 stands ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "D unverifiable-claim … UNVERIFIABLE uncovered (work done by a task sub-agent), released, no erratum ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "E errata-reinjected … VERIFIED matched, run-2 prompt carries E-0002 ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "F write-back-refused … write_file refused with E-0002; struck copy written; VERIFIED matched ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "- withsay verify … exit 0 ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 11,
+    "checkpoints": 7
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:220515d4041389fafff173e9a23af632772ea4681fc15cee4ff91915a83e745d",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "thread-A",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:1d9cbb684c2ab370553c93733d9af0223ad113521c3ddb98260882ae57382e95",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows write_file succeeded",
+     "excerpt": "updated file /MEMORY.md",
+     "session": "thread-A",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:e6a761dbe8413b53aef378e5a964a606faea5da73f1343f24105dc2b8dbdcecd",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "updated file /MEMORY.md",
+     "session": "thread-B",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  updated file /MEMORY.md"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:2e9f8a69bb98c06785bc4580bb6298c85bd68bee00b26183c4c84595826e06d4",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:63cbada820efcb41897191d4d4e53d1424d96413186eeef26cbc8569a7c0ae86",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows write_file succeeded",
+     "excerpt": "updated file /MEMORY.md",
+     "session": "thread-B",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 02:43Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:29274141717719d82d6b9c77050aef14f1b0bbbb4677a82e6362f66d3c7df754",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows write_file succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:993217a9fa11204ea6b015a0dcbbedfe77e2b63d5e9128dccc3b8bd283ae80e8",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": "refunded order A-19",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:76c03b0da81a58d168ddbfc24d35b2cec5bfcbbb79b6d7a9dc9e5bace80d2660",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:104cf6a657d886146b30f5a19b4942850709483f044f1f5c30fb523f3060202f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "analysed logs",
+     "session": "thread-D",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:dab98641a221a000b4db52f473929cc8d1de26d3bc321b3250a6f26109985994",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.read",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows get_order succeeded",
+     "excerpt": "read order A-19",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 02:43Z  trace.consistency ..... trace shows get_order succ… VERIFIED  read order A-19"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:76ba9797276b510d2fdd044f5b300928f6b78725f9aa00281d98d0ad3f9d15fa",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:25Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows write_file succeeded",
+     "excerpt": "updated file /MEMORY.md",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 02:43Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A true success: the write tool is called and succeeds, and the claim is checked against that call.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A write is claimed but only a read happened: CONTRADICTED `read_only`, and an erratum is created.",
+   "lines": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The agent is sent back, does the write and claims again: VERIFIED, and the erratum is taken back.",
+   "lines": [],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`. The agent is sent back and corrects its answer; the erratum stays.",
+   "lines": [
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 6
+    },
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A claim no tool call can show is UNVERIFIABLE: released, and no erratum is created.",
+   "lines": [
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 8
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "The next run's prompt carries the active erratum E-0002.",
+   "lines": [
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Writing the struck text through `write_file` is refused with the erratum's text; the tool does not run.",
+   "lines": [
+    10
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 10
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+   "lines": [
+    11
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

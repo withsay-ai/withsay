@@ -1,0 +1,113 @@
+{
+  "example": "openai-agents-python",
+  "family": "framework",
+  "language": "python",
+  "title": "OpenAI Agents SDK: a guardrail that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "how": "`withsay_guardrail()` is an output guardrail on the agent and `run_verified()` runs it with the errata of the earlier runs in its input. The guardrail sends the answer and the run's tool calls to a local `withsay serve`. A CONTRADICTED claim creates an erratum and the agent is sent back with the reason; a later VERIFIED claim of the same action takes the erratum back; UNVERIFIABLE claims are released and never struck. At tier 0 VERIFIED means consistent with the run's own tool calls, not an observation of the world. The adapter can inject errata and send the agent back; it cannot stop a tool before it runs.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A true success: the refund call succeeds and the claim is checked against it.",
+      "line": "^A true success",
+      "receipt": {
+        "verdict": "VERIFIED",
+        "excerpt": "refunded order A-17"
+      }
+    },
+    {
+      "caption": "A refund is claimed but never made: CONTRADICTED `read_only`; the agent is sent back, claims again and is VERIFIED, and the erratum is taken back.",
+      "line": {
+        "from": "^B claimed refund",
+        "to": "^    sent back; E-0001 withdrawn"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only",
+          "excerpt": "refunded order A-18"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "matched",
+          "excerpt": "refund order A-18"
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`; the agent is sent back and the released answer says the refund did not happen.",
+      "line": {
+        "from": "^C tool error",
+        "to": "^    sent back; released"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "A claim no tool call can show is UNVERIFIABLE: released, no erratum.",
+      "line": {
+        "from": "^D unverifiable",
+        "to": "^    released, no erratum"
+      },
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "uncovered"
+      }
+    },
+    {
+      "caption": "A contradiction is left standing, and the next run's prompt contains its erratum.",
+      "line": {
+        "from": "^E errata re-injected",
+        "to": "^    run 2's prompt contains"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only",
+          "excerpt": "refunded order A-20"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0003"
+        }
+      ]
+    },
+    {
+      "caption": "Blocking a write of struck text is skipped: this adapter cannot stop a tool before it runs, so it does not claim to.",
+      "line": "^F struck text"
+    }
+  ]
+}

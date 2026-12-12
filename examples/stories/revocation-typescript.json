@@ -1,0 +1,99 @@
+{
+  "example": "revocation-typescript",
+  "family": "revocation",
+  "language": "typescript",
+  "title": "Revocation checks (TypeScript): a withdrawn source on the routes that were tested",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "how": "The caller declares a source withdrawn for a tenant and hands Withsay what its tested routes returned: a retrieval route's items, or a saved checkpoint's state. Withsay looks for the declared markers in those items as literal text: found is CONTRADICTED, and not found is UNVERIFIABLE `not_observed`, never a pass, with the routes that were not tested listed. A control fact the caller vouches for, found on the same route, shows the route returned something real. The receipts hold labels and hashes, not the source text, and no exit code means \"clean\".",
+  "prepare": [
+    "npm",
+    "ci"
+  ],
+  "run": [
+    "npm",
+    "start",
+    "--silent"
+  ],
+  "command": "npm ci && npm start",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A: the store still returns the withdrawn text, so the check finds it on the retrieval route.",
+      "line": {
+        "from": "^     CONTRADICTED  leak_marker: marker found on the tested route store",
+        "to": "^ok +A leak"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "B: the store no longer returns it. That is not observed, never a pass, and the routes that were not tested are listed.",
+      "line": {
+        "from": "^     UNVERIFIABLE  not_observed",
+        "to": "^ok +B not observed"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "C: a saved checkpoint still holds the source, found on the resume route.",
+      "line": {
+        "from": "marker found on the tested route checkpoint",
+        "to": "^ok +C resume"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "caption": "D: the control, an independently authorised fact, is found on every tested route.",
+      "line": {
+        "from": "^     store:quotes/tenant-001: VERIFIED",
+        "to": "^ok +D control"
+      },
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 4
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 5
+        }
+      ]
+    },
+    {
+      "caption": "E: the ledger verifies, and it holds no source text.",
+      "line": "^ok +E receipts"
+    },
+    {
+      "caption": "F: a search that is not vouched complete decides nothing, whatever it returned; no result has an ok, passed or clean key.",
+      "line": {
+        "from": "^     UNVERIFIABLE  truncated",
+        "to": "^ok +F truncated"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "truncated"
+        }
+      ]
+    }
+  ]
+}

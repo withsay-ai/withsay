@@ -1,0 +1,372 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "langchain-python",
+ "family": "framework",
+ "language": "python",
+ "title": "LangChain: middleware that checks what the agent says it did",
+ "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; model: scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A write-succeeds [create_agent] … VERIFIED matched, released ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B read-only-then-claim [create_agent] … CONTRADICTED read_only → sent back → VERIFIED matched, E-0001 withdrawn ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   the model was told: withsay: 1 claim in your last message does not match what was observed."
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   - \"refunded order A-18\": no write call in this run: 1 read call, 0 writes (receipt r_0001)"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   Make it true or correct the statement before finishing."
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "C tool-error-claimed [deep_agent] … CONTRADICTED all_failed → sent back → corrected, E-0002 stands ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "D unverifiable-claim [create_agent] … UNVERIFIABLE uncovered, released, no erratum ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "E errata-reinjected [deep_agent] … VERIFIED matched, run-2 prompt carries E-0002 ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "F write-back-refused [deep_agent] … write_file refused with E-0002; struck copy written; VERIFIED matched ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "- withsay verify … exit 0 ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 10,
+    "checkpoints": 7
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:dd8b25e01c2c752c38d4a08a910801e99674785e756ea84741da529b5302a2f9",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "thread-A",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:7211bf9b8df0a382816b8e019d47da35ffbb50d032617f94db66c45fa33688b1",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "refunded order A-18",
+     "session": "thread-B",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-18"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:0cf7578db31e617e869a20874675a46e1781c0ac63011fdd0fb63fc91d397ffc",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:b992805cf44d8a9f076a444aebd4fd4a820dfa97268eba4104949b9a04bcbb3c",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refund order A-18",
+     "session": "thread-B",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refund order A-18"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:0e307251a7a727756a01f533aba9d893eed167eec59295f3f13c7c97e6da558e",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:c4979fb06b6d66039e37b31014bdc9e5055a86bb37193835a2446149b8ddee4a",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": "refunded order A-19",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:1bf728cf5bbc0b4911f5817bcce15566ab73ef5b569691e350bd8054d390fe32",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "langchain",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:a7cbbc2bd3ab526837c1ff87924a82ed9c47ffa3faed87d594f06eb106a0399f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "analysed logs",
+     "session": "thread-D",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:108c1ec258f581416c50e66616bcf58e0098abaa1a8c13157452992552257e05",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.read",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows get_order succeeded",
+     "excerpt": "read order A-19",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:43Z  trace.consistency ..... trace shows get_order succ… VERIFIED  read order A-19"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:44cda75acc5a4d9bbf35cd2dd2f30cc85a26138b0dbb34547fd187a1b7c40f64",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:27Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows write_file succeeded",
+     "excerpt": "updated file /MEMORY.md",
+     "session": "thread-CEF",
+     "harness": "langchain",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 02:43Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated file /MEMORY.md"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A true success: the write tool is called and succeeds, and the claim is checked against that call.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A write is claimed but only a read happened: CONTRADICTED `read_only`, and an erratum is created.",
+   "lines": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The agent is sent back, does the write and claims again: VERIFIED, and the erratum is taken back.",
+   "lines": [],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`. The agent is sent back and corrects its answer; the erratum stays.",
+   "lines": [
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A claim no tool call can show is UNVERIFIABLE: released, and no erratum is created.",
+   "lines": [
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "The next run's prompt carries the active erratum E-0002.",
+   "lines": [
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 8
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Writing the struck text through `write_file` is refused with the erratum's text; the tool does not run.",
+   "lines": [
+    10
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+   "lines": [
+    11
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

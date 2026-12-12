@@ -1,0 +1,90 @@
+{
+  "example": "summarizer-python",
+  "family": "grounding",
+  "language": "python",
+  "title": "Source grounding: a report summary checked against the report",
+  "problem": "A summary states numbers; did the report it summarises say them?",
+  "how": "`witness` takes the summary text with the report as a supplied source. A value in the text is VERIFIED when it is found in the source and CONTRADICTED when the source gives another value; the agent's own \"I reviewed all 40 pages\" is checked against its page reads. Each CONTRADICTED claim creates an erratum. `trace` then finds where last week's notes repeat the false number and `strike` crosses it out in place with the correction and its receipt, and the next session's errata name it. VERIFIED here means \"found in the supplied source\", not that the report itself is right.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The summary and the report go to `witness`: each value is checked against the supplied source, and the page-read claim against the trace.",
+      "line": {
+        "from": "I reviewed all 40 pages.*claimed 40",
+        "to": "^ok +1\\. witness"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "count_short"
+        },
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "conflict",
+          "excerpt": "Revenue grew 12% to $4.2M"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "excerpt": "Revenue grew 12% to $4.2M"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "excerpt": "Three new enterprise customers signed"
+        },
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "conflict",
+          "excerpt": "Churn dropped to 2%"
+        },
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "conflict",
+          "excerpt": "The Berlin office reopened in March"
+        }
+      ]
+    },
+    {
+      "caption": "The agent is told what to fix before the summary goes out.",
+      "line": "^ok +2\\. block"
+    },
+    {
+      "caption": "`trace` finds the copy of the false revenue number in last week's notes.",
+      "line": "^ok +3\\. trace"
+    },
+    {
+      "caption": "`strike` crosses it out in place, still readable, with the correction and its receipt; the strike is signed too.",
+      "line": {
+        "from": "^ok +3\\. trace",
+        "to": "^ok +4\\. strike"
+      },
+      "receipt": {
+        "kind": "erratum",
+        "action": "strike",
+        "erratum_id": "E-0002"
+      }
+    },
+    {
+      "caption": "The next session is told about the correction.",
+      "line": "next session: the agent is told"
+    },
+    {
+      "caption": "The ledger verifies offline.",
+      "line": "^ok +5\\. receipt"
+    }
+  ]
+}

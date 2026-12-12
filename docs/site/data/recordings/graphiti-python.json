@@ -1,0 +1,251 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "graphiti-python",
+ "family": "memory",
+ "language": "python",
+ "title": "Graphiti: strike the fact of an edge in place",
+ "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; graph: in-file fake of Graphiti"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A contradicted claim planted … CONTRADICTED read_only, E-0001 ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B strike(apply=False) … 1 of 3 facts would be struck, none changed ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "C strike(apply=True) … e3 → STRUCK E-0001, temporal fields kept, re-embedded ok"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   STRUCK E-0001: Order A-17 was refunded on Monday."
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:f61134fa090c…"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "D unverifiable never struck … UNVERIFIABLE uncovered, fact unchanged ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "E add_episode() write-back … WithsayStruck E-0001, nothing added ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "F verified re-run … VERIFIED matched, E-0001 withdrawn ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "G undo() … e3 restored byte-identical, flag false ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 5,
+    "checkpoints": 3
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:f61134fa090cf2108472d838ce7b05c3c51707229242ec40faa7244acdc28c11",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:26Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-17 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:ff835b5b3bb6040f32dc742a5e9b07252b452dac58d3a22139a7baa50e1983e5",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:26Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:80bb2394b67376f467bf203e92ceb41d313b4ba47e067e4cf7719ac5eb66cd20",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:26Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "I analysed the logs",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:10cd5220c1d543c65e7d812a7ce6230bd008d06126ce32e752578abe579e0a8e",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:26Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "Order A-17 was refunded",
+     "session": "support-u1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:951bdf07373f80ce9049b4fae86860751da0c3609b1d92c412748e717cb5f2a7",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:26Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A claim is contradicted at tier 0 (a read, never a write): CONTRADICTED `read_only`, and an erratum is created.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A dry run: `strike(apply=False)` reports which facts would be struck and changes nothing.",
+   "lines": [
+    3
+   ],
+   "receipts": []
+  },
+  {
+   "n": 3,
+   "caption": "`strike(apply=True)` rewrites the facts in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it.",
+   "lines": [
+    4,
+    5,
+    6
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "A claim restated by another entry but UNVERIFIABLE has no erratum, so it is never struck.",
+   "lines": [
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "Writing the struck claim back with `add_episode()` is refused before it reaches the Graphiti graph: `WithsayStruck`, nothing added.",
+   "lines": [
+    8
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "The agent does the write and claims again: VERIFIED, and the erratum is taken back.",
+   "lines": [
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "`undo()` restores the earlier text, and whether it did is printed here; the ledger has no receipt for it.",
+   "lines": [
+    10
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

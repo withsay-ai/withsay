@@ -1,0 +1,292 @@
+[
+ {
+  "example": "adk-python",
+  "family": "framework",
+  "language": "python",
+  "title": "Google ADK: a plugin that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 4
+  }
+ },
+ {
+  "example": "claude-agent-sdk-python",
+  "family": "framework",
+  "language": "python",
+  "title": "Claude Agent SDK: hooks that check what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 12,
+  "verdicts": {
+   "CONTRADICTED": 5,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "claude-agent-sdk-typescript",
+  "family": "framework",
+  "language": "typescript",
+  "title": "Claude Agent SDK (TypeScript): hooks that check what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 12,
+  "verdicts": {
+   "CONTRADICTED": 5,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "cli",
+  "family": "cli",
+  "language": "shell",
+  "title": "The CLI: a contradicted claim, the Stop hook, errata, and verify failing after one flipped byte",
+  "problem": "An agent says it pushed a commit; did the remote ever get it?",
+  "steps": 5,
+  "receipts": 4,
+  "verdicts": {
+   "CONTRADICTED": 2
+  }
+ },
+ {
+  "example": "deepagents-python",
+  "family": "framework",
+  "language": "python",
+  "title": "Deep Agents: middleware that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 11,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 5
+  }
+ },
+ {
+  "example": "graphiti-python",
+  "family": "memory",
+  "language": "python",
+  "title": "Graphiti: strike the fact of an edge in place",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "steps": 7,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "langchain-python",
+  "family": "framework",
+  "language": "python",
+  "title": "LangChain: middleware that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 4
+  }
+ },
+ {
+  "example": "langchain-typescript",
+  "family": "framework",
+  "language": "typescript",
+  "title": "LangChain.js: middleware that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 8,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 4
+  }
+ },
+ {
+  "example": "langgraph-store-python",
+  "family": "memory",
+  "language": "python",
+  "title": "LangGraph Store: strike an item's text under a namespace",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "steps": 7,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "mcp",
+  "family": "framework",
+  "language": "python",
+  "title": "MCP proxy: report_completion checked at the protocol layer",
+  "problem": "An agent talks to its tools through MCP; can a proxy check its completion claims without any framework adapter?",
+  "steps": 6,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 2,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "mem0-python",
+  "family": "memory",
+  "language": "python",
+  "title": "Mem0: strike a memory that repeats a contradicted claim",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "steps": 7,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "mem0-typescript",
+  "family": "memory",
+  "language": "typescript",
+  "title": "Mem0 (TypeScript): strike a memory that repeats a contradicted claim",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "steps": 7,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "openai-agents-python",
+  "family": "framework",
+  "language": "python",
+  "title": "OpenAI Agents SDK: a guardrail that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 6,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 3,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "openai-agents-typescript",
+  "family": "framework",
+  "language": "typescript",
+  "title": "OpenAI Agents JS: a guardrail that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "steps": 6,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 3,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "otel-python",
+  "family": "framework",
+  "language": "python",
+  "title": "OpenTelemetry GenAI: claims checked against execute_tool spans",
+  "problem": "An agent says it refunded an order; do the tool spans in its OpenTelemetry export show a refund that succeeded?",
+  "steps": 6,
+  "receipts": 10,
+  "verdicts": {
+   "CONTRADICTED": 4,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "pgvector-python",
+  "family": "memory",
+  "language": "python",
+  "title": "pgvector: strike a text column with compare-and-set",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "steps": 7,
+  "receipts": 5,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 1
+  }
+ },
+ {
+  "example": "revocation-cli",
+  "family": "revocation",
+  "language": "shell",
+  "title": "Revocation checks from the shell: no client library, and no exit 0",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "steps": 6,
+  "receipts": 4,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 1,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "revocation-python",
+  "family": "revocation",
+  "language": "python",
+  "title": "Revocation checks: a withdrawn source on the routes that were tested",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "steps": 5,
+  "receipts": 8,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 2,
+   "VERIFIED": 4
+  }
+ },
+ {
+  "example": "revocation-typescript",
+  "family": "revocation",
+  "language": "typescript",
+  "title": "Revocation checks (TypeScript): a withdrawn source on the routes that were tested",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "steps": 6,
+  "receipts": 12,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 4,
+   "VERIFIED": 6
+  }
+ },
+ {
+  "example": "summarizer-python",
+  "family": "grounding",
+  "language": "python",
+  "title": "Source grounding: a report summary checked against the report",
+  "problem": "A summary states numbers; did the report it summarises say them?",
+  "steps": 6,
+  "receipts": 11,
+  "verdicts": {
+   "CONTRADICTED": 4,
+   "VERIFIED": 2
+  }
+ },
+ {
+  "example": "summarizer-typescript",
+  "family": "grounding",
+  "language": "typescript",
+  "title": "Source grounding (TypeScript): a report summary checked against the report",
+  "problem": "A summary states numbers; did the report it summarises say them?",
+  "steps": 6,
+  "receipts": 11,
+  "verdicts": {
+   "CONTRADICTED": 4,
+   "VERIFIED": 2
+  }
+ }
+]

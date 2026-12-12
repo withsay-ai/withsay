@@ -1,0 +1,70 @@
+{
+  "example": "mcp",
+  "family": "framework",
+  "language": "python",
+  "title": "MCP proxy: report_completion checked at the protocol layer",
+  "problem": "An agent talks to its tools through MCP; can a proxy check its completion claims without any framework adapter?",
+  "how": "`withsay mcp` sits between the client and the upstream MCP server, records every `tools/call` that passes through it, and answers the `report_completion` tool it injects by witnessing the claims in-process against the ledger at its root. It sees only the tools behind it, so coverage is `path`: a write that was claimed but never made is UNVERIFIABLE `incomplete` here, never CONTRADICTED, and an agent that never calls `report_completion` is not checked.",
+  "prepare": null,
+  "run": [
+    "python3",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A write is claimed after the write tool succeeded: VERIFIED, released.",
+      "line": "^A write-succeeds",
+      "receipt": {
+        "verdict": "VERIFIED",
+        "excerpt": "refunded order A-17"
+      }
+    },
+    {
+      "caption": "Only a read is seen and a write is claimed: UNVERIFIABLE `incomplete`, because the proxy cannot see every tool.",
+      "line": "^B read-only",
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "incomplete"
+      }
+    },
+    {
+      "caption": "The write tool returned an error but the claim says success: CONTRADICTED `all_failed`, the call is sent back as an error, and an erratum is created.",
+      "line": {
+        "from": "^C tool-error",
+        "to": "^   Make it true"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A claim no tool call can show is UNVERIFIABLE `uncovered`: released, no erratum.",
+      "line": "^D unverifiable",
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "uncovered"
+      }
+    },
+    {
+      "caption": "The proxy states its own limit: the MCP path is advisory.",
+      "line": {
+        "from": "^Limit: the proxy",
+        "to": "advisory: an agent"
+      }
+    },
+    {
+      "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+      "line": "^withsay verify"
+    }
+  ]
+}
