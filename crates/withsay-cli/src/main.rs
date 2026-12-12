@@ -66,6 +66,23 @@ pub enum AnchorArg {
 }
 
 #[derive(Subcommand)]
+pub enum AnchorCmd {
+    /// Send the latest checkpoint to the Rekor log at --rekor-url, then read the entry back.
+    /// Sends a hash and a signature. Needs --i-understand-this-publishes; there is no default URL.
+    Submit {
+        #[arg(long, value_name = "URL")]
+        rekor_url: Option<String>,
+        #[arg(long)]
+        i_understand_this_publishes: bool,
+    },
+    /// Read the stored entry back from the log at --rekor-url and check it. Sends nothing.
+    Readback {
+        #[arg(long, value_name = "URL")]
+        rekor_url: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum Cmd {
     /// Generate the key, create .withsay/, install hooks (`--harness none`: no hooks).
     Init {
@@ -89,7 +106,10 @@ pub enum Cmd {
         dry_run: bool,
     },
     /// Anchor the latest checkpoint on the git remote (and in Rekor), per ledger.anchor.
-    Anchor,
+    Anchor {
+        #[command(subcommand)]
+        sub: Option<AnchorCmd>,
+    },
     /// Witness the claims in TEXT (`-` = stdin), or show the last recorded session.
     Check {
         text: Option<String>,
@@ -332,5 +352,7 @@ mod tests {
         assert!(Cli::try_parse_from(argv("withsay mcp --otel-file f -- srv --otel-file")).is_ok());
         // The Stop hook's detached spawn (§18 A2) depends on this exact form.
         assert!(Cli::try_parse_from(argv("withsay anchor --quiet")).is_ok_and(|c| c.g.quiet));
+        assert!(Cli::try_parse_from(argv("withsay anchor submit")).is_ok());
+        assert!(Cli::try_parse_from(argv("withsay anchor readback --rekor-url u")).is_ok());
     }
 }

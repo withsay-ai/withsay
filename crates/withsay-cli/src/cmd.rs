@@ -66,7 +66,7 @@ pub fn run(cli: Cli) -> i32 {
             dry_run,
         } => init(&ctx, &harness, scope, anchor, dry_run),
         Cmd::Uninstall { scope, dry_run } => uninstall(&ctx, scope, dry_run),
-        Cmd::Anchor => crate::anchor::run(&ctx),
+        Cmd::Anchor { sub } => crate::anchor::dispatch(&ctx, sub),
         Cmd::Check {
             text,
             probe,

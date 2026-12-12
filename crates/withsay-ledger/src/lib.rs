@@ -9,6 +9,7 @@ mod index;
 mod keys;
 mod ledger;
 pub mod merkle;
+pub mod readback;
 mod verify;
 
 pub use checkpoint::{Checkpoint, note_key_id, vkey};
