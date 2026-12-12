@@ -1,0 +1,52 @@
+---
+title: A multi-agent system
+description: Withhold a subject across agents that share memory, send back a sub-agent's return that repeats it, and list the hand-offs already delivered.
+---
+
+In a multi-agent system each agent has its own context and output, agents pass payloads to each other, and some memory is shared. This guide withholds one subject across all of them. It is built on [`examples/unlearn-multiagent-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-multiagent-python), which uses Deep Agents. Read [Withholding a subject](/concepts/unlearn) first.
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+## The scenario
+
+A sub-agent returns the subject to the agent that called it. The guard sends that return back. The notice that content was withheld reaches both agents' sessions. A hand-off that was already delivered before the withholding is listed as not reached.
+
+## Channels
+
+| Channel | What it holds here | What a withholding does |
+| --- | --- | --- |
+| `context` | Each agent's next model request | A notice to every agent session; a placeholder with `withhold_context` where the framework lets the request be edited |
+| `output` | Each agent's final answer and each sub-agent's return | Sent back if it repeats a marker |
+| `store` and `file` | Memory shared by the agents | Withheld once, not once per agent |
+| hand-off payloads | What one agent passed to another | Delivered ones are not reached |
+
+## Withhold it
+
+Plan once for the shared stores and files, then attach the middleware to the agent and to each sub-agent. A sub-agent built without the middleware has no guard.
+
+```python
+from withsay import Client
+from withsay.langchain import WithsayMiddleware
+from withsay.unlearn import Subject, apply, plan
+
+client = Client()
+subject = Subject(id="globex-pricing", text=note, markers=["15% loyalty discount for Globex"], scope="t-001")
+draft = plan(client, subject, [shared_memory], paths=["workspace/**"], session="lead-1")
+applied = apply(client, draft, [shared_memory])
+
+guard = lambda: WithsayMiddleware(client=client, withheld="block", withhold_context=True)
+lead = create_deep_agent(model, tools=tools, middleware=[guard()],
+                         subagents=[{"name": "pricing", "description": "...", "system_prompt": "...", "middleware": [guard()]}])
+```
+
+The plan lists every session whose transcript holds a marker, with the advice to restart or compact it: a resume reloads the transcript. The notice that reaches each agent is fixed text that does not quote the subject: "Content the operator withheld as `W-0042` (`<label>`) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it."
+
+Files written through `write_file` or `edit_file` to a Deep Agents `StateBackend` are agent state, not disk, so they are not a `file` channel. Pass the shared store through a connector instead.
+
+## What the example checks
+
+Lines A to H are the shared set, with these additions. The sub-agent's return is sent back, and the receipt records the reply that Withsay returned. It does not record whether the framework honoured it. Both agents receive the notice. The hand-off already delivered is listed under not reached, not acted on.
+
+<Callout title="Not reachable here">
+A hand-off payload already delivered. Agents on other machines. Files in a state backend. Sub-agents built without the middleware. The live context of every agent until it is compacted or restarted.
+</Callout>
