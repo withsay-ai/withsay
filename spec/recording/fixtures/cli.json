@@ -1,0 +1,183 @@
+{
+  "schema": "withsay-recording/1",
+  "example": "cli",
+  "family": "cli",
+  "language": "shell",
+  "title": "The CLI flow: check, stop hook, errata, verify",
+  "problem": "An agent says it pushed; the remote says otherwise. What does the ledger hold, and what does tampering look like?",
+  "command": "sh run.sh",
+  "withsay": "0.1.0",
+  "recorded": "2026-12-11",
+  "exit": 0,
+  "output": [
+    {
+      "n": 1,
+      "stream": "stdout",
+      "text": "== withsay init --harness none; withsay check \"pushed to origin/main\"   (the commit was never pushed)"
+    },
+    {
+      "n": 2,
+      "stream": "stdout",
+      "text": "CONTRADICTED  git.push  pushed to origin/main: the remote did not contain 5d41402"
+    },
+    {
+      "n": 3,
+      "stream": "stdout",
+      "text": "1 check-unpushed … exit=2 ok"
+    },
+    {
+      "n": 4,
+      "stream": "stdout",
+      "text": "== withsay hook claude-code stop   (what the Claude Code Stop hook runs)"
+    },
+    {
+      "n": 5,
+      "stream": "stdout",
+      "text": "{\"decision\":\"block\",\"reason\":\"withsay: erratum E-0001 ...\"}"
+    },
+    {
+      "n": 6,
+      "stream": "stdout",
+      "text": "2 stop-hook-sends-back … block ok"
+    },
+    {
+      "n": 7,
+      "stream": "stdout",
+      "text": "== withsay errata"
+    },
+    {
+      "n": 8,
+      "stream": "stdout",
+      "text": "E-0001 active  pushed to origin/main"
+    },
+    {
+      "n": 9,
+      "stream": "stdout",
+      "text": "3 errata-active … listed ok"
+    },
+    {
+      "n": 10,
+      "stream": "stdout",
+      "text": "== withsay verify"
+    },
+    {
+      "n": 11,
+      "stream": "stdout",
+      "text": "verify: 2 entries, 1 checkpoint, no failures"
+    },
+    {
+      "n": 12,
+      "stream": "stdout",
+      "text": "4 verify-intact … exit=0 ok"
+    },
+    {
+      "n": 13,
+      "stream": "stdout",
+      "text": "== flip one byte of .withsay/log/entries.jsonl, then withsay verify"
+    },
+    {
+      "n": 14,
+      "stream": "stdout",
+      "text": "verify: FAILED at step 2"
+    },
+    {
+      "n": 15,
+      "stream": "stdout",
+      "text": "5 verify-tampered … exit=4 ok"
+    },
+    {
+      "n": 16,
+      "stream": "stdout",
+      "text": "all checks passed"
+    }
+  ],
+  "ledgers": [
+    {
+      "root": "<root#1>",
+      "tampered_later": true,
+      "verify": {
+        "exit": 0,
+        "entries": 2,
+        "checkpoints": 1
+      },
+      "receipts": [
+        {
+          "index": 0,
+          "receipt": "sha256:3f242ab9b4639692dd1889ba35b01d3c5784d6642a2809096ce86d2ef50fad54",
+          "kind": "verdict",
+          "time": "2026-12-11T10:10:00Z",
+          "type": "git.push",
+          "verdict": "CONTRADICTED",
+          "rule": "ref_not_found",
+          "reason": "the remote did not contain 5d41402",
+          "excerpt": "pushed to origin/main",
+          "session": "cli-1",
+          "harness": "cli",
+          "probe": "git.remote_ref",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "CONTRADICTED  git.push  pushed to origin/main: the remote did not contain 5d41402"
+        },
+        {
+          "index": 1,
+          "receipt": "sha256:5b2d6ab1ad9f5525420d44f434a54e1e6e06c079286d33b8d8dff4c5d5a5345c",
+          "kind": "erratum",
+          "time": "2026-12-11T10:10:00Z",
+          "type": null,
+          "verdict": null,
+          "rule": null,
+          "reason": null,
+          "excerpt": null,
+          "session": null,
+          "harness": "cli",
+          "probe": null,
+          "erratum_id": "E-0001",
+          "action": "create",
+          "check_line": "erratum E-0001 created"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "caption": "The claim is checked against the remote and recorded as CONTRADICTED.",
+      "lines": [
+        2,
+        3
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 0
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "caption": "The erratum is active and listed.",
+      "lines": [
+        7,
+        8,
+        9
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 1
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "caption": "One flipped byte makes verify fail.",
+      "lines": [
+        13,
+        14,
+        15
+      ],
+      "receipts": []
+    }
+  ],
+  "lineage": null
+}

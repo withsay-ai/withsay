@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:withsay:lineage-v1",
+  "title": "withsay-lineage/1",
+  "description": "Lineage document (docs/design/lineage.md section 5). A reader rejects an unknown schema and ignores nothing. lint.py checks type, required, enum, properties, items and additionalProperties only.",
+  "type": "object",
+  "required": [
+    "schema",
+    "generator",
+    "subject",
+    "input",
+    "ledger",
+    "status",
+    "statement",
+    "nodes",
+    "edges",
+    "evidence",
+    "story",
+    "folded"
+  ],
+  "properties": {
+    "schema": {
+      "enum": [
+        "withsay-lineage/1"
+      ]
+    },
+    "generator": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "claim",
+            "source",
+            "file",
+            "overview"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "origin",
+        "entries",
+        "log_sha256",
+        "checkpoints_sha256",
+        "local_sha256",
+        "since",
+        "signed_only",
+        "redacted",
+        "redacted_by",
+        "max_nodes"
+      ],
+      "properties": {
+        "origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "log_sha256": {
+          "type": "string"
+        },
+        "checkpoints_sha256": {
+          "type": "string"
+        },
+        "local_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signed_only": {
+          "type": "boolean"
+        },
+        "redacted": {
+          "type": "boolean"
+        },
+        "redacted_by": {
+          "enum": [
+            null,
+            "flag",
+            "config"
+          ]
+        },
+        "max_nodes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ledger": {
+      "type": "object",
+      "required": [
+        "verify",
+        "failures",
+        "checkpoints",
+        "unchecked_tail",
+        "anchor"
+      ],
+      "properties": {
+        "verify": {
+          "enum": [
+            "ok",
+            "failed",
+            "not_run"
+          ]
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "step",
+              "at",
+              "message"
+            ],
+            "properties": {
+              "step": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "checkpoints": {
+          "type": "integer"
+        },
+        "unchecked_tail": {
+          "type": "integer"
+        },
+        "anchor": {
+          "type": "object",
+          "required": [
+            "git_remote",
+            "rekor"
+          ],
+          "properties": {
+            "git_remote": {
+              "enum": [
+                "not_checked",
+                "none"
+              ]
+            },
+            "rekor": {
+              "enum": [
+                "none",
+                "stored_ok",
+                "stored_failed"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "enum": [
+        "struck",
+        "erratum_active",
+        "correction_taken_back",
+        "strike_undone",
+        "contradicted",
+        "no_contradiction",
+        "found",
+        "not_observed",
+        "incomplete",
+        "no_check",
+        "listed",
+        "overview"
+      ]
+    },
+    "statement": {
+      "type": "string"
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "status",
+          "statement",
+          "first_seq",
+          "last_seq",
+          "receipts",
+          "last_time",
+          "time_basis"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "claim",
+              "source",
+              "file",
+              "overview"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "struck",
+              "erratum_active",
+              "correction_taken_back",
+              "strike_undone",
+              "contradicted",
+              "no_contradiction",
+              "found",
+              "not_observed",
+              "incomplete",
+              "no_check",
+              "listed",
+              "overview"
+            ]
+          },
+          "statement": {
+            "type": "string"
+          },
+          "first_seq": {
+            "type": "integer"
+          },
+          "last_seq": {
+            "type": "integer"
+          },
+          "receipts": {
+            "type": "integer"
+          },
+          "last_time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_basis": {
+            "enum": [
+              "probe",
+              "inherited",
+              "none"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "stage",
+          "standing",
+          "seq",
+          "row",
+          "label",
+          "tags",
+          "fields",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "session",
+              "claim",
+              "source",
+              "declaration",
+              "use",
+              "occurrence",
+              "route",
+              "verdict",
+              "erratum",
+              "act",
+              "check",
+              "location",
+              "gap",
+              "summary",
+              "aggregate",
+              "boundary"
+            ]
+          },
+          "stage": {
+            "enum": [
+              "origin",
+              "found",
+              "action",
+              "output",
+              "now"
+            ]
+          },
+          "standing": {
+            "enum": [
+              "recorded",
+              "declared",
+              "local",
+              "derived",
+              "not_observed",
+              "undecided",
+              "not_tested",
+              "not_recorded",
+              "not_shown"
+            ]
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "row": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "from",
+          "to",
+          "basis",
+          "class"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "made_in",
+              "judged",
+              "corrected_by",
+              "acted",
+              "struck_at",
+              "found_at",
+              "copied_from",
+              "same_place",
+              "seen_again",
+              "checked_against",
+              "uses_claim",
+              "declares",
+              "checked_on",
+              "control_for",
+              "declared_untested",
+              "gap",
+              "folds"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "basis": {
+            "enum": [
+              "claim.source.session",
+              "claim.id",
+              "erratum.receipt",
+              "erratum.erratum_id",
+              "locations[]",
+              "occurrence.claim_id",
+              "occurrence.derived_from",
+              "path=locator+byte_range",
+              "claim.type+claim.text_sha256",
+              "inputs.sources[].sha256",
+              "inputs.withdrawal.source.sha256",
+              "withdrawal_sha256",
+              "inputs.route.kind+inputs.route.name",
+              "withdrawal_sha256+inputs.route.sha256+probe.started",
+              "observed.unobserved[]",
+              "none",
+              "members"
+            ]
+          },
+          "class": {
+            "enum": [
+              "signed",
+              "declared",
+              "local",
+              "none"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "class",
+          "index",
+          "receipt",
+          "kind",
+          "time",
+          "time_basis",
+          "chain"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "class": {
+            "enum": [
+              "signed",
+              "declared",
+              "local",
+              "none"
+            ]
+          },
+          "index": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "receipt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_basis": {
+            "enum": [
+              "probe",
+              "inherited",
+              "none"
+            ]
+          },
+          "chain": {
+            "enum": [
+              "ok",
+              "unchecked_tail",
+              "failed",
+              "not_run",
+              "unsigned"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "story": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "text",
+          "nodes"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "folded": {
+      "type": "object",
+      "required": [
+        "nodes",
+        "evidence"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "integer"
+        },
+        "evidence": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

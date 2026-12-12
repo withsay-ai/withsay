@@ -3102,6 +3102,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "withsay-lineage"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "withsay-core",
+ "withsay-ledger",
+]
+
+[[package]]
+name = "withsay-lineage-view"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "insta",
+ "serde_json",
+ "withsay-core",
+ "withsay-lineage",
+]
+
+[[package]]
 name = "withsay-mcp"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:withsay:recording-v1",
+  "title": "withsay-recording/1",
+  "description": "Recording of one example run (docs/design/lineage.md section 11.2). Validate with: python3 spec/lineage/lint.py --schema spec/recording/recording.schema.json FILE.",
+  "type": "object",
+  "required": [
+    "schema",
+    "example",
+    "family",
+    "language",
+    "title",
+    "problem",
+    "command",
+    "withsay",
+    "recorded",
+    "exit",
+    "output",
+    "ledgers",
+    "steps",
+    "lineage"
+  ],
+  "properties": {
+    "schema": {
+      "enum": [
+        "withsay-recording/1"
+      ]
+    },
+    "example": {
+      "type": "string"
+    },
+    "family": {
+      "enum": [
+        "framework",
+        "memory",
+        "grounding",
+        "revocation",
+        "cli",
+        "lineage"
+      ]
+    },
+    "language": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "problem": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "withsay": {
+      "type": "string"
+    },
+    "recorded": {
+      "type": "string"
+    },
+    "exit": {
+      "type": "integer"
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "stream",
+          "text"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "stream": {
+            "enum": [
+              "stdout",
+              "stderr"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "ledgers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "root",
+          "tampered_later",
+          "verify",
+          "receipts"
+        ],
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "tampered_later": {
+            "type": "boolean"
+          },
+          "verify": {
+            "type": "object",
+            "required": [
+              "exit",
+              "entries",
+              "checkpoints"
+            ],
+            "properties": {
+              "exit": {
+                "type": "integer"
+              },
+              "entries": {
+                "type": "integer"
+              },
+              "checkpoints": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "index",
+                "receipt",
+                "kind",
+                "time",
+                "type",
+                "verdict",
+                "rule",
+                "reason",
+                "excerpt",
+                "session",
+                "harness",
+                "probe",
+                "erratum_id",
+                "action",
+                "check_line"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "receipt": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "verdict": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rule": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "harness": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "probe": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "erratum_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "action": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "check_line": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "caption",
+          "lines",
+          "receipts"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "ledger",
+                "index"
+              ],
+              "properties": {
+                "ledger": {
+                  "type": "integer"
+                },
+                "index": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "lineage": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "subject",
+        "status",
+        "statement",
+        "html",
+        "json"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "html": {
+          "type": "string"
+        },
+        "json": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

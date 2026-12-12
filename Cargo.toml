@@ -20,6 +20,8 @@ withsay-strike = { path = "crates/withsay-strike" }
 withsay-hooks = { path = "crates/withsay-hooks" }
 withsay-tier0 = { path = "crates/withsay-tier0" }
 withsay-mcp = { path = "crates/withsay-mcp" }
+withsay-lineage = { path = "crates/withsay-lineage" }
+withsay-lineage-view = { path = "crates/withsay-lineage-view" }
 clap = { version = "4.6", features = ["derive"] }
 gix = { version = "0.91", default-features = false, features = ["revision", "sha1"] }
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
