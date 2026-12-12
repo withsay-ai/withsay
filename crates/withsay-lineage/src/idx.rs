@@ -177,7 +177,7 @@ impl<'a> Idx<'a> {
         }
     }
 
-    /// Newest check per (declaration, route kind, route name); declarations' newest receipt.
+    /// Newest check per (route kind, route name); each declaration's newest receipt.
     pub fn newest_checks(&self, sha: &str) -> NewestChecks {
         let mut out = NewestChecks::default();
         for &p in self.revs.get(sha).map_or(&[][..], |v| v.as_slice()) {
@@ -190,11 +190,8 @@ impl<'a> Idx<'a> {
             if r.control {
                 continue;
             }
-            let k = (
-                r.w_sha.to_string(),
-                r.route_kind.to_string(),
-                r.route_name.to_string(),
-            );
+            // The newest check of a route decides it, whichever declaration it was taken under.
+            let k = (r.route_kind.to_string(), r.route_name.to_string());
             let e = out.route_newest.entry(k).or_insert(p);
             if self.index(p) >= self.index(*e) {
                 *e = p;
@@ -232,6 +229,6 @@ impl<'a> Idx<'a> {
 
 #[derive(Default)]
 pub(crate) struct NewestChecks {
-    pub route_newest: BTreeMap<(String, String, String), usize>,
+    pub route_newest: BTreeMap<(String, String), usize>,
     pub decl_newest: BTreeMap<String, usize>,
 }

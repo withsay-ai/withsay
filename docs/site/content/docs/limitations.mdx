@@ -58,7 +58,7 @@ A tier-0 VERIFIED means the claim is consistent with the run's own tool calls. A
 - `seen again` and `checked against` join on equal hashes. The first can join unrelated sessions that wrote the same text; the second cannot see a document that changed by one byte.
 - Verification state is a snapshot taken when the file was written. Anchoring to a git remote is not checked by this command, and the Rekor result is read from local files only.
 - A subject document draws at most 400 nodes by default (2,000 at most) and 2,000 evidence rows. What exceeds that is folded into counted nodes; a CONTRADICTED verdict, a leak, an erratum, an act, a gap and the summary are never folded.
-- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes), and it prints that list every time.
+- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes, the count of other versions of a source name), and it prints that list every time.
 - A log line this version cannot decode (for instance a claim type from a newer version) is drawn as an unreadable evidence row, not skipped.
 - It is a picture of one ledger. It says nothing about other ledger roots, machines or tenants, and it does not say a system, a tenant or an answer is fine.
 

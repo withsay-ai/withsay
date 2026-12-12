@@ -171,6 +171,10 @@ pub const GAP_TEXT: [(&str, &str); 10] = [
 ];
 
 /// The gap texts of a withholding (unlearn design section 12), verbatim.
+/// The field of a source node that counts other versions of the same name. It reads receipts outside the subject's
+/// own, so a rebuild from a bundle (the subject's receipts only) cannot reproduce it.
+pub const OTHER_VERSIONS_FIELD: &str = "other versions with this id";
+
 pub const WITHHELD_GAP_TEXT: [(&str, &str); 3] = [
     (
         "reply_not_honoured_not_recorded",

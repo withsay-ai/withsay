@@ -1097,3 +1097,78 @@ fn dump_doc_json() {
     let d = build_case(c).unwrap().expect("the case builds");
     print!("{}", to_json(&d));
 }
+
+/// What `withsay lineage --bundle` keeps is the receipts the document cites; `--check-bundle` builds the document
+/// again from those alone and must get the same drawing. Every case whose document cites receipts is checked so.
+#[test]
+fn a_document_rebuilds_from_the_receipts_it_cites() {
+    let Some(mut cases) = load() else { return };
+    cases.extend(load_withheld());
+    let mut bad = Vec::new();
+    for c in &cases {
+        // A bundle has one subject and every receipt of it; a window or a node cap folds what the rebuild cannot see.
+        let opt = c.get("options").unwrap_or(&Value::Null);
+        if c["subject"].is_null() || !opt["since"].is_null() || s(c, "id").starts_with("cap-") {
+            continue;
+        }
+        let Ok(l) = ledger_of(c) else { continue };
+        let lc = local(c.get("local"));
+        let mut o = options(opt);
+        o.redact = None;
+        let v = verified(c.get("verified"));
+        let arg = c.get("subject").and_then(Value::as_str);
+        let Ok(sub) = resolve(&l.entries, lc.as_ref(), arg, &o) else {
+            continue;
+        };
+        let Ok(d) = build(&l.entries, lc.as_ref(), &v, &sub, &o) else {
+            continue;
+        };
+        let cited: std::collections::BTreeSet<&str> = d
+            .evidence
+            .iter()
+            .filter_map(|e| e.receipt.as_deref())
+            .collect();
+        let kept: Vec<Entry> = l
+            .entries
+            .iter()
+            .filter(|e| cited.contains(e.hash.as_str()))
+            .map(|e| Entry {
+                index: e.index,
+                hash: e.hash.clone(),
+                line: e.line.clone(),
+                statement: e.statement.clone(),
+            })
+            .collect();
+        let Ok(r) = build(&kept, lc.as_ref(), &v, &d.subject, &o) else {
+            bad.push(format!("{}: the rebuild failed", s(c, "id")));
+            continue;
+        };
+        let pick = |d: &Doc| {
+            let mut j = serde_json::to_value(d).unwrap();
+            for n in j["nodes"].as_array_mut().unwrap() {
+                if let Some(f) = n["fields"].as_array_mut() {
+                    f.retain(|kv| kv[0] != OTHER_VERSIONS_FIELD);
+                }
+            }
+            json!([
+                j["subject"],
+                j["status"],
+                j["statement"],
+                j["nodes"],
+                j["edges"],
+                j["story"]
+            ])
+        };
+        if pick(&d) != pick(&r) {
+            let (a, b) = (pick(&d), pick(&r));
+            let what = ["subject", "status", "statement", "nodes", "edges", "story"]
+                .iter()
+                .enumerate()
+                .find(|(i, _)| a[*i] != b[*i])
+                .map(|(_, k)| *k)
+                .unwrap_or("?");
+            bad.push(format!("{}: {what} differs", s(c, "id")));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

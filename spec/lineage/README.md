@@ -8,6 +8,7 @@ the merge the design (section 4) settles any disagreement.
 | File | Used by | What |
 | --- | --- | --- |
 | `cases.json` | T3 (`crates/withsay-lineage/tests/corpus.rs`) | 77 cases: ledger in, expected graph out |
+| `withheld/*.json` | T3 (the same runner) | 23 cases in the same shape for the `withholding` subject (`unlearn.md` section 12): channels, sightings, restores, nothing found, a ledger that lacks a receipt. Keys: `withholding:W-0001`, `chan:<kind>:<name>`, `sight:<index>`. `lint_cases.py` covers their vocabulary; `cases.json` does not use it |
 | `xss.json` | T6 (Rust differential and structural checks, Playwright half) | 114 hostile strings, the slots and sinks they go into, reference escapes |
 | `wording.json` | T12 | the banned list, `GAP_TEXT`, `HEADER`, the 4.7 statements, allowed-context rules |
 | `lint_cases.py` | CI, `Revocation corpus lint` step | `python3 spec/lineage/lint_cases.py`, exit 0 when the corpus is well formed and covers everything |
