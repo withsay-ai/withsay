@@ -65,8 +65,8 @@ The cases below are written from the review's **fixed** behaviour. Against a dae
 - **Documented misses** (`fx-80` to `fx-94`, all `missed`, each with a control that is found): a base85 blob and an ascii85 blob; a full stop, comma, vertical bar, colon or percent sign every 100 characters of a base64 blob; one space after the first 100 characters; base64 lines with a `> ` quote prefix, with a trailing comma, or with `" +` concatenation; a short line in the middle of a wrapped blob with the marker in the 128-character tail; hex pairs separated by spaces; `\x..` escapes; a gzip of the marker alone (a short base64 piece).
 - **B1** (quadratic time on a column of hex or dash lines) is a performance property of the scanner and has no case here; it is a test on the Rust side.
 
-## The fourth review (`fx-95` to `fx-106`)
+## The fourth review (`fx-95` to `fx-108`)
 
-- **False leak** (`fx-95` to `fx-97`): item text or a checkpoint leaf that is a JSON string literal of a Windows path or of LaTeX (`json.dumps("C:\\docs\\neta ...")`) is not read as JSON a second time, so its `\n` is not a newline; the route is `unreadable`, never `leak_marker`. A literal of JSON stays a leak (`fx-66` to `fx-69`).
+- **False leak** (`fx-95` to `fx-97`, `fx-107`, `fx-108`): item text or a checkpoint leaf that is a JSON string literal of a Windows path or of LaTeX, with or without a `[INFO]` or `{draft}` prefix, (`json.dumps("C:\\docs\\neta ...")`) is not read as JSON a second time, so its `\n` is not a newline; the route is `unreadable`, never `leak_marker`. A literal of JSON stays a leak (`fx-66` to `fx-69`).
 - **Signed miss** (`fx-98` to `fx-102`): a marker right after a literal backslash-n or backslash-t in text that is not provably JSON (`intro line\n<marker>`, a Python repr, `row 7\t<marker>`) is `unreadable`, not `not_observed`; a path with no marker stays `not_observed` (`fx-101`); one NUL inside a marker word is `unreadable`, not a leak (`fx-102`).
 - **Documented misses** (`fx-103` to `fx-106`, `missed`, each with a control that is found): a marker glued to `\x0a`, to `%0A`, to `\012`, or to an ANSI escape.

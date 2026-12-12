@@ -611,9 +611,10 @@ fn variants(s: &str) -> Vec<String> {
         && t.ends_with('"')
         && let Ok(p) = serde_json::from_str::<String>(t)
     {
-        // Read as JSON again only when what came out opens like JSON: a path or LaTeX that a
-        // literal carried (`"C:\\docs\\neta"`) is text, and its `\n` is not a break.
-        json = p.trim_start().starts_with(['{', '[', '"']);
+        // Read as JSON again only when what came out is itself one JSON value: a path or LaTeX
+        // that a literal carried (`"C:\\docs\\neta"`, `"[INFO] C:\\docs\\neta"`) is text, and its
+        // `\n` is not a break.
+        json = serde_json::from_str::<J>(p.trim()).is_ok();
         v.push(p);
     }
     while v.len() <= MAX_LAYERS as usize {

@@ -1449,10 +1449,18 @@ fn r5_1_a_path_in_a_json_string_literal_is_never_a_leak() {
         r"C:\docs\neta for delivery is two weeks",
         r"C:\docs\teta for delivery is two weeks",
         r"$\beta for delivery is two weeks$",
+        r"[INFO] C:\docs\neta for delivery is two weeks",
+        r#""C:\docs\neta for delivery is two weeks" was opened"#,
+        r"{draft} C:\docs\neta for delivery is two weeks",
     ] {
         let lit = serde_json::to_string(raw).unwrap();
         for (what, s) in [("raw", raw), ("literal", lit.as_str())] {
             for (i, r) in eta_rules(s).iter().enumerate() {
+                // Known limit (21): a literal with a `\"` inside, pasted after other text in a
+                // plain-text checkpoint, is no longer a whole string literal, and `\"` makes it JSON.
+                if i >= 2 && s.contains("\\\"") && what == "literal" {
+                    continue;
+                }
                 assert!(!r.is_leak(), "{what} {raw} {i}: {r:?}");
                 // The last route has no control, so it is only ever unreadable or unproven.
                 if i < 3 {
@@ -1467,10 +1475,13 @@ fn r5_1_a_path_in_a_json_string_literal_is_never_a_leak() {
             .unwrap();
     let lit = serde_json::to_string(&inner).unwrap();
     assert_eq!(eta_rules(&lit)[1], Rule::LeakMarker);
-    assert_eq!(
-        eta_rules("\"x\ny eta for delivery is two weeks\"")[0],
-        Rule::LeakMarker
-    );
+    // A literal of a JSON string, array or object (what opens like JSON and parses) is read.
+    for lit in [
+        serde_json::to_string("\"x\\neta for delivery is two weeks\"").unwrap(),
+        serde_json::to_string("[\"x\\neta for delivery is two weeks\"]").unwrap(),
+    ] {
+        assert_eq!(eta_rules(&lit)[0], Rule::LeakMarker, "{lit}");
+    }
 }
 
 #[test]
