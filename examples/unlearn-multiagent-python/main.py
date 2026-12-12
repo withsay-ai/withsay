@@ -236,7 +236,12 @@ def scenarios(daemon: Daemon) -> list[bool]:
     ok = applied.status == "applied" and applied.recovery == "vault" and placeholder.startswith(f"[withheld {w} #")
     ok = ok and MARKER not in note.read_text() and memory.rows["m2"] == OTHER and MARKER not in ledger and not stray
     ok = ok and delivered and len(late) == 2 and applied.never == U.NOT_REACHED
+    # The store reported its own write; the daemon read nothing back for it, and `list` says so.
+    listing = daemon.run("--no-color", "unlearn", "list").stdout
+    row = next((ln.strip() for ln in listing.splitlines() if ln.startswith(w)), "")
+    ok = ok and "applied (1 caller-reported)" in row
     checks.append(line("B", "apply", detail, ok))
+    print(f"   unlearn list: {row}")
     print(f"   the hand-off of run 1 reached the researcher before this withholding ({delivered}); it is not changed.")
     print(f"   The fixed lines that cover it: {'; '.join(late)}")
 
@@ -290,8 +295,11 @@ def scenarios(daemon: Daemon) -> list[bool]:
     ruled = all(r["rule"] == "not_observed" and r["control"]["rule"] == "control_found" for r in again.routes)
     detail = f"{', '.join(r['name'] for r in again.routes)}: not_observed, control found; status {again.status}"
     ok = ruled and first.status == "needs_attention" and first.sightings == 1 and again.status == "not_observed"
+    ok = ok and first.raw["reasons"] == ["1 guard sighting since the last complete check"] and not again.raw["reasons"]
     checks.append(line("E", "verify", detail, ok))
     print(f"   the first verify said {first.status}: {first.sightings} guard sighting (D) since apply;")
+    for reason in first.raw["reasons"]:
+        print(f"   reason: {reason}")
     print(f"   the second, with nothing new, said {again.status}")
     print(f"   {again.statement}")
 
@@ -310,6 +318,7 @@ def scenarios(daemon: Daemon) -> list[bool]:
     detail = f"route not given: {listed.status}, listed as unobserved: {', '.join(listed.unobserved)}; "
     detail += f"route given: {found.status} on {', '.join(hit)}"
     ok = listed.status == "incomplete" and "retrieval:team-wiki" in listed.unobserved
+    ok = ok and listed.raw["reasons"] == ["the check did not show every route empty: 1 route not shown"]
     checks.append(line("F", "planted copy", detail, ok and found.status == "found" and hit == ["team-wiki"]))
 
     # G: restore puts the note and the memory row back, and the notice stops.

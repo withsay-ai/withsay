@@ -152,11 +152,15 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const w = applied.id;
   const row = (id: string) => mem.rows.get(id);
   const ledger = readFileSync(join(work, '.withsay', 'log', 'entries.jsonl'), 'utf8');
+  // The connector wrote the stores itself and the daemon read nothing back for them; `list` says so.
+  const listing = bin ? spawnSync(bin, ['--no-color', 'unlearn', 'list'], { cwd: work, env, encoding: 'utf8' }).stdout : '';
+  const listRow = listing.split('\n').find((l) => l.startsWith(w))?.trim() ?? '';
   checks.push(line('B', 'apply', `${w} ${applied.status}, ${applied.acted.length} acted: note and ${fact} → placeholder, ${copy} dropped, recovery ${applied.recovery}`,
     applied.status === 'applied' && applied.recovery === 'vault' && /^\[withheld W-\d+ #\d+\]$/.test(row(fact)?.memory ?? '')
       && row(fact)!.metadata[WITHHELD_KEY] !== undefined && row(fact)!.metadata.source === 'memo' && row(copy) === undefined
       && row(other)?.memory === OTHER && row(keep)?.memory === OTHER && !readFileSync(notePath, 'utf8').includes(MARKER)
-      && !ledger.includes(MARKER) && filesHolding(work, MARKER).length === 0));
+      && !ledger.includes(MARKER) && filesHolding(work, MARKER).length === 0 && listRow.includes('applied (2 caller-reported)')));
+  console.log(`   unlearn list: ${listRow}`);
   console.log(`   ${fact}: ${row(fact)!.memory}   (${copy} was deleted from the scratch scope; this store only)`);
   const history = await mem.history(copy);
   console.log(`   Mem0 history still holds the old text of ${copy} (${history.map((h) => h.action).join(', ')}): a copy this run does not reach`);
@@ -199,9 +203,10 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const historyHolds = (await mem.history(copy)).some((h) => String(h.previousValue ?? '').includes(MARKER));
   checks.push(line('E', 'verify', `${again.routes.map((x) => x.name).join(', ')}: ${again.routes.every((x) => x.rule === 'not_observed') ? 'not_observed' : 'see below'}, control found; status ${again.status}`,
     seen.status === 'needs_attention' && seen.sightings === 2 && again.status === 'needs_attention' && again.routes.every((x) => x.rule === 'not_observed')
-      && controls(seen) && controls(again) && plan.notReached.some((n) => String(n.channel ?? n.name).startsWith('history:mem0:')) && historyHolds));
+      && JSON.stringify(seen.raw.reasons) === JSON.stringify(['4 channels found and not reached', '2 guard sightings since the last complete check']) && JSON.stringify(again.raw.reasons) === JSON.stringify(['4 channels found and not reached']) && controls(seen) && controls(again) && plan.notReached.some((n) => String(n.channel ?? n.name).startsWith('history:mem0:')) && historyHolds));
   console.log(`   the first verify said ${seen.status}: ${seen.sightings} guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said ${again.status}`);
   console.log(`   still ${again.status}: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)`);
+  for (const reason of seen.raw.reasons as string[]) console.log(`   reason: ${reason}`);
   console.log(`   ${again.statement}`);
 
   // F: a copy planted on a route the example did not test is listed; given as a route, it is found.

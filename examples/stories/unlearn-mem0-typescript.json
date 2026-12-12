@@ -16,7 +16,7 @@
       "receipt": {"rule": "declared"}
     },
     {
-      "caption": "Apply: the daemon edits the note, `Mem0Connector` writes a placeholder in one scope and drops the row in the other; Mem0's own history rows keep the old text and are listed as not reached.",
+      "caption": "Apply: the daemon edits the note, `Mem0Connector` writes a placeholder in one scope and drops the row in the other; `unlearn list` reads `applied (2 caller-reported)`: the daemon read nothing back from either store. Mem0's own history rows keep the old text and are listed as not reached.",
       "line": {"from": "^B apply", "to": "^   Mem0 history"},
       "receipt": [
         {"rule": "applied", "excerpt": "initech-pilot-price withheld as W-0000: file notes/initech.md"},
@@ -37,7 +37,7 @@
       ]
     },
     {
-      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write. Not observed on the tested routes does not show the source is absent elsewhere.",
+      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write; the reason lines say both. Not observed on the tested routes does not show the source is absent elsewhere.",
       "line": {"from": "^E verify", "to": "^   not observed on"},
       "receipt": [
         {"rule": "not_observed", "nth": 1},

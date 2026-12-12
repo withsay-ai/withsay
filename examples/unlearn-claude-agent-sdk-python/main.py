@@ -287,9 +287,11 @@ async def scenario(d: Daemon, client: Client) -> None:
     v = U.verify(client, wid, [STORE], queries=QUERIES, control=CONTROL)
     route = v.routes[0]
     ok = (route["rule"] == "not_observed" and route["control"]["rule"] == "control_found"
-          and v.status == "needs_attention" and v.sightings == 1 and v.never == U.NOT_REACHED)  # fmt: skip
+          and v.status == "needs_attention" and v.sightings == 1 and v.never == U.NOT_REACHED
+          and v.raw["reasons"] == ["1 channel found and not reached", "1 guard sighting since the last complete check"])  # fmt: skip
     line("E", "verify", ok, f"{v.status}: {v.statement}",
          f"route {route['name']}: {route['rule']}, control {route['control']['rule']}",
+         *(f"reason: {r}" for r in v.raw["reasons"]),
          f"the status is needs_attention, not not_observed: {v.sightings} sighting since apply (the answer in D), and "
          "the transcript of session live holds the subject and is not edited")  # fmt: skip
 
@@ -298,7 +300,7 @@ async def scenario(d: Daemon, client: Client) -> None:
     listed = U.verify(client, wid, [STORE], queries=QUERIES, control=CONTROL, unobserved=["store:archive"])
     given = U.verify(client, wid, [STORE, archive], queries=QUERIES, control=CONTROL)
     hit_route = next(x for x in given.routes if x["name"] == "store:archive")
-    ok = ("store:archive" in listed.unobserved and listed.status != "found" and given.status == "found"
+    ok = ("store:archive" in listed.unobserved and listed.status == "needs_attention" and given.status == "found"
           and hit_route["rule"] == "leak_marker")  # fmt: skip
     line("F", "untested-route", ok, f"listed, not tested: {', '.join(listed.unobserved)} ({listed.status})",
          f"found on the tested route store:archive: {hit_route['rule']} ({given.status})")  # fmt: skip
