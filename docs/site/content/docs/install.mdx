@@ -1,9 +1,28 @@
 ---
 title: Install
-description: Build the withsay binary from source, and install the Python or TypeScript client from the repository.
+description: Build the withsay binary from source, and install the Python or TypeScript client from the repository. The release pipeline is built and has not been run.
 ---
 
-Nothing is published yet: there is no crate on crates.io, no package on PyPI or npm, and no release binary. Install from the repository.
+Nothing is published yet: there is no crate on crates.io, no package on PyPI or npm, and no release binary. Install from the repository. A release pipeline is built and has not been run; see [Release pipeline](#release-pipeline-built-not-run) below.
+
+## Release pipeline (built, not run)
+
+The repository holds a pipeline for packaged files. It has not been run, and no tag has been pushed. It starts only when the repository owner pushes a tag beginning with `v` from their own account.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Workflow | `.github/workflows/release.yml` | On a `v*` tag, builds `withsay` for macOS arm64 and x86_64 and for Linux x86_64 and arm64 (musl where it builds, glibc otherwise), the Python wheel and sdist, and the TypeScript tarball. It writes `SHA256SUMS`, a dependency listing per file read from the lockfiles, and `release-manifest.json` (file, size, sha256, git revision, build time, and a `scope` block with what the manifest does not establish). |
+| Signing | the `sign` job | Runs its steps only if a signing identity has been set in repository secrets. None is set. |
+| Registry publishing | the `publish-*` jobs | Each is off until the owner sets its repository variable (`PUBLISH_CRATES`, `PUBLISH_PYPI`, `PUBLISH_NPM`) and its token. Crates need every workspace dependency to carry a version as well as a path; today they carry only a path, so that job would be refused. |
+| Dry run | `scripts/release/dry_run.sh` | Builds the host's binary and, where the tools are present, the Python and TypeScript files into `dist/`, writes the same manifest, and re-hashes everything with `scripts/release/verify_manifest.py`. It uploads nothing. Parts it cannot build are named in `scope.skipped`. |
+| Installer | `install.sh` | For a release you name, fetches `SHA256SUMS` and the archive for your system, compares them, and installs only if they match. |
+
+```sh
+./install.sh --version <tag> --print-only      # shows what would be fetched, writes nothing
+./install.sh --version <tag> --prefix ~/.local # installs <prefix>/bin/withsay after the check
+```
+
+`install.sh` has no default version and stops without one. It refuses on a checksum mismatch, and on an archive that `SHA256SUMS` does not list. The checksums are fetched from the same place as the archive. They show the archive matches the list; they do not show who built it. A signature on `SHA256SUMS` exists only if the owner has signed one. The source build above stays the install path that exists today.
 
 ## The `withsay` binary
 
