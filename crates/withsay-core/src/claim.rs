@@ -39,10 +39,16 @@ pub enum ClaimType {
     /// An independently authorised source, looked for on the same route (frameworks.md §19).
     #[serde(rename = "source.control")]
     SourceControl,
+    /// A subject withheld from the channels an operator named (unlearn.md §6).
+    #[serde(rename = "subject.withheld")]
+    SubjectWithheld,
+    /// A withheld subject put back where it was (unlearn.md §6).
+    #[serde(rename = "subject.restored")]
+    SubjectRestored,
 }
 
 impl ClaimType {
-    pub const ALL: [ClaimType; 17] = [
+    pub const ALL: [ClaimType; 19] = [
         ClaimType::GitCommit,
         ClaimType::GitPush,
         ClaimType::GitClean,
@@ -60,6 +66,8 @@ impl ClaimType {
         ClaimType::FactValue,
         ClaimType::SourceWithdrawn,
         ClaimType::SourceControl,
+        ClaimType::SubjectWithheld,
+        ClaimType::SubjectRestored,
     ];
 
     /// The serde name.
@@ -82,6 +90,8 @@ impl ClaimType {
             ClaimType::FactValue => "fact.value",
             ClaimType::SourceWithdrawn => "source.withdrawn",
             ClaimType::SourceControl => "source.control",
+            ClaimType::SubjectWithheld => "subject.withheld",
+            ClaimType::SubjectRestored => "subject.restored",
         }
     }
 }

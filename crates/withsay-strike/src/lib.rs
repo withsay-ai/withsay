@@ -331,7 +331,6 @@ fn apply_edit(
     let path = repo_root.join(&e.path);
     let path_str = path.to_string_lossy().to_string();
     let _lock = lock_journal(journal_dir)?;
-    let bytes = fs::read(&path).map_err(|_| StrikeError::Changed(path.clone()))?;
     // A later edit in the same file checks against the previous step's result (§9.1).
     let expected = read_journal(&journal_path(journal_dir, erratum_id))?
         .iter()
@@ -339,12 +338,8 @@ fn apply_edit(
         .find(|s| s["path"].as_str() == Some(&path_str))
         .and_then(|s| s["post_sha256"].as_str().map(String::from))
         .unwrap_or_else(|| e.pre_sha256.clone());
-    let pre = sha256_hex(&bytes);
-    let [s, end] = e.byte_range.map(|x| x as usize);
-    if pre != expected || bytes.get(s..end) != Some(&e.before[..]) {
-        return Err(StrikeError::Changed(path));
-    }
-    let new = [&bytes[..s], &e.after[..], &bytes[end..]].concat();
+    // Checked here so a refused edit leaves no journal line; `replace_range` checks again as it writes.
+    let (_, new, pre) = splice(&path, e.byte_range, Some(&e.before), &e.after, &expected)?;
     let post = sha256_hex(&new);
     // Write-ahead (D20): the journal line is durable before the file changes.
     append_journal(
@@ -353,13 +348,53 @@ fn apply_edit(
         json!({ "path": path_str, "byte_range": e.byte_range, "before": B64.encode(&e.before),
                 "after": B64.encode(&e.after), "pre_sha256": pre, "post_sha256": post }),
     )?;
-    write_atomic(&path, &new)?;
-    Ok(Location {
-        path: e.path.to_string_lossy().to_string(),
-        byte_range: Some(e.byte_range),
-        pre_sha256: Some(pre),
-        post_sha256: Some(post),
-    })
+    let (_, mut loc) = replace_range(&path, e.byte_range, Some(&e.before), &e.after, &expected)?;
+    loc.path = e.path.to_string_lossy().to_string();
+    Ok(loc)
+}
+
+/// Reads `path` and checks it: the whole file must hash to `expected_sha256` and, when `before` is given, the
+/// bytes in `range` must equal it. Returns (file bytes, file bytes with `range` replaced by `after`, file hash).
+fn splice(
+    path: &Path,
+    range: [u64; 2],
+    before: Option<&[u8]>,
+    after: &[u8],
+    expected_sha256: &str,
+) -> Result<(Vec<u8>, Vec<u8>, String), StrikeError> {
+    let bytes = fs::read(path).map_err(|_| StrikeError::Changed(path.to_path_buf()))?;
+    let pre = sha256_hex(&bytes);
+    let [s, end] = range.map(|x| x as usize);
+    let held = bytes.get(s..end);
+    if pre != expected_sha256 || held.is_none() || before.is_some_and(|b| held != Some(b)) {
+        return Err(StrikeError::Changed(path.to_path_buf()));
+    }
+    let new = [&bytes[..s], after, &bytes[end..]].concat();
+    Ok((bytes, new, pre))
+}
+
+/// Replaces `range` of `path` with `after`: compare-and-set on the whole-file hash and, when `before` is given, on
+/// the bytes in the range; atomic write; no journal. Returns the bytes it replaced and the location, whose `path`
+/// is `path` as given. The shared core of `apply_edit` and of withholding.
+pub fn replace_range(
+    path: &Path,
+    range: [u64; 2],
+    before: Option<&[u8]>,
+    after: &[u8],
+    expected_sha256: &str,
+) -> Result<(Vec<u8>, Location), StrikeError> {
+    let (bytes, new, pre) = splice(path, range, before, after, expected_sha256)?;
+    write_atomic(path, &new)?;
+    let [s, end] = range.map(|x| x as usize);
+    Ok((
+        bytes[s..end].to_vec(),
+        Location {
+            path: path.to_string_lossy().to_string(),
+            byte_range: Some(range),
+            pre_sha256: Some(pre),
+            post_sha256: Some(sha256_hex(&new)),
+        },
+    ))
 }
 
 fn journal_path(dir: &Path, erratum_id: &str) -> PathBuf {

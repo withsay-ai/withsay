@@ -54,6 +54,7 @@ export class StubServer {
       strike: notFound,
       unstrike: notFound,
       trace: notFound,
+      unlearn_scan: () => ({ hits: [] }),
       ...opts.handlers,
     };
   }

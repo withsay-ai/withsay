@@ -61,6 +61,34 @@ class Verdict:
 
 
 @dataclass(frozen=True)
+class Hit:
+    """One place a withheld marker was found in a text. `range` is in bytes of the text as sent and is absent from a
+    `witness` result's `withheld` list."""
+
+    text: int
+    id: str
+    marker: int
+    range: tuple[int, int] | None = None
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Hit:
+        r = d.get("range")
+        return cls(int(d["text"]), str(d["id"]), int(d["marker"]), (int(r[0]), int(r[1])) if r else None)
+
+
+@dataclass(frozen=True)
+class Notice:
+    """The fixed sentence an adapter injects where it injects errata, for one withholding."""
+
+    id: str
+    text: str
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Notice:
+        return cls(str(d["id"]), str(d["text"]))
+
+
+@dataclass(frozen=True)
 class WitnessResult:
     verdicts: tuple[Verdict, ...]
     contradicted: bool
@@ -69,6 +97,7 @@ class WitnessResult:
     claims_source: str
     trace_sha256: str | None
     otel: dict[str, Any] | None = None  # set only when the trace was an OTLP document (frameworks.md §14.2)
+    withheld: tuple[Hit, ...] = ()  # withheld content the answer repeats; empty when none
 
     def to_dict(self) -> dict[str, Any]:
         """The wire `result` object."""
@@ -76,6 +105,9 @@ class WitnessResult:
         d["verdicts"] = [asdict(v) for v in self.verdicts]
         if d["otel"] is None:
             del d["otel"]
+        d["withheld"] = [{k: v for k, v in h.items() if k != "range" or v is not None} for h in d["withheld"]]
+        if not d["withheld"]:
+            del d["withheld"]
         return d
 
     @classmethod
@@ -88,6 +120,7 @@ class WitnessResult:
             claims_source=str(d.get("claims_source") or "none"),
             trace_sha256=d.get("trace_sha256"),
             otel=d.get("otel"),
+            withheld=tuple(Hit.from_dict(h) for h in d.get("withheld") or ()),
         )
 
 
@@ -117,6 +150,7 @@ class Erratum:
 class Errata:
     items: tuple[Erratum, ...]
     text: str
+    notices: tuple[Notice, ...] = ()  # one fixed notice per active withholding (withholding design U15)
 
     def render(self) -> str:
         return self.text
@@ -126,7 +160,11 @@ class Errata:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Errata:
-        return cls(tuple(Erratum.from_dict(e) for e in d["errata"]), str(d.get("text") or ""))
+        return cls(
+            tuple(Erratum.from_dict(e) for e in d["errata"]),
+            str(d.get("text") or ""),
+            tuple(Notice.from_dict(n) for n in d.get("notices") or ()),
+        )
 
 
 @dataclass(frozen=True)
