@@ -31,6 +31,7 @@ Colour is used only on the verdict word: `VERIFIED` green, `CONTRADICTED` red, `
 | `withsay watch` | `--session <id>`, `--no-follow` | v0.8 |
 | `withsay export` | `--redact`, `--since <YYYY-MM-DD>`, `--out <path>` | v0.8 |
 | `withsay revocation-check` | `--request <path or ->`, `--json` | v0.9 |
+| `withsay unlearn plan\|apply\|verify\|restore\|show\|list\|lineage` | `plan`: `--text`, `--text-file`, `--file`, `--source`, `--claim`, `--marker`, `--marker-file`, `--tag`, `--label`, `--scope`, `--purpose`, `--paths`, `--derived`, `--also`, `--scope-file`, `--recovery`, `--no-recovery`, `--out`; `apply`: `--yes`, `--dry-run`, `--resume`; `verify`: `--request`, `--marker-file`; `restore`: `--channel`, `--dry-run`, `--release-only`; `show`: `--content`, `--out`; `list`: `--state`, `--drafts`, `--prune`; all: `--redact` | v0.11 |
 | `withsay lineage [SUBJECT]` | `--format html\|svg\|json\|dot`, `--out <path or ->`, `--since <YYYY-MM-DD>`, `--session <id>`, `--redact`, `--signed-only`, `--no-verify`, `--key <pub>` (repeatable), `--max-nodes <n>`, `--open`, `--bundle <dir>`, `--check-bundle <dir>` | |
 
 ### `withsay init`
@@ -110,6 +111,182 @@ Reads one revocation request as JSON (the withdrawn source and its markers, tena
 
 It never exits 0. Exit 2: the withdrawn source was found on a tested route. Exit 3: anything else that ran. Exit 64: a usage error or a bad request, including a repeated key in the request. Exit 1: an internal error, or withsay is not initialised here. A not-observed answer is UNVERIFIABLE: it says nothing about routes you did not test. See `spec/receipt-v1.0-rc1.md` §6.5.
 
+### `withsay unlearn`
+
+Withholds a subject from the files, prompts, memory stores and tool results a workflow is shown, checks answers for it, signs what it did, and keeps what it replaced in a local vault so it can be put back. Withsay.ai cannot change a model's weights and this command does not try to. The name is the word people search for; what it creates is a **withholding**, with an id such as `W-0042`. Every result starts with this line:
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+```text
+withsay unlearn plan    (--text STR | --text-file PATH | --file PATH[:START-END] | --source NAME=PATH | --claim ID)
+                        [--marker STR]... [--marker-file PATH] [--tag VERSION]... [--label NAME] [--scope NAME]
+                        [--purpose NAME] [--paths GLOB]... [--derived PATH]... [--also N]...
+                        [--scope-file span|whole] [--recovery | --no-recovery] [--out PATH]
+withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume]
+withsay unlearn verify  ID [--request PATH|-] [--marker-file PATH]
+withsay unlearn restore ID [--channel NAME]... [--dry-run] [--release-only]
+withsay unlearn show    ID [--content [--out PATH]]
+withsay unlearn list    [--state STATE] [--drafts [--prune]]
+withsay unlearn lineage ID [FLAGS]
+```
+
+`--json`, `--redact`, `--root` and `-q` apply to every subcommand. `--redact` prints ordinals and salted hashes in place of labels, locators and names, and says on stderr which fields it dropped. It is forced when `privacy.store_excerpts` is `false`.
+
+The workflow has four steps. `plan` is a dry run saved as a draft, so a second person can approve exactly what will change. Only `apply` and `restore` change a channel. The concepts are on [Withholding a subject](concepts.md#withholding-a-subject).
+
+#### `plan`
+
+Finds where a subject appears and writes a draft (`P-` and eight hex characters). It changes no channel.
+
+- The subject is one of `--text`, `--text-file`, `--file PATH[:START-END]` (a byte range), `--source NAME=PATH` (a document, whose hash stays the plain join key of a source check) or `--claim ID` (a recorded claim's stored excerpt). `--label` names it, 1 to 64 characters.
+- Markers are `--marker` (repeatable) and `--marker-file` (one per line). Each is 12 to 512 characters after case and punctuation are folded. With `--text` and no `--marker`, the passage is its own marker; with `--source`, at least one `--marker` is required. No marker is derived from a document automatically: a sentence that another document also states would be acted on wrongly, so you choose them.
+- It runs a trace for each marker over the configured trace targets and `--paths`, and scans the ledger index and any configured `--otel-file`. `--derived` names files made from the subject; each is acted on whole. `--tag` is a version id (`<id>@sha256:<hex>`) whose carriers are found by tag. `--scope` (default `local`) and `--purpose` are labels.
+- A match found only by similarity is `near` and is acted on only when named with `--also N`. `--scope-file whole` replaces a whole file instead of the matched span.
+- Recovery is chosen here, before anything is written. With `privacy.store_excerpts = true`, recovery is on unless you pass `--no-recovery`. With `false`, `plan` exits 64 unless you pass `--recovery` or `--no-recovery`. A recovery draft holds the subject text in the vault; a `--no-recovery` draft holds salted hashes, word counts, lengths and locators only.
+- `--out PATH` also writes the plan as JSON. It never holds subject text.
+- Stores are not reachable from the CLI. The plan prints `stores: none given`; a plan that needs a store is made through a client library.
+
+It prints the line above, one line per occurrence (`<n> <kind>:<name> <locator> <found_by> -> <act>`), the channels found and not reached, the sessions whose transcript holds a marker (restart or compact them; a resume reloads it), the twelve things never reached, and `draft P-… (changes nothing; apply with: withsay unlearn apply P-…)`.
+
+#### `apply`
+
+Applies a draft. It shows the plan again and asks for `yes` on a terminal unless `--yes`; `--dry-run` stops there. It declares the withholding in the ledger, then for each action reads the channel, records its intent and, in recovery mode, the original in the vault, writes the placeholder only if the channel still holds what the plan saw, and records the result. A channel that changed since the plan is `skipped: changed` and is left as it was. Several actions in one file run from the highest offset to the lowest.
+
+- The placeholder in a file is `[withheld W-0042 #3]`, where `#3` is the action's ordinal (the first is `#0`). It holds no excerpt, no hash of the content and no original.
+- An unknown draft, or one already applied, exits 64.
+- Apply is resumable per channel and not atomic across channels. A crash leaves a journal and the state `partly_applied`; `apply --resume` finishes or marks each open step.
+- Output: one line per receipt in the format of `check`, `status:`, `recovery: vault | vault (encrypted) | none`, the lists, and `nothing was verified; run: withsay unlearn verify W-0042`.
+
+#### `verify`
+
+Looks for the subject in what the routes you give it returned. It builds a revocation check from the vault (the markers and the declaration time) and your routes, and runs the same engine as `withsay revocation-check`. See the revocation check in `spec/receipt-v1.0-rc1.md` §6.5.
+
+- `--request PATH` (or `-` for stdin) is JSON with `routes`, an optional `control` and `unobserved`, as in the example below. `complete` on a route is your statement, never Withsay's. It has no `withdrawal` key: that comes from the vault.
+- With no `--request`, it tests nothing it was not given: the status is `incomplete` and the exit code 3.
+- For a `--no-recovery` withholding, pass the markers again with `--marker-file`. Each must hash to a registered marker, or the command exits 64.
+- The result is one of `found`, `not_observed`, `incomplete` or `needs_attention`. `found` prints `found on the tested route`. `not_observed` prints `not observed on the tested routes; this does not show the source is gone`.
+- `needs_attention` is the status of any result with a failed, skipped or pending action, a channel that held the subject and was not reached, or a guard sighting since the last verify. A second verify with nothing new can read `not_observed` where the first read `needs_attention`.
+- It prints the routes not observed, the sightings since the declaration, and the check's own list of what it never looks at (nine lines).
+
+```json
+{"control": {"source": {"id": "shipping-terms", "text": "Orders ship within 5 business days of payment."},
+             "markers": ["ship within 5 business days"]},
+ "routes": [{"kind": "retrieval", "name": "file:notes/pricing.md", "queries": ["Globex discount"], "complete": true,
+             "items": [{"id": "notes/pricing.md", "text": "…"}, {"id": "ship", "text": "Orders ship within 5 business days of payment."}]}],
+ "unobserved": ["file:archive/old.md"]}
+```
+
+Verify never exits 0, because not finding the subject on the routes you tested shows nothing about the routes you did not.
+
+#### `restore`
+
+Puts back what a withholding replaced. A channel is put back only if it still holds exactly what apply wrote; otherwise the action is `not_restored: changed since it was withheld` and the channel is left alone.
+
+- A file is read back after the write. `restored byte-identical` is printed and recorded only when the bytes match; that is the one `VERIFIED` verdict this feature records. A store's connector reports its restore, and the receipt says `the caller reported <name> restored`.
+- `--channel NAME` restores some channels. `--dry-run` prints what would be restored and what has changed since. The last line is `restored N of M`.
+- For a `--no-recovery` withholding, `restore` exits 64 with `no copy was kept; restoration is not possible. Other copies may exist: see not reached`.
+- `--release-only` stops the guard and the notice and leaves every channel as it is. For a `--no-recovery` withholding it is the only way to stop the guard.
+
+#### `show`, `list` and `lineage`
+
+`show ID` prints the manifest of a withholding or draft: its label, state, recovery mode, whether the salt is present, sightings, the last verify, and every action with its channel, locator and state. `--content` prints the withheld bytes, only to a terminal or to `--out PATH` (created with mode 0600, never overwritten), never with `--json`, and appends nothing to the ledger. A `--no-recovery` withholding has no content to print and exits 64.
+
+`list` prints `W-id state label declared actions sightings last-verify`, newest first. `--state STATE` filters. `--drafts` lists drafts instead; `--drafts --prune` stops keeping drafts that were never applied. A draft made in recovery mode holds the subject text.
+
+`lineage ID` is reserved for drawing one withholding. In this version it exits 64 with `withsay unlearn lineage is not available in this version`. `withsay lineage` does not draw withholdings yet.
+
+A withholding's state is `applied`, `partly_applied`, `restored`, `partly_restored` or `released`.
+
+#### Exit codes
+
+| Code | `plan` | `apply` | `verify` | `restore` | `show`, `list` |
+| --- | --- | --- | --- | --- | --- |
+| 0 | The draft was written | Every planned action was applied, and no channel that held the subject was left not reached | Never | Every action was restored byte-identical or reported restored | Printed |
+| 2 | | | The subject was found on a tested route | | |
+| 3 | | An action was skipped, failed or awaits a caller's report, or a channel holds the subject and was not reached | Everything else that ran | An action was not restored | |
+| 64 | Usage error; no marker; a subject over a limit; recovery not chosen | Usage error; unknown or already applied draft | Usage error; markers missing for a `--no-recovery` withholding | Usage error; a `--no-recovery` withholding; nothing to restore | Usage error; `--content` not allowed; `lineage` |
+| 1 | Internal error, or withsay is not initialised here | The same; the journal says how far it got | The same | The same | The same |
+
+Exit 0 never means a result about the subject. It means the command did what its row says.
+
+#### A worked session
+
+Two notes state a discount, and a third copy sits in `archive/`, which the plan is not given. The output below is real; the twelve-line list of things never reached is shortened to a marker.
+
+```text
+$ withsay unlearn plan --text "The 15% loyalty discount for Globex applies to every renewal this year." \
+    --marker "15% loyalty discount for Globex" --paths 'notes/**'
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+0 file:notes/pricing.md notes/pricing.md marker:0 -> placeholder (would be withheld)
+1 file:notes/summary.md notes/summary.md marker:0 -> placeholder (would be withheld)
+stores: none given
+found, not reached: none
+never reached by any withholding:
+  (twelve lines: model weights, provider logs, prompt caches, context already sent, answers already delivered, ...)
+draft P-5da8f359 (changes nothing; apply with: withsay unlearn apply P-5da8f359)
+
+$ withsay unlearn apply P-5da8f359 --yes
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+r_0000 2026-12-12 05:27Z  subject.withholding ... declared                    UNVERIFIABLE  *
+r_0001 2026-12-12 05:27Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/pricing.md
+r_0002 2026-12-12 05:27Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/summary.md
+status: applied
+recovery: vault
+withheld: replaced by a placeholder in file:notes/pricing.md
+withheld: replaced by a placeholder in file:notes/summary.md
+found, not reached: none
+never reached by any withholding:
+  (the same twelve lines)
+nothing was verified; run: withsay unlearn verify W-0000
+
+$ cat notes/pricing.md
+# Account notes
+The [withheld W-0000 #0] applies to every renewal this year.
+See the shipping terms below.
+```
+
+Verify with a request that tests the note and a control fact, and names `archive/` as not tested:
+
+```text
+$ withsay unlearn verify W-0000 --request listed.json
+r_0002 2026-12-12 05:28Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md
+r_0003 2026-12-12 05:28Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md
+status: incomplete
+at least one route was not tested or could not be checked
+routes not observed: file:archive/old.md
+not tested: none
+sightings since the declaration: 0
+never observed by this check:
+  (nine lines)
+$ echo $?
+3
+```
+
+The status is `incomplete` because a route was listed as not tested. With `"unobserved": []` and the same route, the result is `status: not_observed` and the line `not observed on the tested routes; this does not show the source is gone`, still exit 3. Once the `archive/` copy is given as a route, the copy is found:
+
+```text
+$ withsay unlearn verify W-0000 --request both.json
+r_0006 2026-12-12 05:28Z  source.revocation ..... leak_marker                 CONTRADICTED  tested: file:archive/old.md
+found on the tested route
+status: found
+the withdrawn source was found on a tested route
+$ echo $?
+2
+```
+
+Restore is a compare-and-set against the placeholder, and reads the bytes back:
+
+```text
+$ withsay unlearn restore W-0000
+r_0005 2026-12-12 05:27Z  subject.withholding ... restored_identical          VERIFIED  file:notes/pricing.md
+r_0006 2026-12-12 05:27Z  subject.withholding ... restored_identical          VERIFIED  file:notes/summary.md
+restored byte-identical in file:notes/pricing.md
+restored byte-identical in file:notes/summary.md
+restored 2 of 2
+```
+
+(Receipt ids and times in the excerpts come from separate runs of the same session, so they do not run on from one another.) The runnable version, with `cmp` after the restore, a `--no-recovery` withholding and an `apply --resume` after a simulated crash, is [`examples/unlearn-cli`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-cli).
+
 ### `withsay lineage [SUBJECT]`
 
 Draws what the ledger recorded about one subject, in the order it was recorded. It is a read-only report: it appends no receipt, takes no ledger lock, contacts nothing and writes nothing under `.withsay/` except what opening the ledger already does (it brings `index.sqlite` up to date, as `trace` and `check` do). With `--signed-only` the index is not opened at all.
@@ -139,9 +316,9 @@ Exit 0: the document was written; it decides nothing about the subject. Exit 4: 
 | --- | --- |
 | 0 | Success; in `check`, every claim verified (also when no claim was found) |
 | 1 | Internal error; `init` with an unparseable settings file; `strike --undo` with places not restored |
-| 2 | At least one claim contradicted (CLI mode only); in `revocation-check`, the withdrawn source was found |
-| 3 | No contradiction, at least one claim unverifiable; `revocation-check` ends here whenever nothing was found |
+| 2 | At least one claim contradicted (CLI mode only); in `revocation-check` and `unlearn verify`, the withdrawn source was found |
+| 3 | No contradiction, at least one claim unverifiable; `revocation-check` and `unlearn verify` end here whenever nothing was found; `unlearn apply` and `unlearn restore` end here when an action was not carried out |
 | 4 | Ledger or signature verification failed, or no trusted key; in `lineage`, the document was written and verification failed, or a `--check-bundle` step failed |
-| 64 | Usage error; `init` outside a repository; a command or flag not available in this version |
+| 64 | Usage error; `init` outside a repository; a command or flag not available in this version (`unlearn lineage`) |
 
 Hook mode (`withsay hook …` and `withsay errata --inject …`) always exits 0 and speaks through JSON, because a non-zero exit means different things in each harness. A usage error there also prints `{}` and exits 0. The single exception is `withsay hook claude-code stop --slow`, which exits 2 on a contradiction so Claude Code wakes the agent.

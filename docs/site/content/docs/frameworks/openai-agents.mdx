@@ -101,6 +101,29 @@ When a tool raises, the SDK's default handler replaces the error with a fixed st
 - Streaming (`Runner.run_streamed`, `stream: true`) and agents with a structured `output_type` are not supported.
 - Output guardrails run only on the final agent of a handoff chain.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+The notice rides in the `with_errata` instructions of every model call. `withsay_guardrail` is an output guardrail: it trips on an answer that repeats the subject, and `run_verified` sends the answer back. This adapter cannot stop or alter a tool, so it rewrites no tool result. `withhold_context=True` exists on `run_verified` only: it chains a `RunConfig.call_model_input_filter` after yours and puts the placeholder over matched spans of a copy of the model input (the session keeps what it holds). The guardrail, the hooks and `with_errata` cannot rewrite a model input, so they refuse the option with `ValueError`.
+
+```python
+agent = Agent(name="account", instructions=with_errata(BASE), tools=[read_file, search_memory, crm_lookup])
+result = await run_verified(agent, prompt, session=session, client=client)   # output guardrail and send-back loop
+```
+
+[`examples/unlearn-openai-agents-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-openai-agents-python) leaves `withhold_context` off, so a CRM lookup the plan was not given hands the subject to the model, and the guardrail is where it is caught. It also lists an exported run log as found and not reached. Run it with `WITHSAY_BIN=/path/to/withsay uv run main.py`.
+
+<Callout title="Not reachable here">
+
+- Tool results, which this adapter never rewrites at the tool.
+- Hosted tools and their results.
+- The live session's history, which still holds the subject (line L of the example).
+- Server-side conversation state.
+- Streamed output: `Runner.run_streamed` is not supported.
+
+</Callout>
+
 ## Examples
 
 [`examples/openai-agents-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/openai-agents-python) and [`examples/openai-agents-typescript`](https://github.com/rushabh31/withsay.ai/tree/main/examples/openai-agents-typescript) run with the SDK's own `ScriptedModel`: no API key, no network.

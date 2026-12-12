@@ -54,6 +54,31 @@ await guard.undo();                           // restore memories whose erratum 
 6. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates the other, until the next `strike`.
 7. Importing `mem0` writes `~/.mem0` and turns telemetry on (set `MEM0_TELEMETRY=false` for the TypeScript package). The connector itself never imports it.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`Mem0Connector` becomes a channel `store:mem0:<name>`. `remove` writes the daemon's placeholder with `memory.update` and sets the metadata key `withsay_withheld`; Mem0 re-embeds the text. With `mode: 'delete'` (Python: `act="delete"`) it calls `memory.delete`, in that store only, and a restore re-adds the text with `infer=False` under a new id, reported as `restored_new_id`. A connector's guarded `add` refuses a text that repeats a withheld subject. The connector acts and reports; the daemon signs the report as `applied_reported`, with the read-back.
+
+```ts
+const sales = new Mem0Connector(memory, { filters: { user_id: 'u1' }, session, client });
+const plan = await U.plan(client, subject, { connectors: [sales], paths: ['notes/**'], recovery: true });
+const applied = await U.apply(client, plan, [sales]);
+```
+
+`reprobe` runs your own `memory.search` and never claims a route is complete. A verify built only from it reads `incomplete`; a route you searched exhaustively can be marked complete by you, and that flag is your statement, not Withsay's.
+
+[`examples/unlearn-mem0-typescript`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-mem0-typescript) (`npm ci`, then `WITHSAY_BIN=$PWD/../../target/debug/withsay npm start`) and [`examples/unlearn-agent-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-agent-python) run on an in-file fake of `Memory`; nothing in either ran against the real `mem0ai` package.
+
+<Callout title="Not reachable here">
+
+- Mem0's `history` rows keep the replaced text (`old_memory`), and keep it after a delete.
+- A consolidation can rewrite a placeholder; an immutable memory is reported `failed`.
+- OSS restore: `Memory.update` merges metadata flat, so a key cannot be dropped. After `restore` the text is exact, but `withsay_withheld` stays, set to null, next to the original keys, so the metadata is not byte-for-byte. On the platform `MemoryClient` the connector sends the exact original metadata; whether the platform merges or replaces it is not confirmed.
+- Anything that held the old id after a delete and restore (a link, a cache).
+
+</Callout>
+
 ## Examples
 
 [`examples/mem0-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/mem0-python) and [`examples/mem0-typescript`](https://github.com/rushabh31/withsay.ai/tree/main/examples/mem0-typescript) run the strike, refusal and undo on an in-file fake of `Memory`. `examples/mem0-python/real_mem0.py` runs the same against the real `mem0ai` package; it needs the network and an OpenAI key, and is not run in CI.
