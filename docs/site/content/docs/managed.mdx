@@ -1,0 +1,84 @@
+---
+title: Managed controls
+description: An opt-in layer for an operator who runs withsay for several customer scopes on their own machine. No managed service exists.
+---
+
+`withsay managed` is a set of commands for an operator who runs withsay for more than one customer scope. It is code you run on your own machine. **No managed service exists**: nothing here is hosted, billed or operated by anyone but you. The default behaviour of withsay does not change when you do not use these commands, and none of the other commands reads a scope root.
+
+Withsay changes no model. This layer acts on directories, key files and a log on your disk and on nothing else.
+
+## What a scope separates, and what it does not
+
+A scope is a directory under one scope root. It holds its own ledger (`.withsay/`), its own `home/` (so its own unlearn vault), its own `keys/`, a `custody.json` and an `operators.json`.
+
+What the commands check:
+
+- A scope is named by a plain registered name (lower-case letters, digits, `-` and `_`). A name with `..`, a slash or an absolute path is refused.
+- Every path inside a scope is resolved before it is used. A symlink that points outside the scope directory, or a scope directory that is itself a symlink, is refused.
+- The scope root, each scope directory and its `.withsay/`, `keys/` and `home/` are created owner-only (mode 700 on Unix), and the key, the registry, `custody.json` and `operators.json` are mode 600.
+
+What this does not give you:
+
+- **The same-user limit still holds inside a scope and across scopes.** All scopes of one root belong to one operating-system user. A process running as that user, including an agent, can read every scope's files, its key file and its vault. The checks above stop a withsay command from reaching across scopes by path. They do not stop anything else.
+- The tests show path confinement by the CLI (`..`, absolute paths, symlinks to another scope's ledger, keys, custody file and directory). They show nothing about isolation between operating-system users, between machines or between processes.
+- Scopes share one machine, one disk and one withsay binary.
+
+Where you need isolation between customers, separate operating-system users, containers or machines are the operator's tools, and withsay does not set them up.
+
+## Commands
+
+All of them take `--scope-root DIR` or the variable `WITHSAY_SCOPE_ROOT`; without one they exit 64.
+
+| Command | What it does |
+| --- | --- |
+| `managed create --scope NAME` | Makes the scope, generates a key file, writes the ledger layout, registers it. |
+| `managed list` | Lists registered scopes. |
+| `managed env --scope NAME` | Prints `WITHSAY_ROOT`, `WITHSAY_HOME` and `WITHSAY_KEY_DIR` for the scope, so ordinary commands (`verify`, `serve`, `unlearn`) act on it. |
+| `managed record --scope NAME --text TEXT` | Appends one UNVERIFIABLE receipt (no probe is run) and a checkpoint, signed through the scope's custody. A means of writing synthetic receipts; real witnessing runs through the ordinary commands. |
+| `managed checkpoint`, `managed verify`, `managed rotate` | Re-sign a checkpoint, verify offline from the scope's first key, rotate a key file. |
+| `managed check-signer --scope NAME` | Runs the signer conformance checks. |
+| `managed operator`, `managed incomplete` | See below. |
+| `managed drill --kind KIND`, `managed rehearse-rotation` | See below. |
+
+## Key custody
+
+A scope signs through one of two implementations of one interface:
+
+- **Key file**: the file `withsay init` writes (mode 600), checked on every load against the public key pinned in `keys/key.pub`. A key file that was replaced by another key is refused before anything is signed.
+- **External command**: `managed create --scope NAME --signer-command /abs/path --signer-arg ... --public-key 'withsay-ed25519 ...'`. withsay runs the command with an empty environment, writes the bytes to sign on its standard input and reads 128 hex characters (an Ed25519 signature) from its standard output, within 10 seconds. It checks every answer against the pinned public key and refuses one that does not verify. The scope holds no private key.
+
+An external signer is only as strong as what the owner puts behind the command. withsay cannot see whether the key sits in a device, a cloud key service or a file the command reads. The conformance checks show that signatures verify under the pinned public key for short, empty and 1 MiB messages. They say nothing about how the key is held, who can call the command, or whether the command logs what it signs.
+
+`managed stand-in-signer --key-dir DIR` is a reference implementation of the protocol that signs with a key file. It exists so the protocol can be exercised in tests and rehearsals. It is not a custody product.
+
+Limits of this version:
+
+- The external command is used by the `managed` commands that append (`record`, `checkpoint`). The ordinary daemon and hooks (`serve`, the Stop hook, `unlearn`) sign with a key file in `WITHSAY_KEY_DIR` and cannot use an external command. A scope that must keep its key out of the daemon's reach can therefore be written to only through `managed record` until the ledger crate takes a signer interface.
+- Key rotation is done by withsay for key files only. For an external signer the owner rotates on the signer's side.
+- A verifier of a rotated ledger needs the first key. `withsay verify` follows rotation entries from the keys it is given; with only the current key it refuses the older entries. `lineage --check-bundle` does not follow a rotation at all: give it every key that signed a cited receipt.
+
+## Drills and the rotation rehearsal
+
+Each drill builds a throwaway scope, writes synthetic receipts, injects one fault, runs the recovery in `docs/ops/RUNBOOK.md` and prints a report with each step, what was recovered, what was not, and what was not established. Each report carries a `scope` block saying where it ran and which signer it used. `--json` prints it as JSON; `--keep` keeps the throwaway scope. The exit code is 0 when every step behaved as the runbook says and 3 otherwise.
+
+| Kind | Fault | Recovery the drill runs |
+| --- | --- | --- |
+| `lost-index` | `index.sqlite` and its journal files deleted | Opening the ledger rebuilds the index from the log. Local, unsigned evidence rows are not rebuilt. |
+| `truncated-tail` | The last bytes of `entries.jsonl` cut off | Cut back to the last complete line, keep the cut bytes; restore the entry from the operator's own copy. Without a copy the entry is not recovered. |
+| `missing-checkpoint` | The newest checkpoint record, then the whole file, dropped | A new checkpoint signed by the scope key over the same entries. |
+| `bad-key` | Key file readable by group, replaced by another key, missing | Restore the mode; put the key back from a copy. With no copy, the ledger cannot be extended. |
+
+`managed rehearse-rotation` writes receipts, rotates the key, writes more, verifies the whole ledger from the first key, shows that a verifier given only the new key refuses the older entries, and writes and checks an evidence bundle for a claim from before and after the rotation.
+
+These are runs on the machine that ran them, against files in a throwaway directory. A report in which every step held shows that the steps behaved so on that run. It does not show behaviour on another file system, under load, or with the operator's real backups.
+
+## Operators and incomplete operations
+
+An operation is incomplete when `withsay unlearn list` shows a withholding of the scope in the state `partly_applied`: declared and not applied in full, restored or released. `managed operator --scope NAME --op W-0001 --name NAME` writes the name of the person responsible to `operators.json`. `managed incomplete --scope NAME` lists incomplete operations with their age and operator, and exits 3 while any has no operator. The name is a label you write; withsay does not check who that person is, and the command does not act on the operation.
+
+## What stays with the owner
+
+- Choosing and running the isolation that fits the customers (users, containers, machines) and the key custody behind an external signer.
+- Backups of the ledger, the keys and the vault, and the schedule on which the drills are run against them.
+- Deciding what a person named in `operators.json` is expected to do, and who is told.
+- Whether and how a managed offering is ever run for others. None exists.
