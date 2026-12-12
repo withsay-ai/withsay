@@ -121,3 +121,30 @@ Errata are:
 Only exact matches are edited; near-duplicates are listed but not changed. The default policy is `propose`: Withsay.ai shows the patch and waits for approval. Every edit is journalled before it is written, so `withsay strike --undo <erratum>` restores the exact original bytes. If a file changed after the strike, undo restores the places where the struck text is still intact and reports the rest.
 
 A `PostToolUse` hook on `Edit|Write` refuses a write that re-asserts a struck claim, and lets the struck copy itself through. [v0.3]
+
+## Withholding a subject [v0.11]
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+That is the first line of every result of `withsay unlearn`. The command is named for the word people search for. What it creates is a **withholding**, with an id such as `W-0042`. Withsay.ai cannot change a model's weights. A model that was trained or fine-tuned on a subject can still state it with every channel withheld; the output guard sees that only when the answer repeats the subject's words.
+
+A withholding works on the application layer. It replaces a subject, in the channels you give it, with a placeholder. It checks answers for the subject, signs what it did, and keeps what it replaced in a local vault so the channel can be put back.
+
+**The subject** is declared by you: an id, the text or its hash, 1 to 16 markers (each 12 to 512 characters after case and punctuation are folded), optional version tags, a scope and a list of derived files. No marker is derived from a document automatically.
+
+**Channels** are a closed list: `file` and `instructions` (acted on by the daemon), `store` and `vector` (a memory store, acted on by a connector in your process and reported), `context` and `tool_result` (rewritten only when you ask), `output` (an answer, sent back), and `transcript`, `checkpoint`, `log`, `ledger` and `history`, which Withsay can see and never edits. A memory store is acted on by its connector; Withsay signs that the report was made and what the read-back was, as `applied_reported`, never as something it observed.
+
+**The four steps.** Only `apply` and `restore` change a channel.
+
+1. `plan` finds the occurrences and writes a draft. It changes nothing, and a second person can approve exactly that draft.
+2. `apply` declares the withholding in the ledger and, for each action, records the original in the vault and writes the placeholder only if the channel still holds what the plan saw. The placeholder in a file is `[withheld W-0042 #3]`; in a request rewrite it has no `#n`. It holds no excerpt and no hash of the content.
+3. `verify` runs the revocation check over the routes you give it. It never exits 0: exit 2 means the subject was found on a tested route, exit 3 is everything else. The result reads `found`, `not_observed`, `incomplete` or `needs_attention`. `needs_attention` means a channel that held the subject was found and not reached, an action is pending or failed, or the guard saw the subject again since the last verify.
+4. `restore` puts a channel back only if it still holds exactly what apply wrote, and reads the bytes back. `restored byte-identical` is the only `VERIFIED` verdict this feature records.
+
+**The vault** is outside the repository, under `WITHSAY_HOME`, with directories 0700 and files 0600. It is a copy of the subject on the same machine, and an agent that runs as the same user can read it. See [Privacy and security](privacy-security.md). `--no-recovery` keeps no copy, and then `restore` is refused.
+
+**The guard** matches the subject by salted hashes of word windows, so it works without clear text. It sends back a final answer that repeats the subject, refuses a write of it through a connector or the post-write hook, and, only if you turn it on, replaces it in a model request or a tool result. Each match is signed as `found_in_output`; whether the harness honoured the reply is not recorded.
+
+**Three lists** come with every result: what was acted on, what was looked at and not acted on, and what was never reached (a fixed list of twelve, in [Limitations](limitations.md)). `not_observed` is a statement about the routes tested at one moment, and it does not show that the subject is absent anywhere. Every `subject.withheld` receipt is `UNVERIFIABLE` or `CONTRADICTED`; none is `VERIFIED`.
+
+The commands and exit codes are in the [CLI reference](cli.md#withsay-unlearn). The documentation site has the concept page, one guide for each kind of solution (prompt app, RAG pipeline, tool-calling agent with memory, multi-agent system, loop harness), a section on each framework and memory store, and twelve runnable examples under `examples/unlearn-*`.

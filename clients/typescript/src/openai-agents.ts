@@ -230,7 +230,7 @@ export function withholdInput(opts: Options = {}): CallModelInputFilter {
       const texts: string[] = [];
       const sets: ((v: string) => void)[] = [];
       for (const item of input) slots(item, texts, sets);
-      (await scrub(st.client, texts, st.session)).forEach((v, i) => sets[i]!(v));
+      (await scrub(st.client, texts, st.session, 'context')).forEach((v, i) => sets[i]!(v));
       return { ...modelData, input };
     } catch (e) {
       failOpen(e, st.strict);

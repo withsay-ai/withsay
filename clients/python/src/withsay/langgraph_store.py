@@ -61,6 +61,7 @@ from ._strike import (
     struck_text,
     tag_of,
     unsupported,
+    version_of,
     why,
 )
 from .client import Client
@@ -201,10 +202,14 @@ class LangGraphStoreConnector:
 
     def locate(self) -> Scan:
         """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. `Item.metadata` is the
-        whole value, which is what `restore` puts back."""
+        whole value, which is what `restore` puts back. A string `source_version` key of the value is
+        `Item.source_version`, the tag a plan finds an item by."""
         items, _, complete = self._scan()
         self._located = {_loc(it.namespace, it.key): replace(it, value=copy.deepcopy(it.value)) for it in items}
-        return Scan(tuple(Item(k, it.text, None, copy.deepcopy(it.value)) for k, it in self._located.items()), complete)
+        return Scan(
+            tuple(Item(k, it.text, version_of(it.value), copy.deepcopy(it.value)) for k, it in self._located.items()),
+            complete,
+        )
 
     def remove(self, action: Pending) -> Outcome:
         """Placeholder (`put`) or delete, only if `get` still returns the value `locate` read; the outcome carries

@@ -107,7 +107,7 @@ async def test_withhold_context_rewrites_what_the_next_model_call_reads(
     )
     assert outcome.final == "ok"
     assert "Apply [withheld W-0042 #0] to renewals." in outcome.model_sees[1] and SECRET not in outcome.model_sees[1]
-    assert stub.ops("unlearn_scan")[-1]["session"] == "s1"
+    assert stub.ops("unlearn_scan")[-1]["session"] == "s1" and stub.ops("unlearn_scan")[-1]["site"] == "context"
 
 
 async def test_withhold_context_edits_copies_of_the_contents(stub: StubServer, monkeypatch: pytest.MonkeyPatch) -> None:

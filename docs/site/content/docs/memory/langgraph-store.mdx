@@ -30,6 +30,28 @@ An item's value is your own dict, so you name where the text is: `text_key="text
 - Sync only. Calling the connector from inside a running event loop on an async-only store is untested.
 - One `text_key` per connector; make one connector per value shape. A key that itself contains `.` cannot be named.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`LangGraphStoreConnector` becomes a channel `store:langgraph:<namespace>`. `remove` re-`put`s the value with `text_key` set to the placeholder and the top-level key `withsay_withheld`. With `act="delete"` it calls `store.delete`, in that store only, and a restore `put`s the same key, so the id does not change. `restore` `put`s the exact earlier value, so no trail key is left. Compare-and-set is `get` then `put`, which is not atomic. `reprobe` runs your search (default `store.search(namespace, query=...)`) and never sets `complete`. A guarded `guard.put` refuses the subject.
+
+```python
+store_guard = LangGraphStoreConnector(store, namespace=("ops", "u1"), text_key="text", session="ops-1", client=client)
+plan = U.plan(client, subject, [mem0_connector, store_guard], paths=["memory/*.md"])
+applied = U.apply(client, plan, [mem0_connector, store_guard])
+```
+
+[`examples/unlearn-agent-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-agent-python) plans this store, a Mem0 store and a notes file in one plan, on in-file fakes: `WITHSAY_BIN=$PWD/../../target/debug/withsay uv run --locked main.py`. After apply, both stores refuse a write of the subject, and restore puts both back.
+
+<Callout title="Not reachable here">
+
+- The store a graph writes through directly (`compile(store=...)`), and `store.put`, `aput` and `batch` called around the connector.
+- The store's own history and backups.
+- The vector of an indexed item that the store did not re-embed (`index=False` keeps the earlier one).
+
+</Callout>
+
 ## Example
 
 [`examples/langgraph-store-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/langgraph-store-python) runs on an in-file fake `BaseStore`.

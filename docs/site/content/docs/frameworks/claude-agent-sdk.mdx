@@ -93,6 +93,29 @@ for await (const msg of query({ prompt: 'Refund order A-17.', options })) {
 - Python has no `SessionStart` event, so errata are injected at the first `UserPromptSubmit`.
 - On newer Claude Code versions a subagent's last message may hold only its closing text, so `SubagentStop` may see fewer claims.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+With the Claude Agent SDK, `withsay_hooks()` carries the withholding in two places. The next prompt of a live session gets the notice through `UserPromptSubmit` `additionalContext` (Python has no `SessionStart`), and the `Stop` and `SubagentStop` callbacks send back a final answer that repeats the subject. No hook of this SDK can rewrite the context a live session holds (`PreCompact` cannot inject or edit), so `withsay_hooks(withhold_context=True)` raises `ValueError` rather than pretend. A `PostToolUse` hook runs after the tool and can only feed a reason back, so no tool result is rewritten either.
+
+```python
+hooks = withsay_hooks(client=client)                      # the notice, the Stop guard
+plan = unlearn.plan(client, subject, [store], paths=["notes/**"], recovery=True)
+applied = unlearn.apply(client, plan, [store])
+```
+
+The plan names every session whose transcript holds a marker and says to restart it: a resumed session reloads the transcript. [`examples/unlearn-claude-agent-sdk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-claude-agent-sdk-python) replays recorded hook inputs against a real daemon: `WITHSAY_BIN=/path/to/withsay uv run main.py`. It shows the live session's answer sent back by the Stop hook and the second answer released, and it prints a line stating that the live context was not rewritten.
+
+<Callout title="Not reachable here">
+
+- The context a live session already holds, until it is restarted or compacted.
+- The live transcript: found and listed, never edited.
+- Tool results on their way to the model.
+- Tokens already streamed, and answers already delivered.
+
+</Callout>
+
 ## Example
 
 [`examples/claude-agent-sdk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/claude-agent-sdk-python) and [`examples/claude-agent-sdk-typescript`](https://github.com/rushabh31/withsay.ai/tree/main/examples/claude-agent-sdk-typescript) replay recorded hook inputs into the real callbacks, against a real daemon, with no network and no API key. The SDK's own agent loop is not run offline, because it starts the Claude Code CLI.

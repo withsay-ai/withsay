@@ -344,6 +344,43 @@ describe('verify', () => {
     }
   });
 
+  test('a route the caller gives for a connector channel is not also unobserved, and the connector is not asked', async () => {
+    const t = await setup({ unlearn_verify: () => ex(VERIFY).result });
+    try {
+      const mine = new FakeConnector('a:1', {}, { probe: false });
+      const other = new FakeConnector('b:1', {}, { probe: false });
+      const route = { kind: 'retrieval', name: 'store:a:1', queries: ['q'], items: [] };
+      await U.verify(t.client, 'W-1', { connectors: [mine, other], routes: [route], unobserved: ['store:a:1', 'x'] });
+      await U.verify(t.client, 'W-1', { connectors: [mine], routes: [route], queries: ['q'] });
+      const [first, second] = ops(t.stub, 'unlearn_verify');
+      assert.deepEqual([first!.routes, first!.unobserved], [[route], ['x', 'store:b:1']]); // the daemon would refuse both
+      assert.deepEqual([second!.routes, second!.unobserved], [[route], []]);
+      assert.ok(!mine.calls.includes('reprobe'));
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('plan sends the hints a connector carries and nothing it does not have', async () => {
+    const t = await setup({ unlearn_plan: () => ex(PLAN).result });
+    try {
+      class Hinted extends FakeConnector {
+        readonly notReached = ["the store's own history rows"];
+        readonly vectorColumn = null;
+      }
+      class Named extends FakeConnector {
+        readonly vectorColumn = 'embedding';
+      }
+      await U.plan(t.client, { id: 's', text: 't', markers: ['twelve chars!'] }, { connectors: [new Hinted('a:1', {}), new Named('b:1', {}), new FakeConnector('c:1', {})] });
+      const [a, b, plain] = ops(t.stub, 'unlearn_plan')[0]!.channels;
+      assert.deepEqual([a.not_reached, a.vector_column], [["the store's own history rows"], null]); // null: names no column
+      assert.deepEqual([b.not_reached, b.vector_column], [undefined, 'embedding']);
+      assert.ok(!('not_reached' in plain) && !('vector_column' in plain), 'an absent hint says nothing');
+    } finally {
+      await t.done();
+    }
+  });
+
   for (const status of ['found', 'not_observed', 'incomplete', 'needs_attention']) {
     test(`the status is the daemon's: ${status}`, async () => {
       const t = await setup({ unlearn_verify: () => ({ ...ex(VERIFY).result, status }) });

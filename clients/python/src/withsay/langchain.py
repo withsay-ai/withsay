@@ -21,8 +21,11 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that are injected beside the
 errata). `withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
-and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps what it holds.
-A daemon failure leaves the request as it is (one warning), or raises under `strict`.
+(site `context`) and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps
+what it holds. It also scans the `ToolMessage` a tool returns (site `tool_result`) and returns a copy with the
+placeholder over matched spans, so the state and the next model call hold the placeholder; the trace records what the
+tool returned. A `Command` a tool returns is not scanned there: the request scan still covers its messages. A daemon
+failure leaves the text as it is (one warning), or raises under `strict`.
 """
 
 from __future__ import annotations
@@ -207,7 +210,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         """A request whose messages carry the placeholder over the hit spans (copies; the state is not touched)."""
         if not hits:
             return request
-        messages = list(request.messages)
+        return request.override(messages=WithsayMiddleware._withheld_messages(request.messages, slots, hits))
+
+    @staticmethod
+    def _withheld_messages(messages: list[Any], slots: list[tuple[int, int | None, str]], hits: Any) -> list[Any]:
+        messages = list(messages)
         for (i, j, old), text in zip(slots, rewrite_withheld([t for _, _, t in slots], hits), strict=True):
             if text == old:
                 continue
@@ -218,14 +225,16 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
             block = content[j]
             content[j] = text if isinstance(block, str) else {**block, "text": text}
             messages[i] = messages[i].model_copy(update={"content": content})
-        return request.override(messages=messages)
+        return messages
 
     def wrap_model_call(
         self, request: ModelRequest[Any], handler: Callable[[ModelRequest[Any]], ModelResponse[Any]]
     ) -> Any:
         request = self._with_errata(request, self._sync("errata", self._scope(request.state)))
         if slots := (self._slots(request.messages) if self.withhold_context else []):
-            hits = self._sync("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"))
+            hits = self._sync(
+                "scan", [t for _, _, t in slots], session=request.state.get("withsay_session"), site="context"
+            )
             request = self._withheld_request(request, slots, hits)
         return handler(request)
 
@@ -235,7 +244,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         request = self._with_errata(request, await self._async("errata", self._scope(request.state)))
         if slots := (self._slots(request.messages) if self.withhold_context else []):
             texts = [t for _, _, t in slots]
-            hits = await self._async("scan", texts, session=request.state.get("withsay_session"))
+            hits = await self._async("scan", texts, session=request.state.get("withsay_session"), site="context")
             request = self._withheld_request(request, slots, hits)
         return await handler(request)
 
@@ -257,6 +266,13 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         rec.end(call_id, error=hit.text)  # refused: the write never happened
         call = request.tool_call
         return ToolMessage(content=hit.text, tool_call_id=call.get("id") or "", name=call["name"], status="error")
+
+    def _withheld_result(self, out: Any, hits: Any) -> Any:
+        return self._withheld_messages([out], self._slots([out]), hits)[0] if hits else out
+
+    def _tool_slots(self, out: Any) -> list[tuple[int, int | None, str]]:
+        """The texts of a returned `ToolMessage` when `withhold_context` is on; none for a `Command`."""
+        return self._slots([out]) if self.withhold_context and isinstance(out, ToolMessage) else []
 
     @staticmethod
     def _end(rec: TraceRecorder, call_id: str, out: ToolMessage | Command[Any]) -> ToolMessage | Command[Any]:
@@ -291,7 +307,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        return self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out)
+        if slots := self._tool_slots(out):
+            hits = self._sync("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
+                              site="tool_result")  # fmt: skip
+            out = self._withheld_result(out, hits)
+        return out
 
     async def awrap_tool_call(
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]]
@@ -308,7 +329,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        return self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out)
+        if slots := self._tool_slots(out):
+            hits = await self._async("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
+                                     site="tool_result")  # fmt: skip
+            out = self._withheld_result(out, hits)
+        return out
 
     # -- the final answer: witness it, send it back while retries remain
 

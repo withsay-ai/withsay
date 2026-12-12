@@ -56,6 +56,9 @@ const PLACEHOLDER = /^\[withheld (W-\d{4,}) #(\d+)\]$/;
 const IDENTITY = ['user_id', 'agent_id', 'run_id'] as const;
 const CAMEL = { user_id: 'userId', agent_id: 'agentId', run_id: 'runId' } as const;
 
+/** A string `source_version` in a memory's metadata: the tag a plan finds a memory by. */
+const versionOf = (meta: Record<string, unknown>): string | null => (typeof meta.source_version === 'string' ? meta.source_version : null);
+
 interface Item {
   id: string;
   text: string;
@@ -67,6 +70,8 @@ export class Mem0Connector implements Connector {
   readonly channel: string;
   readonly can = ['placeholder', 'delete'] as const;
   readonly mode: 'placeholder' | 'delete';
+  /** What `plan` prints beside this channel (unlearn.md §10.2). */
+  readonly notReached: readonly string[] = ['Mem0 history rows keep the old text (old_memory)', 'a consolidation may rewrite the memory'];
   /** Ids this connector dropped with `delete` in this process: a restore may re-add them even when the daemon's pending entry names no `act`. */
   #dropped = new Set<string>();
   /** Text of each item as the last `locate` read it: the compare-and-set base of `remove`. */
@@ -100,7 +105,7 @@ export class Mem0Connector implements Connector {
   async locate(): Promise<Scan> {
     const { items, complete } = await this.#scan();
     this.#located = new Map(items.map((it) => [it.id, it.text]));
-    return { items: items.map((it): StoreItem => ({ id: it.id, text: it.text, sourceVersion: null, metadata: it.meta })), complete };
+    return { items: items.map((it): StoreItem => ({ id: it.id, text: it.text, sourceVersion: versionOf(it.meta), metadata: it.meta })), complete };
   }
 
   /** Compare-and-set: acts only if the item's text still equals what `locate` returned for this id. */

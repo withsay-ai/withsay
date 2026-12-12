@@ -146,7 +146,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     if (i.hook_event_name !== 'PostToolUse' || !opts.withholdContext) return out;
     // One scan of the result's text; only a changed text replaces the output the model reads.
     const raw = i.tool_response;
-    const [text] = await scrub(client, [typeof raw === 'string' ? raw : JSON.stringify(raw ?? null)], session(i));
+    const [text] = await scrub(client, [typeof raw === 'string' ? raw : JSON.stringify(raw ?? null)], session(i), 'tool_result');
     if (text === (typeof raw === 'string' ? raw : JSON.stringify(raw ?? null))) return out;
     const prior = (out as { hookSpecificOutput?: object }).hookSpecificOutput ?? {};
     return { hookSpecificOutput: { ...prior, hookEventName: 'PostToolUse', updatedToolOutput: text } } as HookJSONOutput;

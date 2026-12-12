@@ -333,6 +333,52 @@ def test_verify_sends_routes_as_given_and_lists_what_it_could_not_probe(
     assert second["routes"] == [{"kind": "resume", "name": "r", "checkpoint_b64": ""}]
 
 
+def test_a_route_the_caller_gives_for_a_channel_is_not_also_unobserved(
+    stub: StubServer, exchange: Ex, fake: type[FakeConnector]
+) -> None:
+    stub.on("unlearn_verify", exchange(VERIFY)["result"])
+    mine = fake("a:1", {"x": "t"}, probe=False)  # a connector with no probe route of its own
+    other = fake("b:1", {}, probe=False)
+    route = {"kind": "retrieval", "name": "store:a:1", "queries": ["q"], "items": []}
+    with Client(stub.endpoint) as c:
+        U.verify(c, "W-1", [mine, other], routes=[route], unobserved=["store:a:1", "x"])
+        U.verify(c, "W-1", [mine], routes=[route], queries=["q"])
+    first, second = stub.ops("unlearn_verify")
+    assert first["routes"] == [route] and first["unobserved"] == ["x", "store:b:1"]  # the daemon would refuse both
+    assert second["routes"] == [route] and second["unobserved"] == []  # one route per name: the caller's stands
+    assert "reprobe" not in mine.calls
+
+
+async def test_async_verify_drops_a_channel_the_caller_gave_a_route_for(
+    stub: StubServer, exchange: Ex, fake: type[FakeConnector]
+) -> None:
+    stub.on("unlearn_verify", exchange(VERIFY)["result"])
+    route = {"kind": "retrieval", "name": "store:a:1", "queries": ["q"], "items": []}
+    async with AsyncClient(stub.endpoint) as c:
+        await U.averify(c, "W-1", [fake("a:1", {}, probe=False)], routes=[route])
+    assert stub.ops("unlearn_verify")[0]["unobserved"] == []
+
+
+def test_plan_sends_the_connectors_hints_and_nothing_it_does_not_have(
+    stub: StubServer, exchange: Ex, fake: type[FakeConnector]
+) -> None:
+    stub.on("unlearn_plan", exchange(PLAN)["result"])
+
+    class Hinted(fake):  # type: ignore[valid-type, misc]
+        not_reached = ("the store's own history rows",)
+        vector_column = None
+
+    class Named(fake):  # type: ignore[valid-type, misc]
+        vector_column = "embedding"
+
+    with Client(stub.endpoint) as c:
+        U.plan(c, _subject(exchange), [Hinted("a:1", {}), Named("b:1", {}), fake("c:1", {})])
+    a, b, plain = stub.ops("unlearn_plan")[0]["channels"]
+    assert (a["not_reached"], a["vector_column"]) == (["the store's own history rows"], None)  # null: not named
+    assert "not_reached" not in b and b["vector_column"] == "embedding"
+    assert "not_reached" not in plain and "vector_column" not in plain  # absent says nothing
+
+
 @pytest.mark.parametrize("status", ["found", "not_observed", "incomplete", "needs_attention"])
 def test_verify_status_is_the_daemons(stub: StubServer, exchange: Ex, status: str) -> None:
     stub.on("unlearn_verify", {**exchange(VERIFY)["result"], "status": status})
@@ -400,7 +446,12 @@ def test_scan_request_and_withhold_spans(stub: StubServer, exchange: Ex) -> None
     with Client(stub.endpoint) as c:
         hits = U.scan(c, texts, session="ops-1")
         U.scan(c, ["t"], record=False)
-    assert stub.ops("unlearn_scan") == [exchange(SCAN)["request"], {"texts": ["t"], "session": None, "record": False}]
+        U.scan(c, ["t"], site="context")
+    assert stub.ops("unlearn_scan") == [
+        exchange(SCAN)["request"],
+        {"texts": ["t"], "session": None, "record": False},
+        {"texts": ["t"], "session": None, "record": True, "site": "context"},
+    ]
     assert U.withhold_spans(texts[0], hits, 0) == "Yes, you get the [withheld W-0042] on this renewal."
     assert U.withhold_spans(texts[1], hits, 1) == texts[1]
 

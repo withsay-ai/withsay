@@ -64,6 +64,16 @@ def test_locate_honours_limit_and_never_names_the_vector_without_vector_column(p
     assert VECTOR not in statements(pg)
 
 
+def test_locate_fills_source_version_from_the_metadata_tag(pg: FakePg) -> None:
+    pg.seed("r1", "tagged chunk", {"source_version": "v-7", "page": 1})
+    pg.seed("r2", "untagged chunk", {"page": 2})
+    pg.seed("r3", "a tag that is no string", {"source_version": 7})
+    pg.seed("r4", "no metadata")
+    items = {i.id: i for i in conn(pg).locate().items}
+    assert [items[k].source_version for k in ("r1", "r2", "r3", "r4")] == ["v-7", None, None, None]
+    assert items["r1"].metadata == {"source_version": "v-7", "page": 1}  # the tag stays in the metadata for restore
+
+
 def test_remove_is_one_compare_and_set_update_and_leaves_the_vector(pg: FakePg) -> None:
     pg.seed("r1", FACT, {"source": "chat"})
     pg.seed("r2", "Lives in Lisbon.")

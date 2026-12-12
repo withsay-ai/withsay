@@ -3,7 +3,7 @@
 // checks text for the subject, signs what it did and keeps what it replaced in a local vault so it can be put back.
 // A daemon error is thrown to the caller (R17), never absorbed. A result has no success flag and no truth value.
 // Zero runtime dependencies.
-import type { Client, Hit } from './index.js';
+import type { Client, Hit, ScanOptions } from './index.js';
 import { WithsayError } from './proto.js';
 import type { Control } from './revocation.js';
 
@@ -96,6 +96,10 @@ export interface Connector {
   readonly channel: string;
   /** `["placeholder"]` or `["placeholder", "delete"]`. */
   readonly can: readonly ('placeholder' | 'delete')[];
+  /** What this store cannot reach, which `plan` prints beside the channel (each a reason; the channel is the store's history). */
+  readonly notReached?: readonly string[];
+  /** The vector column the connector can read and write; `null` says it names none, which the plan lists as not reached. Leave it out when the store has no such column. */
+  readonly vectorColumn?: string | null;
   /** Read the scope again, as it is now. */
   locate(): Promise<Scan>;
   /** Compare-and-set: act only if the item's text still equals what `locate` returned for this id. */
@@ -252,6 +256,8 @@ function channelOf(c: Connector, scan: Scan): Wire {
     complete: scan.complete,
     mode: (c as { mode?: string }).mode ?? 'placeholder',
     can: [...c.can],
+    ...(c.notReached && c.notReached.length > 0 ? { not_reached: [...c.notReached] } : {}),
+    ...(c.vectorColumn === undefined ? {} : { vector_column: c.vectorColumn }), // an absent hint says nothing; null lists the vectors as not reached
   };
 }
 
@@ -422,8 +428,10 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
 /** Never sets `complete` on a route (R8). */
 export async function verify(client: Client, id: string, opts: VerifyOptions = {}): Promise<Result> {
   const sent: Wire[] = (opts.routes ?? []).map((r) => ({ ...r })); // a route is sent as given: `complete` is the caller's vouch, never ours
-  const skipped = [...(opts.unobserved ?? [])];
+  const given = new Set(sent.map((r) => String(r.name)));
+  const skipped = (opts.unobserved ?? []).filter((u) => !given.has(u)); // the daemon refuses a name that is tested and unobserved
   for (const c of byChannel(opts.connectors ?? []).values()) {
+    if (given.has(c.channel)) continue; // the caller's own route for this channel stands: the connector is not asked, nothing is listed
     let route: Wire | null = null;
     if ((opts.queries ?? []).length > 0) {
       try {
@@ -495,7 +503,7 @@ export async function show(client: Client, id?: string | null): Promise<Manifest
   return Object.freeze(out);
 }
 
-export async function scan(client: Client, texts: readonly string[], opts: { session?: string | null; record?: boolean } = {}): Promise<readonly Hit[]> {
+export async function scan(client: Client, texts: readonly string[], opts: ScanOptions = {}): Promise<readonly Hit[]> {
   return client.scan(texts, opts);
 }
 

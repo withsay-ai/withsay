@@ -111,7 +111,7 @@ export async function refuse(client: Client, texts: Iterable<string>, session: s
     }
     if (hit === null && all.length > 0) {
       try {
-        withheld = (await client.scan(all, { session }))[0]?.id ?? null;
+        withheld = (await client.scan(all, { session, site: 'write_back' }))[0]?.id ?? null; // a refused write
       } catch (e) {
         if (!(e instanceof WithsayError && e.code === 'unknown_op')) throw e;
       }

@@ -82,6 +82,7 @@ from ._strike import (
     struck_text,
     tag_of,
     unsupported,
+    version_of,
     why,
 )
 from .client import Client
@@ -290,7 +291,8 @@ class PgvectorConnector:
 
     def locate(self) -> Scan:
         """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. With `vector_column`,
-        a row's vector (as text) is in `Item.metadata["withsay_vector"]`."""
+        a row's vector (as text) is in `Item.metadata["withsay_vector"]`. A string `source_version` in the row's
+        metadata is `Item.source_version`, the tag a plan finds a row by."""
         rows, _, complete = self._scan(vectors=self._vec is not None)
         self._located = {str(r.raw_id): r for r in rows}
         items = []
@@ -298,7 +300,7 @@ class PgvectorConnector:
             meta = dict(r.meta or {})
             if r.vector is not None:
                 meta[META_VECTOR] = r.vector
-            items.append(Item(k, r.text, None, meta))
+            items.append(Item(k, r.text, version_of(meta), meta))
         return Scan(tuple(items), complete)
 
     def remove(self, action: Pending) -> Outcome:

@@ -40,6 +40,24 @@ A fully adversarial agent with unrestricted shell access can defeat any local to
 - Ledger text is escaped for every output. The HTML carries a content security policy, makes no network request, and its script writes ledger text only as text. The viewer can be opened with scripts off: the static page holds the same content.
 - `--check-bundle` takes the keys from the bundle unless you pass `--key`, and then prints that they are not independently trusted.
 
+## The withholding vault
+
+`withsay unlearn` replaces a subject in the channels you give it and keeps what it replaced, so that `restore` can put it back. That copy is the vault. It makes the machine hold a copy of exactly what you asked to withhold, so read this section before you use recovery mode. Withsay changes no model and the vault does not change that.
+
+**Where it is.** `<WITHSAY_HOME>/vault/<16 hex characters of the ledger origin>/`. `WITHSAY_HOME` defaults to the user config directory (`~/.config/withsay`), so the vault is outside the repository. It is never under `.withsay/`, never in the ledger, and never read by `export`, `lineage`, `watch`, `serve --otel-*` or any hook. Loops and agents search the repository; the vault is kept out of the places they search. Each withholding has a directory (`W-0042/`) holding `manifest.json`, `meta.json`, `journal.jsonl`, `originals.rec` (every replaced original) and `subject.rec` (the subject text and markers); drafts made in recovery mode are under `drafts/`. Directories are mode 0700 and files 0600.
+
+**The salt.** The guard and the receipts use salted hashes. The salt is 32 random bytes in `withheld.salt` in the key directory (mode 0600), made by the first `plan`. It is not a signing key and is never exported. If it is lost, the guard matches nothing for older withholdings, and `show` says the salt is absent.
+
+**Who can read it.** The user that runs withsay, and root. The agent runs as the same user and can read the vault. File modes do not stop it, and withsay does not claim to. What reduces the exposure is the location, the encryption below, and the fact that no withsay command prints vault content except `show --content`, which writes only to a terminal or to a new file (mode 0600, never overwritten) and never with `--json`. A loop that searches the repository for the subject will not find it in the vault; an agent that goes looking in your config directory can.
+
+**Encryption at rest.** Optional. Set `unlearn.vault_key_env = "NAME"` in your user config (a repository config cannot set it) to the name of an environment variable that holds 64 hex characters. Vault records are then sealed with XChaCha20-Poly1305, one random nonce per record. The key is never stored beside the data. Without the variable at `restore`, or with a wrong key, the command exits with `invalid_state` and changes nothing. This helps only when the key is kept somewhere the agent cannot read. An agent that can read the environment of the process that runs withsay can read the key.
+
+**`--no-recovery`.** Chosen at `plan`, before anything is written. With `privacy.store_excerpts = true`, recovery is on unless you pass `--no-recovery`; with `false`, `plan` exits 64 unless you pass `--recovery` or `--no-recovery`. A `--no-recovery` draft holds salted hashes, word counts, lengths and locators; no subject text is written by withsay at plan or after, and no original is kept. The receipt records `recovery: "none"`. `restore` exits 64 with `no copy was kept; restoration is not possible. Other copies may exist: see not reached`, and `restore --release-only` is the only way to stop the guard. This avoids the vault copy. It does not show that the subject is absent: unlinked disk blocks, file-system snapshots, git history, a store's own history tables and backups are outside it.
+
+**What the receipts hold.** Salted hashes, counts, ordinals and channel names. No subject text, marker, item text or file content. With the salt and a receipt, someone can still confirm a guess of a short marker. A ledger's stored excerpt can hold the subject if an earlier check quoted it; `plan` lists it as found and not reached, and `export --redact` drops excerpts. Other records that hold the subject are not channels of a plan: an `--otel-file`, a transcript, and the `.withsay/mcp/<session>.jsonl` files that `withsay mcp` writes. They are listed or left alone; none is edited.
+
+Nothing here leaves the machine. `plan`, `apply`, `verify` and `restore` use no network.
+
 ## What leaves the machine
 
 Only these, from your machine, with your credentials:

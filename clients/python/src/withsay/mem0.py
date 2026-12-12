@@ -48,6 +48,7 @@ from ._strike import (
     struck_text,
     tag_of,
     unsupported,
+    version_of,
     why,
 )
 from .client import Client
@@ -184,10 +185,11 @@ class Mem0Connector:
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)
 
     def locate(self) -> Scan:
-        """Read the scope again, as it is now. `complete` is false when `limit` cut the scan."""
+        """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. A string
+        `source_version` in a memory's metadata is `Item.source_version`, the tag a plan finds a memory by."""
         items, _, complete = self._scan()
         self._located = {it.id: it for it in items}
-        return Scan(tuple(Item(it.id, it.text, None, dict(it.meta)) for it in items), complete)
+        return Scan(tuple(Item(it.id, it.text, version_of(it.meta), dict(it.meta)) for it in items), complete)
 
     def remove(self, action: Pending) -> Outcome:
         """Placeholder (`memory.update`) or delete (`memory.delete`), only if the memory still has the text `locate`

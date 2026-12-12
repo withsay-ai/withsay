@@ -51,6 +51,14 @@ def test_locate_honours_limit_and_carries_the_whole_value(store: FakeStore) -> N
     assert (item.text, item.metadata) == ("fact 2", {"data": {"text": "fact 2"}, "n": 2})
 
 
+def test_locate_fills_source_version_from_the_value_tag(store: FakeStore) -> None:
+    store.seed(NS, "k1", {"data": {"text": "tagged"}, "source_version": "v-7"})
+    store.seed(NS, "k2", {"data": {"text": "untagged"}})
+    store.seed(NS, "k3", {"data": {"text": "not a string"}, "source_version": 7})
+    found = {i.id: i.source_version for i in conn(store).locate().items}
+    assert found == {"memories.u1/k1": "v-7", "memories.u1/k2": None, "memories.u1/k3": None}
+
+
 def test_remove_puts_the_placeholder_and_the_key(store: FakeStore) -> None:
     store.seed(NS, "k1", VALUE)
     store.seed(NS, "k2", {"data": {"text": "Lives in Lisbon."}})
