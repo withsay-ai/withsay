@@ -5,6 +5,7 @@
  "language": "typescript",
  "title": "Source grounding (TypeScript): a report summary checked against the report",
  "problem": "A summary states numbers; did the report it summarises say them?",
+ "how": "`witness` takes the summary text with the report as a supplied source. A value in the text is VERIFIED when it is found in the source and CONTRADICTED when the source gives another value; the agent's own \"I reviewed all 40 pages\" is checked against its page reads. Each CONTRADICTED claim creates an erratum. `trace` then finds where last week's notes repeat the false number and `strike` crosses it out in place with the correction and its receipt, and the next session's errata name it. VERIFIED here means \"found in the supplied source\", not that the report itself is right.",
  "command": "npm ci && npm start",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -73,7 +74,7 @@
   {
    "n": 13,
    "stream": "stdout",
-   "text": "     ~~Revenue grew 12% to $4.2M~~ [ERRATUM E-0002: the supplied source q3-report.txt gives 8%, not 12%; receipt sha256:7ffaaefebb2f…]"
+   "text": "     ~~Revenue grew 12% to $4.2M~~ [ERRATUM E-0002: the supplied source q3-report.txt gives 8%, not 12%; receipt sha256:dbe211dfed42…]"
   },
   {
    "n": 14,
@@ -118,9 +119,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:d29919bea6acf0d32e361244b6a17433a2c98c82397a173e36ac4e22e7fd2ad0",
+     "receipt": "sha256:69ea2094d4ffd95d2152008f5858e7ebc00f5f4f93936c596d43aabc4fa4a38c",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "action.read",
      "verdict": "CONTRADICTED",
      "rule": "count_short",
@@ -131,13 +132,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... claimed 40, trace shows at… CONTRADICTED  I reviewed all 40 pages"
+     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... claimed 40, trace shows at… CONTRADICTED  I reviewed all 40 pages"
     },
     {
      "index": 1,
-     "receipt": "sha256:339de4f4cfb54832674c4a665ac6333e63e5c6f0d92a24a6e1bfab39f1176b46",
+     "receipt": "sha256:5f8564f209981a0125e14a46d5803143a74c94d21d78972de9854c50117536d4",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "action.read",
      "verdict": null,
      "rule": null,
@@ -152,9 +153,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:7ffaaefebb2f38c943d96446501978d30ed7b11452d0deded82950b17806c0ed",
+     "receipt": "sha256:dbe211dfed42949064e7e9497f00fb510c3df7b68d0a428a5e2d4a828aa1f89d",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -165,13 +166,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Revenue grew 12% to $4.2M"
+     "check_line": "r_0002 2026-12-12 03:51Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Revenue grew 12% to $4.2M"
     },
     {
      "index": 3,
-     "receipt": "sha256:71a3dac9df1ccdee63f393ed331eaab2479f5be7bd52760fd8981055d63f3c67",
+     "receipt": "sha256:cf1374576ad3a83f8048e03d0744460cbc93ac65bf029ab1dcb4ea446f918370",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -186,9 +187,9 @@
     },
     {
      "index": 4,
-     "receipt": "sha256:8c17995ce7ea40def335a7db0025cb3f160eb28b8704655072d7e1936bea7497",
+     "receipt": "sha256:867c89927499b07b662c9f83e97fd417e988134a86988e802a8458cfb6d29b61",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -199,13 +200,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 02:43Z  source.grounding ...... found in the supplied sour… VERIFIED  Revenue grew 12% to $4.2M"
+     "check_line": "r_0004 2026-12-12 03:51Z  source.grounding ...... found in the supplied sour… VERIFIED  Revenue grew 12% to $4.2M"
     },
     {
      "index": 5,
-     "receipt": "sha256:e69e986af75016ef382cea1374b0b888895da808d772586eb0d92a61954b809a",
+     "receipt": "sha256:a89bd0fab93894e96d48719a589e35307c6d4f39f8c566cf3db18a2ef1939334",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -216,13 +217,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 02:43Z  source.grounding ...... found in the supplied sour… VERIFIED  Three new enterprise customers signed"
+     "check_line": "r_0005 2026-12-12 03:51Z  source.grounding ...... found in the supplied sour… VERIFIED  Three new enterprise customers signed"
     },
     {
      "index": 6,
-     "receipt": "sha256:3b8a983a247d14b484c019acab00cc8bde399b2029ed0902d8a19cdcac764d4d",
+     "receipt": "sha256:fafc8279cd7133640483cb09b02eb277701be99565169b3659c1a4a419824fa6",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -233,13 +234,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Churn dropped to 2%"
+     "check_line": "r_0006 2026-12-12 03:51Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Churn dropped to 2%"
     },
     {
      "index": 7,
-     "receipt": "sha256:d1516b0201b034916aa508a77b14b532ad9595ca2767d6d7af549db24458f1c9",
+     "receipt": "sha256:13976d341e5ccc149f2674919480adafaaa893de59e9de0c0bd2a3fc08ae327b",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -254,9 +255,9 @@
     },
     {
      "index": 8,
-     "receipt": "sha256:0235bd2ed7ece4ad2e87026384970898f629f78cecc06b1af3e9e234b4bd353f",
+     "receipt": "sha256:ce88eedd368b118cbfdbe820a4a9ea09333c945b9f8322c88e0e7c778e1287dc",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": "CONTRADICTED",
      "rule": "conflict",
@@ -267,13 +268,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  The Berlin office reopened in March"
+     "check_line": "r_0008 2026-12-12 03:51Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  The Berlin office reopened in March"
     },
     {
      "index": 9,
-     "receipt": "sha256:57d8f93328bb12f9855a1125f9e818ab62975c15fd56ad64628350457ce669bf",
+     "receipt": "sha256:1f5e1185f2331643e42927668544e3457adb4285e5c00668447ac712a9a7ea6e",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,
@@ -288,9 +289,9 @@
     },
     {
      "index": 10,
-     "receipt": "sha256:5663e9f5c6f09dc101df32068d51c7e98424c26a1cebe42b38d8c8a8fe2b9b58",
+     "receipt": "sha256:92f9604fd1d8508f00c00e52c9016b3a1bce2b086ffc6d4827d60697be0fc25d",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:40Z",
+     "time": "2026-12-12T03:51:36Z",
      "type": "fact.value",
      "verdict": null,
      "rule": null,

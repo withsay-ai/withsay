@@ -275,7 +275,9 @@ fn t1_resolution() {
     for arg in [
         format!("claim:{a}"),
         a.clone(),
-        format!("claim:{}", &a[..(at + 1).max(8)]),
+        // 12 characters: the first 10 are the millisecond, so no other claim made by this setup,
+        // such as the second session's, shares them. 8 shared a 1024 ms window and could collide.
+        format!("claim:{}", &a[..(at + 1).max(12)]),
     ] {
         let d = w.json(&[arg.as_str()]);
         assert_eq!(d["subject"]["kind"], "claim", "{arg}");
@@ -616,7 +618,7 @@ fn t11_formats_default_name_overwrite_and_stdout() {
 
     // `--out -` writes the document to stdout and creates no file.
     let before = std::fs::read_dir(&w.repo).unwrap().count();
-    let out = w.lineage(&[&w.subject(), "--format", "json", "--out", "-"]);
+    let out = w.lineage(&["E-0001", "--format", "json", "--out", "-"]);
     assert_eq!(out.status.code(), Some(0), "{}", err(&out));
     let d: Value = serde_json::from_str(&stdout(&out)).unwrap();
     assert_eq!(d["schema"], "withsay-lineage/1");
@@ -1518,4 +1520,39 @@ fn scale_cli_budgets_caps_and_overview() {
         "{}",
         err(&out)
     );
+}
+
+#[test]
+fn t11_a_bundle_of_a_failed_or_unchecked_ledger_still_rebuilds() {
+    // Chain failed: the document carries the failure; the rebuild reads it back from the chains.
+    let w = struck();
+    let text = std::fs::read_to_string(w.log()).unwrap();
+    let mut ls: Vec<String> = text.lines().map(String::from).collect();
+    ls[2] = flip_payload(&ls[2]);
+    std::fs::write(w.log(), ls.join("\n") + "\n").unwrap();
+    let b = w.out("failed-bundle");
+    let out = w.lineage(&[&w.subject(), "--bundle", &b]);
+    assert_eq!(out.status.code(), Some(4), "{}", err(&out));
+    let out = check(&w, Path::new(&b), &[]);
+    assert_eq!(out.status.code(), Some(4), "{}", stdout(&out));
+    assert!(stdout(&out).contains("step 1 signatures: FAILED"));
+    assert!(!stdout(&out).contains("differs from the rebuild"));
+
+    // Unchecked tail: checkpoints cut back to the first line leave receipts after the last one.
+    let w = struck();
+    let cp = w.repo.join(".withsay/log/checkpoints.txt");
+    let text = std::fs::read_to_string(&cp).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let sig = lines
+        .iter()
+        .position(|l| l.starts_with('\u{2014}'))
+        .unwrap();
+    std::fs::write(&cp, lines[..=sig].join("\n") + "\n\n").unwrap();
+    let d = w.json(&[&w.subject()]);
+    assert!(d["ledger"]["unchecked_tail"].as_u64().unwrap() > 0, "{d}");
+    let b = bundle(&w, "tail-bundle", &[]);
+    let out = check(&w, &b, &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+    assert!(stdout(&out).contains("after it, not anchored"));
+    assert!(stdout(&out).contains("step 4 rebuild: ok"));
 }

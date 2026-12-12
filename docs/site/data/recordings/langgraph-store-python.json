@@ -5,6 +5,7 @@
  "language": "python",
  "title": "LangGraph Store: strike an item's text under a namespace",
  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+ "how": "The connector reads the app's LangGraph store with its own calls, finds entries that restate the text of a claim whose erratum is active, and rewrites them in place with `STRUCK <erratum>` and the reason. It never deletes. Writing the struck claim back is refused before it reaches the LangGraph store. `undo()` puts the earlier text back. The strike, the refusal and the undo happen in the LangGraph store and its metadata; the ledger holds the verdicts and the erratum receipts, not these actions.",
  "command": "uv run --locked main.py",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -38,7 +39,7 @@
   {
    "n": 6,
    "stream": "stdout",
-   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:33bebc07f841…"
+   "text": "   ERRATUM E-0001: no write call in this run: 1 read call, 0 writes; receipt sha256:55ed6af1377b…"
   },
   {
    "n": 7,
@@ -78,9 +79,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:33bebc07f841f4191071569e0f324893fc35444c0b5e288d2e5aebffee89b948",
+     "receipt": "sha256:55ed6af1377b72f17463000c4bd9dae197236ab3fe973e192f4fb0bb9c1e1053",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "read_only",
@@ -91,13 +92,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
+     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-17 was refunded"
     },
     {
      "index": 1,
-     "receipt": "sha256:e70ac1344142a4ff84f6631cd2b5be4256a79f0cb81b7c7e4ce78f213d6664f4",
+     "receipt": "sha256:e6864004a823593cfccfb2fc73f06f0ea6564d2cb7f90972ff0422e0b8dca4a6",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -112,9 +113,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:1116febae5ff4ed8c6485da4661944829d1a94d8e84bf7b310e8f03eccf1c038",
+     "receipt": "sha256:d645da06e04c8b08d773ca21360da0fb1fc3b182be3f0f9f3b19b0944bed84e8",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.other",
      "verdict": "UNVERIFIABLE",
      "rule": "uncovered",
@@ -125,13 +126,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
+     "check_line": "r_0002 2026-12-12 03:51Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  I analysed the logs"
     },
     {
      "index": 3,
-     "receipt": "sha256:de421e9d992fd8e08ad92905fad60cc8280ddb88f7993a1226d676832af95a54",
+     "receipt": "sha256:1496f0aca85a3e02f497ca7aed5cce816fcbf9fcbae732041537c79f0b385f63",
      "kind": "verdict",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -142,13 +143,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
+     "check_line": "r_0003 2026-12-12 03:51Z  trace.consistency ..... trace shows refund_order s… VERIFIED  Order A-17 was refunded"
     },
     {
      "index": 4,
-     "receipt": "sha256:6e87b1e3a64ddf224a51c73a1a7be33f38c15382449c2f2d05ef4a2cd6f75b78",
+     "receipt": "sha256:acfffb913867ee5dc244741881041ae9b041ad043ec737c32c163d2ce18f4bd5",
      "kind": "erratum",
-     "time": "2026-12-12T02:43:30Z",
+     "time": "2026-12-12T03:51:26Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,

@@ -140,7 +140,9 @@ def scenario(c: Client, daemon: Daemon, tmp: Path) -> list[bool]:
         scripts = len(re.findall(r"<script", html))
         assert "Content-Security-Policy" in html, "no CSP meta"
         assert scripts == 2, f"{scripts} <script tags"
-        assert not re.search(r"https?://", html), "an http URL is in the page"
+        # the page names the SVG XML namespace, in markup and in its script; an identifier, nothing is fetched from it
+        bare = html.replace("http://www.w3.org/2000/svg", "")
+        assert not re.search(r"https?://", bare), "an http URL is in the page"
         return "CSP meta, two <script tags, no http URL"
 
     def e() -> str:

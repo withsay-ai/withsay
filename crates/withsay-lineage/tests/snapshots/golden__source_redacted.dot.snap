@@ -44,8 +44,8 @@ digraph lineage {
   "claim:#2" -> "session:#2" [label="made_in" arrowhead=empty];
   "use:1" -> "claim:#2" [label="uses_claim"];
   "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="declares" arrowhead=empty];
-  "check:2" -> "route:#1" [label="checked_on"];
   "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:2" [label="checked_on"];
+  "check:2" -> "route:#1" [label="checked_on"];
   "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:3" [label="checked_on"];
   "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:4" [label="checked_on"];
   "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:5" [label="checked_on"];

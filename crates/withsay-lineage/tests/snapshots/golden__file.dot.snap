@@ -21,9 +21,9 @@ digraph lineage {
   subgraph cluster_2 {
     label="action";
     "verdict:0" [label="CONTRADICTED at #0 [CONTRADICTED]" ];
-    "erratum:E-0001" [label="erratum E-0001 correction taken back [withdraw, correction taken back]" ];
-    "act:3" [label="struck at 2 locations (signed) [strike]" ];
-    "act:5" [label="correction taken back at #5 [withdraw]" ];
+    "erratum:E-0001" [label="erratum E-0001 correction taken back [withdraw, correction taken back, derived time]" ];
+    "act:3" [label="struck at 2 locations (signed) [strike, derived time]" ];
+    "act:5" [label="correction taken back at #5 [withdraw, derived time]" ];
   }
   subgraph cluster_3 {
     label="output";
@@ -52,8 +52,8 @@ digraph lineage {
   "erratum:E-0001" -> "gap:store_strike_not_recorded:erratum:E-0001" [label="gap" style=dotted];
   "erratum:E-0001" -> "act:3" [label="acted"];
   "erratum:E-0001" -> "act:5" [label="acted"];
-  "loc:e30931aa815fd011" -> "gap:files_not_reread" [label="gap" style=dotted];
   "occ:49e1f05607bcdf1a" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "loc:e30931aa815fd011" -> "gap:files_not_reread" [label="gap" style=dotted];
   "occ:49e1f05607bcdf1a" -> "loc:e30931aa815fd011" [label="same_place" style=dashed];
   "act:3" -> "loc:e30931aa815fd011" [label="struck_at"];
   "now:file:notes/deploy.md" -> "gap:other_ledgers" [label="gap" style=dotted];

@@ -115,8 +115,10 @@ class Fail(Exception):
 # ---- normalisation (S5) ----------------------------------------------------------------------------------------
 
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+_CLOCK = re.compile(r"\b\d{2}:\d{2}(?::\d{2})? ?(?:UTC|Z)\b")  # the page shows a time of day apart from its date
 _DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _ULID = re.compile(r"\b[0-9A-HJKMNP-TV-Z]{26}\b")
+_ORIGIN = re.compile(r"(?<=withsay\.local/)[0-9a-hjkmnp-tv-z]{26}\b")  # the ledger origin spells its ULID in lower case
 _B64 = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{24,}={0,2}")
 _HEX = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{12,}(?![0-9A-Za-z])")
 _SHORT = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,11}(?![0-9A-Za-z])")
@@ -143,7 +145,9 @@ def normalise(text: str) -> str:
         return number("hex", s) if re.search(r"\d", s) and re.search(r"[a-f]", s) else s
 
     text = _ULID.sub(lambda m: number("id", m.group(0)), text)
+    text = _ORIGIN.sub(lambda m: number("id", m.group(0).upper()), text)
     text = _TIME.sub("<time>", text)
+    text = _CLOCK.sub("<time>", text)
     text = _DAY.sub("<day>", text)
     text = _B64.sub(b64, text)
     text = _HEX.sub(lambda m: number("hex", m.group(0)), text)
@@ -501,7 +505,7 @@ def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, An
             block, files = lin if lin else (None, {})
         rec = {
             "schema": "withsay-recording/1", "example": example, "family": story["family"],
-            "language": story["language"], "title": story["title"], "problem": story["problem"],
+            "language": story["language"], "title": story["title"], "problem": story["problem"], "how": story["how"],
             "command": story["command"], "withsay": withsay_version(binary),
             "recorded": datetime.now(UTC).strftime("%Y-%m-%d"), "exit": run.exit,
             "output": output, "ledgers": ledgers, "steps": [], "lineage": block,

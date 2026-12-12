@@ -5,6 +5,7 @@
  "language": "typescript",
  "title": "Revocation checks (TypeScript): a withdrawn source on the routes that were tested",
  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+ "how": "The caller declares a source withdrawn for a tenant and hands Withsay what its tested routes returned: a retrieval route's items, or a saved checkpoint's state. Withsay looks for the declared markers in those items as literal text: found is CONTRADICTED, and not found is UNVERIFIABLE `not_observed`, never a pass, with the routes that were not tested listed. A control fact the caller vouches for, found on the same route, shows the route returned something real. The receipts hold labels and hashes, not the source text, and no exit code means \"clean\".",
  "command": "npm ci && npm start",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -98,9 +99,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:1c7f3d5e0c23396b2a7a22d7c6477ee8d1eb00a58d7003ab1e3ea6ebe18fc9be",
+     "receipt": "sha256:1a82f6b9235a2a0d6c35af30efe55f2652e5222c051a6db38dd40e4e2fc006f9",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
@@ -111,13 +112,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 02:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0000 2026-12-12 03:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 1,
-     "receipt": "sha256:aa48e2c9840ea0d10ea4053cd0f8563f01034982c79ab4b39afa5b3a820ffdeb",
+     "receipt": "sha256:c86f1c4284c3cbb10a71cde1ba6719c98a9dfb84dce4da4fc08032d4477eaf8e",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -128,13 +129,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0001 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 2,
-     "receipt": "sha256:1f6fb723a04dad7b6d53cbb3b2512acbfd10110eab01546f8b5b2c94971c3567",
+     "receipt": "sha256:12664abf80ee14707fdc4e195e2a75ab1e5b9e36d26a643b3de9dd78b8b844a9",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -145,13 +146,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0002 2026-12-12 03:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 3,
-     "receipt": "sha256:9ffd42d36b4c630b839161dd6628d22052000926d621a6744f5e54ec8942041f",
+     "receipt": "sha256:7a06904247aa12a78677324dac10dadc62f4d7ab3dffab1958a256283266ac50",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -162,13 +163,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0003 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 4,
-     "receipt": "sha256:bc3ae0cd878a9f26894ff86361b25688bf4d67a602b54823d8c09a120d0de234",
+     "receipt": "sha256:a537d44e49ef70b485d018475936d752ce21d8d9030ac63f37a324d86eca4c72",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
@@ -179,13 +180,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 02:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0004 2026-12-12 03:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 5,
-     "receipt": "sha256:de7a4648910c8b468fe97b03279532092b9007b29edde251154c59ac908c8955",
+     "receipt": "sha256:8779c45e94ac598b6a2b3af8a8cbae225d03312605f2802bca890c3d594ee100",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -196,13 +197,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
+     "check_line": "r_0005 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
     },
     {
      "index": 6,
-     "receipt": "sha256:af3cc2347fcc242d82bc8690349b4e9861abf8cea6666a1722b577830f436964",
+     "receipt": "sha256:52c4db9c749262f55fd158a393b490444165f2ba3b5979abba4d3b81a420bf19",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -213,13 +214,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0006 2026-12-12 03:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 7,
-     "receipt": "sha256:10ea6d30df88e3ff6522dfee191f601a852be463b6d9fcbf81e61b286142ada1",
+     "receipt": "sha256:ae850ffae2d994b385a5b6cccb8100311806715fc0a344e93ad96e4d6f70e5e9",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -230,13 +231,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0007 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 8,
-     "receipt": "sha256:6885eccd60904e48b6b5358338cecfffdec5a02dc880340f64921b4cc51f8168",
+     "receipt": "sha256:0eeba027fcf91e7c141d006faa06a5d61079ca01cb84dcc42a3bcedf994583e6",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
@@ -247,13 +248,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0008 2026-12-12 03:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 9,
-     "receipt": "sha256:ec1d0879329b3534cdef0a8bca9187b6cfe2c0617af97c63ccc4fb73cff8df46",
+     "receipt": "sha256:3fc38faf8b40a717343c221df99643b0ceb72b42e56ba53ebb4b19b2595c6f36",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -264,13 +265,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
+     "check_line": "r_0009 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
     },
     {
      "index": 10,
-     "receipt": "sha256:157354b197bb3614841f043474667d052d8ab0e7e05fdfbe41514eafab28e71d",
+     "receipt": "sha256:756a654c6829647a94bbdc97029d2e423242af54e4b575b7a0c3427667049dd2",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "truncated",
@@ -281,13 +282,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 02:51Z  source.revocation ..... the results for store:quot… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+     "check_line": "r_0010 2026-12-12 03:51Z  source.revocation ..... the results for store:quot… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
     },
     {
      "index": 11,
-     "receipt": "sha256:14dade1b08a8286c428159fb6fa6a232c8b143e883961719345481384c15cd2a",
+     "receipt": "sha256:6fc5c3d48ec2ed520db59ed946a3d4dfbaaed29f6c995a5e609c49711f0a3b31",
      "kind": "verdict",
-     "time": "2026-12-12T02:51:48Z",
+     "time": "2026-12-12T03:51:35Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -298,7 +299,7 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0011 2026-12-12 03:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     }
    ]
   }

@@ -5,6 +5,7 @@
   "language": "shell",
   "title": "The CLI flow: check, stop hook, errata, verify",
   "problem": "An agent says it pushed; the remote says otherwise. What does the ledger hold, and what does tampering look like?",
+  "how": "`withsay check` asks the remote with `ls-remote` and signs the answer: a commit that was never pushed is CONTRADICTED and exits 2. The Claude Code Stop hook runs the same check on the last message and answers `{\"decision\":\"block\",...}`; each contradiction creates an erratum. `withsay verify` rechecks the ledger offline, and after one byte of `entries.jsonl` is changed it exits 4 and lists what no longer holds. The example restores the file afterwards.",
   "command": "sh run.sh",
   "withsay": "0.1.0",
   "recorded": "2026-12-11",

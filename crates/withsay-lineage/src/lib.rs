@@ -52,7 +52,9 @@ pub enum LineageError {
     NotFound(String),
     #[error("ambiguous: {0:?}")]
     Ambiguous(Vec<String>),
-    #[error("cannot fit the cap: {kept} nodes must be kept")]
+    #[error(
+        "{kept} nodes cannot be folded under the cap; narrow with --since or raise --max-nodes"
+    )]
     OverCap { kept: u32 },
     #[error("{0}")]
     Io(String),

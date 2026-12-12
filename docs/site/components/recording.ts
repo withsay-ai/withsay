@@ -42,6 +42,7 @@ export type Recording = {
   language: string;
   title: string;
   problem: string;
+  how: string;
   command: string;
   withsay: string;
   recorded: string;
@@ -80,7 +81,7 @@ const obj = (v: unknown, p: string) => (isObj(v) ? v : fail(p, 'an object'));
 export function parseRecording(input: unknown): Recording {
   const r = obj(input, 'root');
   if (r.schema !== 'withsay-recording/1') fail('schema', '"withsay-recording/1"');
-  for (const k of ['example', 'language', 'title', 'problem', 'command', 'withsay', 'recorded']) str(r, k, '');
+  for (const k of ['example', 'language', 'title', 'problem', 'how', 'command', 'withsay', 'recorded']) str(r, k, '');
   if (!FAMILIES.includes(r.family as Family)) fail('family', `one of ${FAMILIES.join(', ')}`);
   int(r, 'exit', '');
   const output = arr(r, 'output', '').map((v, i) => {

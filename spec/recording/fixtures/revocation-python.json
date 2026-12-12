@@ -5,6 +5,7 @@
   "language": "python",
   "title": "Revocation checks: a withdrawn source on two routes",
   "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "how": "The caller declares a source withdrawn for a tenant and hands Withsay what its tested routes returned: a retrieval route's items, or a saved checkpoint's state. Withsay looks for the declared markers in those items as literal text: found is CONTRADICTED, and not found is UNVERIFIABLE `not_observed`, never a pass, with the routes that were not tested listed. A control fact the caller vouches for, found on the same route, shows the route returned something real. The receipts hold labels and hashes, not the source text, and no exit code means \"clean\".",
   "command": "uv run --locked main.py",
   "withsay": "0.1.0",
   "recorded": "2026-12-11",

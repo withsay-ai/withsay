@@ -33,6 +33,10 @@ export WITHSAY_BIN=$PWD/target/debug/withsay
 | [`summarizer-python/`](summarizer-python/) | Source grounding: a report summary checked against the report (`sources`), the "read all 40 pages" claim against the page reads, then trace, strike and the next session's errata | `uv run --locked main.py` |
 | [`summarizer-typescript/`](summarizer-typescript/) | The same source-grounding scenario in TypeScript: `witness({ text, sources, trace })`, then trace, strike, errata and `withsay verify` | `npm ci && npm start` |
 | [`revocation-python/`](revocation-python/) | Revocation checks: a withdrawn source looked for on a retrieval route and in a saved checkpoint, a control fact found on the same route, the routes not tested listed in the receipt (never a pass), and a ledger that verifies and holds no source text | `uv run --locked main.py` |
+| [`revocation-typescript/`](revocation-typescript/) | The same revocation checks in TypeScript (`withsay/revocation`, an `async` search): a withdrawn source on a retrieval route and in a saved checkpoint, a control fact, the routes not tested, never a pass | `npm ci && npm start` |
+| [`revocation-cli/`](revocation-cli/) | Revocation checks with no client library: `withsay revocation-check --request FILE` on three request files (exit 2 found, exit 3 not observed on the tested routes, exit 64 refused with nothing appended) | `sh run.sh` |
+| [`lineage-python/`](lineage-python/) | `withsay lineage` on one ledger: a contradicted claim, an erratum, a strike at two memory files, a repeat in a second session and a take-back, drawn as HTML, SVG, JSON and DOT, then redacted, signed-only and as an evidence bundle that `--check-bundle` re-checks (exit 0, and 4 after one flipped byte) | `uv run --locked main.py` |
+| [`support-rag-python/`](support-rag-python/) | One support agent, one ledger: a quote grounded in a supplied agreement, a refund claim that its tool call contradicts, a strike in `MEMORY.md`, a source declared withdrawn and checked on a retrieval route, and the lineage of all of it | `uv run --locked main.py` |
 
 ## Scenarios
 
@@ -50,7 +54,7 @@ Each framework example prints one line per scenario, `<letter> <name> … <verdi
 Exceptions: `cli` shows the coding flow instead. `mcp` shows A, C and D, and B as `UNVERIFIABLE incomplete`. The
 OpenAI Agents examples omit F, because that adapter cannot stop a tool before it runs.
 
-`otel-python`, `summarizer-*`, `revocation-python` and the memory examples (`mem0-*`, `graphiti-python`, `langgraph-store-python`, `pgvector-python`) have no agent loop and print their own lines. `otel-python` checks
+`otel-python`, `summarizer-*`, `revocation-*`, `lineage-python`, `support-rag-python` and the memory examples (`mem0-*`, `graphiti-python`, `langgraph-store-python`, `pgvector-python`) have no agent loop and print their own lines. `otel-python` checks
 OTLP/JSON spans: a true success is VERIFIED. A read-only trace with a refund claim is UNVERIFIABLE `incomplete`
 without a coverage vouch, because an export cannot prove it holds every call, and CONTRADICTED `read_only` with
 `"coverage": "full"`. A failed tool span with `"coverage": "path"` is CONTRADICTED `all_failed`, both in spans built
