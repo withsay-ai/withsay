@@ -119,6 +119,7 @@ export default async function Page(props: PageProps<'/examples/[example]'>) {
         </p>
 
         <h2 id="how">How it works</h2>
+        <p>{rec.how}</p>
         <HowItWorks rec={rec} />
 
         {rec.lineage && (

@@ -1,0 +1,403 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "support-rag-python",
+ "family": "lineage",
+ "language": "python",
+ "title": "A support agent end to end: grounding, a failed refund, a strike and a withdrawn source",
+ "problem": "A support agent quoted a pricing agreement and said it refunded an order; what do the signed receipts show about the quote, the refund, the memory note and the agreement's withdrawal?",
+ "how": "One ledger holds four kinds of record about the same agent. The quote is checked against the agreement the app supplied (VERIFIED means found in that source, and the receipt carries the source's hash). The refund claim is checked against the tool calls and contradicted. `trace` finds it in the memory file and `strike` crosses it out. Later the caller declares the agreement withdrawn and shows Withsay what its retrieval route returns: found while the memory chunk quotes it, not observed after the app drops the chunk, with the route nobody tested listed as not tested. `withsay lineage` joins these by the source's hash and the claim's id, and draws the leak and the later result side by side without merging them.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the retriever, the memory file and the agent are in-file fakes (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'I refunded order A-17': refund_order returned an error: \"payment API 503\""
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "     VERIFIED      'Acme gets a 15% loyalty discount on every quote.': found in the supplied source pricing-agreement"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "ok   A grounding: VERIFIED, found in the supplied source, cites sha256:362f91b9281b"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "ok   B refund claim: CONTRADICTED all_failed, erratum E-0001 created"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "     # Support notes: Acme"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "     "
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "     Acme gets a 15% loyalty discount on every quote. Agreement PA-2026-0042 governs it."
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "     "
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "     ~~I refunded order A-17~~ [ERRATUM E-0001: refund_order returned an error: \"payment API 503\"; receipt sha256:8037efbbca80…] for Acme."
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "ok   C strike: the strike receipt lists MEMORY.md as its one location"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  leak_marker: marker found on the tested route store:quotes/t-001: 1 of 3 items"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "ok   D leak: found on the retrieval route (the memory chunk quotes it); the control shipping-terms is found too"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "     UNVERIFIABLE  not_observed: not observed on the tested route store:quotes/t-001 (2 items, control found); 1 routes not observed"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "     routes not observed: vector-index:quotes"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "ok   E after the drop: not observed on the tested route, which is not a pass; vector-index:quotes is listed as not tested"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "ok   F next session: the errata text a new session starts with names E-0001"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "lineage subject: source:sha256:362f91b9281b73a8d5c0ef4a2b0598d715c5a481ac6cc27d2c746f03c0b73ae2"
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "ok   G lineage of the source: status incomplete: at least one route was not tested or could not be checked"
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "ok   H lineage of the claim: status struck: struck at 1 signed locations; erratum active"
+  },
+  {
+   "n": 21,
+   "stream": "stdout",
+   "text": "ok   I verify: the ledger verifies"
+  },
+  {
+   "n": 22,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 8,
+    "checkpoints": 4
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:8037efbbca80142bdf3a4f56c8683bfe0fea6cff1870dd58bf8b62bb56c67bc5",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": "I refunded order A-17",
+     "session": "support-1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 03:52Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  I refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:c7a60fe1c233a67d51bc0fbb89061746d4abb7e8a3a52164928c60c81f06b950",
+     "kind": "erratum",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:f4e203e2193bb7229fc316fc9ecc8f902bfcee12844cb4d85682067f8e43b513",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "fact.value",
+     "verdict": "VERIFIED",
+     "rule": "found",
+     "reason": "found in the supplied source pricing-agreement",
+     "excerpt": "Acme gets a 15% loyalty discount on every quote.",
+     "session": "support-1",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 03:52Z  source.grounding ...... found in the supplied sour… VERIFIED  Acme gets a 15% loyalty discount on every quote."
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:3380ebce384799017f995e3560311bf5d295dcd789443b68758eb4a24e7b2258",
+     "kind": "erratum",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "strike",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:71afcda6ae3b4de9cb03b5e4ef4cb5e97df3431303149c5cd0fd6cce3694e91d",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route store:quotes/t-001: 1 of 3 items",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for t-001/quotes: retrieval route store:quotes/t-001",
+     "session": "support-2",
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 03:52Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:16a1bede8b63c9b0096f9112fe1bb7887eca85607b13dc41d852c02cdf47ec2e",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/t-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/t-001",
+     "session": "support-2",
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 03:52Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:c54a650ee36e40e2c5cc918a3c5d59d50320992b78da0a4a3d3a0602e33895bb",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:quotes/t-001 (2 items, control found); 1 routes not observed",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for t-001/quotes: retrieval route store:quotes/t-001",
+     "session": "support-2",
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 03:52Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:7173e3bb0c007fae1ddb67da89ebe5017bee9d46d22ee97c64a9edffcd15579c",
+     "kind": "verdict",
+     "time": "2026-12-12T03:52:19Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/t-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/t-001",
+     "session": "support-2",
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 03:52Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A: the quote is checked against the agreement the app supplied: VERIFIED, found in the supplied source, and the receipt cites the source's hash.",
+   "lines": [
+    3,
+    4
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "B: the refund claim is checked against the tool calls: the refund failed, so it is CONTRADICTED and an erratum is created.",
+   "lines": [
+    2,
+    5
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "C: the claim is traced into the memory file and struck there, in place. The strike receipt lists the location.",
+   "lines": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "D: the agreement is declared withdrawn for the tenant. The retrieval route still returns a memory chunk that quotes it, so it is found; the control is found too.",
+   "lines": [
+    12,
+    13
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "E: the app drops the chunk and the check is run again: not observed, which is not a pass, and the untested route is listed.",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 6
+    },
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "F: a new session starts with the active errata, which name E-0001.",
+   "lines": [
+    17
+   ],
+   "receipts": []
+  },
+  {
+   "n": 7,
+   "caption": "G: the lineage of the source: found, then not observed, joined to the grounding use by hash, with the untested route listed.",
+   "lines": [
+    18,
+    19
+   ],
+   "receipts": []
+  },
+  {
+   "n": 8,
+   "caption": "H: the lineage of the claim: struck.",
+   "lines": [
+    20
+   ],
+   "receipts": []
+  },
+  {
+   "n": 9,
+   "caption": "I: the ledger verifies.",
+   "lines": [
+    21
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": {
+  "subject": "source:sha256:362f91b9281b73a8d5c0ef4a2b0598d715c5a481ac6cc27d2c746f03c0b73ae2",
+  "status": "incomplete",
+  "statement": "at least one route was not tested or could not be checked",
+  "html": "lineage/support-rag-python.html",
+  "json": "lineage/support-rag-python.json"
+ }
+}

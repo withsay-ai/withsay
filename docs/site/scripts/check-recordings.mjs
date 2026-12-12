@@ -81,7 +81,7 @@ for (const f of files) {
 }
 
 const onDisk = fs.existsSync(examplesDir)
-  ? fs.readdirSync(examplesDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'stories').map((e) => e.name)
+  ? fs.readdirSync(examplesDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'stories' && !/^[._]/.test(e.name)).map((e) => e.name)
   : [];
 
 if (fixture) {

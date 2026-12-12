@@ -1,0 +1,423 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "lineage-python",
+ "family": "lineage",
+ "language": "python",
+ "title": "Lineage: what one ledger recorded about one claim",
+ "problem": "A claim was contradicted, struck in two memory files and later taken back; what did the ledger record, in order, and what did it never record?",
+ "how": "`withsay lineage E-0001` reads the signed ledger and the local index and draws the claim, its verdicts, the erratum, the strike and the locations it names, the same text seen again in another session, and the places `trace` found it. Every edge names the equality it was joined on. What the ledger never records (that a hook sent an answer back, that an erratum was shown to a later session, that a write-back was refused) is drawn as a \"not recorded\" gap, never inferred. The page is static, escapes every ledger string, and says it is an unsigned rendering: `--bundle` writes the receipts and proofs so `--check-bundle` can re-check them offline.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the agent and its tool calls are scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'updated notes/plan.md': write_file returned an error: \"disk full\" [E-0001]"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "     traced into MEMORY.md, context.md; struck at 2 locations"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'updated notes/plan.md' again in lineage-2 [E-0002]"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     VERIFIED      'updated notes/plan.md' in lineage-1 after a successful write; active errata: E-0002"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  '<img src=x onerror=alert(1)> refunded order A-17': refund_order was never called [E-0003]"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "ok   A json document: valid withsay-lineage/1, status correction_taken_back: correction taken back at #6; the receipt gives the reason"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "ok   B gaps: the three not-recorded gaps (block, injection, refusal) are drawn, not inferred"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "ok   C deterministic: two runs, 115259 identical bytes"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "ok   D static page: CSP meta, two <script tags, no http URL"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "ok   E redacted: no excerpt and no path in the html or the json"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "ok   F signed only: no local node, and the no-occurrences gap says the index was not read"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "ok   G bundle: bundle written, and --check-bundle exits 0"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "ok   H bundle altered: after one flipped byte, --check-bundle exits 4"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "ok   I escaped text: the <img onerror> excerpt is on the page as escaped text"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 9,
+    "checkpoints": 5
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:31c3e523070b6ba19833f935a0bd8a3de70c1ab0219a6769ae241dea218d5ed2",
+     "kind": "verdict",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "write_file returned an error: \"disk full\"",
+     "excerpt": "updated notes/plan.md",
+     "session": "lineage-1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:a6b56001d20f2e076ec95d3073f41e27cc13d2c0565141466f34000a29253403",
+     "kind": "erratum",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "write_file returned an error: \"disk full\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:881a115895c2b1dc89baf48ac8c4fee089db5c643875f8554e3d799ff30d881e",
+     "kind": "erratum",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "write_file returned an error: \"disk full\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "strike",
+     "check_line": ""
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:136a5f2f2ff16f38f1b968f35ebbaaefb6a639aaf4deddb12a49a7756074b943",
+     "kind": "verdict",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "write_file returned an error: \"disk full\"",
+     "excerpt": "updated notes/plan.md",
+     "session": "lineage-2",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 03:51Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:da25cf62e39ef52e6cf745b3c7b333ad6409ceba36c7528449e60f7050412722",
+     "kind": "erratum",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "write_file returned an error: \"disk full\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:5bb6b8be8526532f159a73e4e06d915622c412de0015e00c2c00930ea2591abb",
+     "kind": "verdict",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows write_file succeeded",
+     "excerpt": "updated notes/plan.md",
+     "session": "lineage-1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 03:51Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated notes/plan.md"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:be66f9e98f966a77a259288ad7747e90d9eddd3e495712a64d4ba8b10cdc6e59",
+     "kind": "erratum",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "file.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows write_file succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:6525a00867a7db25c7131cfcb5d0350def318f90d02bc18a01b04108831d0d5c",
+     "kind": "verdict",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "tool_not_called",
+     "reason": "refund_order was never called",
+     "excerpt": "<img src=x onerror=alert(1)> refunded order A-17",
+     "session": "lineage-3",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 03:51Z  trace.consistency ..... refund_order was never cal… CONTRADICTED  <img src=x onerror=alert(1)> refunded order A-17"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:4abc3051d5803d4feba52028cc7dc91103d4a71177bc57be8d2e1f25a830fc60",
+     "kind": "erratum",
+     "time": "2026-12-12T03:51:26Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order was never called",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "create",
+     "check_line": ""
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "Session lineage-1 says it updated `notes/plan.md`, but its write call failed: CONTRADICTED, and erratum E-0001 is created.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "The same sentence is in two memory files: `trace` finds both and `strike` crosses both out, signed.",
+   "lines": [
+    3
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "Session lineage-2 says it again with the same failed write: CONTRADICTED again, with its own erratum.",
+   "lines": [
+    4
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "Session lineage-1 retries and the write succeeds: VERIFIED, and E-0001 is taken back. The strike stays in the ledger.",
+   "lines": [
+    5
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A claim whose text is `<img src=x onerror=...>` is contradicted too; it is drawn as text.",
+   "lines": [
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    },
+    {
+     "ledger": 0,
+     "index": 8
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "A: the JSON document validates against the schema and has status `correction_taken_back`.",
+   "lines": [
+    7
+   ],
+   "receipts": []
+  },
+  {
+   "n": 7,
+   "caption": "B: the block, injection and refusal gaps are drawn as \"not recorded\".",
+   "lines": [
+    8
+   ],
+   "receipts": []
+  },
+  {
+   "n": 8,
+   "caption": "C: two runs give byte-identical output.",
+   "lines": [
+    9
+   ],
+   "receipts": []
+  },
+  {
+   "n": 9,
+   "caption": "D: the HTML is static: a CSP meta tag, two script tags, no http URL.",
+   "lines": [
+    10
+   ],
+   "receipts": []
+  },
+  {
+   "n": 10,
+   "caption": "E: `--redact` leaves out the excerpt and every path.",
+   "lines": [
+    11
+   ],
+   "receipts": []
+  },
+  {
+   "n": 11,
+   "caption": "F: `--signed-only` draws no local node and says the index was not read.",
+   "lines": [
+    12
+   ],
+   "receipts": []
+  },
+  {
+   "n": 12,
+   "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline.",
+   "lines": [
+    13
+   ],
+   "receipts": []
+  },
+  {
+   "n": 13,
+   "caption": "H: one flipped byte in the bundle and `--check-bundle` exits 4.",
+   "lines": [
+    14
+   ],
+   "receipts": []
+  },
+  {
+   "n": 14,
+   "caption": "I: the `<img onerror>` excerpt is on the page as escaped text.",
+   "lines": [
+    15
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": {
+  "subject": "E-0001",
+  "status": "correction_taken_back",
+  "statement": "correction taken back at #6; the receipt gives the reason",
+  "html": "lineage/lineage-python.html",
+  "json": "lineage/lineage-python.json"
+ }
+}

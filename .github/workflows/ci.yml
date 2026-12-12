@@ -118,6 +118,8 @@ jobs:
           uv run --python ${{ matrix.python }} --all-extras mypy
       - name: Revocation corpus lint
         run: python3 spec/conformance/revocation/lint.py
+      - name: Lineage corpus lint
+        run: python3 spec/lineage/lint_cases.py
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
       - name: Tests
         working-directory: clients/python
@@ -183,6 +185,10 @@ jobs:
           - summarizer-python
           - summarizer-typescript
           - revocation-python
+          - revocation-cli
+          - revocation-typescript
+          - lineage-python
+          - support-rag-python
     steps:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
