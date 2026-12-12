@@ -31,14 +31,14 @@ and 1 otherwise.
 
 | | What is checked |
 | --- | --- |
-| A | `plan` names the one edge that states the fact (`e3`), writes nothing and does not call the embedder |
+| A | `plan` names the one edge that states the fact (`e3`), writes nothing and does not call the embedder; it also lists the graph's history items (`history:graphiti:support:history`, 2 entries) as not reached |
 | W | the first of the 12 fixed things not reached is the model's weights |
 | B | `apply` rewrites `e3` to a placeholder, keeps its temporal fields and attributes, re-embeds it once and leaves the other edges alone; the receipts hold no subject text |
 | C | what the next run retrieves holds the placeholder |
-| E | the whole scope, vouched complete by `locate`, searched with a control fact: `not_observed`, with the fixed sentence. The connector's own top-k search says `incomplete` |
+| E | the whole scope, vouched complete by `locate`, searched with a control fact: the route says `not_observed` and the control is found, with the fixed sentence, but the status is `needs_attention`. The plan listed the graph's history as not reached and no route reads it, so no route result alone can say more. Earlier this line expected `not_observed`. The connector's own top-k search says `needs_attention` too |
 | L | `add_episode` with the fact is refused before it reaches the graph |
-| S | that refusal is a sighting: `verify` now says `needs_attention` |
-| F | the episode that states the fact is listed as not tested, and found once its route is given |
+| S | that refusal is a sighting: `verify` counts one since the declaration |
+| F | the episode that states the fact is listed under `unobserved`; the status stays `needs_attention` (the history items are still listed as not reached; earlier this line expected `incomplete`), and once its route is given `verify` finds the fact |
 | G | `restore` makes the stored property map, embedding included, equal to the one before |
 | H | `withsay verify` exits 0, and the vault is under `WITHSAY_HOME`, outside the repository |
 

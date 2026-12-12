@@ -4,7 +4,7 @@
   "language": "python",
   "title": "Tool-calling agent: two memory stores and a notes file in one plan, a refused write-back and a rewritten tool result",
   "problem": "A LangChain agent keeps a retired pricing clause in a Mem0 store, a LangGraph Store and a notes file, and a tool can read it again from the CRM; what does withholding reach?",
-  "how": "One plan covers both stores, through their connectors, and the notes file, through the daemon. Apply writes a placeholder in each; the daemon signs what it wrote and the connectors' items as the caller reported them. The agent then reads its memory and every prompt the scripted model is shown holds the placeholder and a notice, never the clause. A tool that reads the clause from the CRM, which the plan was not given, is handled by the middleware's withhold_context option: the model is shown the placeholder while the saved state keeps what it held. A final answer that repeats the clause is sent back, and a tool that tries to save the clause as a new memory is refused by both stores. Verify finds nothing on the three routes tested and says so without calling it a pass; the agent's saved state still holds the clause, is listed until its route is given, and is found once it is.",
+  "how": "One plan covers both stores, through their connectors, and the notes file, through the daemon. Apply writes a placeholder in each; the daemon signs what it wrote and the connectors' items as the caller reported them. The agent then reads its memory and every prompt the scripted model is shown holds the placeholder and a notice, never the clause. A tool that reads the clause from the CRM, which the plan was not given, is handled by the middleware's withhold_context option: the middleware rewrites the tool result, so the model is shown the placeholder and the saved state holds it too. A final answer that repeats the clause is sent back, and a tool that tries to save the clause as a new memory is refused by both stores. Verify finds nothing on the three routes tested and says so without calling it a pass; a hand-made copy of the notes in a path the plan was not given holds the clause; it is listed as not reached until its route is given, and found once it is.",
   "prepare": ["uv", "sync", "--locked"],
   "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
   "command": "uv run --locked main.py",
@@ -29,7 +29,7 @@
       "line": ["^C agent reads memory", "^   Content the operator withheld as"]
     },
     {
-      "caption": "A tool reads the clause from the CRM, a route the plan was not given. With withhold_context the model is shown the placeholder; the saved state keeps what it held.",
+      "caption": "A tool reads the clause from the CRM, a route the plan was not given. With withhold_context the middleware rewrites the tool result: the model is shown the placeholder and the saved state holds it, not the clause.",
       "line": "^T tool result replaced"
     },
     {
@@ -50,8 +50,8 @@
       ]
     },
     {
-      "caption": "The agent's saved state still holds the clause the CRM tool returned. It is listed while untested and found once its route is given.",
-      "line": {"from": "^   listed:", "to": "^F saved state"},
+      "caption": "A hand-made copy of the notes in exports/ holds the clause and the plan was never given that path. It is listed as not reached, and found once its route is given.",
+      "line": {"from": "^   listed:", "to": "^F copy outside the plan"},
       "receipt": {"type": "source.withdrawn", "rule": "leak_marker"}
     },
     {

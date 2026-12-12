@@ -18,8 +18,10 @@ p = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
 applied = apply(client, p, [chunks])
 ```
 
-The shipped connector reports no tag for a row, so the example subclasses it in a few lines to hand each row's
-`source_version` metadata to the plan.
+The shipped connector reads a string `source_version` in a row's metadata as the item's tag, so the plan finds the chunk
+tagged with the memo (c2) by tag without a subclass; an earlier version of this example carried a `PgvectorConnector`
+subclass for that. The connector also lists its own history (`history:pgvector:chunks:history`: dead tuples until
+VACUUM, WAL and replicas) as not reached, which the plan prints and the daemon signs.
 
 | Line | What it shows |
 | --- | --- |

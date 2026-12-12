@@ -11,7 +11,7 @@ iteration 2's context was already sent: both are listed as not reached, and the 
 plan = U.plan(client, U.Subject("globex-discount", text=FACT, markers=[MARKER]), paths=FILES, recovery=True)
 applied = U.apply(client, plan)               # PROMPT.md, notes.md, scratchpad.md hold placeholders
 ...
-hits = U.scan(client, [text], session=SESSION)   # the loop's write tool: a hit refuses the write
+hits = U.scan(client, [text], session=SESSION, site="write_back")   # the loop's write tool: a hit refuses the write
 ```
 
 ## Run
@@ -34,7 +34,7 @@ model, and needs no network, no API key and no real model. It exits 0 when every
 | D | an answer that repeats the fact is sent back, and the model is asked again |
 | L | the model's write of the fact into `notes.md` is refused and nothing is written |
 | N | iteration 2's input did hold the fact; the context already sent is listed as not reached |
-| S | after those sightings, `verify` says `needs_attention` |
+| S | the guard saw the fact twice in iteration 3, at the write-back (`site="write_back"`) and in the answer; `verify` counts both and says `needs_attention` |
 | F | a copy in `handoff/` that the plan was not given is listed under `unobserved`, and found once its route is given |
 | G | `restore` returns the three files byte-identical |
 | H | `withsay verify` exits 0, and the vault is under `WITHSAY_HOME`, outside the repository |

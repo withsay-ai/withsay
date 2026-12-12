@@ -16,7 +16,7 @@
   "lineage": null,
   "steps": [
     {
-      "caption": "A: plan finds the one edge that states the fact, writes nothing, and lists 12 things no withholding reaches, the model's weights first.",
+      "caption": "A: plan finds the one edge that states the fact, writes nothing, lists 12 things no withholding reaches (the model's weights first) and the graph's history items as not reached.",
       "line": {
         "from": "^A plan",
         "to": "^W weights"
@@ -37,7 +37,7 @@
       "line": "^C next retrieval"
     },
     {
-      "caption": "E: the whole scope searched with a control fact found on the same route: not observed on the tested routes, with the fixed sentence. The connector's own top-k search is not vouched complete, so it says `incomplete`.",
+      "caption": "E: the whole scope searched with a control fact found on the same route: not observed on the tested routes, with the fixed sentence, yet the status is `needs_attention` because the plan listed the graph's history as not reached and no route reads it. The connector's own top-k search is not vouched complete and says `needs_attention` too.",
       "line": {
         "from": "^E verify …",
         "to": "^E verify through"
@@ -52,11 +52,11 @@
       "line": "^L write-back"
     },
     {
-      "caption": "S: the refusal is a sighting of the subject, so verify now says `needs_attention` instead of not observed.",
+      "caption": "S: the refusal is a sighting of the subject, so verify counts one sighting since the declaration.",
       "line": "^S verify"
     },
     {
-      "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and found once its route is given.",
+      "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and the status stays `needs_attention` because the history items are still listed as not reached; once its route is given, verify finds the fact.",
       "line": {
         "from": "^F episode not tested",
         "to": "^F episode route given"
