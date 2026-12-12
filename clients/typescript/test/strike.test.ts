@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { Client, WithsayUnavailable, type Erratum } from 'withsay';
-import { intact, META, refuse, restoredMeta, struckMeta, struckText, WithsayStruck } from 'withsay/strike';
+import { digestOf, intact, META, refuse, restoredMeta, struckMeta, struckText, WithsayStruck } from 'withsay/strike';
 import { CONFORMANCE_DIR, Daemon } from 'withsay/testing';
 
 interface Case {
@@ -68,16 +68,24 @@ describe('shared core against a real daemon', () => {
       [META.erratum]: erratum.erratumId,
       [META.receipt]: erratum.receipt,
       [META.original]: original,
+      [META.digest]: digestOf(text),
+      [META.corrections]: [{ erratum_id: erratum.erratumId, receipt: erratum.receipt }],
     });
     assert.ok(intact(text, meta));
     assert.ok(!intact(`edited since. ${text}`, meta));
-    assert.ok(!intact(text, { ...meta, [META.struck]: 'true' }));
-    assert.ok(!intact(text, { ...meta, [META.erratum]: '01OTHER' }));
-    assert.ok(!intact(`${text}\nUSER ADDED: phone 555`, meta)); // an appended line is a change, not the marker
-    assert.ok(!intact(`${text}\nI refunded order A-17.`, meta));
+    assert.ok(!intact(`${text}\nUSER ADDED: phone 555`, meta));
     assert.ok(!intact(text.replace('A-17', 'A-18'), meta));
-    assert.ok(!intact(text, { ...meta, [META.original]: 'Something else.' }));
+    assert.ok(!intact(text, { ...meta, [META.struck]: 'true' }));
     assert.ok(!intact(text, { ...meta, [META.erratum]: ['not', 'a', 'str'] }));
+    // an item written before `withsay_digest`: the marker lines and an erratum line
+    const { [META.digest]: _d, [META.corrections]: _c, ...old } = meta;
+    assert.ok(intact(text, old));
+    assert.ok(!intact(`edited since. ${text}`, old));
+    assert.ok(!intact(text, { ...old, [META.erratum]: '01OTHER' }));
+    assert.ok(!intact(`${text}\nUSER ADDED: phone 555`, old));
+    assert.ok(!intact(`${text}\nI refunded order A-17.`, old));
+    assert.ok(!intact(text.replace('A-17', 'A-18'), old));
+    assert.ok(!intact(text, { ...old, [META.original]: 'Something else.' }));
     const multi = 'a\r\nb\u2028c';
     assert.ok(intact(struckText(multi, erratum), struckMeta({}, multi, erratum)));
     const restored = restoredMeta(meta);
@@ -111,4 +119,25 @@ describe('shared core against a real daemon', () => {
     await down.close();
     rmSync(dir, { recursive: true, force: true });
   });
+});
+
+// spec/conformance/clients/strike.json: the same text, digest and metadata as the Python client, byte for byte.
+type Wire = Record<string, any>;
+const FIXTURES: Wire = JSON.parse(readFileSync(join(CONFORMANCE_DIR, 'clients', 'strike.json'), 'utf8'));
+const wireErratum = (w: Wire): Erratum => ({ erratumId: w.erratum_id, claimId: w.claim_id, excerpt: w.excerpt, reason: w.reason, date: w.date, receipt: w.receipt, display: w.display, text: w.text });
+
+describe('strike.json', () => {
+  for (const row of FIXTURES.render) {
+    test(`render ${row.id}`, () => {
+      const errata = row.errata.map(wireErratum);
+      assert.equal(struckText(row.original, errata), row.expect.text);
+      assert.deepEqual(struckMeta(row.metadata, row.original, errata), row.expect.metadata);
+    });
+  }
+  for (const row of FIXTURES.edits) {
+    test(`intact after ${row.id}`, () => {
+      const base = FIXTURES.render.find((r: Wire) => r.id === row.base);
+      assert.equal(intact(row.text, base.expect.metadata), row.expect.intact);
+    });
+  }
 });

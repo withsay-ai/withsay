@@ -1,6 +1,7 @@
 // Test 43 (frameworks.md §15.8): the TypeScript Mem0 connector against a real `withsay serve` and strict Mem0 fakes.
 // Test 41 case for case, plus the TypeScript-only shapes of §15.3.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,13 +61,22 @@ function only(report: Report) {
   return report.changes[0]!;
 }
 
-const fullMeta = (e: Erratum, original: string, extra: Record<string, unknown> = { source: 'chat' }) => ({
+/** The metadata a strike writes (`strike.json`): `struckFrom` is the text the digest and corrections are computed from. */
+const fullMeta = (e: Erratum, original: string, extra: Record<string, unknown> = { source: 'chat' }, struckFrom = original) => ({
   ...extra,
   [META.struck]: true,
   [META.erratum]: e.erratumId,
   [META.receipt]: e.receipt,
   [META.original]: original,
+  [META.digest]: `sha256:${createHash('sha256').update(marked(struckFrom, e), 'utf8').digest('hex')}`,
+  [META.corrections]: [{ erratum_id: e.erratumId, receipt: e.receipt }],
 });
+
+/** What a client before `withsay_digest` wrote. */
+const legacyMeta = (e: Erratum, original: string, extra: Record<string, unknown> = { source: 'chat' }) => {
+  const { [META.digest]: _d, [META.corrections]: _c, ...rest } = fullMeta(e, original, extra);
+  return rest;
+};
 
 test('dry run changes nothing and lists the one match', async (t) => {
   const { client, erratum } = await setup(t);
@@ -107,8 +117,8 @@ test('apply writes exactly the marker and metadata; a second strike makes no upd
   );
   // Idempotent: the struck memory is skipped without asking the daemon, so a second run makes no update call.
   const asked: string[] = [];
-  const real = client.reasserts.bind(client);
-  client.reasserts = async (text, session) => {
+  const real = client.reassertsAll.bind(client);
+  client.reassertsAll = async (text, session) => {
     asked.push(text);
     return real(text, session);
   };
@@ -133,7 +143,7 @@ test('multi-line: the struck copy no longer reasserts; undo(id) restores byte-id
   const u = only(await connector(mem, client).undo(erratum.erratumId));
   assert.deepEqual([u.id, u.before, u.after, u.applied, u.skipped], [mid, struck, text, true, null]);
   assert.equal(mem.row(mid).memory, text);
-  assert.deepEqual(mem.row(mid).metadata, { ...fullMeta(erratum, ''), [META.struck]: false });
+  assert.deepEqual(mem.row(mid).metadata, { ...fullMeta(erratum, '', undefined, text), [META.struck]: false });
   // Undone memories are live again: the next strike finds them.
   assert.equal(only(await connector(mem, client).strike()).id, mid);
 });
@@ -366,7 +376,7 @@ test('platform: pages, replaced metadata keeps a pre-existing key, the immutable
   ids.forEach((id, n) => assert.ok(plat.row(id).memory.startsWith(OTHER[n % 4]!)));
   const undone = await conn.undo(erratum.erratumId);
   assert.deepEqual(undone.changes.filter((c) => c.applied).map((c) => c.id).sort(), [hits[0], hits[2]].sort());
-  assert.deepEqual(plat.row(hits[0]!), { memory: HIT, user_id: 'u1', metadata: { ...fullMeta(erratum, ''), [META.struck]: false } });
+  assert.deepEqual(plat.row(hits[0]!), { memory: HIT, user_id: 'u1', metadata: { ...fullMeta(erratum, '', undefined, HIT), [META.struck]: false } });
   const cut = await connector(plat, client, { limit: 150 }).strike();
   assert.deepEqual([cut.scanned, cut.complete], [150, false]);
 });

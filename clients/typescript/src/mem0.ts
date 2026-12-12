@@ -14,18 +14,21 @@
 // 5. A strike here is not a ledger receipt (F32). The trail is Mem0's own `history()` plus the `withsay_*` metadata
 //    keys; `policy.strike` is not consulted, and `apply: true` is the caller's consent.
 // 6. Errata whose excerpt is stored hashed (a hashing privacy setting) are never matched by `reasserts`.
-// 7. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates
-//    the other, until the next `strike`.
+// 7. A memory restating several errata is struck under all of them, in one text. `undo` takes back the named one (or every
+//    one no longer active) and renders what still applies; a daemon that sends no `errata` returns one correction per item.
+//    An item struck by an older client has no `withsay_digest`; `undo` then compares its correction line with the one the
+//    daemon names, and says so in the report when the daemon cannot name it.
 //
 // As a withholding connector (unlearn.md §10.2): `locate`, `remove`, `restore`, `reprobe`.
 // 8. Mem0's `history` rows keep the replaced text (`old_memory`), and consolidation may rewrite a placeholder: both stay
 //    outside this connector and are listed by the plan as not reached. An immutable platform memory is `failed`.
-// 9. OSS `update` merges metadata flat, so the `withsay_withheld` key cannot be dropped on restore: it is set to null and
-//    `restore` says so in `why`. On the platform the metadata sent is the exact original (whether it merges is (u)).
+// 9. `restore` writes the original text and the item's current metadata without `withsay_withheld`: a key edited or added
+//    during the hold is kept, and `why` names it. OSS `update` merges metadata flat, so the key cannot be dropped there: it is
+//    set to null and `restore` says so in `why`. On the platform the metadata sent is replaced whole (whether it merges is (u)).
 // 10. `delete` then `restore` re-adds the text with `infer: false` under a new id (`restored_new_id`); the `add` options
 //     `userId` and `infer` on the platform class are (u), as no real package is imported here.
 import { Client } from './index.js';
-import { intact, META, refuse, restoredMeta, retrievalRoute, struckMeta, struckText, type Change, type Connector, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
+import { META, ONE_CORRECTION, refuse, retrievalRoute, struckMeta, struckText, undone, verify, intact, type Change, type Connector, type OnIncomplete, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
 
 export { META, WithsayStruck, type Change, type Report } from './strike.js';
 
@@ -44,6 +47,8 @@ export interface Mem0Options {
   limit?: number;
   /** `add` rejects on a daemon failure instead of failing open. */
   strict?: boolean;
+  /** `stop`: `add` rejects with `WithsayIncomplete` when the check was cut or could not run, and writes nothing. Default `proceed`. `strict` keeps its meaning. */
+  onIncomplete?: OnIncomplete;
   /** The part of the channel name after `store:mem0:`. Default: the identity in `filters` (`user_id`, `agent_id`, `run_id`), else `default`. */
   name?: string;
   /** What a plan asks of this channel: `placeholder` (default) or `delete` (this store drops the row, nothing else; restore re-adds it under a new id). */
@@ -83,6 +88,7 @@ export class Mem0Connector implements Connector {
   readonly platform: boolean;
   readonly limit: number;
   readonly strict: boolean;
+  readonly onIncomplete: OnIncomplete;
 
   constructor(memory: any, opts: Mem0Options) {
     const limit = opts.limit ?? 10_000;
@@ -96,6 +102,7 @@ export class Mem0Connector implements Connector {
     this.platform = opts.platform ?? typeof memory?.batchUpdate === 'function';
     this.limit = limit;
     this.strict = opts.strict ?? false;
+    this.onIncomplete = opts.onIncomplete ?? 'proceed';
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
@@ -146,21 +153,27 @@ export class Mem0Connector implements Connector {
     if (placeholder === null || Number(m![2]) !== action.n || now.text !== placeholder || (action.placeholder != null && action.placeholder !== placeholder)) {
       return { state: 'not_restored', why: 'changed since it was withheld' };
     }
-    // OSS merges metadata flat and cannot drop the trail key; the platform is sent the exact original.
-    const sent = this.platform ? meta : { ...meta, [WITHHELD_KEY]: null };
-    const failed = await this.#update(action.locator, original.text, sent);
+    // Nothing but the placeholder changed at the hold, so a key that differs from the original was edited during it: kept.
+    const want = Object.fromEntries(Object.entries(now.meta).filter(([k]) => k !== WITHHELD_KEY));
+    const kept = Object.keys(want).filter((k) => !(k in meta) || JSON.stringify(want[k]) !== JSON.stringify(meta[k])).sort();
+    // OSS merges metadata flat and cannot drop the trail key; the platform is sent the metadata whole.
+    const failed = await this.#update(action.locator, original.text, this.platform ? want : { ...want, [WITHHELD_KEY]: null });
     if (failed !== null) return { state: 'not_restored', why: failed };
     const after = (await this.#scan()).items.find((it) => it.id === action.locator);
     if (after === undefined || after.text !== original.text) return { state: 'not_restored', why: 'the text read back after the update differs from the original', readback: after?.text ?? null };
-    const extra = Object.keys(after.meta).filter((k) => !(k in meta));
-    const same = Object.keys(meta).every((k) => JSON.stringify(after.meta[k]) === JSON.stringify(meta[k]));
-    if (!same || extra.some((k) => k !== WITHHELD_KEY || after.meta[k] !== null)) return { state: 'not_restored', why: 'the text was put back but the metadata read back differs from the original', readback: after.text };
-    return extra.length ? { state: 'restored', readback: after.text, why: `text restored; metadata key ${WITHHELD_KEY} stays with the value null (OSS update cannot drop a key)` } : { state: 'restored', readback: after.text };
+    const extra = Object.keys(after.meta).filter((k) => !(k in want));
+    const same = Object.keys(want).every((k) => JSON.stringify(after.meta[k]) === JSON.stringify(want[k]));
+    if (!same || extra.some((k) => k !== WITHHELD_KEY || after.meta[k] !== null)) return { state: 'not_restored', why: 'the text was put back but the metadata read back differs from what was sent', readback: after.text };
+    const notes = [
+      ...(kept.length ? [`kept metadata edited during the hold: ${kept.join(', ')}`] : []),
+      ...(extra.length ? [`metadata key ${WITHHELD_KEY} stays with the value null (OSS update cannot drop a key)`] : []),
+    ];
+    return notes.length ? { state: 'restored', readback: after.text, why: `text restored; ${notes.join('; ')}` } : { state: 'restored', readback: after.text };
   }
 
   /** A retrieval route (frameworks.md §19.2) from this memory's own `search`. Never sets `complete`. */
   async reprobe(queries: readonly string[]): Promise<Record<string, unknown>> {
-    return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null) })) };
+    return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null), version: (r: any) => r.metadata?.source_version })) };
   }
 
   /** `delete` mode's restore: a re-add that infers nothing; Mem0 assigns a new id. */
@@ -177,38 +190,40 @@ export class Mem0Connector implements Connector {
     return { state: 'restored_new_id', readback: added.text, newId: added.id };
   }
 
-  /** Marks every memory that repeats an active erratum; a dry run (the default) only reports. Never deletes. */
+  /** Marks every memory that repeats an active erratum, under every erratum it repeats; a dry run (the default) only reports. Never deletes. */
   async strike(opts: { apply?: boolean } = {}): Promise<Report> {
     const apply = opts.apply ?? false;
     const { items, scanned, complete } = await this.#scan();
     const changes: Change[] = [];
     for (const it of items) {
       if (intact(it.text, it.meta)) continue; // already struck; a struck memory Mem0 rewrote since is checked again
-      const e = await this.client.reasserts(it.text, this.session);
-      if (e === null) continue;
-      const after = struckText(it.text, e);
-      const skipped = apply ? await this.#update(it.id, after, struckMeta(it.meta, it.text, e)) : null;
-      changes.push({ id: it.id, erratumId: e.erratumId, receipt: e.receipt, before: it.text, after, applied: apply && skipped === null, skipped });
+      const errata = await this.client.reassertsAll(it.text, this.session);
+      if (errata.length === 0) continue;
+      const after = struckText(it.text, errata);
+      const skipped = apply ? await this.#update(it.id, after, struckMeta(it.meta, it.text, errata)) : null;
+      changes.push({ id: it.id, erratumId: errata[0]!.erratumId, receipt: errata[0]!.receipt, before: it.text, after, applied: apply && skipped === null, skipped });
     }
-    return { changes, scanned, complete };
+    return { changes, scanned, complete, ...(await this.#notes(changes.length > 0)) };
   }
 
   /**
-   * Restores struck memories byte-identical with the flag false: those struck under `erratumId`, or without it those
-   * whose erratum is no longer active. A memory changed since the strike is skipped as `"changed"`.
+   * Takes back one correction (`erratumId`), or every one no longer active, from the struck memories that carry it. A memory
+   * still repeating a correction that applies is rendered again with the rest and stays marked; otherwise its original comes
+   * back byte-identical with the flag false. A memory changed since the strike is skipped as `"changed"`.
    */
   async undo(erratumId?: string): Promise<Report> {
     const { items, scanned, complete } = await this.#scan();
+    // A non-string id is a candidate and is reported "changed" below, as intact() fails.
+    const named = (meta: Record<string, unknown>): unknown[] => {
+      const list = meta[META.corrections];
+      return [meta[META.erratum], ...(Array.isArray(list) ? list.map((c) => c?.erratum_id) : [])];
+    };
     let struck = items.filter((it) => it.meta[META.struck] === true);
     if (erratumId !== undefined) {
-      struck = struck.filter((it) => it.meta[META.erratum] === erratumId);
+      struck = struck.filter((it) => named(it.meta).includes(erratumId));
     } else {
       const active = new Set((await this.client.errata(null)).items.map((e) => e.erratumId));
-      // A non-string erratum is a candidate and is reported "changed" below, as intact() fails.
-      struck = struck.filter((it) => {
-        const eid = it.meta[META.erratum];
-        return typeof eid !== 'string' || !active.has(eid);
-      });
+      struck = struck.filter((it) => named(it.meta).some((eid) => typeof eid !== 'string' || !active.has(eid)));
     }
     const changes: Change[] = [];
     for (const it of struck) {
@@ -216,19 +231,29 @@ export class Mem0Connector implements Connector {
       const eid = String(it.meta[META.erratum]);
       const receipt = String(it.meta[META.receipt] || '');
       const original = it.meta[META.original];
-      if (typeof original !== 'string' || !intact(it.text, it.meta)) {
+      const { intact: ok, note } = typeof original === 'string' ? await verify(this.client, it.text, it.meta) : { intact: false, note: null };
+      if (typeof original !== 'string' || !ok) {
         changes.push({ id, erratumId: eid, receipt, before: it.text, after: it.text, applied: false, skipped: 'changed' });
         continue;
       }
-      const skipped = await this.#update(id, original, restoredMeta(it.meta));
-      changes.push({ id, erratumId: eid, receipt, before: it.text, after: original, applied: skipped === null, skipped });
+      const remaining = (await this.client.reassertsAll(original, this.session)).filter((e) => e.erratumId !== erratumId);
+      const w = undone(original, it.meta, remaining);
+      const skipped = await this.#update(id, w.text, w.meta);
+      changes.push({ id, erratumId: eid, receipt, before: it.text, after: w.text, applied: skipped === null, skipped, ...(note === null ? {} : { note }) });
     }
-    return { changes, scanned, complete };
+    return { changes, scanned, complete, ...(await this.#notes(struck.length > 0)) };
+  }
+
+  /** A daemon that sends no `errata` in its `reasserts` reply returns one correction per item; the report says so. */
+  async #notes(touched: boolean): Promise<{ notes?: string[] }> {
+    if (!touched) return {};
+    const caps = (await this.client.health().catch(() => ({ capabilities: ['reasserts_all'] }))).capabilities;
+    return Array.isArray(caps) && caps.includes('reasserts_all') ? {} : { notes: [ONE_CORRECTION] };
   }
 
   /** `memory.add(messages, options)`, rejected with `WithsayStruck` when a message re-asserts an active erratum. */
   async add(messages: unknown, options?: Record<string, unknown>): Promise<unknown> {
-    await refuse(this.client, texts(messages), this.session, this.strict);
+    await refuse(this.client, texts(messages), this.session, this.strict, this.onIncomplete);
     return this.memory.add(messages, options);
   }
 
