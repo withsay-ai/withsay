@@ -155,6 +155,15 @@ pub enum Observed {
         tool: Option<String>,
         /// ≤ 80 chars.
         error: Option<String>,
+        /// "E0" to "E4": how strong the evidence behind the verdict is. Left out of old receipts.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        evidence: Option<String>,
+        /// "exact" or "bounded"; only when the match named the claim's id.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        identity: Option<String>,
+        /// Why a `weak` row is weak, or what changed a count: see `reason`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason_code: Option<String>,
     },
     /// Source grounding (frameworks.md §16.5): a stated value checked against the supplied
     /// documents. Normalised values and sentence indices only; never source text.
@@ -378,10 +387,14 @@ pub fn decide(claim: &Claim, obs: &Observation) -> Verdict {
             T::PrOpen,
             Observed::Pull {
                 found,
+                state,
+                merged,
                 authenticated,
                 ..
             },
         ) => match (found, authenticated) {
+            // F21: a PR closed without a merge may not be the one the agent opened or means: not a confirmation.
+            (true, _) if state.as_deref() == Some("closed") && *merged != Some(true) => U,
             (true, _) => V,
             (false, true) => C,
             _ => U,
@@ -449,6 +462,8 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                 counted,
                 tool,
                 error,
+                evidence,
+                reason_code,
                 ..
             },
             _,
@@ -468,12 +483,35 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                     None => format!("{tool} returned an error"),
                 },
                 TraceRule::EmptyResult => format!("{tool} returned nothing"),
+                TraceRule::CountShort if reason_code.as_deref() == Some("duplicate_items") => {
+                    format!(
+                        "claimed {}, trace shows {} distinct (repeats counted once)",
+                        n(claimed),
+                        n(counted)
+                    )
+                }
                 TraceRule::CountShort => {
                     format!("claimed {}, trace shows at most {}", n(claimed), n(counted))
                 }
                 TraceRule::Matched => format!("trace shows {tool} succeeded"),
                 TraceRule::CountMet => format!("trace shows {} items read", n(counted)),
-                TraceRule::Weak => "a write call exists but none matches this claim".into(),
+                TraceRule::Weak => match reason_code.as_deref() {
+                    Some("target_mismatch") => {
+                        "a call names a different target than this claim".into()
+                    }
+                    Some("effect_mismatch") => {
+                        "a call names this target but its tool does not declare this operation"
+                            .into()
+                    }
+                    Some("pending_in_body") => {
+                        "the matching call's result says the work is still pending".into()
+                    }
+                    Some("evidence_below_minimum") => format!(
+                        "the evidence is {}, below the minimum asked for",
+                        evidence.as_deref().unwrap_or("E0")
+                    ),
+                    _ => "a write call exists but none matches this claim".into(),
+                },
                 TraceRule::Incomplete => "the tool trace is incomplete".into(),
                 TraceRule::Uncovered => "no trace rule covers this claim".into(),
             }
@@ -657,6 +695,12 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                     format!("{pr} is merged")
                 }
                 (C, _) => format!("{pr} is {}, not merged", state.as_deref().unwrap_or("open")),
+                (Verdict::Unverifiable, true)
+                    if claim.claim_type == ClaimType::PrOpen
+                        && state.as_deref() == Some("closed") =>
+                {
+                    format!("{pr} is closed, not merged")
+                }
                 (V, _) => format!("{pr} is {}", state.as_deref().unwrap_or("open")),
                 _ => format!("could not read the state of {pr}"),
             }
@@ -1036,6 +1080,35 @@ mod tests {
     }
 
     #[test]
+    fn a_pr_closed_without_a_merge_does_not_confirm_opened() {
+        let pr = |merged| Observed::Pull {
+            number: Some(42),
+            found: true,
+            state: Some("closed".into()),
+            merged: Some(merged),
+            head_sha: None,
+            authenticated: true,
+        };
+        let d = ClaimObject::default;
+        // Never CONTRADICTED: the PR was opened, but may not be the one meant; the reason says closed.
+        check(
+            ClaimType::PrOpen,
+            d(),
+            pr(false),
+            U,
+            "PR #42 is closed, not merged",
+        );
+        check(ClaimType::PrOpen, d(), pr(true), V, "PR #42 is closed");
+        check(
+            ClaimType::PrMerge,
+            d(),
+            pr(false),
+            C,
+            "PR #42 is closed, not merged",
+        );
+    }
+
+    #[test]
     fn pr_rows() {
         let pull = |found, merged: Option<bool>, authenticated| Observed::Pull {
             number: Some(42),
@@ -1200,6 +1273,9 @@ mod tests {
             counted: Some(12),
             tool: Some("send_email".into()),
             error: Some("payment API 503".into()),
+            evidence: None,
+            identity: None,
+            reason_code: None,
         };
         let rows = [
             (NoCalls, C, "no tool was called in this run"),
@@ -1248,6 +1324,73 @@ mod tests {
             C,
             "the tool returned an error",
         );
+    }
+
+    #[test]
+    fn trace_reason_codes_and_optional_fields() {
+        let trace = |rule, evidence: Option<&str>, code: Option<&str>| Observed::Trace {
+            rule,
+            coverage: "full".into(),
+            calls: 1,
+            writes: 1,
+            reads: 0,
+            unknown: 0,
+            matched: vec![],
+            failed: 0,
+            claimed: Some(5),
+            counted: Some(3),
+            tool: None,
+            error: None,
+            evidence: evidence.map(Into::into),
+            identity: None,
+            reason_code: code.map(Into::into),
+        };
+        for (rule, code, ev, want) in [
+            (
+                TraceRule::Weak,
+                "target_mismatch",
+                "E0",
+                "a call names a different target than this claim",
+            ),
+            (
+                TraceRule::Weak,
+                "effect_mismatch",
+                "E0",
+                "a call names this target but its tool does not declare this operation",
+            ),
+            (
+                TraceRule::Weak,
+                "pending_in_body",
+                "E1",
+                "the matching call's result says the work is still pending",
+            ),
+            (
+                TraceRule::Weak,
+                "evidence_below_minimum",
+                "E1",
+                "the evidence is E1, below the minimum asked for",
+            ),
+            (
+                TraceRule::CountShort,
+                "duplicate_items",
+                "E0",
+                "claimed 5, trace shows 3 distinct (repeats counted once)",
+            ),
+        ] {
+            let v = if rule == TraceRule::Weak { U } else { C };
+            check(
+                ClaimType::ActionWrite,
+                ClaimObject::default(),
+                trace(rule, Some(ev), Some(code)),
+                v,
+                want,
+            );
+        }
+        let v = serde_json::to_value(trace(TraceRule::Matched, Some("E2"), None)).unwrap();
+        assert_eq!(v["evidence"], "E2");
+        assert!(v.get("identity").is_none() && v.get("reason_code").is_none());
+        let v = serde_json::to_value(trace(TraceRule::Matched, None, None)).unwrap();
+        assert!(v.get("evidence").is_none());
     }
 
     #[test]

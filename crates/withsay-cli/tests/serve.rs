@@ -664,7 +664,10 @@ fn conformance_scenarios_through_the_daemon() {
         println!("skipped: {} not present", dir.display());
         return;
     };
-    let mut files: Vec<_> = rd.map(|e| e.unwrap().path()).collect();
+    let mut files: Vec<_> = rd
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
     files.sort();
     let mut ran = 0;
     for f in files {
@@ -692,9 +695,19 @@ fn conformance_scenarios_through_the_daemon() {
                 calls.push(x);
             }
             if let Some(text) = t.get("final") {
+                // A final may add request context, e.g. `min_evidence`.
+                let mut context = json!({"harness": "sdk", "session": "conformance", "turn": turn.to_string(), "tiers": [0]});
+                for (k, v) in t
+                    .get("context")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                {
+                    context[k] = v.clone();
+                }
                 results.push(c.ok("witness", json!({
                     "text": text, "trace": {"coverage": "full", "calls": calls}, "tools": sc["tools"],
-                    "context": {"harness": "sdk", "session": "conformance", "turn": turn.to_string(), "tiers": [0]}})));
+                    "context": context})));
             }
         }
         let expect = sc["expect"]["witness"].as_array().unwrap();
@@ -709,6 +722,38 @@ fn conformance_scenarios_through_the_daemon() {
             assert_eq!(json!(got), e["verdicts"], "{name}: {r}");
             if let Some(rep) = e.get("repeat") {
                 assert_eq!(&r["verdicts"][0]["repeat"], rep, "{name}: repeat");
+            }
+            // Optional per-verdict expectations of scenarios/README.md; null means the member is absent.
+            for key in ["evidence", "identity", "reason_code", "reason"] {
+                if let Some(want) = e.get(key) {
+                    let got: Vec<Value> = r["verdicts"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.get(key).cloned().unwrap_or(Value::Null))
+                        .collect();
+                    assert_eq!(&json!(got), want, "{name}: {key}: {r}");
+                }
+            }
+            if let Some(want) = e.get("uncovered_text") {
+                let got: Vec<Value> = r["uncovered_text"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|u| {
+                        assert!(
+                            u["excerpt"].as_str().is_some_and(|x| !x.is_empty()),
+                            "{name}"
+                        );
+                        json!({"type": u["type"], "why": u["why"]})
+                    })
+                    .collect();
+                assert_eq!(&json!(got), want, "{name}: uncovered_text: {r}");
+            } else if sc["requires"] == json!(["evidence_levels"]) {
+                assert!(
+                    r.get("uncovered_text").is_none(),
+                    "{name}: uncovered_text: {r}"
+                );
             }
             assert_eq!(
                 r["instruction"].is_string(),
@@ -727,6 +772,10 @@ fn conformance_scenarios_through_the_daemon() {
         );
         ran += 1;
     }
+    assert!(
+        ran >= 30,
+        "19 scenarios of 01 to 20 and 11 of 21 to 31 are replayed here"
+    );
     println!("conformance scenarios via serve: {ran} passed");
 }
 

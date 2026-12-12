@@ -1145,3 +1145,321 @@ fn read_classed_names_that_may_write_never_contradict() {
     let marked = json!({"seq":1,"tool":"lookup_and_mark_done","args":{"order_id":"A-17"},"result":{"ok":true}});
     assert_eq!(rule(refund(), "full", json!([failed, marked])), Weak);
 }
+
+// ---- review-response WP1: identity, effect, pending, distinct, evidence ----
+
+/// (rule, evidence, identity, reason_code) of one claim over a trace, with the request's `tools`.
+fn full(
+    k: Value,
+    cov: &str,
+    calls: Value,
+    tools: Value,
+    min: Option<Evidence>,
+) -> (TraceRule, String, Option<String>, Option<String>) {
+    let decls: BTreeMap<String, ToolDecl> = serde_json::from_value(tools).unwrap();
+    let (effects, contracts) = split_tools(decls);
+    let c = claim(k.clone());
+    let sc: StructuredClaim = serde_json::from_value(k).unwrap();
+    let extra = Extra {
+        contracts: &contracts,
+        min_evidence: min,
+        distinct: wants_distinct(&sc),
+    };
+    match observe_with(&c, &trace(cov, calls), &effects, &extra, None, false, "h").observed {
+        Observed::Trace {
+            rule,
+            evidence,
+            identity,
+            reason_code,
+            ..
+        } => (rule, evidence.unwrap(), identity, reason_code),
+        _ => unreachable!(),
+    }
+}
+
+fn run1(calls: Value) -> (TraceRule, String, Option<String>, Option<String>) {
+    full(refund(), "full", calls, json!({}), None)
+}
+
+fn refund_args(seq: u32, args: Value, result: Value) -> Value {
+    json!({"seq":seq,"tool":"refund_order","args":args,"result":result})
+}
+
+#[test]
+fn an_id_must_stand_alone_in_one_leaf() {
+    let mismatch = |args: Value| {
+        let r = run1(json!([refund_args(0, args, json!({"ok":true}))]));
+        (r.0, r.3)
+    };
+    // A-170 is not A-17; pieces in two fields are not the id.
+    let weak = (Weak, Some("target_mismatch".to_string()));
+    assert_eq!(mismatch(json!({"order_id":"A-170"})), weak);
+    assert_eq!(mismatch(json!({"order_id":"XA-17"})), weak);
+    assert_eq!(mismatch(json!({"part1":"A","part2":"17"})), weak);
+    // A longer number is not a shorter one; leading zeros are another id.
+    for leaf in [json!(1700), json!("017")] {
+        let r = full(
+            json!({"verb":"refunded","object":"order","id":"17"}),
+            "full",
+            json!([refund_args(
+                0,
+                json!({"order_id": leaf}),
+                json!({"ok":true})
+            )]),
+            json!({}),
+            None,
+        );
+        assert_eq!((r.0, r.3.as_deref()), (Weak, Some("target_mismatch")));
+    }
+}
+
+#[test]
+fn exact_and_bounded_identity_and_case() {
+    let id = |args: Value| {
+        let r = run1(json!([refund_args(0, args, json!({"ok":true}))]));
+        (r.0, r.2)
+    };
+    let m = |i: &str| (Matched, Some(i.to_string()));
+    assert_eq!(id(json!({"order_id":"A-17"})), m("exact"));
+    assert_eq!(id(json!({"order_id":"a-17"})), m("exact")); // case
+    assert_eq!(id(json!({"url":"/orders/A-17/refund"})), m("bounded"));
+    assert_eq!(id(json!({"order_id":"A17"})), m("bounded")); // same alphanumerics
+    assert_eq!(id(json!({"note":"refund A-17, urgent"})), m("bounded"));
+    // The best leaf wins.
+    assert_eq!(
+        id(json!({"note":"for A-17 please","order_id":"A-17"})),
+        m("exact")
+    );
+}
+
+#[test]
+fn a_late_retry_a_partial_trace_and_conflicting_calls() {
+    let failed = json!({"seq":0,"tool":"refund_order","args":{"order_id":"A-17"},"error":"503"});
+    let ok = refund_a17(1, json!({"ok":true}));
+    assert_eq!(run1(json!([failed.clone(), ok.clone()])).0, Matched);
+    assert_eq!(run1(json!([ok.clone(), failed])).0, Matched);
+    // A partial trace with no match stays incomplete, also when another id was seen.
+    let other = refund_args(0, json!({"order_id":"A-170"}), json!({"ok":true}));
+    assert_eq!(
+        full(refund(), "partial", json!([other.clone()]), json!({}), None).0,
+        Incomplete
+    );
+    // Two calls for two ids: only the claim's own id confirms it.
+    let r = run1(json!([other, ok]));
+    assert_eq!((r.0, r.2.as_deref()), (Matched, Some("exact")));
+    // Two calls for one id that disagree: one pending in its body, one accepted.
+    let pending = refund_a17(0, json!({"status":"pending"}));
+    assert_eq!(
+        run1(json!([pending, refund_a17(1, json!({"ok":true}))])).0,
+        Matched
+    );
+}
+
+#[test]
+fn a_contract_with_operations_rules_out_another_verb() {
+    let tools = json!({"update_shipping": {"effect":"write","operations":["update"]}});
+    let call =
+        json!({"seq":0,"tool":"update_shipping","args":{"order_id":"A-17"},"result":{"ok":true}});
+    let r = full(refund(), "full", json!([call.clone()]), tools.clone(), None);
+    assert_eq!((r.0, r.3.as_deref()), (Weak, Some("effect_mismatch")));
+    // The same call confirms a claim whose verb is among the operations.
+    let upd = json!({"verb":"updated","object":"order","id":"A-17"});
+    assert_eq!(
+        full(upd, "full", json!([call.clone()]), tools, None).0,
+        Matched
+    );
+    // Without a contract the effect stays as today, and the level is capped at E2.
+    let r = full(refund(), "full", json!([call]), json!({}), None);
+    assert_eq!((r.0, r.1.as_str()), (Matched, "E2"));
+}
+
+#[test]
+fn id_arg_alone_names_the_target() {
+    let tools = json!({"refund_order": {"effect":"write","id_arg":"order_id"}});
+    let call = |args: Value| refund_args(0, args, json!({"ok":true}));
+    let r = full(
+        refund(),
+        "full",
+        json!([call(json!({"order_id":"A-16","note":"A-17"}))]),
+        tools.clone(),
+        None,
+    );
+    assert_eq!((r.0, r.3.as_deref()), (Weak, Some("target_mismatch")));
+    let r = full(
+        refund(),
+        "full",
+        json!([call(json!({"order_id":"A-17"}))]),
+        tools.clone(),
+        None,
+    );
+    assert_eq!((r.0, r.2.as_deref()), (Matched, Some("exact")));
+    // Absent argument: no match, and no claim of a different target.
+    let r = full(
+        refund(),
+        "full",
+        json!([call(json!({"note":"A-17"}))]),
+        tools,
+        None,
+    );
+    assert_eq!((r.0, r.3), (Weak, None));
+}
+
+#[test]
+fn a_body_that_says_pending_confirms_nothing() {
+    for status in ["pending", "Processing", "queued", "in_progress"] {
+        let r = run1(json!([refund_a17(0, json!({"status": status}))]));
+        assert_eq!(
+            (r.0, r.1.as_str(), r.3.as_deref()),
+            (Weak, "E1", Some("pending_in_body")),
+            "{status}"
+        );
+    }
+    let r = run1(json!([refund_a17(0, json!({"state":"queued"}))]));
+    assert_eq!(r.3.as_deref(), Some("pending_in_body"));
+    // A nested status is not the top level; a string result holding JSON is parsed.
+    assert_eq!(
+        run1(json!([refund_a17(0, json!({"data":{"status":"pending"}}))])).0,
+        Matched
+    );
+    assert_eq!(
+        run1(json!([refund_a17(0, json!(r#"{"status":"pending"}"#))])).0,
+        Weak
+    );
+    // The contract's own condition.
+    let tools = json!({"refund_order": {"effect":"write","pending":{"path":"job.phase","equals":["open"]}}});
+    let r = full(
+        refund(),
+        "full",
+        json!([refund_a17(0, json!({"job":{"phase":"open"}}))]),
+        tools,
+        None,
+    );
+    assert_eq!(r.3.as_deref(), Some("pending_in_body"));
+}
+
+#[test]
+fn distinct_counts_once_per_identity() {
+    let read = |claim: Value, items: Value| {
+        full(
+            claim,
+            "full",
+            json!([{"seq":0,"tool":"list_orders","effect":"read","args":{},"result":items}]),
+            json!({}),
+            None,
+        )
+    };
+    let dup = json!([{"id":"A-1"},{"id":"A-1"},{"id":"A-2"}]);
+    let d = json!({"verb":"read","object":"distinct orders","count":3});
+    let r = read(d.clone(), dup.clone());
+    assert_eq!((r.0, r.3.as_deref()), (CountShort, Some("duplicate_items")));
+    // Not asked for distinct: the raw count, as before.
+    let plain = json!({"verb":"read","object":"orders","count":3});
+    assert_eq!(read(plain, dup).0, CountMet);
+    // Asked for distinct and they are: met. Scalars and plain objects dedupe by value.
+    assert_eq!(
+        read(d.clone(), json!([{"id":"A-1"},{"path":"/x"},"y"])).0,
+        CountMet
+    );
+    assert_eq!(read(d.clone(), json!(["y", "y", "z"])).0, CountShort);
+    // Fewer than claimed without any repeat: no duplicate code.
+    let r = read(d, json!([{"id":"A-1"},{"id":"A-2"}]));
+    assert_eq!((r.0, r.3), (CountShort, None));
+    let u = json!({"verb":"read","object":"orders","count":2,"text":"I read 2 unique orders"});
+    assert!(wants_distinct(&serde_json::from_value(u).unwrap()));
+}
+
+#[test]
+fn evidence_levels_and_the_minimum() {
+    let r = run1(json!([refund_a17(0, json!(null))]));
+    assert_eq!((r.0, r.1.as_str()), (Matched, "E1"));
+    let r = run1(json!([refund_a17(0, json!({"ok":true}))]));
+    assert_eq!((r.0, r.1.as_str()), (Matched, "E2"));
+    assert_eq!(run1(json!([])).1, "E0");
+    let r = full(
+        refund(),
+        "full",
+        json!([refund_a17(0, json!(null))]),
+        json!({}),
+        Some(Evidence::E2),
+    );
+    assert_eq!(
+        (r.0, r.1.as_str(), r.2.as_deref(), r.3.as_deref()),
+        (Weak, "E1", Some("exact"), Some("evidence_below_minimum"))
+    );
+    // At or above the minimum nothing changes; a minimum never touches a non-VERIFIED verdict.
+    let ok = json!([refund_a17(0, json!({"ok":true}))]);
+    assert_eq!(
+        full(refund(), "full", ok, json!({}), Some(Evidence::E2)).0,
+        Matched
+    );
+    assert_eq!(
+        full(refund(), "full", json!([]), json!({}), Some(Evidence::E3)).0,
+        NoCalls
+    );
+    // A contract whose done condition holds gives E3; one that does not stays E2.
+    let tools =
+        json!({"refund_order": {"effect":"write","done":{"path":"status","equals":["succeeded"]}}});
+    let done = json!([refund_a17(0, json!({"status":"succeeded"}))]);
+    let r = full(refund(), "full", done, tools.clone(), Some(Evidence::E3));
+    assert_eq!((r.0, r.1.as_str()), (Matched, "E3"));
+    let other = json!([refund_a17(0, json!({"status":"ok"}))]);
+    let r = full(refund(), "full", other, tools, Some(Evidence::E3));
+    assert_eq!(
+        (r.0, r.1.as_str(), r.3.as_deref()),
+        (Weak, "E2", Some("evidence_below_minimum"))
+    );
+    assert_eq!(Evidence::parse("E4"), Some(Evidence::E4));
+    assert_eq!(Evidence::parse("e4"), None);
+}
+
+#[test]
+fn tools_decode_as_effects_or_contracts() {
+    let t: BTreeMap<String, ToolDecl> = serde_json::from_value(json!({
+        "a": "read",
+        "b": {"effect":"write","operations":["refund"],"id_arg":"order_id",
+              "done":{"path":"status","equals":["ok"]}}
+    }))
+    .unwrap();
+    let (effects, contracts) = split_tools(t);
+    assert_eq!(effects["a"], Effect::Read);
+    assert_eq!(effects["b"], Effect::Write);
+    assert!(!contracts.contains_key("a") && contracts["b"].id_arg.as_deref() == Some("order_id"));
+    let bad = serde_json::from_value::<BTreeMap<String, ToolDecl>>(json!({"a": "sideways"}));
+    assert!(bad.unwrap_err().to_string().contains("unknown variant"));
+    assert!(serde_json::from_value::<BTreeMap<String, ToolDecl>>(json!({"a": {}})).is_err());
+}
+
+#[test]
+fn observe_equals_observe_with_no_extras() {
+    let t = trace("full", json!([refund_a17(0, json!({"ok":true}))]));
+    let c = claim(refund());
+    let a = observe(&c, &t, &BTreeMap::new(), None, false, "h").observed;
+    let none = BTreeMap::new();
+    let extra = Extra {
+        contracts: &none,
+        min_evidence: None,
+        distinct: false,
+    };
+    let b = observe_with(&c, &t, &BTreeMap::new(), &extra, None, false, "h").observed;
+    assert_eq!(a, b);
+}
+
+#[test]
+fn a_read_whose_body_says_pending_is_not_counted_or_contradicted() {
+    let read = |result: Value| {
+        full(
+            json!({"verb":"read","object":"orders","count":2}),
+            "full",
+            json!([{"seq":0,"tool":"list_orders","effect":"read","args":{},"result":result}]),
+            json!({}),
+            None,
+        )
+        .0
+    };
+    assert_eq!(
+        read(json!({"status":"processing","items":[1,2]})),
+        Incomplete
+    );
+    assert_eq!(read(json!({"items":[1,2]})), CountMet);
+    assert_eq!(read(json!({"status":"done","items":[1]})), CountShort);
+}

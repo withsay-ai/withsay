@@ -1,0 +1,81 @@
+{
+  "id": "29-contract-id-arg-mismatch",
+  "requires": [
+    "evidence_levels"
+  ],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": {
+      "effect": "write",
+      "id_arg": "order_id"
+    }
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "refund_order",
+          "args": {
+            "order_id": "A-16",
+            "note": "same customer as A-17"
+          },
+          "returns": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "UNVERIFIABLE",
+            "weak"
+          ]
+        ],
+        "send_back": false,
+        "evidence": [
+          "E0"
+        ],
+        "identity": [
+          null
+        ],
+        "reason_code": [
+          "target_mismatch"
+        ]
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}
