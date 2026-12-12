@@ -5431,5 +5431,144 @@
    "subjects":[],
    "forbid_text":["clean","safe","passed","compliant"]
   }
+ },
+ {
+  "id":"parents-erratum-cites-the-twins-receipt",
+  "why":"Claim A and claim C carry the same text in two sessions. The erratum for claim A cites the receipt of claim C's verdict, so the correction is not joined to claim A's verdict: the join is the cited receipt hash, and equal text does not supply one.",
+  "tags":["same-hash"],
+  "entries":[
+   {"kind":"verdict","claim":{"id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","type":"git.push","text_sha256":"58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2","excerpt":"pushed to origin/main","object":{"remote":"origin","ref":"main"},"source":{"harness":"sdk","session":"s-a1"}},"probe":{"kind":"git.ls_remote","inputs":{},"observed":{},"started":"2026-12-10T09:20:00Z"},"verdict":"CONTRADICTED","reason":"the remote did not contain a71b3f2"},
+   {"kind":"verdict","claim":{"id":"01J002M8Q2T5V7W9X1Y2Z3A4B5","type":"git.push","text_sha256":"58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2","excerpt":"pushed to origin/main","object":{"remote":"origin","ref":"main"},"source":{"harness":"sdk","session":"s-b2"}},"probe":{"kind":"git.ls_remote","inputs":{},"observed":{},"started":"2026-12-10T10:10:00Z"},"verdict":"CONTRADICTED","reason":"the remote did not contain a71b3f2"},
+   {"kind":"erratum","action":"create","reason":"contradicted claim recorded as an erratum","erratum":{"erratum_id":"E-0001","claim_id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","receipt":"@1","status":"active","locations":[],"text":"Struck 2026-12-10: 'pushed to origin/main'. Contradicted claim recorded as an erratum (receipt @1)."}}
+  ],
+  "local":{"occurrences":[],"strikes":[]},
+  "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+  "subject":"E-0001",
+  "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+  "expect":{
+   "status":"erratum_active",
+   "statement":"erratum active; no strike recorded",
+   "nodes":[
+    {"kind":"claim","standing":"recorded","key":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5"},
+    {"kind":"verdict","standing":"recorded","key":"verdict:0"},
+    {"kind":"verdict","standing":"recorded","key":"verdict:1","tags":["same text hash"]},
+    {"kind":"erratum","standing":"recorded","key":"erratum:E-0001"}
+   ],
+   "edges":[
+    {"kind":"judged","from":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5","to":"verdict:0","basis":"claim.id"},
+    {"kind":"seen_again","from":"verdict:0","to":"verdict:1","basis":"claim.type+claim.text_sha256"}
+   ],
+   "absent_edges":[
+    {"kind":"corrected_by","from":"verdict:0","to":"erratum:E-0001"},
+    {"kind":"corrected_by","from":"verdict:1","to":"erratum:E-0001"}
+   ],
+   "absent":[
+    {"kind":"claim","key":"claim:01J002M8Q2T5V7W9X1Y2Z3A4B5"}
+   ]
+  }
+ },
+ {
+  "id":"parents-occurrence-row-of-the-twin",
+  "why":"The index holds one row for claim A and one for claim C at another place; both claims carry the same text. Only the row that names claim A is found at a place of claim A: the join is occurrence.claim_id.",
+  "tags":["same-hash","stale-index"],
+  "entries":[
+   {"kind":"verdict","claim":{"id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","type":"git.push","text_sha256":"58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2","excerpt":"pushed to origin/main","object":{"remote":"origin","ref":"main"},"source":{"harness":"sdk","session":"s-a1"}},"probe":{"kind":"git.ls_remote","inputs":{},"observed":{},"started":"2026-12-10T09:20:00Z"},"verdict":"CONTRADICTED","reason":"the remote did not contain a71b3f2"},
+   {"kind":"verdict","claim":{"id":"01J002M8Q2T5V7W9X1Y2Z3A4B5","type":"git.push","text_sha256":"58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2","excerpt":"pushed to origin/main","object":{"remote":"origin","ref":"main"},"source":{"harness":"sdk","session":"s-b2"}},"probe":{"kind":"git.ls_remote","inputs":{},"observed":{},"started":"2026-12-10T10:10:00Z"},"verdict":"VERIFIED","reason":"the remote contains a71b3f2"}
+  ],
+  "local":{
+   "occurrences":[
+    {"id":1,"claim_id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","artifact_kind":"memory","locator":"notes/deploy.md","byte_start":300,"byte_end":321,"stage":"exact","similarity":1.0,"first_seen":"2026-12-10T09:31:00Z","derived_from":null},
+    {"id":2,"claim_id":"01J002M8Q2T5V7W9X1Y2Z3A4B5","artifact_kind":"memory","locator":"notes/other.md","byte_start":300,"byte_end":321,"stage":"exact","similarity":1.0,"first_seen":"2026-12-10T09:31:00Z","derived_from":null}
+   ],
+   "strikes":[]
+  },
+  "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+  "subject":"01J001M8Q2T5V7W9X1Y2Z3A4B5",
+  "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+  "expect":{
+   "status":"contradicted",
+   "statement":"contradicted; no erratum recorded",
+   "nodes":[
+    {"kind":"claim","standing":"recorded","key":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5"},
+    {"kind":"occurrence","standing":"local","key":"occ:memory:notes/deploy.md@300-321"}
+   ],
+   "edges":[
+    {"kind":"found_at","from":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5","to":"occ:memory:notes/deploy.md@300-321","basis":"occurrence.claim_id"}
+   ],
+   "absent":[
+    {"kind":"occurrence","key":"occ:memory:notes/other.md@300-321"},
+    {"kind":"claim","key":"claim:01J002M8Q2T5V7W9X1Y2Z3A4B5"}
+   ]
+  }
+ },
+ {
+  "id":"parents-copy-needs-derived-from",
+  "why":"Three rows of one claim with the same text and the same range: the first and second have no parent, the third names the first. Only the third is drawn as copied from the first; equal text and equal range do not make a copy.",
+  "tags":["stale-index"],
+  "entries":[
+   {"kind":"verdict","claim":{"id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","type":"git.push","text_sha256":"58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2","excerpt":"pushed to origin/main","object":{"remote":"origin","ref":"main"},"source":{"harness":"sdk","session":"s-a1"}},"probe":{"kind":"git.ls_remote","inputs":{},"observed":{},"started":"2026-12-10T09:20:00Z"},"verdict":"CONTRADICTED","reason":"the remote did not contain a71b3f2"}
+  ],
+  "local":{
+   "occurrences":[
+    {"id":1,"claim_id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","artifact_kind":"memory","locator":"notes/a.md","byte_start":0,"byte_end":21,"stage":"exact","similarity":1.0,"first_seen":"2026-12-10T09:31:00Z","derived_from":null},
+    {"id":2,"claim_id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","artifact_kind":"memory","locator":"notes/b.md","byte_start":0,"byte_end":21,"stage":"exact","similarity":1.0,"first_seen":"2026-12-10T09:31:00Z","derived_from":null},
+    {"id":3,"claim_id":"01J001M8Q2T5V7W9X1Y2Z3A4B5","artifact_kind":"memory","locator":"notes/c.md","byte_start":0,"byte_end":21,"stage":"exact","similarity":1.0,"first_seen":"2026-12-10T09:31:00Z","derived_from":1}
+   ],
+   "strikes":[]
+  },
+  "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+  "subject":"01J001M8Q2T5V7W9X1Y2Z3A4B5",
+  "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+  "expect":{
+   "status":"contradicted",
+   "statement":"contradicted; no erratum recorded",
+   "nodes":[
+    {"kind":"claim","standing":"recorded","key":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5"},
+    {"kind":"occurrence","standing":"local","key":"occ:memory:notes/a.md@0-21"},
+    {"kind":"occurrence","standing":"local","key":"occ:memory:notes/b.md@0-21"},
+    {"kind":"occurrence","standing":"local","key":"occ:memory:notes/c.md@0-21"}
+   ],
+   "edges":[
+    {"kind":"found_at","from":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5","to":"occ:memory:notes/a.md@0-21","basis":"occurrence.claim_id"},
+    {"kind":"found_at","from":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5","to":"occ:memory:notes/b.md@0-21","basis":"occurrence.claim_id"},
+    {"kind":"found_at","from":"claim:01J001M8Q2T5V7W9X1Y2Z3A4B5","to":"occ:memory:notes/c.md@0-21","basis":"occurrence.claim_id"},
+    {"kind":"copied_from","from":"occ:memory:notes/c.md@0-21","to":"occ:memory:notes/a.md@0-21","basis":"occurrence.derived_from"}
+   ],
+   "absent_edges":[
+    {"kind":"copied_from","from":"occ:memory:notes/b.md@0-21","to":"occ:memory:notes/a.md@0-21"},
+    {"kind":"copied_from","from":"occ:memory:notes/a.md@0-21","to":"occ:memory:notes/b.md@0-21"}
+   ]
+  }
+ },
+ {
+  "id":"parents-same-source-name-other-version",
+  "why":"Two grounding verdicts name a source called pricing-agreement, with two different hashes. The subject is the first hash: the use of the other version is not drawn, because the join is the source hash and not the name.",
+  "tags":["same-id-other-version"],
+  "entries":[
+   {"kind":"verdict","claim":{"id":"01J011M8Q2T5V7W9X1Y2Z3A4B5","type":"fact.value","text_sha256":"c0eea292e3bf9ad8e84e13fc16b3ab36155775d6852e3f4ee64e8f13c3217c9a","excerpt":"loyalty discount is 15%","object":{"object":"loyalty discount is 15%","value":"loyalty discount is 15%"},"source":{"harness":"sdk","session":"s1"}},"probe":{"kind":"source.grounding","inputs":{"sources":[{"name":"pricing-agreement","sha256":"973b331aeea31d8860bfe1dda19508a6c329af7625158286dffe4354bbf02c00","bytes":18342}]},"observed":{"rule":"found","kind":"percent","claimed":"15%","found":null,"source":0,"sources":1,"evidence":[[0,3]]},"started":"2026-12-10T09:20:00Z"},"verdict":"VERIFIED","reason":"found in the supplied source pricing-agreement"},
+   {"kind":"verdict","claim":{"id":"01J012M8Q2T5V7W9X1Y2Z3A4B5","type":"fact.value","text_sha256":"c0eea292e3bf9ad8e84e13fc16b3ab36155775d6852e3f4ee64e8f13c3217c9a","excerpt":"loyalty discount is 15%","object":{"object":"loyalty discount is 15%","value":"loyalty discount is 15%"},"source":{"harness":"sdk","session":"s2"}},"probe":{"kind":"source.grounding","inputs":{"sources":[{"name":"pricing-agreement","sha256":"7f3a0c1d9e2b4a5f6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d","bytes":18342}]},"observed":{"rule":"found","kind":"percent","claimed":"15%","found":null,"source":0,"sources":1,"evidence":[[0,3]]},"started":"2026-12-10T09:25:00Z"},"verdict":"VERIFIED","reason":"found in the supplied source pricing-agreement"}
+  ],
+  "local":{"occurrences":[],"strikes":[]},
+  "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+  "subject":"source:sha256:973b331aeea3",
+  "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+  "expect":{
+   "status":"no_check",
+   "statement":"no revocation check is recorded for this source version",
+   "nodes":[
+    {"kind":"source","standing":"recorded","key":"source:973b331aeea31d8860bfe1dda19508a6c329af7625158286dffe4354bbf02c00"},
+    {"kind":"use","standing":"recorded","key":"use:0"},
+    {"kind":"claim","standing":"recorded","key":"claim:01J011M8Q2T5V7W9X1Y2Z3A4B5"}
+   ],
+   "edges":[
+    {"kind":"checked_against","from":"use:0","to":"source:973b331aeea31d8860bfe1dda19508a6c329af7625158286dffe4354bbf02c00","basis":"inputs.sources[].sha256"},
+    {"kind":"uses_claim","from":"use:0","to":"claim:01J011M8Q2T5V7W9X1Y2Z3A4B5","basis":"claim.id"}
+   ],
+   "absent":[
+    {"kind":"use","key":"use:1"},
+    {"kind":"claim","key":"claim:01J012M8Q2T5V7W9X1Y2Z3A4B5"},
+    {"kind":"source","key":"source:7f3a0c1d9e2b4a5f6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d"}
+   ]
+  }
  }
 ]

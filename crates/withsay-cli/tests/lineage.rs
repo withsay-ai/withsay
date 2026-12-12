@@ -1599,3 +1599,143 @@ fn t11_a_bundle_of_a_failed_or_unchecked_ledger_still_rebuilds() {
     assert!(stdout(&out).contains("after it, not anchored"));
     assert!(stdout(&out).contains("step 4 rebuild: ok"));
 }
+
+// ---------------------------------------------------------------- WP12: causal parent ids
+
+type EdgeKey = (String, String, String, String);
+
+fn edge_keys(d: &Value) -> Vec<EdgeKey> {
+    let s = |e: &Value, k: &str| e[k].as_str().unwrap().to_string();
+    d["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (s(e, "kind"), s(e, "from"), s(e, "to"), s(e, "basis")))
+        .collect()
+}
+
+const TEXT_BASIS: &str = "claim.type+claim.text_sha256";
+
+/// The edge kinds that are not a causal claim: the labelled text equality, the local path equality, and the
+/// two markers that name no join at all.
+fn not_causal(kind: &str) -> bool {
+    matches!(kind, "seen_again" | "same_place" | "gap" | "folds")
+}
+
+fn assert_text_joins_only_seen_again(d: &Value) {
+    for (kind, from, to, basis) in edge_keys(d) {
+        if kind == "seen_again" {
+            assert_eq!(basis, TEXT_BASIS, "{from} -> {to}");
+        } else {
+            assert_ne!(
+                basis, TEXT_BASIS,
+                "{kind} {from} -> {to} rests on a text hash"
+            );
+        }
+    }
+}
+
+#[test]
+fn wp12_the_same_text_in_another_session_is_joined_by_seen_again_alone() {
+    let w = struck();
+    let d = w.json(&[&w.subject()]);
+    assert_text_joins_only_seen_again(&d);
+    let keys = edge_keys(&d);
+    let repeats: Vec<&str> = keys
+        .iter()
+        .filter(|k| k.0 == "seen_again")
+        .map(|k| k.2.as_str())
+        .collect();
+    assert_eq!(
+        repeats.len(),
+        1,
+        "the second session repeats the text once: {keys:?}"
+    );
+    // Nothing else reaches the repeat: it is no part of the erratum, the strike or the files.
+    for (kind, from, to, _) in &keys {
+        if repeats.contains(&to.as_str()) || repeats.contains(&from.as_str()) {
+            assert_eq!(kind, "seen_again", "{kind} {from} -> {to}");
+        }
+    }
+    assert!(keys.iter().any(|k| k.0 == "corrected_by"));
+    assert!(
+        keys.iter()
+            .filter(|k| !not_causal(&k.0))
+            .all(|k| !repeats.contains(&k.1.as_str()) && !repeats.contains(&k.2.as_str()))
+    );
+}
+
+#[test]
+fn wp12_a_window_adds_no_edge_the_full_view_lacks() {
+    let w = struck();
+    let full = edge_keys(&w.json(&[&w.subject()]));
+    let windowed = w.json(&[&w.subject(), "--since", "2999-01-01"]);
+    assert_text_joins_only_seen_again(&windowed);
+    for k in edge_keys(&windowed) {
+        if k.0 == "gap"
+            || k.0 == "folds"
+            || k.1.starts_with("boundary:")
+            || k.2.starts_with("boundary:")
+        {
+            continue;
+        }
+        assert!(full.contains(&k), "{k:?} exists only in the window");
+    }
+}
+
+#[test]
+fn wp12_a_missing_receipt_adds_no_edge() {
+    let w = struck();
+    let full = edge_keys(&w.json(&[&w.subject(), "--no-verify"]));
+    let original = std::fs::read_to_string(w.log()).unwrap();
+    let lines: Vec<&str> = original.lines().collect();
+    let mut drawn = 0;
+    for skip in 0..lines.len() {
+        let rest: Vec<&str> = lines
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != skip)
+            .map(|(_, l)| *l)
+            .collect();
+        std::fs::write(w.log(), rest.join("\n") + "\n").unwrap();
+        let path = w.out(&format!("missing-{skip}.json"));
+        let out = w.lineage(&[
+            &w.subject(),
+            "--no-verify",
+            "--format",
+            "json",
+            "--out",
+            &path,
+        ]);
+        if out.status.code() != Some(0) {
+            // The subject needs the receipt that is missing; nothing is drawn, so nothing is joined.
+            assert_eq!(out.status.code(), Some(64), "line {skip}: {}", err(&out));
+            continue;
+        }
+        drawn += 1;
+        let d = doc(&path);
+        assert_text_joins_only_seen_again(&d);
+        // The receipt hashes change when a line goes, so only the shape of a join can be compared: no kind
+        // and basis may be drawn more often than in the full view.
+        let tally = |keys: &[EdgeKey]| {
+            let mut t: BTreeMap<(String, String), usize> = BTreeMap::new();
+            for k in keys {
+                *t.entry((k.0.clone(), k.3.clone())).or_default() += 1;
+            }
+            t
+        };
+        let before = tally(&full);
+        for (shape, n) in tally(&edge_keys(&d)) {
+            assert!(
+                before.get(&shape).is_some_and(|b| n <= *b),
+                "line {skip}: {n} {shape:?} edges, the full view has {:?}",
+                before.get(&shape)
+            );
+        }
+    }
+    std::fs::write(w.log(), original).unwrap();
+    assert!(
+        drawn > 0,
+        "at least one reading with a receipt missing built a document"
+    );
+}

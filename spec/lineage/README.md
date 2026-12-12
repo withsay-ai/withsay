@@ -7,7 +7,7 @@ the merge the design (section 4) settles any disagreement.
 
 | File | Used by | What |
 | --- | --- | --- |
-| `cases.json` | T3 (`crates/withsay-lineage/tests/corpus.rs`) | 77 cases: ledger in, expected graph out |
+| `cases.json` | T3 (`crates/withsay-lineage/tests/corpus.rs`) | 81 cases: ledger in, expected graph out (the last four are WP12, below) |
 | `withheld/*.json` | T3 (the same runner) | 23 cases in the same shape for the `withholding` subject (`unlearn.md` section 12): channels, sightings, restores, nothing found, a ledger that lacks a receipt. Keys: `withholding:W-0001`, `chan:<kind>:<name>`, `sight:<index>`. `lint_cases.py` covers their vocabulary; `cases.json` does not use it |
 | `xss.json` | T6 (Rust differential and structural checks, Playwright half) | 114 hostile strings, the slots and sinks they go into, reference escapes |
 | `wording.json` | T12 | the banned list, `GAP_TEXT`, `HEADER`, the 4.7 statements, allowed-context rules |
@@ -120,6 +120,22 @@ All payloads that run script do so through `window.__x=1`, which the Playwright 
 (`gone` only inside the fixed sentence, `withdrawn` only as `declared withdrawn` or inside an enum value). `allowed_context` says where a banned word is data and
 not product wording: ledger text, ledger enum values, the corpora themselves. `lint_cases.py` repeats the design's strings independently and fails if
 the file drifts from them.
+
+## Causal parent ids (WP12, appended rows)
+
+Four cases at the end of `cases.json`, ids starting `parents-`, show that an edge follows an explicit id or hash and not equal text. In each, two claims,
+rows or source versions carry the same text, name or range and differ only in the id the edge joins on:
+
+| Case | Join checked | What must not be drawn |
+| --- | --- | --- |
+| `parents-erratum-cites-the-twins-receipt` | `corrected_by`: the receipt hash an erratum cites | a correction joined to a verdict it does not cite |
+| `parents-occurrence-row-of-the-twin` | `found_at`: `occurrence.claim_id` | the other claim's row at the same text |
+| `parents-copy-needs-derived-from` | `copied_from`: `occurrence.derived_from` | a copy between rows of equal text and range |
+| `parents-same-source-name-other-version` | `checked_against`: the source hash | a use of another version that has the same name |
+
+`seen_again` is the one join that rests on equal text, by design: it carries the basis `claim.type+claim.text_sha256`, is labelled "same text hash", and is not a
+cause. The Rust audit is `crates/withsay-lineage/tests/parents.rs` (a test for each edge kind that names an id, not for `gap` and `folds`, which name none; three negative cases: equal text in two unrelated sessions, a capped
+view, a missing receipt) and the `wp12_` tests of `crates/withsay-cli/tests/lineage.rs`. The lint reads `cases.json` as before.
 
 ## Coverage the lint enforces
 
