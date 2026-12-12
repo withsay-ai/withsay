@@ -93,6 +93,7 @@ When a tool raises, the SDK's default handler replaces the error with a fixed st
 - `run_verified` needs a local session; an in-memory one is created when none is given. Its session id is the withsay session. Server-managed conversations (`conversation_id`, `previous_response_id`) are refused.
 - `on_exhausted="raise"` makes `run_verified` raise `WithsayContradicted` when the last retry is still contradicted; the default releases the answer.
 - `withsay_guardrail()` used without `run_verified` trips on every contradiction and leaves the retry loop to you.
+- `on_incomplete="stop"` (`onIncomplete: 'stop'`) trips the guardrail on an answer whose check was cut. `run_verified` sends it back and, after `max_retries`, raises `WithsayIncomplete`; outside `run_verified` the loop is yours. See [When a check was cut](/frameworks#when-a-check-was-cut).
 - The [common options](/frameworks#options-every-adapter-takes) apply.
 
 ## Limits

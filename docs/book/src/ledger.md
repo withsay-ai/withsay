@@ -54,7 +54,7 @@ Not available in v0.1–v0.3: OS keychain storage, signing with an existing SSH 
 1. **Keys.** Start from the trusted keys. A `key_rotation` entry signed by a trusted key adds its new key for later entries.
 2. **Envelopes.** Every line parses, re-serialises to the identical bytes, is signed by a trusted key, and carries the right `key_id`, index and origin.
 3. **Roots.** Recompute the Merkle root at each checkpoint and verify the checkpoint signature. Entries after the last checkpoint are reported as an unchecked tail, a warning rather than a failure.
-4. **Consistency.** Check the consistency proof between each pair of successive checkpoints: nothing was removed or reordered.
+4. **Consistency.** Check the consistency proof between each pair of successive checkpoints: no entry was dropped or reordered.
 5. **Chain and errata.** Each `prev_receipt` matches the previous entry, and each erratum cites an earlier `CONTRADICTED` verdict for the same claim.
 6. **Anchors** (`--against`, v0.8). Steps 1–5 run first.
    - `git-remote`: `git ls-remote` on `ledger.anchor_remote`; no `refs/withsay/checkpoints` there fails with `not anchored`. Otherwise it fetches that ref into `refs/withsay/remote-checkpoints` and reads its `checkpoints` file. Every remote checkpoint must be signed by a trusted key, must equal a local checkpoint (origin, size, root and signature), and must not be larger than the local tree. A larger one means the local ledger was truncated after anchoring, a different one that it was rewritten: both fail (exit 4). The output gives `unanchored`, the number of local entries after the newest remote checkpoint.
@@ -65,3 +65,7 @@ Changing any single byte of `entries.jsonl` or `checkpoints.txt`, or removing or
 ## Concurrency
 
 There is one writer at a time, guarded by the lock file. Readers need no lock because the log is append-only. Two hooks firing together queue on the lock; in hook mode the wait is bounded by the stop hook's time budget, and if no time is left the run skips recording rather than wait.
+
+## A bundle check and the key it trusts
+
+*Amended 2026-12-12.* `withsay lineage --check-bundle DIR` repeats steps 1 and 2 above for the receipts of one lineage. Its keys come from `--key`, or else from the bundle, and it says which: `holds` for caller keys, `signer_unconfirmed` for the bundle's own, `failed` otherwise. `--require-key` refuses to run without `--key`. It follows no key rotation from the key you give it: list every key that signed a cited receipt.

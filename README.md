@@ -28,7 +28,7 @@ An open claim ledger. Verdicts come from probes and fixed rules, never from a mo
 
 AI agents end their work with a report: "I refunded your order", "pushed to main", "all tests pass". Usually the report is right. Sometimes the agent is mistaken or over-confident, and nobody notices until a customer or a teammate does. Withsay.ai compares each claim with evidence the agent did not write, such as the agent's own tool calls, git, the file system or a re-run of the tests, and records the verdict.
 
-An example. A support agent tells a customer "I refunded your order." The `refund_order` call it made actually failed, and it never made a successful one. Withsay.ai sees the claim, finds no successful refund call behind it, and marks it `CONTRADICTED`. The framework adapter sends the answer back to the agent before the customer reads it, and an erratum stays on record so later runs do not repeat the claim. Had the refund gone through, the claim would be `VERIFIED`; a claim nothing can check is `UNVERIFIABLE`, never guessed.
+An example. A support agent tells a customer "I refunded your order." The `refund_order` call it made actually failed, and it never made a successful one. Withsay.ai sees the claim, finds no successful refund call behind it, and marks it `CONTRADICTED`. The framework adapter sends the answer back to the agent before the customer reads it, and an erratum stays on record so later runs do not repeat the claim. Had the refund succeeded, the claim would be `VERIFIED`; a claim nothing can check is `UNVERIFIABLE`, never guessed.
 
 ## How it works
 
@@ -37,8 +37,32 @@ Withsay.ai checks an agent's completion claims against state the agent did not w
 It has three verbs:
 
 - **Witness**: run read-only probes on a claim and return a verdict: `VERIFIED`, `CONTRADICTED`, `UNVERIFIABLE` or `STALE`.
-- **Trace**: find every place a claim was repeated: memory files, instruction files, commit messages, pull requests, transcripts.
+- **Trace**: find where a claim was repeated in the locations you configured: memory files, instruction files, commit messages, pull requests, transcripts. A location that was not configured was not examined.
 - **Strike**: mark a contradicted claim where it stands, keep it readable, and attach an erratum that cites the receipt. Every strike can be undone.
+
+### What a verdict states
+
+`VERIFIED` means the evidence named in the receipt matched the claim. It does not say the claim is true in general. A signature on a receipt shows who signed it and that it has not changed since; it does not show that the outcome the receipt records was true.
+
+Each verdict from the run's tool calls or from a probe states its evidence level:
+
+| Level | Meaning |
+| --- | --- |
+| E0 | asserted: the agent said it, and nothing observed supports it |
+| E1 | invoked: a matching call was made; its result was empty, or its body says the outcome is pending |
+| E2 | accepted: a matching call returned a result that does not look like a failure |
+| E3 | confirmed by the system of record |
+| E4 | reconciled against a second record |
+
+A tool trace alone supports at most E2 unless you declare what a completed result looks like: a tool contract with a `done` condition gives E3 when the condition holds on the result. A probe that reads a remote system of record (`git.ls_remote`, `github.pull`, `github.checks`) gives E3; a local probe gives E2. No probe produces E4 today. A verdict from source grounding carries no level. A write whose result is null stays `VERIFIED` at E1 (the corpus pins it); set `context.min_evidence` and a `VERIFIED` below that level is signed `UNVERIFIABLE` instead.
+
+A call that names another order is not a match, and the claim is not `VERIFIED`. When a call names a near miss (A-170 for A-17), or a declared `id_arg` holds another value, the verdict is `UNVERIFIABLE`, reason `target_mismatch`. The other reason codes on an `UNVERIFIABLE` verdict are `effect_mismatch` (the tool's contract lists operations that do not include the claim's verb) and `pending_in_body`; `duplicate_items` marks a count that fell short once repeated items were counted once. With structured claims and tier 1 off, the text is still read, and a coding claim in it that no structured claim covers is listed as `uncovered_text` (advisory, unsigned; prose about business actions is not read).
+
+### What a check can and cannot state
+
+- **A scan can be cut.** `scan_detailed` (`scanDetailed` in TypeScript) returns `complete`, `truncated` and `warnings`; `scan` returns hits only. `WitnessResult` carries `guard_error`, `guard_truncated`, `guard_warnings` and `unresolved`. With `on_incomplete="stop"` (`onIncomplete: 'stop'`) a write through a memory connector raises `WithsayIncomplete` and an adapter holds the answer back instead of delivering it; nothing waits or retries. The default is `"proceed"`: the write or the answer goes on, and only those fields say the check was partial. `strict=True` re-raises daemon errors; it does not stop a write after a cut scan.
+- **An apply is bound to a plan digest only when the caller gives one.** `withsay unlearn apply --expect-plan SHA256` (`expected_plan_sha256` on the wire, sent only to a daemon whose plan reply says `binds_digest`) applies the draft only if it is still the plan that was reviewed. Without a digest the apply runs in local mode, as before, unless `policy.unlearn.require_plan_digest` is set. The daemon checks the digest. It does not check who approved. `--operation-id` makes a retry with the same id, draft and digest do nothing twice.
+- **`--check-bundle` reports whose key it trusted.** `withsay lineage --check-bundle DIR --json` lists the keys used, each step as ok, failed or skipped, the checkpoint, and the cited receipts after it. With keys taken from the bundle (no `--key`), the result is `signer_unconfirmed`: every step that ran holds, and who signed is not confirmed. `--require-key` refuses to run unless a `--key` is given. `node spec/verifier/verify.mjs DIR` is a second reader of the same bundle or ledger, in Node with no dependency; the same project wrote it from the same spec, it reports the graph rebuild (steps 3 and 4) as skipped, and it is not an independent audit.
 
 ## Status
 
@@ -55,12 +79,13 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 | v0.7 | Source grounding: values in a summary checked against the document the app supplied | built, with the rows of one Markdown table, strict misquotes, `withsay mcp --source` and `trace_sources`; not yet: paraphrases, other units, relative dates |
 | v0.8 | Checkpoint anchoring to a git remote and to Rekor v2 (`withsay anchor`, `verify --against`; off by default), `withsay watch`, `withsay export --redact`, receipt spec v1.0 release candidate | built; Rekor is tested only against a local fake, so submission to the real log is unconfirmed; `watch` handles Ctrl-C and SIGTERM on Unix only |
 | v0.9 | Source revocation checks (pilot): declare a source version withdrawn for one tenant, then look for it in what a retrieval route returned and in a saved checkpoint, with a control fact and signed receipts (`withsay revocation-check`, `withsay.revocation`, `withsay/revocation`) | built as a pilot: finds literal copies and version-tagged items only, never reports a pass (absence is UNVERIFIABLE and lists the routes not tested), and has a documented list of encodings it misses; the daemon op does not refuse a repeated key in the request |
-| v0.11 | `withsay unlearn`: withhold a subject from files, prompts, memory stores and tool results, send back answers that repeat it, verify on the routes you give, restore it byte-identical from a local vault. Application layer only: no model is changed. | built; acts on literal copies, tagged items and declared derivatives, and lists every channel it found and did not reach; the CLI acts on files and reaches no store, so stores need a client library; `verify` never exits 0 (`not_observed` is not evidence of absence); `withsay unlearn lineage` is not available yet |
+| v0.11 | `withsay unlearn`: withhold a subject from files, prompts, memory stores and tool results, send back answers that repeat it, verify on the routes you give, restore it byte-identical from a local vault. Application layer only: no model is changed. | built; acts on literal copies, tagged items and declared derivatives, and lists every channel it found and did not reach; the CLI acts on files and reaches no store, so stores need a client library; `verify` never exits 0 (`not_observed` is not evidence of absence); `withsay lineage W-0042` and `withsay unlearn lineage W-0042` draw the same withholding |
+| next (unreleased) | Built since revision `72371f1`. Evidence levels E0 to E4 and `min_evidence`; id match per field, tool contracts, `target_mismatch`, `effect_mismatch`, `pending_in_body`, `duplicate_items`; extractor cues read per clause, a quotation not taken as the agent's claim, `uncovered_text`; `scan_detailed`, guard fields on `WitnessResult` and `on_incomplete="stop"` in the Python and TypeScript adapters and the memory connectors; the memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector) keep one correction per erratum, restore metadata edited during a hold and carry `source_version` through a recheck; `withsay unlearn apply --expect-plan` and `--operation-id`; `withsay lineage --check-bundle --json` and `--require-key`; `withsay uninstall` and `init --dry-run` | built, each with its limit: no probe produces E4, and E3 from a trace needs a declared contract; `uncovered_text` covers coding claim types only; `on_incomplete` defaults to `"proceed"`; the daemon checks the plan digest, not who approved, and an apply without a digest runs in local mode; with keys taken from the bundle the signer is unconfirmed; the connector changes are shown on in-memory doubles (pgvector on `sqlite3`) and not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores; `uninstall` leaves the ledger, key and vault |
 | v0.10+ | Receipt spec v1.0 final; grounding of paraphrases, units other than percent and money, and relative dates; `trace --embeddings`; OS keychain and SSH-key signing, a key rotation command | not started |
 
 ## Install from source
 
-The crate is not published. Build it from this repository (Rust 1.95 or newer, and `git` on your `PATH`):
+The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published yet. Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone https://github.com/rushabh31/withsay.ai
@@ -70,9 +95,23 @@ cargo install --path crates/withsay-cli
 
 This installs one binary, `withsay`. Hooks call it by name, so it must be on the `PATH` your agent sees.
 
+### Version labels
+
+These are separate labels, and none implies another. None was changed in the December 2026 round.
+
+| Label | Value | What it versions |
+| --- | --- | --- |
+| Workspace crates | `0.1.0` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
+| Python client | `0.4.0` (`clients/python/pyproject.toml`) | the `withsay` Python package |
+| TypeScript client | `0.4.0` (`clients/typescript/package.json`) | the `withsay` npm package |
+| Daemon protocol | `1` | the requests `withsay serve` accepts; another number is answered `unsupported_version` |
+| Receipt format | `https://withsay.ai/receipt/v0.1` (draft) | the `predicateType` of every receipt |
+| Lineage document | `withsay-lineage/1` | the schema of `withsay lineage --format json` |
+| Roadmap rows | `v0.1` to `v0.11` | milestone names in the Status table, not release numbers |
+
 ## Quick start in a throwaway repository
 
-`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. There is no uninstall command yet: to remove the hooks, delete the `withsay` handler entries from that settings file.
+`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. `withsay init --dry-run` prints the hook entries and the file they would go in, and writes nothing. `withsay uninstall` takes out the hook entries `init` wrote (Claude Code and Codex) and nothing else; `--dry-run` shows them first, and a hooks file that held nothing else goes with them. The ledger, the signing key and the vault stay where they are; the command prints their paths. A hand-copied OpenCode plugin is not touched.
 
 ```sh
 # a scratch remote and a clone with one commit that is not pushed
@@ -125,7 +164,7 @@ The [walkthrough](http://rushabh.info/withsay.ai/docs/demo) follows one source d
 
 ### Checking against a source
 
-A summarizer or a report writer states facts it took from a document. Pass the document as `sources` and each value in `text` (percentages, money, years, months and dates, counts, quotes) is checked against it, with no model: `witness(text=summary, sources=[{"name": "q3-report.txt", "text": report}])`. "Revenue grew 12%" against a report that says 8% is `CONTRADICTED` with the reason `the supplied source q3-report.txt gives 8%, not 12%`; a value the report states is `VERIFIED`, meaning *found in the supplied source*, not *true*. A value is contradicted only when the source clearly states another value for the same thing and never the claimed one; anything approximate, hedged or negated is `UNVERIFIABLE`. Receipts keep each source's name and SHA-256, never its text. It also counts the rows of a Markdown table its caption names, and contradicts a quote of six or more words that has one or two words changed; it does not match paraphrases, nor contradict a quote with a word added or removed. `withsay mcp --source NAME=PATH` checks `report_completion` sentences against files you name, and `trace_sources=True` adds the trace's tool results as sources that verify but contradict only when the trace is complete. See [`examples/summarizer-python`](examples/summarizer-python) and [frameworks.md §16](docs/design/frameworks.md).
+A summarizer or a report writer states facts it took from a document. Pass the document as `sources` and each value in `text` (percentages, money, years, months and dates, counts, quotes) is checked against it, with no model: `witness(text=summary, sources=[{"name": "q3-report.txt", "text": report}])`. "Revenue grew 12%" against a report that says 8% is `CONTRADICTED` with the reason `the supplied source q3-report.txt gives 8%, not 12%`; a value the report states is `VERIFIED`, meaning *found in the supplied source*, not *true*. A value is contradicted only when the source clearly states another value for the same thing and never the claimed one; anything approximate, hedged or negated is `UNVERIFIABLE`. Receipts keep each source's name and SHA-256, never its text. It also counts the rows of a Markdown table its caption names, and contradicts a quote of six or more words that has one or two words changed; it does not match paraphrases, nor contradict a quote with a word added or taken out. `withsay mcp --source NAME=PATH` checks `report_completion` sentences against files you name, and `trace_sources=True` adds the trace's tool results as sources that verify but contradict only when the trace is complete. See [`examples/summarizer-python`](examples/summarizer-python) and [frameworks.md §16](docs/design/frameworks.md).
 
 ### OpenTelemetry
 
@@ -135,7 +174,7 @@ A framework already instrumented with OpenTelemetry GenAI spans (semconv `v0.1.0
 
 ### Mem0
 
-`withsay.mem0.Mem0Connector(memory, filters={"user_id": "u1"}, session="thread-1")` wraps a Mem0 `Memory` or `MemoryClient` (tested with `mem0ai` 2.2.1; withsay never imports it). `strike(apply=True)` marks every memory that restates a contradicted claim with `STRUCK <erratum>:` and the erratum, never deleting it; `undo()` restores the original text once the erratum is withdrawn; `add(...)` refuses to store a struck claim again. Limits: matching is exact or near-exact, so a paraphrase written by Mem0's own LLM (`infer=True`) is not caught; Mem0's consolidation may rewrite a struck memory (re-run `strike`, it is idempotent); `memory.update` called directly is not guarded; a Mem0 strike is not a ledger receipt: the trail is Mem0's `history()` plus the `withsay_*` metadata keys; errata stored with hashed excerpts (a hashing privacy setting) never match; and a memory restating two errata is struck under one, so withdrawing that one restores text still restating the other until the next `strike`.
+`withsay.mem0.Mem0Connector(memory, filters={"user_id": "u1"}, session="thread-1")` wraps a Mem0 `Memory` or `MemoryClient` (tested with `mem0ai` 2.2.1; withsay never imports it). `strike(apply=True)` marks every memory that restates a contradicted claim with `STRUCK <erratum>:` and the erratum, never deleting it; `undo()` restores the original text once the erratum is withdrawn; `add(...)` refuses to store a struck claim again. Limits: matching is exact or near-exact, so a paraphrase written by Mem0's own LLM (`infer=True`) is not caught; Mem0's consolidation may rewrite a struck memory (re-run `strike`, it is idempotent); `memory.update` called directly is not guarded; a Mem0 strike is not a ledger receipt: the trail is Mem0's `history()` plus the `withsay_*` metadata keys; errata stored with hashed excerpts (a hashing privacy setting) never match; and a memory restating several errata is struck under all of them, with `undo` re-rendering it with the corrections that still apply (a daemon that does not send every correction strikes under one, and the report line says so). The undo, restore and recheck behaviour is shown on in-memory doubles; it has not been run against a live Mem0.
 
 ### Other memory stores
 
@@ -145,6 +184,8 @@ The same strike, undo and write-back refusal, with the same `STRUCK <erratum>:` 
 - **Graphiti:** `withsay.graphiti.GraphitiConnector(graphiti, group_ids=["g1"], session=...)` (async; read from `graphiti-core` 0.32.1) rewrites the `fact` of matching edges in place, re-embeds it with your own embedder (one call per written edge), and keeps every time field. `add_episode`, `add_episode_bulk` and `add_triplet` on the connector refuse a struck claim. Episodes and entity summaries are not struck, and a struck edge is not invalidated, so "current facts" queries still return it, with its marker.
 - **LangGraph Store:** `withsay.langgraph_store.LangGraphStoreConnector(store, namespace=("memories", "u1"), text_key="text", session=...)` works on any `BaseStore` (run against `InMemoryStore` from `langgraph-checkpoint` 4.3.2). The flags and the original claim live in the item's value, and only `connector.put` is guarded, not the store a graph writes through.
 - **pgvector:** `withsay.pgvector.PgvectorConnector(conn, table="docs", id_column="id", text_column="content", metadata_column="metadata", where={"tenant": "t1"}, session=...)` takes a DB-API connection with `%s` placeholders (psycopg 3 or psycopg2). It sends three fixed statements with every value as a parameter and every identifier checked and quoted. It never touches the vector column, so re-embed struck rows yourself if search should follow the new text. The id column must be unique and NOT NULL. It commits on the connection you give it, so give it its own. It is tested on `sqlite3`, not on PostgreSQL.
+
+Mem0 for TypeScript, LangGraph Store, Graphiti and pgvector keep the same several-corrections, restore-after-edit and recheck behaviour as Mem0 for Python, shown on in-memory doubles (pgvector on `sqlite3`) and not run against live stores.
 
 A strike in any of these stores is not a ledger receipt; the trail is the `withsay_*` keys on the item.
 
@@ -157,6 +198,8 @@ withsay lineage E-0001                                   # one self-contained HT
 withsay lineage E-0001 --format json                     # the withsay-lineage/1 document (also svg, dot)
 withsay lineage E-0001 --redact                          # kinds, standings, counts and hashes only
 withsay lineage E-0001 --bundle bundle/ && withsay lineage --check-bundle bundle/
+withsay lineage --check-bundle bundle/ --key KEY --require-key --json   # states whose key it trusted
+withsay lineage W-0042                                   # a withholding; withsay unlearn lineage W-0042 draws the same one
 ```
 
 What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](docs/design/lineage.md), the [lineage page](http://rushabh.info/withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](examples/lineage-python/) and [`support-rag-python`](examples/support-rag-python/).
@@ -183,7 +226,11 @@ In hook mode (`withsay hook …`, `withsay errata --inject …`) the process alw
 
 ## What it does not defend against
 
-The agent being checked runs on the same machine, as the same user, as Withsay.ai. A fully adversarial agent with unrestricted shell access can defeat any local tool: it can edit user-level hooks and config, or read the signing key. Withsay.ai is built for agents that are mistaken or over-confident. Against deliberate tampering it makes the change leave evidence (a broken signature, a missing checkpoint, a changed config hash) rather than prevent it. Entries written after the last checkpoint can be dropped without proof, and checkpoint anchoring outside the machine is not available yet (planned for v0.7+).
+The agent being checked runs on the same machine, as the same user, as Withsay.ai. A fully adversarial agent with unrestricted shell access can defeat any local tool: it can edit user-level hooks and config, or read the signing key. Withsay.ai is built for agents that are mistaken or over-confident. Against deliberate tampering it makes the change leave evidence (a broken signature, a missing checkpoint, a changed config hash) rather than prevent it. Entries written after the last checkpoint can be dropped without proof. Checkpoint anchoring outside the machine is built and off by default (`withsay anchor`). Submission to Rekor has run only against a local fake; a real submission with an independent readback is unconfirmed.
+
+## Reviewed 12 December 2026
+
+An external engineering review read revision `72371f1`. We reproduced 27 of its 36 findings against the code and 5 in part; one did not reproduce and three we did not run. We found one more of the same kind. What changed is listed in the "next (unreleased)" row of the Status table and in the sections above. What the review did not run, and we have not either: live providers, an independent cryptographic audit, customer traffic, a real Rekor submission. The memory-connector fixes are shown on in-memory doubles. Not changed in this round: a write with a null result stays `VERIFIED` at E1, `unlearn.rs` is still one file, and whether a host acted on a decision is still drawn as "not recorded".
 
 ## Contributing
 

@@ -423,6 +423,13 @@ struct Meta {
     /// The result of an apply that carried an `operation_id`, returned again on a retry.
     #[serde(default)]
     apply_result: Option<Value>,
+    /// Caller actions whose apply-phase result a report recorded: a resume signs nothing for them.
+    #[serde(default)]
+    reported: Vec<u32>,
+    /// The ledger's next index when the newest report was saved: a receipt at or after it that matches a
+    /// report's receipt was signed by a report that was killed before it saved, and is not signed again.
+    #[serde(default)]
+    mark: u64,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -709,19 +716,51 @@ struct Tx<'a> {
     started: String,
     /// What the response reports: index, rule, verdict, channel.
     done: Vec<Value>,
+    /// Receipts already in the ledger that `put` may find again instead of signing them twice (`keep_prior`).
+    prior: Vec<withsay_ledger::ReceiptRow>,
 }
 
 impl<'a> Tx<'a> {
+    /// Holds the receipts of the ledger at or after `from` that a killed op may have signed before it saved.
+    fn keep_prior(&mut self, from: u64) -> Result<(), OpError> {
+        let rows = self.wr.index().session_claims(None).map_err(internal)?;
+        self.prior = rows.into_iter().filter(|r| r.index >= from).collect();
+        Ok(())
+    }
+
+    /// The same receipt (claim hash and observed) signed earlier is used again, once, and not signed again.
     fn put(&mut self, r: Rcpt) -> Result<(u64, String), OpError> {
         let label = r.channel.as_ref().map_or("*".to_string(), channel_label);
         let rule = r.rule;
         let b = body(&self.who, r, &self.privacy, &self.started);
-        let a = self.wr.append(&b).map_err(internal)?;
+        let same = match &b {
+            ReceiptBody::Verdict {
+                claim,
+                probe: Some(p),
+                ..
+            } => self.prior.iter().position(|o| {
+                o.claim
+                    .as_ref()
+                    .is_some_and(|c| c.text_sha256 == claim.text_sha256)
+                    && o.observed.as_ref() == Some(&p.observed)
+            }),
+            _ => None,
+        };
+        let (index, receipt) = match same {
+            Some(i) => {
+                let o = self.prior.remove(i);
+                (o.index, o.hash)
+            }
+            None => {
+                let a = self.wr.append(&b).map_err(internal)?;
+                (a.index, a.receipt)
+            }
+        };
         self.done.push(json!({
-            "index": a.index, "receipt": a.receipt, "rule": rule.as_str(), "verdict": rule.verdict(),
+            "index": index, "receipt": receipt, "rule": rule.as_str(), "verdict": rule.verdict(),
             "channel": label,
         }));
-        Ok((a.index, a.receipt))
+        Ok((index, receipt))
     }
 
     fn finish(mut self, config_sha256: &str) -> Result<Vec<Value>, OpError> {
@@ -2150,12 +2189,12 @@ impl Engine {
             privacy: privacy.clone(),
             started,
             done: Vec::new(),
+            prior: Vec::new(),
         };
         if fresh {
-            let decl = declaration(&tx.who, &plan, &meta, &privacy, &salt);
-            tx.put(decl)?;
+            // Caller actions take their first state, and their originals are kept, before the declaration is
+            // signed: a declaration in the ledger always has the intent behind it, so a resume can offer the items.
             meta_now.declared_at = now_rfc3339();
-            // Caller actions take their first state before any file is touched.
             let mut m = vault.manifest(&w).map_err(vmap)?;
             m.mode = Some(if expected.is_some() { "bound" } else { "local" }.into());
             m.operation_id.clone_from(&p.operation_id);
@@ -2188,10 +2227,30 @@ impl Engine {
             }
             vault.write_manifest(&m).map_err(vmap)?;
             save_meta(&env.vault, &w, &meta_now)?;
+            let decl = declaration(&tx.who, &plan, &meta, &privacy, &salt);
+            tx.put(decl)?;
             let _ = std::fs::remove_file(meta_path(&env.vault, &p.draft));
         } else if vault.manifest(&w).is_err() {
             vault.take_draft(&p.draft, &w).map_err(vmap)?;
             save_meta(&env.vault, &w, &meta_now)?;
+        } else {
+            // A declaration that an earlier version signed before it recorded the caller actions' intent: they are
+            // offered now, if what a restore needs is kept.
+            let mut m = vault.manifest(&w).map_err(vmap)?;
+            let mut fixed = false;
+            for a in m.actions.iter_mut() {
+                if a.actor == Actor::Caller
+                    && a.state == ActionState::Planned
+                    && (plan.recovery == RecoveryMode::None
+                        || matches!(vault.original(&w, a.n), Ok(Some(Original::Item { .. }))))
+                {
+                    a.state = ActionState::Intent;
+                    fixed = true;
+                }
+            }
+            if fixed {
+                vault.write_manifest(&m).map_err(vmap)?;
+            }
         }
         meta = meta_now;
 
@@ -2216,7 +2275,20 @@ impl Engine {
             .collect();
         let lines = vault.journal_lines(&w).map_err(vmap)?;
         let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        // A resume may follow an apply that signed and was killed before it saved: what the ledger holds is used,
+        // not signed again.
+        if !fresh {
+            tx.keep_prior(0)?;
+        }
         for (ch, group) in by_channel(&plan, &acts) {
+            // What the caller reported was signed by its report.
+            let group: Vec<&Action> = group
+                .into_iter()
+                .filter(|a| {
+                    !(a.actor == Actor::Caller
+                        && (a.state == ActionState::Applied || meta.reported.contains(&a.n)))
+                })
+                .collect();
             let Some(r) = channel_receipt(&plan, &ch, &group, &lines) else {
                 continue;
             };
@@ -2351,7 +2423,10 @@ impl Engine {
             privacy,
             started: now_rfc3339(),
             done: Vec::new(),
+            prior: Vec::new(),
         };
+        // A report killed after it signed and before it saved is sent again: its receipts are used, not signed again.
+        tx.keep_prior(meta.mark)?;
         let mut readbacks: BTreeMap<u32, &'static str> = BTreeMap::new();
         for r in &p.results {
             let a = m
@@ -2392,6 +2467,9 @@ impl Engine {
                 _ => ActionState::NotRestored(why),
             };
             meta.restore_pending.retain(|n| *n != r.n);
+            if applying {
+                meta.reported.push(r.n);
+            }
         }
         let left = remaining(&m.actions);
         let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
@@ -2479,6 +2557,7 @@ impl Engine {
                 }
             }
         }
+        meta.mark = tx.wr.index().next_index().map_err(internal)?;
         let done = tx.finish(&sha)?;
         vault.write_manifest(&m).map_err(vmap)?;
         save_meta(&env.vault, &p.id, &meta)?;
@@ -2550,6 +2629,33 @@ impl Engine {
                 chosen(a) && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
             })
             .collect();
+        // Files a killed restore put back and never signed: their receipt is signed now, once.
+        let signed = env.ledger.index().session_claims(None).map_err(internal)?;
+        let due: Vec<u32> = m0
+            .actions
+            .iter()
+            .filter(|a| a.actor == Actor::Daemon && a.state == ActionState::Restored && chosen(a))
+            .filter(|a| {
+                let c = &occ_of(&m0.plan, a).channel;
+                let sha = claim_sha(
+                    Rule::RestoredIdentical.claim_type(),
+                    &p.id,
+                    c.kind.as_str(),
+                    &c.name,
+                    None,
+                );
+                !signed.iter().any(|r| {
+                    r.claim.as_ref().is_some_and(|x| x.text_sha256 == sha)
+                        && r.observed.as_ref().is_some_and(|o| {
+                            matches!(
+                                o["rule"].as_str(),
+                                Some("restored_identical" | "restored_span")
+                            )
+                        })
+                })
+            })
+            .map(|a| a.n)
+            .collect();
         // A wrong key is refused up front, with nothing changed (U13).
         if let Some(a) = todo.first()
             && let Err(e) = vault.original(&p.id, a.n)
@@ -2588,7 +2694,7 @@ impl Engine {
                 "pending": [], "recovery": recovery_word(m0.plan.recovery), "never": never(),
             }));
         }
-        if todo.is_empty() {
+        if todo.is_empty() && due.is_empty() {
             return Err(bad(
                 "nothing to restore: every action here is restored, was never applied, or awaits a report",
             ));
@@ -2631,13 +2737,16 @@ impl Engine {
             privacy,
             started: now_rfc3339(),
             done: Vec::new(),
+            prior: Vec::new(),
         };
         let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
         for (ch, group) in by_channel(&m.plan, &m.actions) {
             let mine: Vec<&Action> = group
                 .iter()
                 .copied()
-                .filter(|a| todo.iter().any(|t| t.n == a.n) && !asked.contains(&a.n))
+                .filter(|a| {
+                    (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n)) && !asked.contains(&a.n)
+                })
                 .collect();
             if mine.is_empty() {
                 continue;
@@ -2733,7 +2842,9 @@ impl Engine {
         let acts: Vec<Action> = m
             .actions
             .iter()
-            .filter(|a| todo.iter().any(|t| t.n == a.n) && !asked.contains(&a.n))
+            .filter(|a| {
+                (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n)) && !asked.contains(&a.n)
+            })
             .cloned()
             .collect();
         Ok(json!({
@@ -2785,6 +2896,7 @@ impl Engine {
             privacy,
             started: now_rfc3339(),
             done: Vec::new(),
+            prior: Vec::new(),
         };
         let ch = Channel {
             kind: ChannelKind::Ledger,

@@ -17,7 +17,7 @@ A template file and a few-shot file both hold a retired pricing clause. After ap
 | --- | --- | --- |
 | `instructions` | The prompt template and system-prompt files | Replaces the matched span with `[withheld W-0042 #1]` |
 | `file` | The few-shot example files | The same |
-| `output` | The final answer | The gate sends it back if it repeats a marker |
+| `output` | The final answer | The gate sends it back if it repeats a marker. If the check was cut, `on_incomplete="stop"` sends it back too; the default releases it |
 
 ## Withhold it
 

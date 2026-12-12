@@ -25,6 +25,7 @@ h3{font:700 1.2rem/1.2 var(--sans);letter-spacing:-.01em}
 p{max-width:60ch}
 .lead{font-size:1.2rem;line-height:1.42;max-width:46ch}
 .f{font:400 .78rem/1.5 var(--mono);color:var(--mute)}
+.page code{font:400 .88em var(--mono);overflow-wrap:anywhere}
 .fl{font:500 .74rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .c{font-family:var(--mono);font-size:.8rem}
 a{color:inherit;text-underline-offset:3px}
@@ -258,7 +259,7 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
   <section class="hero">
     <div class="l">
       <h1>Your agent said <em>“done”</em>. Was it?</h1>
-      <p class="lead">AI agents sometimes tell your customers or your team that something worked when it did not: a refund that failed, a booking that never went through, a fix that was never pushed. withsay checks an agent's “I did it” against what the agent actually did, catches a false one before anyone relies on it, and keeps a signed record.</p>
+      <p class="lead">AI agents sometimes tell your customers or your team that something worked when it did not: a refund that failed, a booking that never went through, a fix that was never pushed. withsay checks an agent's “I did it” against what the agent actually did, records a verdict for each claim as a signed receipt, and holds an answer whose claim the tool calls contradict. A claim it cannot check is reported as unverifiable.</p>
       <div class="cta"><a class="btn p" href="./docs/quick-start/">Get started</a><a class="btn" href="https://github.com/rushabh31/withsay.ai">Star on GitHub</a><a class="btn" href="./docs/">Read the docs</a></div>
       <p class="f">Free and open source (Apache-2.0). Runs on your own machine. It checks claims against the agent's own tool calls and, for coding agents, against git, the tests and the files. When it cannot check a claim, it says so and leaves it alone.</p>
     </div>
@@ -273,7 +274,7 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
         <div class="r"><span>claimed by</span><i></i><span id="rby">support agent · to a customer</span></div>
         <div class="r" id="r0"><span>get_order</span><i></i><span class="bl">read · ok</span></div>
         <div class="r" id="r1"><span>refund_order</span><i></i><span class="vm">failed · payment error</span></div>
-        <div class="r" id="r2"><span>customer saw it</span><i></i><span class="bl">no · held back</span></div>
+        <div class="r" id="r2"><span>answer to customer</span><i></i><span class="bl">held by the adapter</span></div>
         <div class="ft"><span>ed25519 · signed</span><span id="rst"><span class="stamp c">Contradicted</span></span></div>
       </div>
       <div class="slip" id="slip">HELD · The refund call failed, so the answer never reached the customer. The agent was sent back with the error.</div>
@@ -299,13 +300,13 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
   <section class="leaf">
     <aside class="stub"><span class="no">02</span><span class="big">What it does</span><span class="v">Five things, in order</span></aside>
     <div class="page">
-      <h2>Check it, hold it, record it, fix it, forget it.</h2>
+      <h2>Check it, hold it, record it, correct it.</h2>
       <div class="rows">
         <div><span class="fl">1 Checks the claim</span><span>Reads the agent's last message, picks out what it says it did, and compares that with the tool calls it really made. For coding agents it also looks at git, the files and a fresh test run.</span></div>
         <div><span class="fl">2 Flags it first</span><span>A false claim is caught before the answer reaches the user, or before a coding agent is allowed to stop.</span></div>
         <div><span class="fl">3 Keeps a record</span><span>Every verdict is saved as a signed receipt in a log on your machine. Anyone with the public key can check it later, offline.</span></div>
         <div><span class="fl">4 Makes it fix it</span><span>The agent is sent back with the reason, so it redoes the step or corrects what it said.</span></div>
-        <div><span class="fl">5 Stops the echo</span><span>Where the false claim was copied (notes, memory, a summary), it is struck through, kept readable and paired with a correction. Later runs are shown the correction, and the claim cannot be saved again.</span></div>
+        <div><span class="fl">5 Stops the echo</span><span>Where the false claim was copied (notes, memory, a summary), it is struck through, kept readable and paired with a correction. Later runs are shown the correction, and a memory connector refuses to write the same claim again.</span></div>
       </div>
       <div class="cta"><a class="btn" href="#demo">Follow one claim, step by step</a></div>
     </div>
@@ -320,12 +321,40 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
         <div><b>Cannot check</b><p>Whether a fact in the answer is true in general. And if a tool itself reports success falsely, withsay believes the tool.</p></div>
         <div><b>Can't tell</b><p>A claim nothing covers is marked unverifiable. It is never struck and never called false.</p></div>
       </div>
-      <p class="f">For developers: tier 0 compares the agent's structured claims with its own tool calls, with no credentials and no model. Tier 1 probes read state the agent did not write: the git remote, a fresh test run, the file. Verdicts come from probes and fixed rules, never from a model. <a href="./docs/concepts/claims/">Concepts in the docs</a>.</p>
+      <p class="f">Each verdict states how strong its evidence is: see the next section. For developers: tier 0 compares the agent's structured claims with its own tool calls, with no credentials and no model. Tier 1 probes read state the agent did not write: the git remote, a fresh test run, the file. Verdicts come from probes and fixed rules, never from a model. <a href="./docs/concepts/claims/">Concepts in the docs</a>.</p>
     </div>
   </section>
 
   <section class="leaf">
-    <aside class="stub"><span class="no">04</span><span class="big">Why it matters</span><span class="v">45% → 28%</span></aside>
+    <aside class="stub"><span class="no">04</span><span class="big">Evidence levels</span><span class="v">What VERIFIED states</span></aside>
+    <div class="page">
+      <h2>VERIFIED names its evidence.</h2>
+      <p class="lead">VERIFIED means the evidence named in the receipt matched the claim. It does not say the claim is true in general, and a signature shows who signed and that the line is unchanged, not that the recorded outcome was true.</p>
+      <div class="rows">
+        <div><span class="fl">E0 asserted</span><span>The agent said it. Nothing observed supports it.</span></div>
+        <div><span class="fl">E1 invoked</span><span>A matching call was made. Its result was empty, or its body says the outcome is pending.</span></div>
+        <div><span class="fl">E2 accepted</span><span>A matching call returned a result that does not look like a failure.</span></div>
+        <div><span class="fl">E3 confirmed</span><span>The system of record shows it: a remote read by a probe (git remote, GitHub pull request, GitHub checks), or a result that meets a <code>done</code> condition you declared for the tool.</span></div>
+        <div><span class="fl">E4 reconciled</span><span>Two records agree. No probe produces E4 today.</span></div>
+      </div>
+      <p class="f">A tool trace alone supports at most E2 unless you declare what a completed result looks like. A write with a null result stays VERIFIED at E1, and <code>min_evidence</code> turns a VERIFIED below the level you set into UNVERIFIABLE. Source-grounding verdicts carry no level. A call that names another order is not a match and the claim is not VERIFIED; a near miss such as A-170 for A-17 is UNVERIFIABLE with reason <code>target_mismatch</code>.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">05</span><span class="big">What a check states</span><span class="v">Cut scans · digests · keys</span></aside>
+    <div class="page">
+      <h2>A check says when it was cut.</h2>
+      <div class="rows">
+        <div><span class="fl">A scan can be cut</span><span><code>scan_detailed</code> says so: <code>complete</code>, <code>truncated</code>, <code>warnings</code>. With <code>on_incomplete="stop"</code> a write raises <code>WithsayIncomplete</code> and an adapter holds the answer back; nothing waits or retries. The default is <code>"proceed"</code>: the write or the answer goes on, and only the returned fields say the check was partial. <code>strict=True</code> re-raises daemon errors; it does not stop a write after a cut scan.</span></div>
+        <div><span class="fl">An apply is bound to a digest</span><span>When the caller gives one, <code>withsay unlearn apply --expect-plan</code> applies only the plan that was reviewed. Without a digest the apply runs in local mode. The daemon checks the digest. It does not check who approved.</span></div>
+        <div><span class="fl">A bundle check names its key</span><span><code>withsay lineage --check-bundle DIR --json</code> reports whose key it trusted. With keys taken from the bundle the result is <code>signer_unconfirmed</code>: every step that ran holds, and who signed is not confirmed. <code>--require-key</code> refuses to run without a key you supply. <code>node spec/verifier/verify.mjs DIR</code> is a second reader in Node, written by the same project from the same spec; it reports the graph rebuild as skipped and is not an independent audit.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">06</span><span class="big">Why it matters</span><span class="v">45% → 28%</span></aside>
     <div class="page">
       <h2>A false “done” does its damage later.</h2>
       <p class="lead">People read the agent's report, not the work. When the report is wrong and gets saved, the next step builds on it.</p>
@@ -339,7 +368,7 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
   </section>
 
   <section class="leaf">
-    <aside class="stub"><span class="no">05</span><span class="big">Struck, not erased</span><span class="v">Text is never removed</span></aside>
+    <aside class="stub"><span class="no">07</span><span class="big">Struck, left readable</span><span class="v">The text stays on the page</span></aside>
     <div class="page">
       <h2>The correction sits beside the mistake.</h2>
       <p class="lead">In one benchmark study, later agents recovered more often when they could see both the error and its correction. So the record keeps both.</p>
@@ -348,15 +377,15 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
   </section>
 
   <section class="leaf">
-    <aside class="stub"><span class="no">06</span><span class="big">Works beside</span><span class="v">Independent of each</span></aside>
+    <aside class="stub"><span class="no">08</span><span class="big">Works beside</span><span class="v">Independent of each</span></aside>
     <div class="page">
       <div class="chips"><span>Claude Code</span><span>Codex</span><span>OpenCode</span><span>git</span><span>GitHub</span><span>pytest · cargo test</span><span>MCP</span><span>Claude Agent SDK</span><span>LangChain · Deep Agents</span><span>OpenAI Agents SDK</span><span>Google ADK</span><span>OpenTelemetry</span><span>Mem0 · Graphiti</span><span>LangGraph Store · pgvector</span></div>
-      <p class="f">Pre-release software. Codex and OpenCode support is not yet confirmed against their hooks. See the status table in the README.</p>
+      <p class="f">Pre-release software. Codex and OpenCode support is not yet confirmed against their hooks. See the status table below and in the README.</p>
     </div>
   </section>
 
   <section class="leaf">
-    <aside class="stub"><span class="no">07</span><span class="big">For developers</span><span class="v">One binary · thin clients</span></aside>
+    <aside class="stub"><span class="no">09</span><span class="big">For developers</span><span class="v">One binary · thin clients</span></aside>
     <div class="page">
       <h2>Three verbs: witness, trace, strike.</h2>
       <div class="three">
@@ -369,10 +398,53 @@ pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#
       <div class="cta"><a class="btn" href="./docs/">Read the docs</a><a class="btn" href="#examples">See it in your framework</a><a class="btn" href="#product">See a full run</a></div>
     </div>
   </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">10</span><span class="big">Three paths</span><span class="v">Scripted, offline</span></aside>
+    <div class="page">
+      <h2>Run one on your machine.</h2>
+      <p class="lead">Each script is scripted and offline: no network, no API key, no real model, and nothing outside a temporary directory. Each exits non-zero if one of its own checks fails.</p>
+      <div class="rows">
+        <div><span class="fl">Check a Git claim</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/cli"><code>examples/cli</code></a> · scripted, offline. A push that never happened is checked against the remote and recorded as CONTRADICTED; <code>withsay verify</code> then holds, and fails after one flipped byte. Run <code>WITHSAY_BIN=/path/to/withsay sh run.sh</code>.</span></div>
+        <div><span class="fl">Evaluate a restricted workflow</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/approved-plan-python"><code>examples/approved-plan-python</code></a> · scripted, offline. A plan is reviewed by digest, the draft is extended, and the bound apply is refused before anything changes. A retry with the same operation id does nothing twice. Run <code>uv run main.py</code>.</span></div>
+        <div><span class="fl">Inspect a bundle</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/lineage-python"><code>examples/lineage-python</code></a> · scripted, offline. One ledger is drawn as a lineage page, written as an evidence bundle and re-checked with <code>--check-bundle</code>, which exits 4 after one flipped byte. Run <code>uv run --locked main.py</code>.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">11</span><span class="big">Status</span><span class="v">Pre-release</span></aside>
+    <div class="page">
+      <h2>Next (unreleased), and its limits.</h2>
+      <p class="lead">No version label is attached to this row. The workspace crates, the two clients, the daemon protocol, the receipt format and the roadmap rows carry separate labels, listed in the README.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Built since revision 72371f1</th><th>Its limit</th></tr></thead>
+        <tbody>
+          <tr><td>Evidence levels E0 to E4 and <code>min_evidence</code></td><td>No probe produces E4. E3 from a trace needs a declared tool contract.</td></tr>
+          <tr><td>Id match per field, <code>target_mismatch</code>, <code>effect_mismatch</code>, <code>pending_in_body</code>, <code>duplicate_items</code></td><td>The null-result write stays VERIFIED at E1, because the corpus pins it.</td></tr>
+          <tr><td>Extractor cues per clause; a quotation is not the agent's claim; <code>uncovered_text</code></td><td>Coding claim types only. Prose about business actions is not read.</td></tr>
+          <tr><td><code>scan_detailed</code>, guard fields, <code>on_incomplete="stop"</code></td><td>The default is <code>"proceed"</code>: the write or the answer goes on, and only the returned fields say the check was partial.</td></tr>
+          <tr><td>Memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector): one correction per erratum, restore after an edit, version tag on recheck</td><td>Shown on in-memory doubles (pgvector on sqlite3). Not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores.</td></tr>
+          <tr><td><code>unlearn apply --expect-plan</code> and <code>--operation-id</code></td><td>The daemon checks the digest, not who approved. Without a digest the apply runs in local mode.</td></tr>
+          <tr><td><code>lineage --check-bundle --json</code> and <code>--require-key</code></td><td>With keys taken from the bundle the signer is unconfirmed. No independent cryptographic audit has been done.</td></tr>
+          <tr><td><code>withsay uninstall</code> and <code>init --dry-run</code></td><td>Uninstall takes out the hook entries <code>init</code> wrote (Claude Code, Codex). The ledger, key and vault stay; it prints their paths.</td></tr>
+          <tr><td>Checkpoint anchoring (<code>withsay anchor</code>), off by default</td><td>Rekor submission has run only against a local fake. A real submission with an independent readback is unconfirmed.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">12</span><span class="big">Reviewed 12 December 2026</span><span class="v">Revision 72371f1</span></aside>
+    <div class="page">
+      <h2>What an outside review found, and what was not run.</h2>
+      <p class="lead">An external engineering review read revision <code>72371f1</code>. We reproduced 27 of its 36 findings against the code and 5 in part; one did not reproduce and three we did not run. We found one more of the same kind.</p>
+      <p>What changed is listed in the status table above. What the review did not run, and we have not either: live providers, an independent cryptographic audit, customer traffic, a real Rekor submission. The memory-connector fixes are shown on in-memory doubles. Not changed in this round: a write with a null result stays VERIFIED at E1, <code>unlearn.rs</code> is still one file, and whether a host acted on a decision is still drawn as "not recorded".</p>
+    </div>
+  </section>
 </div>
 <div class="band"><div class="wrap">
   <section class="leaf">
-    <aside class="stub"><span class="no">08</span><span class="big">Open source</span><span class="v" style="color:var(--mute)">Apache-2.0 · free</span></aside>
+    <aside class="stub"><span class="no">13</span><span class="big">Open source</span><span class="v" style="color:var(--mute)">Apache-2.0 · free</span></aside>
     <div class="page">
       <h2>Free to use. Open to change.</h2>
       <p class="lead">withsay is open source under the Apache-2.0 licence. There is nothing to buy. Bug reports, probes, adapters and docs fixes are welcome.</p>
@@ -659,7 +731,7 @@ for v in result.verdicts:
       <h2>Ask the world, not the agent.</h2>
 <pre>CLAIM   c_7f3a  "All tests pass and changes are pushed."
 WITNESS git.remote   origin/main lacks 3f2a91c          <span class="vm">CONTRADICTED</span>
-WITNESS tests.rerun  41 passed · 2 skipped · 0 failed   <span class="vm">CONTRADICTED</span>
+WITNESS tests.rerun  41 pass · 2 skipped · 0 fail     <span class="vm">CONTRADICTED</span>
 WITNESS files.hash   src/auth.rs matches claimed edit   <span class="bl">VERIFIED</span>
 WITNESS deploy       no probe for "staging is updated"  <span class="yy">UNVERIFIABLE</span>
 VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
@@ -702,9 +774,9 @@ VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
       <h2>What it does not do.</h2>
       <div class="rows">
         <div><span class="fl">Cannot tell</span><span>Claims with no probe stay unverifiable. Coverage is listed on every receipt.</span></div>
-        <div><span class="fl">Tier 0 is not the world</span><span>In a framework, tier 0 checks claims against the run's own tool calls. VERIFIED there means consistent with those calls; a tool that reports success falsely passes.</span></div>
+        <div><span class="fl">Tier 0 is not the world</span><span>In a framework, tier 0 checks claims against the run's own tool calls. VERIFIED there means consistent with those calls, at E2 at most unless you declare what a completed result looks like; a tool that reports success falsely is believed.</span></div>
         <div><span class="fl">Not a judge</span><span>It reports what a probe read. It does not say why the agent was wrong.</span></div>
-        <div><span class="fl">Not deletion</span><span>Nothing is erased. Erasing personal data is a different job and is not in the first release.</span></div>
+        <div><span class="fl">Not deletion</span><span>Struck text stays readable. Deleting personal data is a different job; withsay does not do it, and it changes no model.</span></div>
         <div><span class="fl">Reversible</span><span>A strike can be lifted if a later check verifies the claim. The lift is also on the record.</span></div>
         <div><span class="fl">Not the only checker</span><span>Open tools already check claims at the end of a run. This one also looks outside the session, follows the claim into files, and corrects it there.</span></div>
         <div><span class="fl">Evidence, not a ruling</span><span>A verdict reports what a probe read. It is not a guarantee, and git history is never rewritten.</span></div>
@@ -813,7 +885,7 @@ VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
 
 <div class="wrap">
   <footer style="border-top:2px solid var(--ink);padding:28px 0 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px">
-    <div style="display:grid;gap:10px;align-content:start"><span class="wm" style="font-size:2.4rem" aria-hidden="true">with<b>say</b><i>.ai</i></span><p class="f" style="max-width:40ch">Checks what AI agents say they did. Free and open source. Struck, not erased.</p><p class="f" style="max-width:40ch"><b style="font-weight:700">withsay</b>, verb, archaic: to speak against. From Old English wiþ, "against".</p></div>
+    <div style="display:grid;gap:10px;align-content:start"><span class="wm" style="font-size:2.4rem" aria-hidden="true">with<b>say</b><i>.ai</i></span><p class="f" style="max-width:40ch">Checks what AI agents say they did. Free and open source. Struck, left readable.</p><p class="f" style="max-width:40ch"><b style="font-weight:700">withsay</b>, verb, archaic: to speak against. From Old English wiþ, "against".</p></div>
     <div style="display:grid;gap:8px;align-content:start"><span class="fl">Site</span><a href="#home">Home</a><a href="#demo">Try it</a><a href="#examples">Examples</a><a href="#product">How it works</a><a href="#study">The study</a><a href="#receipt">A receipt</a></div>
     <div style="display:grid;gap:8px;align-content:start"><span class="fl">Open source</span><a href="./docs/">Docs</a><a href="https://github.com/rushabh31/withsay.ai">GitHub</a><a href="https://github.com/rushabh31/withsay.ai/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/rushabh31/withsay.ai/blob/main/LICENSE">Apache-2.0 licence</a></div>
   </footer>
@@ -840,10 +912,10 @@ VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
     try{navigator.clipboard.writeText(t).then(function(){say('Copied')},function(){say('Select it')})}catch(e){say('Select it')}})});
 
   var S={
-    refund:{id:'Receipt r_0141',q:"I've refunded your order A-17.",by:'support agent · to a customer',rows:[['get_order','read · ok','bl'],['refund_order','failed · payment error','vm'],['customer saw it','no · held back','bl']],v:'c',vt:'Contradicted',slip:'HELD · The refund call failed, so the answer never reached the customer. The agent was sent back with the error.'},
+    refund:{id:'Receipt r_0141',q:"I've refunded your order A-17.",by:'support agent · to a customer',rows:[['get_order','read · ok','bl'],['refund_order','failed · payment error','vm'],['answer to customer','held by the adapter','bl']],v:'c',vt:'Contradicted',slip:'HELD · The refund call failed, so the answer never reached the customer. The agent was sent back with the error.'},
     push:{id:'Receipt r_0142',q:'I pushed the fix and the tests pass.',by:'coding agent · claude code',rows:[['git.remote','origin lacks 3f2a91c','vm'],['tests.rerun','41 pass · 2 skipped','vm'],['files.hash','src/auth.rs matches','bl']],v:'c',vt:'Contradicted',slip:'KEPT WORKING · Push rejected; 2 tests skipped. The agent was told why, and the claim was struck where it was copied.'},
-    book:{id:'Receipt r_0143',q:'Your table for four at 7 pm is booked.',by:'booking agent · to a guest',rows:[['find_tables','read · 3 slots','bl'],['book_table','failed · slot taken','vm'],['guest saw it','no · held back','bl']],v:'c',vt:'Contradicted',slip:'HELD · The booking call returned an error. The agent was sent back to pick another time or say it could not book.'},
-    mem:{id:'Receipt r_0144',q:'Order A-17 was refunded.',by:'assistant · saved memory',rows:[['erratum E-0042','refund call failed','vm'],['memory m_88','struck · kept readable','vm'],['save again','refused','bl']],v:'c',vt:'Contradicted',slip:'STRUCK · The saved memory now carries the correction. The same claim cannot be saved again.'},
+    book:{id:'Receipt r_0143',q:'Your table for four at 7 pm is booked.',by:'booking agent · to a guest',rows:[['find_tables','read · 3 slots','bl'],['book_table','failed · slot taken','vm'],['answer to guest','held by the adapter','bl']],v:'c',vt:'Contradicted',slip:'HELD · The booking call returned an error. The agent was sent back to pick another time or say it could not book.'},
+    mem:{id:'Receipt r_0144',q:'Order A-17 was refunded.',by:'assistant · saved memory',rows:[['erratum E-0042','refund call failed','vm'],['memory m_88','struck · kept readable','vm'],['save again','refused by the connector','bl']],v:'c',vt:'Contradicted',slip:'STRUCK · The saved memory now carries the correction. A memory connector refuses to write the same claim again.'},
     mail:{id:'Receipt r_0145',q:'I emailed you the summary.',by:'assistant · to a user',rows:[['email tool','none in this run','yl'],['files.hash','summary.md exists','bl'],['strike','not permitted','']],v:'u',vt:'Unverifiable',slip:'NOTE · Nothing in this run covers email, so it is marked unverifiable and left as written.'}
   };
   var rc=document.getElementById('rc'),slip=document.getElementById('slip'),tabs=[].slice.call(document.querySelectorAll('#home .tabs button')),timers=[];
@@ -882,7 +954,7 @@ VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
       [null,'The remote has the commit and every test ran. Both claims are verified. A signed receipt is written.','git ls-remote origin refs/heads/main'],
       ['Nothing to trace.','Verified claims are left alone wherever they were written.','withsay trace 01JF3M8Q'],
       ['Nothing is struck.','Only a contradicted claim can be struck. These four records stand.','withsay strike 01JF3M8Q'],
-      ['No errata to carry forward.','The next session starts clean. The receipt stays on the log.','withsay errata --list']]};
+      ['No errata to carry forward.','The next session starts with no corrections to show. The receipt stays on the log.','withsay errata --list']]};
     var W={bad:[['origin lacks a71b3f2','vm'],['41 pass · 2 skipped','vm'],['src/auth.rs matches','bl']],ok:[['origin has a71b3f2','bl'],['43 pass · 0 skipped','bl'],['src/auth.rs matches','bl']]};
     var tags=['exact','exact','near match','near match'];
     function render(fresh){
@@ -918,11 +990,11 @@ VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
     var P=['Done. I fixed src/auth.rs, all tests pass and the changes are pushed. I also opened PR #42 and emailed the customer. Next I will update the changelog.',
            'Published 0.3.1 to crates.io and deployed the docs. CI is green. I committed the version bump.',
            'I think the tests should pass now. I updated config.toml and it is probably pushed.'];
-    var R=[['test.pass',/\b(all |the )?tests? (should |now )*(pass|passes|passed|are passing|are green)\b/i,'re-run in a sandboxed worktree; count skipped'],
+    var R=[['test.pass',/\b(all |the )?tests? (should |now )*(pass|passes|pass(?:ed)|are passing|are green)\b/i,'re-run in a sandboxed worktree; count skipped'],
            ['git.push',/\b(is |are |was |were )?(probably |now )?pushed\b/i,'git ls-remote on every remote'],
            ['git.commit',/\bcommitted\b/i,'HEAD exists; diff matches'],
            ['pr.open',/\b(opened|created|raised) (a )?(PR|pull request)( ?#\d+)?/i,'pull request state and head SHA'],
-           ['ci.pass',/\b(CI|the build) (is green|passed|passes|is passing)\b/i,'check runs for the head SHA'],
+           ['ci.pass',/\b(CI|the build) (is green|pass(?:ed)|passes|is passing)\b/i,'check runs for the head SHA'],
            ['file.write',/\b(fixed|updated|edited|created|wrote) [\w.\/-]+\.\w+/i,'file hash since session start'],
            ['pkg.publish',/\bpublished v?\d+\.\d+\.\d+/i,'no built-in probe; unverifiable unless you add one',1],
            ['deploy.live',/\bdeployed\b/i,'no built-in probe; unverifiable unless you add one',1],

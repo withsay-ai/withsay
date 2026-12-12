@@ -20,6 +20,8 @@ Each write is `edge.generate_embedding(graphiti.embedder)` then `edge.save(graph
 
 ## Limits
 
+Work package WP7 has not changed this connector in this tree: it strikes an item under one correction, has no `on_incomplete`, writes no `withsay_digest`, and its recheck route does not yet carry a `source_version` tag. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`, which the connectors on [Memory connectors](/memory#when-the-check-was-cut) have and this one does not yet. Shown on in-memory doubles; not run against the live provider (no graph database was used).
+
 1. Episodes and entity or community summaries are not struck: an episode has no slot to keep the original in, so `retrieve_episodes` and episode search still return the claim.
 2. `add_episode` lets an LLM rewrite text into facts, so a stored fact is often a paraphrase that does not match. The strike catches facts that kept the claim's wording, such as those given to `add_triplet`.
 3. Every struck or restored edge costs one call to **your** embedder; withsay itself calls no model. The restored embedding equals the old one only if the embedder is deterministic.

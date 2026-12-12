@@ -85,6 +85,8 @@ for await (const msg of query({ prompt: 'Refund order A-17.', options })) {
 | `resumed` | `False` | Set it when you attach the hooks to a session that already ran: the trace is then marked partial. Python cannot detect a resumed session itself. |
 | `write_tools`, `write_args` (Python) | `("Write", "Edit")`, `("content", "new_string")` | Which tools get write-back refusal, and which argument holds the text. |
 
+`on_incomplete="stop"` (`onIncomplete: 'stop'`) blocks a Stop whose check was cut, as a contradicted answer is blocked, while retries remain. After them the hook raises `WithsayIncomplete`, and the CLI decides what a hook error does, so this adapter cannot promise the answer is held. See [When a check was cut](/frameworks#when-a-check-was-cut).
+
 `on_exhausted="raise"` is not supported: a hook cannot raise into the caller, so the Python adapter raises `ValueError` when it is given. The default client uses a 5 s timeout, because tier 1 can probe for up to 1.5 s before recording.
 
 ## Limits

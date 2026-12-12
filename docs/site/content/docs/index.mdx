@@ -34,7 +34,7 @@ The same idea works outside coding agents. In an order-support agent built with 
 withsay has three verbs:
 
 - **Witness.** Check a claim against state the agent did not write and return a verdict: <Stamp>VERIFIED</Stamp>, <Stamp>CONTRADICTED</Stamp>, <Stamp>UNVERIFIABLE</Stamp> or <Stamp>STALE</Stamp>.
-- **Trace.** Find every place a claim was repeated: memory files, instruction files, commit messages, pull requests, transcripts.
+- **Trace.** Find where a claim was repeated in the locations you configured: memory files, instruction files, commit messages, pull requests, transcripts. A location that was not configured was not examined.
 - **Strike.** Mark a contradicted claim where it stands, keep the words readable, and attach an erratum that cites the receipt. Every strike can be undone.
 
 ## Principles
@@ -44,7 +44,7 @@ withsay has three verbs:
 | Verdicts come from observation | A verdict is computed by fixed rules from what a probe or the run's own tool calls show. A model never produces a verdict. |
 | Unverifiable is an answer | A claim nothing covers is reported as unverifiable. It is never struck and creates no erratum. |
 | Read-only witness | Probes never change the repository, the remote or the working tree. |
-| Struck, not erased | The original text stays legible. Git history is never rewritten. Every strike can be lifted. |
+| Struck, left readable | The original text stays legible. Git history is never rewritten. Every strike can be lifted. |
 | Local first | The ledger lives on your machine and stores hashes, pointers and short excerpts. There is no hosted service. |
 | Standard formats | Receipts are in-toto Statements in DSSE envelopes, signed with Ed25519, in an RFC 6962 Merkle log with C2SP checkpoints. |
 
@@ -55,7 +55,7 @@ withsay has three verbs:
 
 ## Status
 
-withsay is pre-release software. Nothing is published to crates.io, PyPI or npm yet: you build the binary and install the clients from the repository. The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI. See [Limitations](/limitations) for what does not exist yet.
+withsay is pre-release software. Nothing is published to crates.io, PyPI or npm yet, and packaged binaries are not published: you build the binary and install the clients from the repository. The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI. See [Limitations](/limitations) for what does not exist yet.
 
 ## Words used in these docs
 

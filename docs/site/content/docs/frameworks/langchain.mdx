@@ -84,14 +84,14 @@ await deep.invoke({ messages: [new HumanMessage('Refund order A-19.')] },
 
 ## Options
 
-The [common options](/frameworks#options-every-adapter-takes), plus `write_tools` (default `("write_file", "edit_file")`) and `write_args` (default `("content", "new_string")`): which tools get write-back refusal, and which argument holds the text. In TypeScript: `writeTools`, `writeArgs`.
+The [common options](/frameworks#options-every-adapter-takes), plus `write_tools` (default `("write_file", "edit_file")`) and `write_args` (default `("content", "new_string")`): which tools get write-back refusal, and which argument holds the text. In TypeScript: `writeTools`, `writeArgs`. `on_incomplete` (`onIncomplete`) is described under [When a check was cut](/frameworks#when-a-check-was-cut); after `max_retries` the middleware raises `WithsayIncomplete`, whatever `on_exhausted` says.
 
 ## Notes
 
 - **Put the middleware first** in `middleware=[...]`. It is then the outermost tool wrapper, and its send-back jump skips no other middleware's `after_model`.
 - **One middleware per agent.** Instances that share a client and a thread id share the withsay session.
 - **TypeScript recursion limit.** Pass `recursionLimit: 100` to `createAgent` runs: the default of 25 counts every hook as a step. `createDeepAgent` sets its own limit.
-- **TypeScript errors.** With `strict` or `onExhausted: 'raise'`, LangChain wraps the thrown error in a `MiddlewareError`; look for `WithsayUnavailable` or `WithsayContradicted` at `error.cause`.
+- **TypeScript errors.** With `strict`, `onExhausted: 'raise'` or `onIncomplete: 'stop'`, LangChain wraps the thrown error in a `MiddlewareError`; look for `WithsayUnavailable`, `WithsayContradicted` or `WithsayIncomplete` at `error.cause`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `onIncomplete: 'stop'`.
 - **Async.** Under `ainvoke` / `astream` the async hooks are used, and `withsay.AsyncClient` works there too.
 - **Deep Agents tools.** Filesystem tools not in `tools=` are classified by name: `ls`, `read_file`, `glob` and `grep` are reads, `delete` is a write. `task` and `execute` have unknown effect, so a run that used them is never `read_only`.
 - **Sub-agents.** Deep Agents sub-agents get your middleware only when a sub-agent spec uses `mode: "fork"` or lists it in its own `middleware`. Otherwise their work shows up only as the parent's `task` call.

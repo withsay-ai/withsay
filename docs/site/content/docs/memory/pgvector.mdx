@@ -21,7 +21,7 @@ guard.undo()                         # restore rows whose erratum has since been
 
 **The connector owns the connection's transaction state** and commits on it: give it a dedicated connection with nothing uncommitted.
 
-`where` is required. A dict means equality on those columns; `None` means the whole table. No SQL fragment can be passed. The only SQL sent, built from allow-listed (`[A-Za-z_][A-Za-z0-9_]{0,62}`), always double-quoted identifiers and `%s` parameters:
+`where` is required. A dict means equality on those columns; `None` means the whole table. No SQL fragment can be given. The only SQL sent, built from allow-listed (`[A-Za-z_][A-Za-z0-9_]{0,62}`), always double-quoted identifiers and `%s` parameters:
 
 ```sql
 SELECT "id", "text", "meta" FROM T [WHERE "k" = %s AND … AND "id" > %s] ORDER BY "id" LIMIT %s
@@ -32,6 +32,8 @@ INSERT INTO T ("c1", …) VALUES (%s, …)
 The `UPDATE` is a compare-and-set on the text. `to_json` (default `json.dumps` with `allow_nan=False`) builds the metadata parameter; pass `psycopg.types.json.Jsonb` or `psycopg2.extras.Json` if your driver refuses a string for a `jsonb` column.
 
 ## Limits
+
+Work package WP7 has not changed this connector in this tree: it strikes an item under one correction, has no `on_incomplete`, writes no `withsay_digest`, and its recheck route does not yet carry a `source_version` tag. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`, which the connectors on [Memory connectors](/memory#when-the-check-was-cut) have and this one does not yet. Shown on in-memory doubles (`sqlite3` stands in for the database); not run against the live provider (PostgreSQL).
 
 1. **Nothing here was run against PostgreSQL.** The tests and the example run the SQL on `sqlite3`, which proves the statement shapes and parameter binding, not PostgreSQL typing (`jsonb` coercion of a string, a `uuid` id, `rowcount` under a given driver).
 2. **The id column must be unique and NOT NULL**, such as a primary key. The scan pages by `"id" > <last id>`. A NULL id, or two equal ids within one page, raise `ValueError` before anything is written; a repeat split exactly at a page boundary cannot be seen.

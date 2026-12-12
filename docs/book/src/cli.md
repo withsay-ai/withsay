@@ -20,7 +20,8 @@ Colour is used only on the verdict word: `VERIFIED` green, `CONTRADICTED` red, `
 
 | Command | Flags | Milestone |
 | --- | --- | --- |
-| `withsay init` | `--harness claude-code\|codex\|opencode`, `--scope user\|project`, `--anchor none\|git-remote\|rekor` | v0.1 (claude-code); v0.3 (codex, opencode) |
+| `withsay uninstall` | `--scope user\|project`, `--dry-run` | Takes out the hook entries `init` wrote; the ledger, key and vault stay |
+| `withsay init` | `--harness claude-code\|codex\|opencode`, `--scope user\|project`, `--anchor none\|git-remote\|rekor`, `--dry-run` | v0.1 (claude-code); v0.3 (codex, opencode) |
 | `withsay check [TEXT\|-]` | `--probe <kind>`, `--json`, `--offline`, `--allow-unsandboxed` | v0.1; re-probe of stored claims v0.2 |
 | `withsay verify [LEDGER]` | `--key <pub>` (repeatable), `--against git-remote\|rekor` | v0.1; `--against` v0.8 |
 | `withsay anchor` | `-q`, `--quiet` | v0.8 |
@@ -43,7 +44,12 @@ Sets up the current repository. Idempotent.
 - Loads the signing key, or generates one if none exists. No other command generates a key.
 - Installs hooks for the harness (default `claude-code`) into its settings at the chosen scope (default `project`). A settings file that does not parse is left untouched and `init` exits 1.
 - Prints the key id and a hint to also install at user scope.
+- `--dry-run` prints the hook entries and the file each would go in, then where it would create the ledger and the key. It writes nothing.
 - `--anchor` writes `ledger.anchor` into `.withsay/config.toml` when that file is new. A repository may ask only for `git-remote`, so `--anchor rekor` writes `git-remote` and prints how to set `rekor` in the user config.
+
+### `withsay uninstall`
+
+*Added 2026-12-12.* `withsay uninstall [--scope user|project] [--dry-run]` takes out the handlers that `init` wrote into the Claude Code settings file and the Codex hooks file (project scope by default). Only handlers equal to the ones `init` writes are taken out; every other setting is kept, and a file that held nothing else is deleted. A settings file that does not parse is left untouched and the command exits 1; project scope outside a git repository exits 64. `--dry-run` prints `would take out N handler(s) in <file>` and writes nothing. It ends by listing what it left in place: the ledger (`.withsay/`), the signing key and the vault. To delete them, delete those paths by hand; run `withsay export` first to keep a copy.
 
 ### `withsay check [TEXT|-]`
 
@@ -103,7 +109,7 @@ Matching is exact (after normalisation) and near-duplicate (five-word shingles, 
 
 ### `withsay strike <claim>` [v0.3]
 
-Requires the claim to be `CONTRADICTED` with an active erratum (otherwise exit 64). Traces the claim, plans the strikes and prints a preview of each. Nothing is changed unless `--apply` is given or `policy.strike = "auto"`; `policy.strike = "off"` exits 64. Applied strikes are recorded as one receipt listing every location. `--undo <erratum>` restores the journalled bytes; it exits 1 if any place could not be restored, and lists PR comments, which are not removed.
+Requires the claim to be `CONTRADICTED` with an active erratum (otherwise exit 64). Traces the claim, plans the strikes and prints a preview of each. Nothing is changed unless `--apply` is given or `policy.strike = "auto"`; `policy.strike = "off"` exits 64. Applied strikes are recorded as one receipt listing every location. `--undo <erratum>` restores the journalled bytes; it exits 1 if any place could not be restored, and lists PR comments, which are not deleted.
 
 ### `withsay revocation-check`
 
@@ -122,7 +128,7 @@ withsay unlearn plan    (--text STR | --text-file PATH | --file PATH[:START-END]
                         [--marker STR]... [--marker-file PATH] [--tag VERSION]... [--label NAME] [--scope NAME]
                         [--purpose NAME] [--paths GLOB]... [--derived PATH]... [--also N]...
                         [--scope-file span|whole] [--recovery | --no-recovery] [--out PATH]
-withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume] [--allow-empty]
+withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume] [--allow-empty] [--expect-plan SHA256] [--operation-id ID]
 withsay unlearn verify  ID [--request PATH|-] [--marker-file PATH]
 withsay unlearn restore ID [--channel NAME]... [--dry-run] [--force] [--release-only]
 withsay unlearn restore ID --from-vault --yes [--channel NAME]...
@@ -150,6 +156,8 @@ Finds where a subject appears and writes a draft (`P-` and eight hex characters)
 It prints the line above, one line per occurrence (`<n> <kind>:<name> <locator> <found_by> -> <act>`), the channels found and not reached, the sessions whose transcript holds a marker (restart or compact them; a resume reloads it), the twelve things never reached, and `draft P-… (changes nothing; apply with: withsay unlearn apply P-…)`.
 
 #### `apply`
+
+*Amended 2026-12-12.* `plan` also prints `plan digest: <sha256>`, and `--json` carries `plan_sha256` and `binds_digest: true`. `apply --expect-plan SHA256` (bound mode) applies only if the draft is still the plan with that digest; otherwise nothing is signed or written, the error reads `the plan changed since it was approved: expected <12 hex>…, the draft is now <12 hex>…`, and the exit is 64. Without it the apply is in local mode, acts on whatever the draft holds now, and prints `local mode: applied without a plan digest`. With `policy.unlearn.require_plan_digest = true` an apply without `--expect-plan` exits 64. `--operation-id ID` (1 to 64 characters of `A-Z a-z 0-9 . _ -`) makes a retry with the same id, draft and digest do nothing twice. The daemon checks the digest; it does not check who approved.
 
 Applies a draft. It shows the plan again and asks for `yes` on a terminal unless `--yes`; `--dry-run` stops there. It declares the withholding in the ledger, then for each action reads the channel, records its intent and, in recovery mode, the original in the vault, writes the placeholder only if the channel still holds what the plan saw, and records the result. A channel that changed since the plan is `skipped: changed` and is left as it was. Several actions in one file run from the highest offset to the lowest.
 
@@ -301,7 +309,7 @@ Draws what the ledger recorded about one subject, in the order it was recorded. 
 withsay lineage [SUBJECT] [--format html|svg|json|dot] [--out PATH|-] [--since YYYY-MM-DD] [--session ID]
                 [--redact] [--signed-only] [--no-verify] [--key KEY]... [--max-nodes N] [--open]
 withsay lineage SUBJECT --bundle DIR [--redact]
-withsay lineage --check-bundle DIR [--key KEY]...
+withsay lineage --check-bundle DIR [--key KEY]... [--require-key] [--json]
 ```
 
 `SUBJECT` is `erratum:E-0042` (or `E-0042`), `claim:<id or prefix>`, `source:sha256:<hex>`, `source:<id>@sha256:<hex>`, `file:<path>`, or `withholding:W-0042` (or `W-0042`).
@@ -315,6 +323,8 @@ A withholding is drawn left to right: the origin (the source version it names, w
 - `--redact` draws kinds, standings, counts and hashes only, and is forced when `privacy.store_excerpts` is false. See Privacy and security.
 - `--bundle DIR` writes the evidence bundle for a subject (the directory must not exist): the document in both forms, the exact log line of every signed evidence item, an inclusion proof for each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle DIR` re-checks one offline in four steps (signatures, inclusion, citations, a rebuild of the document) and prints which fields it carries without re-checking them. A redacted bundle holds no receipts, and only the inclusion step runs.
 - `--open` starts the platform opener on the written HTML file and ignores its failure.
+
+With `--check-bundle`, the keys are the ones you give with `--key`; without any, the check uses the bundle's own keys, prints that they are not independently trusted, and ends `signer_unconfirmed` (exit 0). `--require-key` refuses to run without a `--key` (exit 64). `--json` prints the trust root, the checkpoint, one entry per step (`ok`, `failed` or `skipped`), the uncovered tail and the result. See `spec/lineage/bundles/README.md`.
 
 Exit 0: the document was written; it decides nothing about the subject. Exit 4: the document was written and verification of the ledger failed (the failure is drawn). Exit 64: a usage error, an unknown or ambiguous subject, an output that exists, or a cap that cannot be met. With `--check-bundle`, exit 0 means every step that ran holds and 4 means a step failed. Exit 1: an internal error, or withsay is not initialised here. There is no exit 2 or 3. The same ledger and options give the same bytes.
 
