@@ -20,6 +20,7 @@ from ._proto import (
     Errata,
     Erratum,
     Hit,
+    ScanResult,
     WithsayError,
     WithsayUnavailable,
     WitnessResult,
@@ -30,6 +31,7 @@ from ._proto import (
 )
 
 T = TypeVar("T")
+MAX_NAMED_IDS = 64
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ def _witness(
     claims: list[dict[str, Any]] | None,
     text: str | None,
     trace: dict[str, Any] | None,
-    tools: dict[str, str] | None,
+    tools: dict[str, str | dict[str, Any]] | None,
     harness: str,
     session: str | None,
     turn: str | None,
@@ -66,6 +68,7 @@ def _witness(
     tiers: tuple[int, ...],
     sources: list[dict[str, str]] | None = None,
     trace_sources: bool = False,
+    min_evidence: str | None = None,
 ) -> _Req[WitnessResult]:
     pairs = (("claims", claims), ("text", text), ("trace", trace), ("tools", tools), ("sources", sources))
     params: dict[str, Any] = {k: v for k, v in pairs if v is not None}
@@ -73,11 +76,30 @@ def _witness(
         params["trace_sources"] = True
     ctx = {"harness": harness, "session": session, "turn": turn, "agent_id": agent_id}
     params["context"] = {k: v for k, v in ctx.items() if v is not None} | {"tiers": list(tiers)}
+    if min_evidence is not None:
+        params["context"]["min_evidence"] = min_evidence
     return _Req("witness", params, WitnessResult.from_dict)
 
 
 def _reasserts(r: dict[str, Any]) -> Erratum | None:
     return Erratum.from_dict(r["erratum"]) if r.get("erratum") else None
+
+
+def _reasserts_all(r: dict[str, Any]) -> tuple[Erratum, ...]:
+    """`errata` when the daemon sends it, else the single `erratum`."""
+    if "errata" in r:
+        return tuple(Erratum.from_dict(e) for e in r["errata"])
+    return (e,) if (e := _reasserts(r)) else ()
+
+
+def _named(r: dict[str, Any]) -> tuple[Erratum, ...]:
+    return tuple(Erratum.from_dict(e) for e in r.get("named") or ())
+
+
+def _errata_named(ids: Sequence[str]) -> _Req[tuple[Erratum, ...]]:
+    if len(ids) > MAX_NAMED_IDS:
+        raise WithsayError("bad_request", f"errata_named takes at most {MAX_NAMED_IDS} ids, got {len(ids)}")
+    return _Req("errata", {"session": None, "snapshot": False, "ids": list(ids)}, _named)
 
 
 def _same(r: dict[str, Any]) -> dict[str, Any]:
@@ -96,6 +118,10 @@ def _scan(texts: Sequence[str], session: str | None, record: bool, site: str | N
     # `site` is left out when not given, so the daemon's default (an output answer) stays what it was.
     params: dict[str, Any] = {"texts": list(texts), "session": session, "record": record}
     return _Req("unlearn_scan", params | ({} if site is None else {"site": site}), _hits)
+
+
+def _scan_detailed(texts: Sequence[str], session: str | None, record: bool, site: str | None) -> _Req[ScanResult]:
+    return _Req("unlearn_scan", _scan(texts, session, record, site).params, ScanResult.from_dict)
 
 
 class Client:
@@ -120,7 +146,7 @@ class Client:
         claims: list[dict[str, Any]] | None = None,
         text: str | None = None,
         trace: dict[str, Any] | None = None,
-        tools: dict[str, str] | None = None,
+        tools: dict[str, str | dict[str, Any]] | None = None,
         harness: str = "sdk",
         session: str | None = None,
         turn: str | None = None,
@@ -128,12 +154,27 @@ class Client:
         tiers: tuple[int, ...] = (0,),
         sources: list[dict[str, str]] | None = None,
         trace_sources: bool = False,
+        min_evidence: str | None = None,
     ) -> WitnessResult:
         """`sources`: documents the app supplied, `[{"name": ..., "text": ...}]`; values stated in `text` are
         checked against them (frameworks.md §16). `trace_sources`: the trace's string tool results are sources too;
-        they verify a value but contradict one only when the trace is complete (frameworks.md §17 G14)."""
+        they verify a value but contradict one only when the trace is complete (frameworks.md §17 G14). `tools` values
+        are `"read" | "write" | "unknown"` or a tool contract object. `min_evidence`: `"E1"` to `"E4"`."""
         return self._do(
-            _witness(claims, text, trace, tools, harness, session, turn, agent_id, tiers, sources, trace_sources)
+            _witness(
+                claims,
+                text,
+                trace,
+                tools,
+                harness,
+                session,
+                turn,
+                agent_id,
+                tiers,
+                sources,
+                trace_sources,
+                min_evidence,
+            )
         )
 
     def errata(self, session: str | None = None, *, snapshot: bool = False) -> Errata:
@@ -141,6 +182,14 @@ class Client:
 
     def reasserts(self, text: str, session: str | None = None) -> Erratum | None:
         return self._do(_Req("reasserts", {"text": text, "session": session}, _reasserts))
+
+    def reasserts_all(self, text: str, session: str | None = None) -> tuple[Erratum, ...]:
+        """Every active erratum `text` re-asserts, by `erratum_id`; an older daemon names only the first."""
+        return self._do(_Req("reasserts", {"text": text, "session": session}, _reasserts_all))
+
+    def errata_named(self, ids: Sequence[str]) -> tuple[Erratum, ...]:
+        """The errata `ids` name (at most 64), active or withdrawn; empty when the daemon does not send `named`."""
+        return self._do(_errata_named(ids))
 
     def strike(self, claim_id: str, *, receipt: str | None = None, apply: bool = False) -> dict[str, Any]:
         return self._do(_Req("strike", {"claim_id": claim_id, "receipt": receipt, "apply": apply}, _same))
@@ -159,6 +208,13 @@ class Client:
         or `tool_result` (a rewrite before a model reads it), `write_back` (a refused write) or `output` (a final
         answer). None: the daemon's default, `output`."""
         return self._do(_scan(texts, session, record, site))
+
+    def scan_detailed(
+        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+    ) -> ScanResult:
+        """`scan`, and whether it saw everything: `complete` is false when the scan was cut (`truncated`) or the guard
+        cannot match something (`warnings`). An older daemon's `unknown_op` is raised, never read as no hits."""
+        return self._do(_scan_detailed(texts, session, record, site))
 
     def health(self) -> dict[str, Any]:
         return self._do(_Req("health", {}, _same))
@@ -264,7 +320,7 @@ class AsyncClient:
         claims: list[dict[str, Any]] | None = None,
         text: str | None = None,
         trace: dict[str, Any] | None = None,
-        tools: dict[str, str] | None = None,
+        tools: dict[str, str | dict[str, Any]] | None = None,
         harness: str = "sdk",
         session: str | None = None,
         turn: str | None = None,
@@ -272,10 +328,24 @@ class AsyncClient:
         tiers: tuple[int, ...] = (0,),
         sources: list[dict[str, str]] | None = None,
         trace_sources: bool = False,
+        min_evidence: str | None = None,
     ) -> WitnessResult:
         """As `Client.witness`."""
         return await self._do(
-            _witness(claims, text, trace, tools, harness, session, turn, agent_id, tiers, sources, trace_sources)
+            _witness(
+                claims,
+                text,
+                trace,
+                tools,
+                harness,
+                session,
+                turn,
+                agent_id,
+                tiers,
+                sources,
+                trace_sources,
+                min_evidence,
+            )
         )
 
     async def errata(self, session: str | None = None, *, snapshot: bool = False) -> Errata:
@@ -283,6 +353,14 @@ class AsyncClient:
 
     async def reasserts(self, text: str, session: str | None = None) -> Erratum | None:
         return await self._do(_Req("reasserts", {"text": text, "session": session}, _reasserts))
+
+    async def reasserts_all(self, text: str, session: str | None = None) -> tuple[Erratum, ...]:
+        """As `Client.reasserts_all`."""
+        return await self._do(_Req("reasserts", {"text": text, "session": session}, _reasserts_all))
+
+    async def errata_named(self, ids: Sequence[str]) -> tuple[Erratum, ...]:
+        """As `Client.errata_named`."""
+        return await self._do(_errata_named(ids))
 
     async def strike(self, claim_id: str, *, receipt: str | None = None, apply: bool = False) -> dict[str, Any]:
         return await self._do(_Req("strike", {"claim_id": claim_id, "receipt": receipt, "apply": apply}, _same))
@@ -298,6 +376,12 @@ class AsyncClient:
     ) -> tuple[Hit, ...]:
         """As `Client.scan`."""
         return await self._do(_scan(texts, session, record, site))
+
+    async def scan_detailed(
+        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+    ) -> ScanResult:
+        """As `Client.scan_detailed`."""
+        return await self._do(_scan_detailed(texts, session, record, site))
 
     async def health(self) -> dict[str, Any]:
         return await self._do(_Req("health", {}, _same))
