@@ -22,7 +22,7 @@ restore(client, applied.id)                # both files back, byte-identical
 | B | apply writes a placeholder; no marker is left in the repository or the ledger |
 | C | the next prompt holds the placeholder; the model is shown no clause |
 | D | the model says the clause anyway; the answer is sent back |
-| E | verify: not observed on the tested route, control found; never a pass. The status is `needs_attention`, with `reason:` lines: a guard sighting since the last complete check, and a route not shown |
+| E | verify: not observed on the tested route, control found; never a pass. The status is `needs_attention`, with `reason:` lines: a guard sighting since the last complete check, and a route named as not tested |
 | F | a copy planted on a route nobody tested is listed (the status stays `needs_attention`: the sighting from D is acknowledged only by a check that shows every route), then found once the route is given |
 | G | restore puts both files back byte-identical |
 | H | `withsay verify` exits 0 and the vault is outside the repository |

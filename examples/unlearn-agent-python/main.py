@@ -322,22 +322,22 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     result = verify(c, applied.id, routes=routes, control=control, unobserved=["index:neighbour-embeddings"])
     rules = [(r["name"], r["rule"], r["control"]["rule"]) for r in result.routes]
     print(f"   status {result.status}: {result.statement}")
-    for why in result.raw["reasons"]:
+    for why in result.reasons:
         print(f"   why: {why}")
-    # The count is of signed receipts, not of times the clause was seen: one per (withholding, session, turn, channel)
-    # when the caller sends a session. The scenario signs five: the CRM tool result (t-crm), the answer (t-ask), the
-    # model request that replays that answer (t-ask, another channel), and one write-back per store. The two
-    # write-backs are two receipts on the same channel because the connectors send no session, so nothing dedups them.
+    # The count is of signed receipts, not of times the clause was seen: one per (withholding, channel, turn, session or
+    # text). The scenario signs four: the CRM tool result (t-crm), the answer (t-ask), the model request that replays
+    # that answer (t-ask, another channel), and the write-back. Both stores refuse the same text with no session, so
+    # the daemon signs it once: the second refused write is the same sighting.
     seen = sighted(root)
-    want_seen = ["tool_result:result", "output:answer", "context:request", "output:write_back", "output:write_back"]
+    want_seen = ["tool_result:result", "output:answer", "context:request", "output:write_back"]
     for name, rule, ctl in rules:
         print(f"   {name}: {rule}, control {ctl}")
     checks.append(line("E", "verify", f"{len(rules)} routes not_observed with the control found; "
                        f"status {result.status} ({result.sightings} sightings since the declaration: {len(seen)} receipts, "
-                       f"one per channel and the write-back twice), never a pass",
+                       f"one per channel), never a pass",
                        all(r == "not_observed" and ctl == "control_found" for _, r, ctl in rules)
-                       and seen == want_seen and result.sightings == 5 and result.status == "needs_attention"
-                       and "5 guard sightings since the last complete check" in result.raw["reasons"]))  # fmt: skip
+                       and seen == want_seen and result.sightings == 4 and result.status == "needs_attention"
+                       and "4 guard sightings since the last complete check" in result.reasons))  # fmt: skip
 
     # F: a copy of the notes that someone made by hand before the withholding sits in exports/. The plan was given
     # `memory/*.md` and never this path, so nothing withheld it. It is written here, after B, so that B's check stays

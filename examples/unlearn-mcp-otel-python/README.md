@@ -78,7 +78,7 @@ D answer repeats it … isError True; the model sees: 'This answer repeats conte
 E verify … file:notes/globex.md, mcp:orders-withheld: not_observed, control found; status needs_attention ok
    the status is needs_attention, not not_observed: otel.jsonl, the earlier session history and the ledger hold
    the subject and were not reached; 3 guard sightings since apply (a tool result in C's session, a tool result and the answer in D's)
-   not observed on the tested routes; this does not show the source is gone
+   needs attention: a channel that held the subject was not reached
 F planted copy … route not given: needs_attention, listed as unobserved: retrieval:mcp:orders-direct; route given: found on mcp:orders-direct ok
 G restore … restored; the note is byte-identical: True; --withhold shows the subject again: True ok
    otel.jsonl was found and never edited: its bytes from before the withholding are still its first bytes

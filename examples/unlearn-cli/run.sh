@@ -180,7 +180,7 @@ run unlearn apply "$DRAFT3" --resume
 show
 check J resume "exit=$code" "exit=0"
 check J resumed "journal=$(wc -l <"$J" | tr -d ' ') lines, file=$(grep -c 'holiday surcharge' notes/crash.md) copy" \
-  "journal=3 lines, file=0 copy"
+  "journal=2 lines, file=0 copy"
 run unlearn restore "$W3"
 check J restore "$(cmp -s notes/crash.md "$T/orig/crash.md" && echo same)" same
 

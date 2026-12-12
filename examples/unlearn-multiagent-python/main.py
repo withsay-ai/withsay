@@ -295,10 +295,10 @@ def scenarios(daemon: Daemon) -> list[bool]:
     ruled = all(r["rule"] == "not_observed" and r["control"]["rule"] == "control_found" for r in again.routes)
     detail = f"{', '.join(r['name'] for r in again.routes)}: not_observed, control found; status {again.status}"
     ok = ruled and first.status == "needs_attention" and first.sightings == 1 and again.status == "not_observed"
-    ok = ok and first.raw["reasons"] == ["1 guard sighting since the last complete check"] and not again.raw["reasons"]
+    ok = ok and list(first.reasons) == ["1 guard sighting since the last complete check"] and not again.reasons
     checks.append(line("E", "verify", detail, ok))
     print(f"   the first verify said {first.status}: {first.sightings} guard sighting (D) since apply;")
-    for reason in first.raw["reasons"]:
+    for reason in first.reasons:
         print(f"   reason: {reason}")
     print(f"   the second, with nothing new, said {again.status}")
     print(f"   {again.statement}")
@@ -318,7 +318,7 @@ def scenarios(daemon: Daemon) -> list[bool]:
     detail = f"route not given: {listed.status}, listed as unobserved: {', '.join(listed.unobserved)}; "
     detail += f"route given: {found.status} on {', '.join(hit)}"
     ok = listed.status == "incomplete" and "retrieval:team-wiki" in listed.unobserved
-    ok = ok and listed.raw["reasons"] == ["the check did not show every route empty: 1 route not shown"]
+    ok = ok and list(listed.reasons) == ["the check did not show every route empty: routes named as not tested: 1"]
     checks.append(line("F", "planted copy", detail, ok and found.status == "found" and hit == ["team-wiki"]))
 
     # G: restore puts the note and the memory row back, and the notice stops.

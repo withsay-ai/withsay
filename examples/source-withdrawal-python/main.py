@@ -29,7 +29,6 @@ import shutil
 import sqlite3
 import sys
 import tempfile
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -443,9 +442,6 @@ def story(r: Root) -> tuple[list[bool], dict[str, str]]:
     checks.append(line("L", "check 2", l2))
 
     plan2 = U.plan(r.c, SUBJECT, [ag["desk"].connector], recovery=True)  # round 2: a second withholding
-    # A withholding's declared time has second precision and is the `effective` of its withdrawal hash: two applied in
-    # one second would share the hash. Wait one second so every run records two distinct declarations.
-    time.sleep(1.1)
     applied2 = r.apply(plan2, plan2.plan_sha256, [ag["desk"].connector])
     w2 = applied2.id
     show(f"round 2 plan {plan2.draft}, plan_sha256 {plan2.plan_sha256}")

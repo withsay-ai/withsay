@@ -157,7 +157,7 @@ def scenarios(daemon: Daemon, client: Client) -> list[bool]:
     rules = sorted({r["rule"] for r in ok.routes} | {r["control"]["rule"] for r in ok.routes})
     checks.append(line("E", "verify", f"{ok.status}, routes: {', '.join(rules)}; sightings since: {ok.sightings}",
                        ok.status == "not_observed" and {"not_observed", "control_found"} <= set(rules)
-                       and not ok.raw["reasons"]))  # fmt: skip
+                       and not ok.reasons))  # fmt: skip
     print("   " + ok.statement)
 
     loop.iterate()

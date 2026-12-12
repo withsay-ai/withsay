@@ -223,16 +223,16 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     rr = result.routes[0]
     print(f"   {rr['verdict']:<13} {rr['rule']}: {rr['reason']}")
     print(f"   status {result.status}: {result.statement}")
-    for why in result.raw["reasons"]:
+    for why in result.reasons:
         print(f"   why: {why}")
     checks.append(line("E", "verify", f"route pgvector:chunks {rr['rule']}, control {rr['control']['rule']}; "
                        f"status {result.status} ({result.sightings} sighting since D), never a pass",
                        rr["rule"] == "not_observed" and rr["verdict"] == "UNVERIFIABLE"
                        and rr["control"]["rule"] == "control_found" and result.sightings == 1
                        and result.status == "needs_attention"
-                       and result.raw["reasons"] == ["2 channels found and not reached",
+                       and list(result.reasons) == ["1 channel found and not reached",
                                                      "1 guard sighting since the last complete check",
-                                                     "the check did not show every route empty: 1 route not shown"]))  # fmt: skip
+                                                     "the check did not show every route empty: routes named as not tested: 1"]))  # fmt: skip
 
     # F: a nightly export, written after the apply, still holds the clause. Nobody tested that route.
     (root / EXPORT).parent.mkdir(exist_ok=True)

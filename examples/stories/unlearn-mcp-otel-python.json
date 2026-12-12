@@ -36,8 +36,8 @@
       "receipt": {"rule": "found_in_output", "excerpt": "globex-renewal-credit withheld as W-0001: output answer"}
     },
     {
-      "caption": "Verify: the note's bytes and a search through the withholding proxy, each with a control fact found on the same route. Not observed on the tested routes; the status is needs_attention because the export, the session history and the ledger were not reached.",
-      "line": {"from": "^E verify", "to": "^   not observed on"},
+      "caption": "Verify: the note's bytes and a search through the withholding proxy, each with a control fact found on the same route. Nothing observed on the tested routes; the status is needs_attention because the export, the session history and the ledger were not reached, and the statement says so.",
+      "line": {"from": "^E verify", "to": "^   needs attention"},
       "receipt": [
         {"rule": "not_observed", "nth": 1},
         {"rule": "control_found", "nth": 1}

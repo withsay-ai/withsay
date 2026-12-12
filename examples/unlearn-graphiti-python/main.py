@@ -194,10 +194,10 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
                        f"sightings since: {ok.sightings}; the plan listed {', '.join(history)} as not reached",
                        ok.status == "needs_attention" and rules == ["not_observed"] and control_rules == {"control_found"}
                        and ok.sightings == 0 and not ok.unobserved
-                       and ok.raw["reasons"] == ["2 channels found and not reached"]))  # fmt: skip
+                       and list(ok.reasons) == ["1 channel found and not reached"]))  # fmt: skip
     print("   " + ok.statement)
-    # The daemon counts the plan's not-reached entries here: the history channel holds two entries, so it says 2.
-    print("   why: " + "; ".join(ok.raw["reasons"]))
+    # The daemon counts distinct channels: the history channel holds two entries and is one channel.
+    print("   why: " + "; ".join(ok.reasons))
     via_search = await U.averify(client, wid, [graph], queries=["Globex discount"], control=control)
     checks.append(line("E", "verify through the connector's top-k search", f"{via_search.status}: a top-k result list "
                        "is not vouched complete", via_search.status in ("incomplete", "needs_attention")))  # fmt: skip
@@ -215,7 +215,7 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
     after = await U.averify(client, wid, [graph], routes=[full], control=control)
     checks.append(line("S", "verify after the write-back", f"{after.status}, sightings since the declaration: "
                        f"{after.sightings}", after.status == "needs_attention" and after.sightings == 1
-                       and "1 guard sighting since the last complete check" in after.raw["reasons"]))  # fmt: skip
+                       and "1 guard sighting since the last complete check" in after.reasons))  # fmt: skip
 
     # F: the episode states the fact and is another channel. The connector does not reach it: it is listed, and it
     # is found once a route over the episodes is given.

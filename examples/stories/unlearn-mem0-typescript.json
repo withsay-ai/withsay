@@ -37,8 +37,8 @@
       ]
     },
     {
-      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write; the reason lines say both. Not observed on the tested routes does not show the source is absent elsewhere.",
-      "line": {"from": "^E verify", "to": "^   not observed on"},
+      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write; the reason lines say both. The statement names those causes; nothing observed on the tested routes does not show the source is absent elsewhere.",
+      "line": {"from": "^E verify", "to": "^   needs attention"},
       "receipt": [
         {"rule": "not_observed", "nth": 1},
         {"rule": "control_found", "nth": 1}

@@ -203,10 +203,10 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const historyHolds = (await mem.history(copy)).some((h) => String(h.previousValue ?? '').includes(MARKER));
   checks.push(line('E', 'verify', `${again.routes.map((x) => x.name).join(', ')}: ${again.routes.every((x) => x.rule === 'not_observed') ? 'not_observed' : 'see below'}, control found; status ${again.status}`,
     seen.status === 'needs_attention' && seen.sightings === 2 && again.status === 'needs_attention' && again.routes.every((x) => x.rule === 'not_observed')
-      && JSON.stringify(seen.raw.reasons) === JSON.stringify(['4 channels found and not reached', '2 guard sightings since the last complete check']) && JSON.stringify(again.raw.reasons) === JSON.stringify(['4 channels found and not reached']) && controls(seen) && controls(again) && plan.notReached.some((n) => String(n.channel ?? n.name).startsWith('history:mem0:')) && historyHolds));
+      && JSON.stringify([...seen.reasons]) === JSON.stringify(['2 channels found and not reached', '2 guard sightings since the last complete check']) && JSON.stringify([...again.reasons]) === JSON.stringify(['2 channels found and not reached']) && controls(seen) && controls(again) && plan.notReached.some((n) => String(n.channel ?? n.name).startsWith('history:mem0:')) && historyHolds));
   console.log(`   the first verify said ${seen.status}: ${seen.sightings} guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said ${again.status}`);
   console.log(`   still ${again.status}: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)`);
-  for (const reason of seen.raw.reasons as string[]) console.log(`   reason: ${reason}`);
+  for (const reason of seen.reasons) console.log(`   reason: ${reason}`);
   console.log(`   ${again.statement}`);
 
   // F: a copy planted on a route the example did not test is listed; given as a route, it is found.
