@@ -286,20 +286,59 @@ def check_recheck(rows):
         err("recheck.json", "need rows that carry a tag, leave it out, and raise")
 
 
+HOST = "declared by the host; not observed by Withsay.ai"
+OUTCOMES = ("acted_on", "not_acted_on", "not_known")
+REPLIES = ("block", "report", "refused", "replaced", "delivered_after_block")
+
+
+def check_delivery(rows):
+    unique("delivery.json", rows)
+    for r in rows:
+        w = f"delivery.json:{r.get('id')}"
+        if set(r) != {"id", "reply", "expect"}:
+            err(w, "keys must be id, reply, expect")
+            continue
+        reply, e = r["reply"], r["expect"]
+        if "error" in reply:
+            if e != {"error": reply["error"]["code"]}:
+                err(w, "an error reply expects {error: code}")
+            continue
+        if e != reply:
+            err(w, "a result expects the members it was sent, decoded as they are")
+        if set(reply) != {"receipt", "index", "reply", "outcome", "replayed", "recorded_as"}:
+            err(w, "a result holds receipt, index, reply, outcome, replayed and recorded_as")
+            continue
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", reply["receipt"]):
+            err(w, "receipt is sha256: and 64 lower-case hex")
+        if reply["outcome"] not in OUTCOMES or reply["reply"] not in REPLIES:
+            err(w, "outcome or reply is not one the daemon sends")
+        if not isinstance(reply["replayed"], bool) or not isinstance(reply["index"], int):
+            err(w, "replayed is a boolean and index an integer")
+        if reply["recorded_as"] != HOST:
+            err(w, "recorded_as is the host label")
+    ids = {r["id"] for r in rows}
+    need = {"acted-on", "not-acted-on", "not-known", "replayed", "bad-request", "not-found", "invalid-state", "unknown-op"}
+    if need - ids:
+        err("delivery.json", f"missing rows {sorted(need - ids)}")
+    if {r["expect"]["outcome"] for r in rows if "outcome" in r["expect"]} != set(OUTCOMES):
+        err("delivery.json", "need a row for each outcome")
+
+
 def check_readme(text):
-    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "lint.py"):
+    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "lint.py"):
         if f"`{name}`" not in text:
             err("README.md", f"does not name {name}")
     for field in ("evidence", "identity", "reason_code", "uncovered_text", "guard_error", "guard_truncated",
                   "guard_warnings", "unresolved", "errata", "named", "capabilities", "binds_digest",
                   "expected_plan_sha256", "operation_id", "plan_sha256", "mode", "replayed", "truncated", "warnings",
-                  "withsay_digest", "withsay_corrections", "on_incomplete", "source_version", "min_evidence"):
+                  "withsay_digest", "withsay_corrections", "on_incomplete", "source_version", "min_evidence",
+                  "delivery_report", "recorded_as", "approval", "approval_declared"):
         if f"`{field}`" not in text:
             err("README.md", f"does not document {field}")
 
 
 def main():
-    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json")}
+    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json")}
     with open(os.path.join(HERE, "README.md"), encoding="utf-8") as f:
         readme = f.read()
     check_scan(docs["scan.json"])
@@ -307,6 +346,7 @@ def main():
     check_strike(docs["strike.json"])
     check_restore(docs["restore.json"])
     check_recheck(docs["recheck.json"])
+    check_delivery(docs["delivery.json"])
     check_readme(readme)
     for name, d in [*docs.items(), ("README.md", readme)]:
         for s in strings(d):

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Client, WithsayError, WitnessResult } from 'withsay';
 import { CONFORMANCE_DIR, StubServer } from 'withsay/testing';
+import { deliveryReport, type DeliveryOutcome } from 'withsay/unlearn';
 
 type Wire = Record<string, any>;
 const load = (name: string): Wire[] => JSON.parse(readFileSync(`${CONFORMANCE_DIR}clients/${name}`, 'utf8'));
@@ -60,6 +61,38 @@ describe('witness.json', () => {
         assert.equal(got.reasonCode, want.reason_code, `${row.id} verdict ${i} reasonCode`);
         assert.deepEqual(['evidence', 'identity', 'reasonCode'].filter((k) => k in got).length, ['evidence', 'identity', 'reason_code'].filter((k) => k in want).length);
       });
+    });
+  }
+});
+
+describe('delivery.json', () => {
+  for (const row of load('delivery.json')) {
+    test(`deliveryReport decodes ${row.id}`, async () => {
+      const stub = await StubServer.start({
+        handlers: {
+          delivery_report: () => {
+            if (row.reply.error) throw new WithsayError(row.reply.error.code, row.reply.error.message);
+            return row.reply;
+          },
+        },
+      });
+      const client = new Client({ endpoint: stub.endpoint });
+      try {
+        const sighting = `sha256:${'0'.repeat(64)}`;
+        if (row.expect.error) {
+          await assert.rejects(deliveryReport(client, 'W-0042', sighting, 'acted_on'), (e) => e instanceof WithsayError && e.code === row.expect.error);
+          return;
+        }
+        const r = await deliveryReport(client, 'W-0042', sighting, row.expect.outcome as DeliveryOutcome);
+        assert.deepEqual(
+          { receipt: r.receipt, index: r.index, reply: r.reply, outcome: r.outcome, replayed: r.replayed, recorded_as: r.recordedAs },
+          row.expect,
+        );
+        assert.deepEqual(r.raw, row.reply);
+      } finally {
+        await client.close();
+        await stub.close();
+      }
     });
   }
 });

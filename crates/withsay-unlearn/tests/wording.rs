@@ -136,6 +136,23 @@ fn the_fixed_text_is_the_design_text() {
         r(Rule::FoundInOutput, None),
         "the answer in session s1 repeated withheld content; reply: block"
     );
+    let rep = |o: &str| Counts {
+        outcome: Some(o.into()),
+        sighting_index: Some(41),
+        ..c.clone()
+    };
+    for (o, w) in [
+        ("acted_on", "acted on"),
+        ("not_acted_on", "did not act on"),
+        ("not_known", "does not know about"),
+    ] {
+        assert_eq!(
+            reason(Rule::DeliveryReported, &ch, &rep(o), None),
+            format!(
+                "the host reported it {w} the reply block to the sighting at #41; not observed by Withsay.ai"
+            )
+        );
+    }
     assert_eq!(
         r(Rule::RestoredIdentical, None),
         "restored byte-identical in notes/a.md"

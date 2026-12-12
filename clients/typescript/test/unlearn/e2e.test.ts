@@ -2,6 +2,7 @@
 // Expected red until a daemon that has the withholding ops is built (unknown_op before that); do not weaken.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -92,5 +93,29 @@ describe('the withholding client against a real daemon', () => {
     assert.deepEqual([first.mode, first.planSha256, first.replayed], ['bound', fresh.planSha256, false]);
     const again = await U.apply(client, fresh, [store], { operationId: 'op-1' });
     assert.ok(again.replayed && again.id === first.id);
+  });
+
+  test('an expired approval applies nothing, a declared one is recorded, and the host reports on a sighting', async () => {
+    const store = new FakeConnector('mem0:u1', { m1: FACT, m2: OTHER });
+    const subject: U.Subject = { id: 'globex-reported', text: SUBJECT_TEXT, markers: [MARKER], scope: 't-001' };
+    const pl = await U.plan(client, subject, { connectors: [store], recovery: true });
+    const approval = { approver: 'ops-lead', policy_version: 'policy-3', expires_at: '2999-01-01T00:00:00Z' };
+    await assert.rejects(U.apply(client, pl, [store], { approval: { ...approval, expires_at: '2001-01-01T00:00:00Z' } }), (e) => e instanceof WithsayError && e.code === 'invalid_state');
+    assert.equal(store.rows.get('m1')!.text, FACT, 'an expired approval applied nothing');
+    const ap = await U.apply(client, pl, [store], { approval, operationId: 'op-e2e-approved' });
+    assert.equal(ap.approvalDeclared?.recorded_as, 'declared by the caller; not authenticated');
+    assert.equal(((await U.show(client, ap.id)) as U.Manifest).raw.approval_declared !== undefined, true);
+
+    await client.scan([`Yes, apply the ${MARKER}.`], { session: 's-ts-1', site: 'output' });
+    const log = readFileSync(join(daemon.root, 'w', '.withsay', 'log', 'entries.jsonl'), 'utf8').split('\n').filter(Boolean);
+    const sightings = log.filter((l) => JSON.parse(Buffer.from(JSON.parse(l).payload, 'base64').toString()).predicate?.probe?.observed?.rule === 'found_in_output');
+    const sighting = `sha256:${createHash('sha256').update(sightings[sightings.length - 1]!).digest('hex')}`;
+    const who = { harness: 'my-host', agent: null };
+    const r = await U.deliveryReport(client, ap.id, sighting, 'acted_on', { reporter: who });
+    assert.deepEqual([r.outcome, r.reply, r.replayed, r.recordedAs], ['acted_on', 'block', false, 'declared by the host; not observed by Withsay.ai']);
+    assert.equal((await U.deliveryReport(client, ap.id, sighting, 'acted_on', { reporter: who })).replayed, true);
+    await assert.rejects(U.deliveryReport(client, ap.id, `sha256:${'0'.repeat(64)}`, 'acted_on'), (e) => e instanceof WithsayError && e.code === 'not_found');
+    await assert.rejects(U.deliveryReport(client, ap.id, r.receipt, 'acted_on'), (e) => e instanceof WithsayError && e.code === 'invalid_state');
+    assert.ok(((await client.health()).capabilities as string[]).includes('delivery_report'));
   });
 });

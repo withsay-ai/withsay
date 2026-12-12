@@ -301,8 +301,19 @@ impl<'a> Bld<'a> {
                 Class::Signed,
             );
         }
+        // The host's reports, newest last, by the sighting they name. A report whose sighting is not in the ledger draws nothing.
+        let mut reports: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for &p in v.reports.iter().filter(|p| kept.contains(p)) {
+            if let Some(d) = fx.f[p].wh().and_then(|w| w.delivery) {
+                reports
+                    .entry(bare(d.sighting).to_string())
+                    .or_default()
+                    .push(p);
+            }
+        }
+        let outcome_of = |p: usize| fx.f[p].wh().and_then(|w| w.delivery).map(|d| d.outcome);
         // Sightings: the leak path, from the withholding to what the guard matched.
-        let mut sights: Vec<(usize, String, String)> = Vec::new();
+        let mut sights: Vec<(usize, String, String, bool)> = Vec::new();
         for &p in v.sightings.iter().filter(|p| kept.contains(p)) {
             let f = &fx.f[p];
             let Some(w) = f.wh() else { continue };
@@ -351,8 +362,106 @@ impl<'a> Bld<'a> {
                 Basis::WithholdingId,
                 Class::Signed,
             );
-            self.gap("reply_not_honoured_not_recorded", Some(&id), Stage::Output);
-            sights.push((p, id.clone(), format!("{site}\u{4}{reply}")));
+            // The host's newest report that it acted on the reply, or did not, is the ledger's statement of it; not_known is not.
+            let stated = reports
+                .get(bare(&f.e.hash))
+                .and_then(|r| r.last())
+                .and_then(|&r| outcome_of(r))
+                .is_some_and(|o| matches!(o, "acted_on" | "not_acted_on"));
+            if !stated {
+                self.gap("reply_not_honoured_not_recorded", Some(&id), Stage::Output);
+            }
+            sights.push((p, id.clone(), format!("{site}\u{4}{reply}"), stated));
+        }
+        // What the host said about each sighting: an `act` node from the sighting, the host's word and not the ledger's.
+        let mut report_steps: Vec<(usize, String, String)> = Vec::new();
+        for (hash, ps) in &reports {
+            let Some((sp, sid, _, _)) = sights
+                .iter()
+                .find(|(sp, ..)| bare(&fx.f[*sp].e.hash) == hash.as_str())
+            else {
+                continue;
+            };
+            let Some(&p) = ps.iter().max_by_key(|&&p| self.cx.idx(p)) else {
+                continue;
+            };
+            let f = &fx.f[p];
+            let Some(d) = f.wh().and_then(|w| w.delivery) else {
+                continue;
+            };
+            let i = f.e.index;
+            let said = match d.outcome {
+                "acted_on" => "acted on",
+                "not_acted_on" => "did not act on",
+                _ => "does not know about",
+            };
+            let id = format!("act:{}", idx(i));
+            let reply = f.wh().and_then(|w| w.reply).unwrap_or("");
+            let mut fields = vec![
+                ("rule".to_string(), wvocab("delivery_reported", redact)),
+                ("outcome".into(), wvocab(d.outcome, redact)),
+                ("reply".into(), wvocab(reply, redact)),
+            ];
+            let who: Vec<String> = [d.harness, d.agent]
+                .iter()
+                .flatten()
+                .map(|s| hyg(s))
+                .collect();
+            if !who.is_empty() {
+                fields.push(("reporter".into(), free(&who.join(" / "))));
+            }
+            if let Some(n) = d.note {
+                fields.push(("note".into(), free(&hyg(n))));
+            }
+            if let Some(v) = f.verdict() {
+                fields.push(("verdict".into(), vword(v).into()));
+            }
+            fields.push(("recorded as".into(), S::WH_DECLARED_BY_HOST.into()));
+            fields.push(("receipt".into(), f.e.hash.clone()));
+            if f.reason().is_some() {
+                fields.push(("reason".into(), free(&clean(f.reason().unwrap_or("")).0)));
+            }
+            let earlier: Vec<String> = ps
+                .iter()
+                .filter(|&&q| q != p)
+                .map(|&q| format!("#{}", self.cx.idx(q)))
+                .collect();
+            if !earlier.is_empty() {
+                fields.push(("earlier reports".into(), earlier.join(", ")));
+            }
+            let n = self.nd(
+                &id,
+                NodeKind::Act,
+                Stage::Output,
+                Standing::Declared,
+                S::fill(S::L_WH_HOST, &[said, &idx(i)]),
+            );
+            n.tags = vec![wvocab("delivery_reported", redact), S::L_WH_REPORTED.into()];
+            n.fields = fields;
+            // The earlier reports it names are cited too, so a bundle keeps them and the page rebuilds from it.
+            n.ev.extend(ps.iter().copied());
+            n.meta.insert("idx", i.to_string());
+            let sid = sid.clone();
+            self.edge(
+                EdgeKind::Acted,
+                &sid,
+                &id,
+                Basis::DeliverySighting,
+                Class::Declared,
+            );
+            report_steps.push((
+                p,
+                id,
+                S::fill(
+                    S::SY_WH_HOST,
+                    &[
+                        &idx(i),
+                        said,
+                        &wvocab(reply, redact),
+                        &idx(self.cx.idx(*sp)),
+                    ],
+                ),
+            ));
         }
         // Verify checks that name this withholding (`inputs.withdrawal.ref`).
         let mut check_ids: Vec<(usize, String)> = Vec::new();
@@ -527,21 +636,32 @@ impl<'a> Bld<'a> {
                 vec![act.clone()],
             ));
         }
-        for (p, id, both) in &sights {
+        for (p, id, both, stated) in &sights {
             let (site, reply) = both.split_once('\u{4}').unwrap_or((both, ""));
             let reply = if reply.is_empty() {
                 "not recorded"
             } else {
                 reply
             };
+            let mut nodes = vec![id.clone()];
+            if !stated {
+                nodes.push(format!("gap:reply_not_honoured_not_recorded:{id}"));
+            }
             steps.push((
                 self.cx.idx(*p),
-                S::fill(S::SY_WH_SIGHT, &[&idx(self.cx.idx(*p)), site, reply]),
-                vec![
-                    id.clone(),
-                    format!("gap:reply_not_honoured_not_recorded:{id}"),
-                ],
+                S::fill(
+                    if *stated {
+                        S::SY_WH_SIGHT_STATED
+                    } else {
+                        S::SY_WH_SIGHT
+                    },
+                    &[&idx(self.cx.idx(*p)), site, reply],
+                ),
+                nodes,
             ));
+        }
+        for (p, id, text) in report_steps {
+            steps.push((self.cx.idx(p), text, vec![id]));
         }
         // The newest check on each route, as a source's story tells it.
         let mut newest: BTreeMap<String, usize> = BTreeMap::new();

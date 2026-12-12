@@ -5,7 +5,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 RULES = ["found_in_output", "declared", "not_reached", "failed", "skipped", "applied_reported", "applied", "released",
-         "restored_identical", "restored_span", "restored_reported", "restored_new_id", "not_restored"]
+         "restored_identical", "restored_span", "restored_reported", "restored_new_id", "not_restored", "delivery_reported"]
 KINDS = ["file", "instructions", "store", "vector", "context", "tool_result", "output", "transcript", "checkpoint",
          "log", "ledger", "history"]
 RED_TEAM = ["weights", "paraphrase", "untagged-chunk", "embedding", "history", "live-context", "streamed", "tool-reread",
@@ -18,7 +18,7 @@ TOPICS = ["op:plan", "op:apply", "op:verify", "op:restore", "op:show", "op:list"
           "guard-block", "guard-report", "guard-off", "fail-open", "strict", "refusal", "header", "wire-errors",
           "caller-channel", "delete-mode", "concurrency", "notice", "limits", "determinism"]
 WIRE_OPS = {"unlearn_plan", "unlearn_apply", "unlearn_report", "unlearn_verify", "unlearn_restore", "unlearn_show",
-            "unlearn_scan", "errata", "witness"}
+            "unlearn_scan", "delivery_report", "errata", "witness"}
 HARNESS_OPS = {"fs_write", "fs_snapshot", "fs_check", "config_set", "env_set", "env_unset", "salt_remove", "salt_replace", "failpoint",
                "daemon_stop", "daemon_start", "serve_option", "git_commit", "ledger_seed", "transcript_write",
                "hook_stop", "hook_subagent_stop", "guarded_write", "adapter_gate", "cli", "vault_check", "disk_check",
@@ -32,6 +32,8 @@ BAD = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "email"),
        (re.compile(r"(^|\s)(/[\w.-]+){3,}|[A-Za-z]:\\(Users|Documents and Settings)\\|~/"), "path"),
        (re.compile(r"rushabh|patel|anthropic|openai|google|microsoft|amazon|globex|acme", re.I), "real name")]
 MIB4 = 4 * 1024 * 1024
+HOST_LABEL = "declared by the host; not observed by Withsay.ai"
+HOST_PHRASES = ["acted on", "did not act on", "does not know about"]
 
 errors = []
 
@@ -163,6 +165,13 @@ def wording_checks(wording):
         re.compile(wording["placeholder_pattern"])
     except re.error as e:
         err("wording.json", f"placeholder_pattern: {e}")
+    hv = wording.get("host_voice")
+    if not isinstance(hv, dict) or hv.get("label") != HOST_LABEL or hv.get("outcome_phrases") != HOST_PHRASES:
+        err("wording.json", "host_voice must hold the host label and the three outcome phrases")
+    if wording["rules"][-1] != "delivery_reported" or not any(t.startswith("the host reported it ") for t in wording["reason_templates"]):
+        err("wording.json", "the delivery_reported rule and its reason template are missing")
+    if HOST_LABEL not in [r.get("text") for r in wording["required_strings"] if isinstance(r, dict)]:
+        err("wording.json", "required_strings lacks the host label")
     return wording
 
 
@@ -187,7 +196,7 @@ def scan_words(wording):
 
 # ---- the closed vocabulary of `expect` and `params` (the README documents every name) ----
 RECEIPT_KEYS = {"type", "rule", "verdict", "channel", "channel_kind", "ref", "readback", "reply", "remaining", "recovery",
-                "action_mode", "never", "reply_note"}
+                "action_mode", "never", "reply_note", "outcome"}
 COMMON_EXPECT = {"receipts", "receipts_hold_no", "receipts_lack", "receipts_lack_kind", "receipt_count_of_type", "appended",
                  "sightings_appended", "checkpoints_appended", "no_verified_withheld", "ledger_verifies",
                  "no_plain_marker_hash", "disk_holds_no_text", "disk_except_paths", "exit_class", "crashed"}
@@ -221,10 +230,10 @@ for _o in HARNESS_OPS - set(EXPECT_KEYS):
     EXPECT_KEYS[_o] = {"crashed"} if _o == "failpoint" else set()
 PARAM_KEYS = {
     "unlearn_plan": {"subject", "channels", "paths", "also", "scope_file", "recovery", "extend", "context"},
-    "unlearn_apply": {"draft", "resume", "items", "expected_plan_sha256", "operation_id"}, "unlearn_report": {"id", "phase", "results"},
+    "unlearn_apply": {"draft", "resume", "items", "expected_plan_sha256", "operation_id", "approval"}, "unlearn_report": {"id", "phase", "results"},
     "unlearn_verify": {"id", "routes", "control", "unobserved", "markers"},
     "unlearn_restore": {"id", "channels", "dry_run", "release_only"}, "unlearn_show": {"id"},
-    "unlearn_scan": {"texts", "session", "record", "site"}, "errata": {"session"},
+    "unlearn_scan": {"texts", "session", "record", "site"}, "delivery_report": {"withholding", "sighting", "outcome", "reporter", "note"}, "errata": {"session"},
     "witness": {"text", "context"},
     "fs_write": {"path", "text", "mode"}, "fs_snapshot": {"path", "name"}, "fs_check": {"path"}, "fs_chmod": {"path", "mode"},
     "config_set": {"key", "value"}, "env_set": {"name", "value"}, "env_unset": {"name"}, "salt_remove": set(), "salt_replace": set(),
@@ -237,7 +246,7 @@ PARAM_KEYS = {
 }
 RESPONSE_MEMBERS = {"error", "status", "state", "recovery", "occurrences", "actions", "pending", "not_reached", "routes", "list",
                     "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "salt", "never"}
-BUILTIN_VARS = {"P", "W", "last", "plan", "apply", "restore", "verify", "show", "seed", "vault_dir"}
+BUILTIN_VARS = {"P", "W", "S", "D", "last", "plan", "apply", "restore", "verify", "show", "seed", "vault_dir"}
 FAILPOINTS = {"declaration", "intent", "write", "done"}
 SIGHT = {"witness", "hook_stop", "hook_subagent_stop", "guarded_write", "unlearn_scan"}
 
@@ -556,8 +565,29 @@ def check_guard(guard, wording):
     return missed_n
 
 
+def host_voice_checks(wording):
+    """wire.json: an outcome phrase is the host's word, so a string that holds one says the host reported it and carries the label."""
+    wire = load("wire.json")
+    if not isinstance(wire, dict) or not wording:
+        return
+    for ex in wire.get("exchanges", []):
+        if not isinstance(ex, dict):
+            continue
+        for s in strings(ex.get("result", {})):
+            if any(p in s for p in HOST_PHRASES) and not (HOST_LABEL in s and "the host reported" in s):
+                err("wire.json", f"an outcome phrase outside a declared host sentence: {s[:60]!r}")
+    ops = {e.get("op") for e in wire.get("exchanges", []) if isinstance(e, dict)}
+    if "delivery_report" not in ops:
+        err("wire.json", "no delivery_report exchange")
+    codes = {(e.get("op"), e.get("code")) for e in wire.get("errors", []) if isinstance(e, dict)}
+    for want in [("delivery_report", "bad_request"), ("delivery_report", "not_found"), ("delivery_report", "invalid_state")]:
+        if want not in codes:
+            err("wire.json", f"no error row for {want}")
+
+
 def main():
     wording = wording_checks(load("wording.json"))
+    host_voice_checks(wording)
     cases = load("cases.json")
     guard = load("guard.json")
     res = check_cases(cases, wording) if cases is not None and wording else None

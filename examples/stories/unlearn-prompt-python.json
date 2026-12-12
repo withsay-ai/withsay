@@ -4,7 +4,7 @@
   "language": "python",
   "title": "Prompt app: a retired pricing clause replaced in the template and the few-shot file",
   "problem": "A pricing clause was retired but still sits in a prompt template and a few-shot file; what can be withheld from the prompt, and what is never reached?",
-  "how": "The caller names the clause and one marker. A plan reads the two prompt files and changes nothing; an apply writes a placeholder over the marker in each, keeps the originals in a vault outside the repository, and signs one receipt per file. The receipts hold hashes and counts, never the clause, and none of them says the clause is absent. The next prompt the app builds holds the placeholder. The scripted model still says the clause, as a model trained on it would: the guard sends that answer back, and the example states plainly that the model's weights are not reached. A verify looks for the marker on the route that was tested and finds none (never a pass), a copy planted in a file nobody tested is listed and then found once its route is given, and a restore puts both files back byte-identical.",
+  "how": "The caller names the clause and one marker. A plan reads the two prompt files and changes nothing; an apply writes a placeholder over the marker in each, keeps the originals in a vault outside the repository, and signs one receipt per file. The receipts hold hashes and counts, never the clause, and none of them says the clause is absent. The next prompt the app builds holds the placeholder. The scripted model still says the clause, as a model trained on it would: the guard sends that answer back, and the example states plainly that the model's weights are not reached. The app then reports what it did with the reply (it returned no answer); that report is signed as declared by the host and not observed by Withsay.ai. A verify looks for the marker on the route that was tested and finds none (never a pass), a copy planted in a file nobody tested is listed and then found once its route is given, and a restore puts both files back byte-identical.",
   "prepare": ["uv", "sync", "--locked"],
   "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
   "command": "uv run --locked main.py",
@@ -31,6 +31,11 @@
       "caption": "The scripted model says the clause anyway. The guard finds the marker in the answer and sends it back; the retry says it again.",
       "line": {"from": "^   the model said", "to": "^D answer sent back"},
       "receipt": {"type": "subject.withheld", "rule": "found_in_output"}
+    },
+    {
+      "caption": "The app says what it did with that reply: it returned no answer. The ledger holds this as the app's word, declared by the host and not observed by Withsay.ai, and it does not change the withholding's status.",
+      "line": {"from": "^D2 delivery report", "to": "^   declared by the host"},
+      "receipt": {"type": "subject.withheld", "rule": "delivery_reported"}
     },
     {
       "caption": "Verify looks for the marker on the route that was tested. Not observed, with the control found: that is never a pass. The status is needs_attention, and the reasons say why: the guard sighting from the answer above, and a route that was not shown.",

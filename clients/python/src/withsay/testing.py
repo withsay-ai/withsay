@@ -20,6 +20,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,9 +28,19 @@ from ._proto import CLOSING_CODES, MAX_LINE, PROTOCOL, WithsayError, WitnessResu
 from .client import Client
 
 Handler = Callable[[dict[str, Any]], dict[str, Any]]
-CAPABILITIES = ("evidence_levels", "tool_contracts", "min_evidence", "reasserts_all", "errata_named", "uncovered_text")
+CAPABILITIES = (
+    "evidence_levels",
+    "tool_contracts",
+    "min_evidence",
+    "reasserts_all",
+    "errata_named",
+    "uncovered_text",
+    "delivery_report",
+)
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _OP_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+_SIGHTING = re.compile(r"sha256:[0-9a-f]{64}")
+_OUTCOMES = ("acted_on", "not_acted_on", "not_known")
 
 
 class StubServer:
@@ -43,7 +54,10 @@ class StubServer:
     (guard and `uncovered_text` members, whatever the test scripts); `health` lists `capabilities`, and without
     `reasserts_all` or `errata_named` there `reasserts` sends no `errata` and `errata` no `named`; `withdraw` makes an
     erratum inactive but still nameable; `refuse(op)` answers `unknown_op` as an older daemon does;
-    `enable_plan_binding()` installs `unlearn_plan` and `unlearn_apply` with W5. `unlearn_scan` finds nothing; script
+    `enable_plan_binding()` installs `unlearn_plan` and `unlearn_apply` with W5 (an `approval` is echoed as
+    `approval_declared`, and one that has expired is `invalid_state`). `delivery_report` checks its request as the
+    daemon does and answers `replayed` for the same sighting and outcome; it holds no ledger, so it cannot say
+    `not_found` for a sighting (script that with `on`). `unlearn_scan` finds nothing; script
     `truncated` and `warnings` with `on("unlearn_scan", {"hits": [], "truncated": True})`.
     """
 
@@ -57,13 +71,14 @@ class StubServer:
         self.plan_sha256 = "a" * 64
         self.require_plan_digest = False
         self._applied: dict[str, tuple[str, str]] = {}  # operation_id -> (draft, digest)
+        self._reported: dict[str, dict[str, Any]] = {}  # sighting -> the newest delivery report
         self.token = secrets.token_hex(32) if tcp else None
         self.max_connections = max_connections
         self.idle_timeout = idle_timeout
         self.handlers: dict[str, Handler] = {
             "witness": self._witness, "errata": self._errata, "reasserts": self._reasserts,
             "strike": _not_found, "unstrike": _not_found, "trace": _not_found, "health": self._health,
-            "unlearn_scan": lambda _p: {"hits": []},
+            "unlearn_scan": lambda _p: {"hits": []}, "delivery_report": self._delivery_report,
         }  # fmt: skip
         self.connections = 0  # accepted so far
         self._conns: set[socket.socket] = set()
@@ -266,18 +281,62 @@ class StubServer:
                 f"the plan changed since it was approved: expected {want[:12]}…, "
                 f"the draft is now {self.plan_sha256[:12]}…",
             )
+        approval = p.get("approval")
+        if approval is not None:
+            _check_approval(approval)
         this = (str(draft), self.plan_sha256)
         replayed = op_id is not None and self._applied.get(str(op_id)) == this
         if op_id is not None and self._applied.setdefault(str(op_id), this) != this:
             raise WithsayError("invalid_state", f"operation_id {op_id} was used with another draft or digest")
-        out = {"id": "W-0001", "status": "applied", "actions": [], "pending": [], "plan_sha256": self.plan_sha256,
-               "mode": "local" if want is None else "bound"}  # fmt: skip
+        out: dict[str, Any] = {
+            "id": "W-0001", "status": "applied", "actions": [], "pending": [], "plan_sha256": self.plan_sha256,
+            "mode": "local" if want is None else "bound",
+        }  # fmt: skip
+        if approval is not None:
+            out["approval_declared"] = {**approval, "recorded_as": "declared by the caller; not authenticated"}
         return out | {"replayed": True} if replayed else out
+
+    def _delivery_report(self, p: dict[str, Any]) -> dict[str, Any]:
+        sighting, outcome = p.get("sighting"), p.get("outcome")
+        if not (isinstance(p.get("withholding"), str) and re.fullmatch(r"W-\d+", p["withholding"])):
+            raise WithsayError("bad_request", "params.withholding: expected W-<number>")
+        if not (isinstance(sighting, str) and _SIGHTING.fullmatch(sighting)):
+            raise WithsayError("bad_request", "params.sighting: expected sha256:<64 lower-case hex>")
+        if outcome not in _OUTCOMES:
+            raise WithsayError("bad_request", "params.outcome: expected one of acted_on, not_acted_on, not_known")
+        if len(str(p.get("note") or "")) > 200:
+            raise WithsayError("bad_request", "params.note: at most 200 characters")
+        last = self._reported.get(sighting)
+        if last is not None and last["outcome"] == outcome:
+            return last | {"replayed": True}
+        n = len(self._reported) + 1
+        out = {"receipt": "sha256:" + f"{n:064x}", "index": 40 + n, "reply": "block", "outcome": outcome,
+               "replayed": False, "recorded_as": "declared by the host; not observed by Withsay.ai"}  # fmt: skip
+        self._reported[sighting] = out
+        return out
 
     def _health(self, _p: dict[str, Any]) -> dict[str, Any]:
         return {"version": "0.4.0", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
                 "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1],
                 "capabilities": list(self.capabilities)}  # fmt: skip
+
+
+def _check_approval(a: Any) -> None:
+    """The daemon's checks of a declared approval: its shape, and an expiry that is already past."""
+    keys = ("approver", "policy_version", "expires_at")
+    if not (isinstance(a, dict) and set(a) == set(keys) and all(isinstance(a[k], str) and a[k] for k in keys)):
+        raise WithsayError("bad_request", "params.approval: expected approver, policy_version and expires_at")
+    try:
+        at = datetime.fromisoformat(a["expires_at"].replace("Z", "+00:00"))
+    except ValueError:
+        raise WithsayError("bad_request", "params.approval.expires_at: expected an RFC 3339 time") from None
+    if at.tzinfo is None:
+        raise WithsayError("bad_request", "params.approval.expires_at: expected an RFC 3339 time with an offset")
+    if at <= datetime.now(timezone.utc):
+        raise WithsayError(
+            "invalid_state",
+            f"the approval declared by the caller expired at {a['expires_at']}; nothing was applied",
+        )
 
 
 def _eid(e: dict[str, Any]) -> str:

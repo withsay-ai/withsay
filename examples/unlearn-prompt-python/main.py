@@ -11,6 +11,7 @@ A  plan   finds the clause in both files and lists what it cannot reach
 B  apply  writes a placeholder in each file; no marker is left in the repository or in the ledger
 C  the next prompt the app builds holds the placeholder, and the model is shown no clause
 D  the model says the clause anyway; the guard sends the answer back, and the model says it again
+D2 the app tells the daemon what it did with that reply: a delivery report, the host's word, not observed by Withsay.ai
 E  verify: not observed on the tested route, with the control found; this is never a pass, and the reasons name the sighting
 F  a copy planted on a route nobody tested is listed, and found once the route is given
 G  restore puts both files back byte-identical
@@ -24,6 +25,7 @@ target/debug/withsay). Each step prints one line and the run exits non-zero if a
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import sys
@@ -32,7 +34,7 @@ from pathlib import Path
 from withsay import Client
 from withsay.revocation import Control, Source, retrieval_route
 from withsay.testing import Daemon
-from withsay.unlearn import HEADER, Subject, apply, plan, restore, scan, verify
+from withsay.unlearn import HEADER, Subject, apply, delivery_report, plan, restore, scan, show, verify
 
 DEFAULT_BIN = Path(__file__).resolve().parents[2] / "target" / "debug" / "withsay"
 SESSION = "quotes-1"
@@ -77,6 +79,17 @@ def ledger_text(root: Path) -> str:
         base64.b64decode(json.loads(ln)["payload"]).decode("utf-8", "replace")
         for ln in entries.read_text().splitlines() if ln.strip()
     )  # fmt: skip
+
+
+def sightings(root: Path) -> list[str]:
+    """The receipt hashes (`sha256:` and the sha256 of the raw line) of the guard's sightings, oldest first."""
+    entries = root / ".withsay" / "log" / "entries.jsonl"
+    out = []
+    for ln in entries.read_text().splitlines():
+        probe = json.loads(base64.b64decode(json.loads(ln)["payload"])).get("predicate", {}).get("probe") or {}
+        if probe.get("observed", {}).get("rule") == "found_in_output":
+            out.append("sha256:" + hashlib.sha256(ln.encode()).hexdigest())
+    return out
 
 
 def holders(root: Path, needle: str) -> list[str]:
@@ -136,6 +149,22 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     checks.append(line("D", "answer sent back", f"{len(gate.withheld)} hit for {gate.withheld[0].id if gate.withheld else '-'}; "
                        f"the retry repeats it, so the app returns no answer",
                        [h.id for h in gate.withheld] == [applied.id] and bool(again)))  # fmt: skip
+
+    # D2: only the app knows what it did with the reply. It says so; the ledger holds that as the app's word.
+    (sighting,) = sightings(root)
+    # region withsay-snippet
+    said = delivery_report(c, applied.id, sighting, "acted_on", reporter={"harness": "quotes-app", "agent": None},
+                           note="the app returned no answer")
+    # endregion withsay-snippet
+    again_said = delivery_report(c, applied.id, sighting, "acted_on", reporter={"harness": "quotes-app", "agent": None})
+    shown = show(c, applied.id)
+    reports = shown.raw.get("delivery_reports", [])
+    checks.append(line("D2", "delivery report", f"outcome {said.outcome} on the reply {said.reply}, signed once "
+                       f"(the same report again: replayed {again_said.replayed}); {len(reports)} report on {applied.id}",
+                       (said.outcome, said.reply, said.replayed) == ("acted_on", "block", False)
+                       and again_said.replayed and again_said.receipt == said.receipt and len(reports) == 1
+                       and said.recorded_as == "declared by the host; not observed by Withsay.ai"))  # fmt: skip
+    print(f"   {said.recorded_as}")
 
     # E: verify on the route that was tested (what the app renders), with a control fact found on the same route.
     # The route is vouched complete: it returns the whole prompt. Routes nobody tested are named as unobserved.

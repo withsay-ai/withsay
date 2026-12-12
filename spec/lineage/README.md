@@ -8,7 +8,7 @@ the merge the design (section 4) settles any disagreement.
 | File | Used by | What |
 | --- | --- | --- |
 | `cases.json` | T3 (`crates/withsay-lineage/tests/corpus.rs`) | 81 cases: ledger in, expected graph out (the last four are WP12, below) |
-| `withheld/*.json` | T3 (the same runner) | 23 cases in the same shape for the `withholding` subject (`unlearn.md` section 12): channels, sightings, restores, nothing found, a ledger that lacks a receipt. Keys: `withholding:W-0001`, `chan:<kind>:<name>`, `sight:<index>`. `lint_cases.py` covers their vocabulary; `cases.json` does not use it |
+| `withheld/*.json` | T3 (the same runner) | 31 cases in the same shape for the `withholding` subject (`unlearn.md` section 12): channels, sightings, restores, nothing found, a ledger that lacks a receipt, and the host's delivery reports (`withheld/delivery-report.json`: one per outcome, newest report wins, a report naming no sighting, a report beside `delivered_after_block`, redaction, and a rule this reader does not know). Keys: `act:<index>` for a report. Keys: `withholding:W-0001`, `chan:<kind>:<name>`, `sight:<index>`. `lint_cases.py` covers their vocabulary; `cases.json` does not use it |
 | `xss.json` | T6 (Rust differential and structural checks, Playwright half) | 114 hostile strings, the slots and sinks they go into, reference escapes |
 | `wording.json` | T12 | the banned list, `GAP_TEXT`, `HEADER`, the 4.7 statements, allowed-context rules |
 | `lint_cases.py` | CI, `Revocation corpus lint` step | `python3 spec/lineage/lint_cases.py`, exit 0 when the corpus is well formed and covers everything |
@@ -39,7 +39,7 @@ A JSON array of cases. Every case has exactly these keys.
     `probe.kind = "source.revocation"`, `probe.inputs.{withdrawal:{source,tenant,purpose,by,effective,withdrawal_sha256},route:{kind,name,sha256,complete}}` and
     `probe.observed.{rule,route,control,tested,unobserved,never_observed}` (spec 6.5). `never_observed` is present on the receipts a case draws it from.
   - **Erratum receipt**: `{"kind":"erratum","action":"create|strike|undo|withdraw","reason","erratum":{erratum_id,claim_id,receipt,status,locations,text}}`.
-    `erratum.receipt` is `"@N"`: the builder replaces it by the receipt hash of entry N (N is always an earlier entry).
+    `erratum.receipt` is `"@N"`: the builder replaces it by the receipt hash of entry N (N is always an earlier entry). `probe.inputs.delivery.sighting` takes the same `"@N"`.
   - **Unreadable line**: `{"unreadable":"<line text>"}` stands for a log line that does not decode. A verdict whose `claim.type` is not in the closed list
     (the cases tagged `unreadable-entry` use `future.thing`) must also come out as an unreadable line, as a real older binary would see it.
   - Harness values avoid a dash (`sdk`, `cli`, `codex`) because the design does not say how `claude-code` is spelled inside a node id (see ambiguities).

@@ -413,6 +413,16 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
             counts.session.as_deref().unwrap_or("unknown"),
             counts.reply.as_deref().unwrap_or("report")
         ),
+        Rule::DeliveryReported => format!(
+            "the host reported it {} the reply {} to the sighting at #{}; not observed by Withsay.ai",
+            match counts.outcome.as_deref() {
+                Some("acted_on") => "acted on",
+                Some("not_acted_on") => "did not act on",
+                _ => "does not know about",
+            },
+            counts.reply.as_deref().unwrap_or("report"),
+            counts.sighting_index.unwrap_or(0)
+        ),
         Rule::Released => {
             format!("guard and notice stopped for {name}; channels left as they are")
         }

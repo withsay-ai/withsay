@@ -145,7 +145,8 @@ An engineering review of 12 December 2026 raised 36 findings. This repository's 
 - **No extractor precision or recall figure.** Cues now apply per clause and quotations are not claims, but no labelled set of claims from real projects has been scored.
 - **Version labels are unaligned.** The workspace, the two clients, the daemon protocol, the receipt specification and the lineage document each carry their own number. See [Version labels](/compatibility). Whether to align them, and how binaries and client packages are published, is an owner decision.
 - **`on_incomplete="stop"` and `require_plan_digest` default to off.** Turning either on is a choice per caller or per repository. Making either a default in a later release is an owner decision.
-- **The daemon binds a plan digest and checks no approver.** See [Withholding a subject](/concepts/unlearn#approving-a-plan-the-digest).
+- **The daemon binds a plan digest and checks no approver.** An `approval` sent with an apply is the caller's declaration, recorded as declared by the caller and not authenticated; it is not an authorisation.
+- **A delivery report is the host's word.** `delivery_report` records what the host says it did with a reply. Withsay.ai did not observe it, the daemon cannot tell who the host is, and the `reporter` is a declaration too. See [Withholding a subject](/concepts/unlearn#approving-a-plan-the-digest).
 - **Graphiti and pgvector.** Their connectors follow the same strike, undo, restore, recheck and `on_incomplete` rules as the Mem0 and LangGraph Store connectors and pass the same shared fixtures. They have only run against in-memory doubles: no graph database and no PostgreSQL was used.
 
 The integration limits found in the review, which are also on each framework's page:

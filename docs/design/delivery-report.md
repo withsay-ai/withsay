@@ -1,6 +1,6 @@
 # Proposal: the host delivery report (W7)
 
-Status: proposed for the owner to accept or change. Nothing here is built. Withsay.ai never changes model weights; this concerns one question on the lineage page.
+Status: built in this branch, as written below, for the owner to accept or change. Two choices stay the owner's: (a) whether the gap `reply_not_honoured_not_recorded` is kept beside every report instead of dropped for `acted_on` and `not_acted_on` (built: dropped), and (b) whether `reporter` stays a declaration the daemon cannot check (built: a declaration, as W5 declines an approver). Withsay.ai never changes model weights; this concerns one question on the lineage page.
 
 **The question.** When the guard finds withheld text in an answer it signs a sighting and returns a reply (`block`, `report`, `refused`, `replaced`). The ledger does not say what the host did with it, and the page says so with the gap `reply_not_honoured_not_recorded`. Only the host knows. A report lets the host say it, as a signed statement that stays the host's word.
 
@@ -31,7 +31,7 @@ It reuses `claim.type` `subject.withheld`, `probe.kind` `subject.withholding`, `
 
 ## An older reader
 
-Chain, signature and checkpoint checks are unaffected. The ledger index ignores an unknown rule (`index.rs`, `_ => {}`). An older lineage binary files the receipt under the withholding as an `act` node `delivery_reported at #n`; the suffix `_reported` already gives it standing `declared` and the tag "reported by the caller". It has no link to the sighting. Its status is unchanged, because `wh_status` reads only the known rules (`other` receipts do not count as an apply, a sighting or a release). Older `unlearn show` and `verify` were not read; the building package tests them.
+Chain, signature and checkpoint checks are unaffected. The ledger index ignores an unknown rule (`index.rs`, `_ => {}`). An older lineage binary files the receipt under the withholding as an `act` node `delivery_reported at #n`; the suffix `_reported` already gives it standing `declared` and the tag "reported by the caller". It has no link to the sighting. Its status is unchanged, because `wh_status` reads only the known rules (`other` receipts do not count as an apply, a sighting or a release). Tested in the building package (`crates/withsay-cli/tests/unlearn_delivery.rs`, run with `WITHSAY_OLD_BIN` set to a build of the base commit): the older binary's `verify` exits 0 on a ledger that holds a report, its `unlearn show` counts one sighting, and its lineage page keeps the status and the statement, files the report as an `act` node labelled `delivery_reported at #n`, standing `declared`, tagged "reported by the caller", with no edge from the sighting, and still draws the gap. The text above held; nothing in it needed correcting. One difference from the proposal is on the new reader: when a report names an earlier report's sighting again, the page cites every report of that sighting as evidence, not only the newest, so that a bundle keeps the reports the node names under "earlier reports".
 
 ## How the page draws it
 
@@ -39,8 +39,8 @@ A report is an `act` node in stage `output`, standing `declared`, tagged "report
 
 With no report the page is unchanged, gap text included: "Whether the harness honoured the reply is not recorded in the ledger." With `acted_on` or `not_acted_on` that gap is not drawn for that sighting, because the ledger then holds the host's statement. The owner may prefer to keep the gap beside every report. With `not_known` the gap stays. A report naming a hash absent from the ledger draws nothing. Redacted pages drop reporter, note and receipt text.
 
-## Corpus rows it needs
+## Corpus rows (built)
 
-1. `spec/lineage/withheld/`: a report for each outcome (node, edge, gap or no gap); two reports for one sighting; a report naming a missing hash; no report (existing rows unchanged); a report beside `delivered_after_block`; the rule drawn by an older reader.
+1. `spec/lineage/withheld/delivery-report.json`: a report for each outcome (node, edge, gap or no gap); two reports for one sighting; a report naming a missing hash; no report (existing rows unchanged); a report beside `delivered_after_block`; a rule this reader does not know, drawn as an act from the withholding (the older binary itself is run by the test named above, as the corpus runner has only the current reader).
 2. `spec/conformance/unlearn/wire.json`: request, result, `replayed`, each error.
 3. `wording.json`: "acted on" appears only inside a declared host label.

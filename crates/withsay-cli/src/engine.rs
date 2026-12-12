@@ -264,6 +264,7 @@ impl Engine {
             "unlearn_restore" => self.unlearn_restore(p),
             "unlearn_show" => self.unlearn_show(p),
             "unlearn_scan" => self.unlearn_scan(p),
+            "delivery_report" => self.unlearn_delivery_report(p),
             _ => Err(op_err("unknown_op", format!("unknown op {op:?}"))),
         }
     }
@@ -905,7 +906,7 @@ impl Engine {
             "tiers": if self.is_git() { vec![0, 1] } else { vec![0] },
             "capabilities": [
                 "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
-                "errata_named", "uncovered_text",
+                "errata_named", "uncovered_text", "delivery_report",
             ],
             "ledger_wait_ms": ledger_wait(),
         }))

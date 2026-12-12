@@ -466,6 +466,7 @@
               "none",
               "members",
               "inputs.withholding.id",
+              "inputs.delivery.sighting",
               "inputs.channel.kind+inputs.channel.name",
               "inputs.withholding.subject.sha256",
               "inputs.withdrawal.ref"

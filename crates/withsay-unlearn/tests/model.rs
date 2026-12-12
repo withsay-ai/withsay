@@ -27,6 +27,7 @@ fn only_a_byte_identical_restore_is_verified_and_a_sighting_is_contradicted() {
         AppliedReported,
         Applied,
         Released,
+        DeliveryReported,
         RestoredIdentical,
         RestoredReported,
         RestoredNewId,

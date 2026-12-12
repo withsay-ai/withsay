@@ -7,7 +7,8 @@ A result has no success flag and no truth value on purpose: read `status` and th
 
 Standard library only; no store's package is imported. A connector's methods may be coroutines when used through the
 async twins. The ops are `unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`,
-`unlearn_show` and `unlearn_scan` (docs/design/unlearn.md section 5).
+`unlearn_show` and `unlearn_scan` (docs/design/unlearn.md section 5), and `delivery_report`, with which a host says what
+it did with a guard reply (docs/design/delivery-report.md).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ __all__ = [
     "NOT_REACHED",
     "Applied",
     "Connector",
+    "DeliveryReport",
     "Hit",
     "Item",
     "Manifest",
@@ -39,12 +41,14 @@ __all__ = [
     "Scan",
     "Subject",
     "aapply",
+    "adelivery_report",
     "aplan",
     "apply",
     "arestore",
     "ascan",
     "ashow",
     "averify",
+    "delivery_report",
     "plan",
     "restore",
     "scan",
@@ -200,6 +204,8 @@ class Applied:
     `mode` is `bound` when the apply carried the plan's digest and `local` when it did not (a draft id, or
     `bound=False`): a local apply acts on whatever the draft holds now. `plan_sha256` is the digest of the plan the
     daemon applied. `replayed` is true when the daemon had already completed this `operation_id` and did nothing again.
+    `approval_declared` is the `approval` the caller sent, as the daemon recorded it: a declaration by the caller, not
+    authenticated and not an authorisation.
     """
 
     status: str
@@ -213,6 +219,24 @@ class Applied:
     mode: str = "local"
     plan_sha256: str | None = None
     replayed: bool = False
+    approval_declared: Mapping[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class DeliveryReport:
+    """The result of `delivery_report`: a receipt that records what the host said it did with a guard reply.
+
+    `recorded_as` is the label the ledger holds it under (declared by the host; not observed by Withsay.ai).
+    `replayed` is true when the same sighting and outcome had been reported already and nothing was signed again.
+    """
+
+    receipt: str
+    index: int
+    reply: str
+    outcome: str
+    replayed: bool
+    recorded_as: str
+    raw: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -459,6 +483,7 @@ def _applied(raw: dict[str, Any], why: str, mode: str) -> Applied:
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
         mode=str(raw.get("mode") or mode), plan_sha256=raw.get("plan_sha256"), replayed=raw.get("replayed") is True,
+        approval_declared=raw.get("approval_declared"),
     )  # fmt: skip
 
 
@@ -548,7 +573,11 @@ _UNBOUND = "this daemon does not bind an apply to a plan digest"
 
 
 def _apply_flow(
-    plan_: Plan | str, connectors: Sequence[Connector], operation_id: str | None, bound: bool
+    plan_: Plan | str,
+    connectors: Sequence[Connector],
+    operation_id: str | None,
+    bound: bool,
+    approval: Mapping[str, str] | None = None,
 ) -> _Flow[Applied]:
     by = _by_channel(connectors)
     digest = None
@@ -572,6 +601,8 @@ def _apply_flow(
         params |= {"expected_plan_sha256": digest, "operation_id": operation_id or f"op-{uuid.uuid4().hex}"}
     elif operation_id is not None:
         params["operation_id"] = operation_id
+    if approval is not None:
+        params["approval"] = dict(approval)
     raw = yield _Send("unlearn_apply", params)
     if digest is not None and raw.get("plan_sha256") != digest:  # the daemon did not confirm the plan it applied
         raise WithsayError("unsupported", _UNBOUND)
@@ -647,6 +678,24 @@ def _restore_flow(
     return parse(lambda r: _restored(r, why), settled)
 
 
+def _delivery(raw: dict[str, Any]) -> DeliveryReport:
+    return DeliveryReport(
+        receipt=str(raw["receipt"]), index=int(raw["index"]), reply=str(raw["reply"]), outcome=str(raw["outcome"]),
+        replayed=raw.get("replayed") is True, recorded_as=str(raw["recorded_as"]), raw=raw,
+    )  # fmt: skip
+
+
+def _delivery_flow(
+    withholding: str, sighting: str, outcome: str, reporter: Mapping[str, str | None] | None, note: str | None
+) -> _Flow[DeliveryReport]:
+    params: dict[str, Any] = {"withholding": withholding, "sighting": sighting, "outcome": outcome}
+    if reporter is not None:
+        params["reporter"] = dict(reporter)
+    if note is not None:
+        params["note"] = note
+    return parse(_delivery, (yield _Send("delivery_report", params)))
+
+
 def _manifest(d: dict[str, Any]) -> Manifest:
     return Manifest(
         id=str(d["id"]), label=str(d["label"]), state=str(d["state"]), recovery=str(d["recovery"]),
@@ -691,6 +740,7 @@ def apply(
     *,
     operation_id: str | None = None,
     bound: bool = True,
+    approval: Mapping[str, str] | None = None,
 ) -> Applied:
     """`plan` is a `Plan` or a draft id.
 
@@ -699,8 +749,12 @@ def apply(
     the same `operation_id` to retry. Given a draft id, or with `bound=False`, there is no digest: local mode.
     Raises `WithsayError("unsupported")` before sending anything when a bound apply is asked of a daemon whose plan
     reply did not say `binds_digest`.
+
+    `approval` is `{"approver": ..., "policy_version": ..., "expires_at": <RFC 3339 time with an offset>}`. It is a
+    declaration by the caller: the daemon does not authenticate it, records it as declared by the caller, and refuses
+    an `expires_at` in the past (`invalid_state`, nothing applied). It is not an authorisation.
     """
-    return _drive(client, _apply_flow(plan, connectors, operation_id, bound))
+    return _drive(client, _apply_flow(plan, connectors, operation_id, bound, approval))
 
 
 def verify(
@@ -733,6 +787,26 @@ def restore(
 def show(client: Client, id: str | None = None) -> Manifest | tuple[Manifest, ...]:
     """`None`: every withholding."""
     return _drive(client, _show_flow(id))
+
+
+def delivery_report(
+    client: Client,
+    withholding: str,
+    sighting: str,
+    outcome: str,
+    *,
+    reporter: Mapping[str, str | None] | None = None,
+    note: str | None = None,
+) -> DeliveryReport:
+    """Say what the host did with the reply to a sighting. This is the host's word.
+
+    `sighting` is the receipt hash (`sha256:...`) of a `found_in_output` receipt of `withholding`. `outcome` is
+    `acted_on`, `not_acted_on` or `not_known`. `reporter` (`harness`, `agent`) and `note` (200 characters at most)
+    are declarations too: the daemon cannot tell who the host is. The ledger holds the statement as declared by the
+    host and not observed by Withsay.ai; it does not change the withholding's status. The same sighting and outcome
+    again is `replayed`; another outcome is signed again. A daemon that predates the op answers `unknown_op`.
+    """
+    return _drive(client, _delivery_flow(withholding, sighting, outcome, reporter, note))
 
 
 def scan(
@@ -788,8 +862,9 @@ async def aapply(
     *,
     operation_id: str | None = None,
     bound: bool = True,
+    approval: Mapping[str, str] | None = None,
 ) -> Applied:
-    return await _adrive(client, _apply_flow(plan, connectors, operation_id, bound))
+    return await _adrive(client, _apply_flow(plan, connectors, operation_id, bound, approval))
 
 
 async def averify(
@@ -820,6 +895,18 @@ async def arestore(
 
 async def ashow(client: AsyncClient, id: str | None = None) -> Manifest | tuple[Manifest, ...]:
     return await _adrive(client, _show_flow(id))
+
+
+async def adelivery_report(
+    client: AsyncClient,
+    withholding: str,
+    sighting: str,
+    outcome: str,
+    *,
+    reporter: Mapping[str, str | None] | None = None,
+    note: str | None = None,
+) -> DeliveryReport:
+    return await _adrive(client, _delivery_flow(withholding, sighting, outcome, reporter, note))
 
 
 async def ascan(

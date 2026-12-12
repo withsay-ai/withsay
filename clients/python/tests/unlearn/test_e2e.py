@@ -5,6 +5,9 @@ Expected red until a daemon with the `unlearn_*` ops exists. The store is an in-
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import os
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
@@ -158,3 +161,45 @@ def test_an_apply_bound_to_a_plan_the_draft_has_outgrown_is_refused_and_a_retry_
     assert (first.mode, first.plan_sha256, first.replayed) == ("bound", fresh.plan_sha256, False)
     again = U.apply(client, fresh, [store], operation_id="op-1")
     assert again.replayed and again.id == first.id
+
+
+def _sightings(daemon: Daemon) -> list[str]:
+    """The receipt hashes (`sha256:` plus the sha256 of the raw line) of the `found_in_output` receipts."""
+    assert daemon.root is not None
+    out = []
+    for line in (daemon.root / ".withsay/log/entries.jsonl").read_text().splitlines():
+        st = json.loads(base64.b64decode(json.loads(line)["payload"]))
+        if st["predicate"].get("probe", {}).get("observed", {}).get("rule") == "found_in_output":
+            out.append("sha256:" + hashlib.sha256(line.encode()).hexdigest())
+    return out
+
+
+def test_a_delivery_report_and_a_declared_approval_against_the_daemon(client: Client, daemon: Daemon) -> None:
+    store = Store()
+    pl = U.plan(client, SUBJECT, [store])
+    approval = {"approver": "ops-lead", "policy_version": "policy-3", "expires_at": "2999-01-01T00:00:00Z"}
+    with pytest.raises(WithsayError) as late:
+        U.apply(client, pl, [store], approval={**approval, "expires_at": "2001-01-01T00:00:00Z"})
+    assert late.value.code == "invalid_state"
+    assert MARKER in store.rows["m1"]  # an expired approval applied nothing
+    ap = U.apply(client, pl, [store], operation_id="op.e2e", approval=approval)
+    assert ap.approval_declared and ap.approval_declared["recorded_as"] == "declared by the caller; not authenticated"
+    shown = U.show(client, ap.id)
+    assert isinstance(shown, U.Manifest) and shown.raw["approval_declared"]["approver"] == "ops-lead"
+    assert U.apply(client, pl, [store], operation_id="op.e2e").replayed
+
+    client.scan([f"Yes, apply the {MARKER}."], session="s-1", site="output")
+    (sighting,) = _sightings(daemon)
+    who = {"harness": "my-host", "agent": None}
+    r = U.delivery_report(client, ap.id, sighting, "acted_on", reporter=who)
+    assert (r.outcome, r.reply, r.replayed) == ("acted_on", "block", False)
+    assert r.recorded_as == "declared by the host; not observed by Withsay.ai"
+    assert U.delivery_report(client, ap.id, sighting, "acted_on", reporter=who).replayed
+    with pytest.raises(WithsayError) as missing:
+        U.delivery_report(client, ap.id, "sha256:" + "0" * 64, "acted_on")
+    assert missing.value.code == "not_found"
+    with pytest.raises(WithsayError) as notsighting:
+        U.delivery_report(client, ap.id, r.receipt, "acted_on")  # the report itself is not a sighting
+    assert notsighting.value.code == "invalid_state"
+    assert "delivery_report" in client.health()["capabilities"]
+    assert daemon.run("verify").returncode == 0
