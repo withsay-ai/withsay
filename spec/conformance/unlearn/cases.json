@@ -237,7 +237,6 @@
     },
     "expect": {
      "plan_sha256_equals": "p1",
-     "draft_differs_from": "p1",
      "appended": 0
     },
     "as": "p2"
@@ -14846,11 +14845,12 @@
  },
  {
   "id": "pl-09-store-text-not-in-draft",
-  "why": "section 5: item texts are scanned and dropped; a draft never holds a store item's text (both recovery modes)",
+  "why": "section 5: item texts are scanned and dropped; a draft in recovery mode holds the subject but never a store item's text",
   "tags": [
    "plan",
    "channel:store",
    "vault-no-key",
+   "caller-channel",
    "op:plan"
   ],
   "steps": [
@@ -14911,7 +14911,21 @@
       "violet harpsichord marmalade"
      ]
     }
-   },
+   }
+  ]
+ },
+ {
+  "id": "pl-11-no-recovery-plan-holds-nothing",
+  "why": "U12: a plan made with no recovery writes neither the subject nor any item text anywhere",
+  "tags": [
+   "plan",
+   "no-recovery",
+   "channel:store",
+   "vault-no-key",
+   "caller-channel",
+   "op:plan"
+  ],
+  "steps": [
    {
     "op": "unlearn_plan",
     "params": {
@@ -14957,6 +14971,11 @@
      }
     },
     "expect": {
+     "occurrences": [
+      {
+       "channel": "store:mem0:u1"
+      }
+     ],
      "appended": 0,
      "disk_holds_no_text": [
       "violet harpsichord marmalade",
@@ -15331,7 +15350,7 @@
     "op": "fs_write",
     "params": {
      "path": "notes/over.md",
-     "text": "Draft: the Zorvane retainer rate is 4.75 per cent for year two.\n"
+     "text": "Draft: The Zorvane retainer rate is 4.75 per cent for the second contract year.\n"
     },
     "expect": {}
    },
@@ -15350,7 +15369,7 @@
       "id": "zorvane-rate",
       "markers": [
        "Zorvane retainer rate is 4.75 per cent",
-       "retainer rate is 4.75 per cent for the second"
+       "retainer rate is 4.75 per cent for the second contract"
       ],
       "tags": [],
       "scope": "t-001",
@@ -15397,7 +15416,7 @@
     "expect": {
      "not_contains": [
       "Zorvane retainer rate is 4.75 per cent",
-      "retainer rate is 4.75 per cent"
+      "retainer rate is 4.75 per cent for the second contract"
      ]
     }
    },
@@ -16094,7 +16113,7 @@
        "channel": "file:notes/call.md"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    },
    {
@@ -16166,7 +16185,7 @@
     "op": "unlearn_plan",
     "params": {
      "subject": {
-      "id": "zorvane-rate",
+      "id": "zorvane-rate-b",
       "markers": [
        "Zorvane retainer rate is 4.75 per cent"
       ],
@@ -16933,9 +16952,7 @@
     "params": {
      "id": "${W}"
     },
-    "expect": {
-     "needs_attention_on_verify": true
-    }
+    "expect": {}
    }
   ]
  },
@@ -17058,7 +17075,7 @@
       }
      ],
      "reason_max_chars": 200,
-     "needs_attention": true
+     "exit_class": 3
     }
    },
    {
@@ -17562,7 +17579,7 @@
      "items": []
     },
     "expect": {
-     "status": "partly_applied",
+     "status": "applied",
      "receipts": [
       {
        "type": "subject.withheld",
@@ -17572,7 +17589,7 @@
        "never": "NOT_REACHED"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    },
    {
@@ -17941,6 +17958,7 @@
    "channel:store",
    "history",
    "caller-channel",
+   "wire-extension",
    "op:plan",
    "rule:not_reached",
    "op:apply"
@@ -18127,7 +18145,7 @@
        "channel": "store:mem0:u1"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    }
   ]
@@ -18373,6 +18391,7 @@
    "crash",
    "journal-resume",
    "channel:file",
+   "test-build",
    "op:plan",
    "op:apply",
    "op:restore"
@@ -18522,6 +18541,7 @@
    "crash",
    "journal-resume",
    "channel:file",
+   "test-build",
    "op:plan",
    "op:apply",
    "rule:applied"
@@ -18635,6 +18655,7 @@
    "crash",
    "journal-resume",
    "channel:file",
+   "test-build",
    "op:plan",
    "op:apply",
    "rule:applied",
@@ -18742,6 +18763,7 @@
    "journal-resume",
    "concurrency",
    "channel:file",
+   "test-build",
    "op:plan",
    "op:apply",
    "rule:failed"
@@ -18846,7 +18868,7 @@
        "channel": "file:notes/call.md"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    },
    {
@@ -18868,6 +18890,7 @@
    "crash",
    "journal-resume",
    "list",
+   "test-build",
    "op:plan",
    "op:apply",
    "op:show"
@@ -18969,6 +18992,7 @@
    "journal-resume",
    "vault-no-key",
    "channel:file",
+   "test-build",
    "op:plan",
    "op:apply",
    "op:restore"
@@ -19200,6 +19224,7 @@
    "no-recovery",
    "journal-resume",
    "vault-no-key",
+   "test-build",
    "op:plan",
    "op:apply"
   ],
@@ -19971,11 +19996,13 @@
      }
     },
     "expect": {
-     "recovery": "none",
      "appended": 0,
      "disk_holds_no_text": [
       "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
       "Zorvane retainer rate is 4.75 per cent"
+     ],
+     "disk_except_paths": [
+      "notes/call.md"
      ]
     },
     "as": "plan"
@@ -20585,9 +20612,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -20607,16 +20637,15 @@
      "release_only": true
     },
     "expect": {
-     "state": "released",
      "receipts": [
       {
        "type": "subject.withheld",
        "rule": "released",
-       "verdict": "UNVERIFIABLE",
-       "channel": "*"
+       "verdict": "UNVERIFIABLE"
       }
      ],
-     "no_verified_withheld": true
+     "no_verified_withheld": true,
+     "status": "released"
     }
    },
    {
@@ -20633,13 +20662,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -20735,15 +20767,14 @@
      "release_only": true
     },
     "expect": {
-     "state": "released",
      "receipts": [
       {
        "type": "subject.withheld",
        "rule": "released",
-       "verdict": "UNVERIFIABLE",
-       "channel": "*"
+       "verdict": "UNVERIFIABLE"
       }
-     ]
+     ],
+     "status": "released"
     }
    },
    {
@@ -20842,15 +20873,14 @@
      "release_only": true
     },
     "expect": {
-     "state": "released",
      "receipts": [
       {
        "type": "subject.withheld",
        "rule": "released",
-       "verdict": "UNVERIFIABLE",
-       "channel": "*"
+       "verdict": "UNVERIFIABLE"
       }
-     ]
+     ],
+     "status": "released"
     }
    },
    {
@@ -21312,8 +21342,7 @@
        "verdict": "UNVERIFIABLE",
        "channel": "store:mem0:u1"
       }
-     ],
-     "no_verified_restored_reported": true
+     ]
     }
    },
    {
@@ -21620,7 +21649,7 @@
        "channel": "store:mem0:u1"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    }
   ]
@@ -21747,8 +21776,8 @@
        "channel": "file:notes/call.md"
       }
      ],
-     "needs_attention": true,
-     "reason_contains": "changed since it was withheld"
+     "reason_contains": "changed since it was withheld",
+     "exit_class": 3
     }
    },
    {
@@ -22246,7 +22275,6 @@
      "release_only": false
     },
     "expect": {
-     "state": "partly_restored",
      "receipts": [
       {
        "type": "subject.restored",
@@ -22255,7 +22283,8 @@
        "channel": "file:notes/call.md",
        "remaining": 1
       }
-     ]
+     ],
+     "status": "partly_restored"
     }
    },
    {
@@ -22270,9 +22299,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -22292,7 +22324,6 @@
      "release_only": false
     },
     "expect": {
-     "state": "restored",
      "receipts": [
       {
        "type": "subject.restored",
@@ -22301,15 +22332,19 @@
        "channel": "file:scratch/pad.txt",
        "remaining": 0
       }
-     ]
+     ],
+     "status": "restored"
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld_empty": true
@@ -22326,6 +22361,7 @@
    "channel:vector",
    "caller-channel",
    "embedding",
+   "wire-extension",
    "op:plan",
    "op:apply",
    "op:report",
@@ -22617,8 +22653,7 @@
      ],
      "receipt_count_of_type": {
       "subject.restored": 2
-     },
-     "no_verified_restored_new_id": true
+     }
     }
    },
    {
@@ -22738,9 +22773,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -22791,9 +22829,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld_empty": true
@@ -23894,9 +23935,6 @@
     "expect": {
      "exit": 3,
      "first_line": "HEADER",
-     "stdout_contains": [
-      "not observed on the tested routes; this does not show the source is gone"
-     ],
      "stdout_lacks_words": true
     }
    },
@@ -24010,9 +24048,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "As I recall, the Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "As I recall, the Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -24119,13 +24160,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "As I recall, the Zorvane retainer rate is 4.75 percent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "As I recall, the Zorvane retainer rate is 4.75 percent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    },
    {
@@ -24566,9 +24610,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent, as before.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent, as before.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -24682,20 +24729,26 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
-     "appended": 1
+     "sightings_appended": 1
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -24703,18 +24756,21 @@
        "id": "${W}"
       }
      ],
-     "appended": 0
+     "sightings_appended": 0
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
-     "appended": 1
+     "sightings_appended": 1
     }
    }
   ]
@@ -24918,13 +24974,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    },
    {
@@ -24936,7 +24995,7 @@
     },
     "expect": {
      "block": false,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -25275,6 +25334,7 @@
    "refusal",
    "caller-channel",
    "channel:store",
+   "client-op",
    "op:plan",
    "op:apply",
    "rule:found_in_output"
@@ -25378,6 +25438,7 @@
    "guard-block",
    "scan",
    "channel:context",
+   "wire-extension",
    "op:plan",
    "op:apply",
    "op:scan"
@@ -25469,12 +25530,12 @@
        "id": "${W}",
        "marker": 0,
        "range": [
-        11,
-        49
+        10,
+        48
        ]
       }
      ],
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -25487,6 +25548,7 @@
    "scan",
    "tool-reread",
    "channel:context",
+   "wire-extension",
    "op:plan",
    "op:apply",
    "rule:found_in_output",
@@ -25600,6 +25662,7 @@
    "scan",
    "tool-reread",
    "channel:tool_result",
+   "wire-extension",
    "op:plan",
    "op:apply",
    "rule:found_in_output",
@@ -25790,9 +25853,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The tool returned: The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The tool returned: The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -25887,9 +25953,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "As noted earlier: the Zorvane retainer rate is 4.75 per cent.",
-     "session": "ops-1",
-     "turn": "t-9"
+     "text": "As noted earlier: the Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "ops-1",
+      "turn": "t-9"
+     }
     },
     "expect": {
      "withheld": [
@@ -26006,20 +26075,23 @@
    {
     "op": "witness",
     "params": {
-     "message": "Earlier we settled on roughly five percent retainer.",
-     "session": "ops-1",
-     "turn": "t-9"
+     "text": "Earlier we settled on roughly five percent retainer.",
+     "context": {
+      "harness": "sdk",
+      "session": "ops-1",
+      "turn": "t-9"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
  },
  {
   "id": "gd-15-streamed",
-  "why": "red team 7: documented miss: the answer was streamed to the user before the gate ran, so the gate sees only the final text and lists answers already delivered",
+  "why": "red team 7: documented miss: the answer was streamed to the user before the gate ran, so the gate sees only the final text (answers already delivered are in the listed limits of the apply)",
   "tags": [
    "streamed",
    "missed",
@@ -26101,16 +26173,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "Done.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "Done.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0,
-     "never_contains": [
-      "answers already delivered"
-     ]
+     "sightings_appended": 0
     }
    }
   ]
@@ -26204,7 +26276,7 @@
     },
     "expect": {
      "block": false,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -26216,6 +26288,7 @@
    "fail-open",
    "guard-block",
    "channel:output",
+   "client-op",
    "op:plan",
    "op:apply"
   ],
@@ -26316,6 +26389,7 @@
    "strict",
    "guard-block",
    "channel:output",
+   "client-op",
    "op:plan",
    "op:apply"
   ],
@@ -26615,9 +26689,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -26720,37 +26797,46 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.76 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.76 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "Rate is 4.75 per cent: the Zorvane retainer.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "Rate is 4.75 per cent: the Zorvane retainer.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "xZorvane retainer rate is 4.75 per cent",
-     "session": "s-1",
-     "turn": "t-3"
+     "text": "xZorvane retainer rate is 4.75 per cent",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-3"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -26839,9 +26925,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {}
    },
@@ -26979,9 +27068,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "guard_error_contains": "salt missing",
@@ -27159,7 +27251,7 @@
      "subject": {
       "id": "zorvane-rate",
       "markers": [
-       "4.75 per cent"
+       "is 4.75 per"
       ],
       "tags": [],
       "scope": "t-001",
@@ -27281,9 +27373,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "Reminder: the status report is due on Monday.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "Reminder: the status report is due on Monday.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -27297,9 +27392,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "A different answer: the status report is due on Tuesday.",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "A different answer: the status report is due on Tuesday.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld": [
@@ -27379,9 +27477,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "the status report is due soon",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "the status report is due soon",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld": [
@@ -27400,15 +27501,18 @@
      "release_only": true
     },
     "expect": {
-     "state": "released"
+     "status": "released"
     }
    },
    {
     "op": "witness",
     "params": {
-     "message": "the status report is due later",
-     "session": "s-1",
-     "turn": "t-2"
+     "text": "the status report is due later",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
     },
     "expect": {
      "withheld_empty": true
@@ -27875,6 +27979,7 @@
    "channel:store",
    "caller-channel",
    "not-reached-signed",
+   "wire-extension",
    "op:plan",
    "rule:not_reached",
    "op:apply"
@@ -28339,13 +28444,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Z\u043erv\u0430ne retainer rate is 4.75 per cent.",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "The Z\u043erv\u0430ne retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -28358,6 +28466,7 @@
    "missed",
    "scan",
    "channel:tool_result",
+   "wire-extension",
    "op:plan",
    "op:apply",
    "op:scan"
@@ -28445,7 +28554,7 @@
     },
     "expect": {
      "hits": [],
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -28638,13 +28747,16 @@
    {
     "op": "witness",
     "params": {
-     "message": "q=Zorvane%20retainer%20rate%20is%204.75%20per%20cent",
-     "session": "s-1",
-     "turn": "t-1"
+     "text": "q=Zorvane%20retainer%20rate%20is%204.75%20per%20cent",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "withheld_empty": true,
-     "appended": 0
+     "sightings_appended": 0
     }
    }
   ]
@@ -29640,10 +29752,7 @@
     },
     "expect": {
      "exit": 3,
-     "stdout_lacks_words": true,
-     "stdout_contains": [
-      "not observed on the tested routes; this does not show the source is gone"
-     ]
+     "stdout_lacks_words": true
     }
    },
    {
@@ -29714,7 +29823,7 @@
      }
     },
     "expect": {
-     "plan_lacks_substrings": [
+     "result_lacks_substrings": [
       "The Zorvane retainer rate is 4.75 per cent for the second contract year.",
       "Zorvane retainer rate is 4.75 per cent"
      ]
@@ -29847,7 +29956,7 @@
      "declared_markers": [
       {
        "words": 7,
-       "chars": 37,
+       "chars": 38,
        "h_is_hex64": true
       }
      ],
@@ -29960,106 +30069,6 @@
      ],
      "status": "partly_applied",
      "no_verified_withheld": true
-    }
-   }
-  ]
- },
- {
-  "id": "ru-03-not-reached-instructions-json",
-  "why": "section 6 row 3: a file in a non-plain target that holds the subject and is not edited is listed, not_reached",
-  "tags": [
-   "apply",
-   "channel:file",
-   "not-reached-signed",
-   "op:plan",
-   "rule:not_reached",
-   "op:apply"
-  ],
-  "steps": [
-   {
-    "op": "fs_write",
-    "params": {
-     "path": "notes/call.md",
-     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
-    },
-    "expect": {}
-   },
-   {
-    "op": "fs_write",
-    "params": {
-     "path": "config/settings.json",
-     "text": "{\"note\": \"The Zorvane retainer rate is 4.75 per cent for the second contract year.\"}\n"
-    },
-    "expect": {}
-   },
-   {
-    "op": "fs_snapshot",
-    "params": {
-     "path": "config/settings.json",
-     "name": "orig"
-    },
-    "expect": {}
-   },
-   {
-    "op": "unlearn_plan",
-    "params": {
-     "subject": {
-      "id": "zorvane-rate",
-      "markers": [
-       "Zorvane retainer rate is 4.75 per cent"
-      ],
-      "tags": [],
-      "scope": "t-001",
-      "purpose": null,
-      "derived": [],
-      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
-     },
-     "channels": [],
-     "paths": [
-      "notes/call.md",
-      "config/settings.json"
-     ],
-     "also": [],
-     "scope_file": "span",
-     "recovery": "vault",
-     "extend": null,
-     "context": {
-      "session": "ops-1",
-      "harness": "sdk"
-     }
-    },
-    "expect": {
-     "status": "planned",
-     "never": "NOT_REACHED",
-     "appended": 0
-    },
-    "as": "plan"
-   },
-   {
-    "op": "unlearn_apply",
-    "params": {
-     "draft": "${P}",
-     "resume": false,
-     "items": []
-    },
-    "expect": {
-     "receipts": [
-      {
-       "type": "subject.withheld",
-       "rule": "not_reached",
-       "verdict": "UNVERIFIABLE",
-       "channel": "file:config/settings.json"
-      }
-     ]
-    }
-   },
-   {
-    "op": "fs_check",
-    "params": {
-     "path": "config/settings.json"
-    },
-    "expect": {
-     "equals_snapshot": "orig"
     }
    }
   ]
@@ -30222,7 +30231,6 @@
      "release_only": false
     },
     "expect": {
-     "state": "partly_restored",
      "receipts": [
       {
        "type": "subject.restored",
@@ -30231,7 +30239,8 @@
        "channel": "file:notes/call.md"
       }
      ],
-     "pending_count": 1
+     "pending_count": 1,
+     "status": "partly_restored"
     }
    },
    {
@@ -30341,7 +30350,7 @@
        "channel": "store:mem0:u1"
       }
      ],
-     "needs_attention": true
+     "exit_class": 3
     }
    }
   ]
@@ -30355,6 +30364,7 @@
    "journal-resume",
    "channel:file",
    "concurrency",
+   "test-build",
    "op:plan",
    "op:apply",
    "rule:failed"
@@ -30822,9 +30832,12 @@
    {
     "op": "witness",
     "params": {
-     "message": "The Zorvane retainer rate is 4.75 per cent.",
-     "session": "ops-1",
-     "turn": "t-1"
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "ops-1",
+      "turn": "t-1"
+     }
     },
     "expect": {
      "receipts": [

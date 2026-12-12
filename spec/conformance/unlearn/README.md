@@ -35,9 +35,15 @@ Every case starts from a fresh temporary root with its own `WITHSAY_HOME`, an in
 
 **Values.** `{"$repeat": {"text": s, "bytes": n}}` is `s` repeated until it holds at least `n` bytes. `{"$b64_json": v}` is the standard base64 of the JSON text of `v`.
 
-### Wire operations (design section 5)
+### Wire operations (design section 5 and `docs/design/frameworks.md` section 5.4)
 
-`unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`, `unlearn_show` (`id: null` lists), `unlearn_scan`, plus `witness` and `errata` as they exist (`witness` takes `{message, session, turn}`, `errata` takes `{session}`). `params` are the section 5 requests. Two members of the corpus's own requests are not in section 5 and are the corpus's reading of it: a store channel may carry `vector_column` (the connector's knowledge that the vector is reachable) and `not_reached` (a connector's hint such as a store's own history rows); `unlearn_scan` may carry `site` (`context`, `tool_result`, `write_back`, `output`).
+`unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`, `unlearn_show` (`id: null` lists), `unlearn_scan`, plus `witness` (`{text, context: {harness, session, turn}}`) and `errata` (`{session}`) as they exist. `params` are the section 5 requests. Three members that the corpus uses are **not in section 5**: a store channel may carry `vector_column` (the connector's knowledge that the vector column is reachable) and `not_reached` (a connector's hint, such as a store's own history rows); `unlearn_scan` may carry `site` (`context`, `tool_result`, `write_back`, `output`). A case that uses one carries the tag `wire-extension`: section 5 does not say how the daemon learns these things, and a runner that must stay inside `wire.json` strips the member and skips the expectation that depends on it.
+
+Response members the `expect` keys name (`status`, `state`, `recovery`, `occurrences`, `actions`, `pending`, `not_reached`, `routes`, `list`, `notices`, `hits`, `withheld`, `statement`, `unobserved`, `sightings`, `salt_present`, `never`, `error`) are the members of the section 5 results. Restore answers as apply does, so its member is `status` (`restored`, `partly_restored`, `released`); `show` answers `state`.
+
+### Tags that mark what a runner needs
+
+`wire-extension` (above); `client-op` (the step runs in a client: an adapter's gate, a connector's guarded write, so a Rust-only runner needs the Python client or a stand-in); `test-build` (the step uses `failpoint`, which exists in test builds only); `missed` (a documented miss, below).
 
 ### Harness operations (not wire; the runner provides them)
 
@@ -45,49 +51,71 @@ Every case starts from a fresh temporary root with its own `WITHSAY_HOME`, an in
 | --- | --- | --- |
 | `fs_write` | `path`, `text`, `mode?` | Write a file under the workspace root. |
 | `fs_snapshot` | `path`, `name?` | Remember the bytes and mode of a file (default name `orig`). |
-| `fs_check` | `path` | Assert on a file: see `expect` keys below. |
+| `fs_check` | `path` | Assert on a file with the `fs_check` keys below. |
 | `fs_chmod` | `path`, `mode` | Change a mode. |
 | `config_set` | `key`, `value` | Set a user-config key (`policy.withheld`, `privacy.store_excerpts`, `unlearn.vault_key_env`). |
 | `env_set`, `env_unset` | `name`, `value?` | The daemon's environment for later steps. |
 | `salt_remove` | | Delete the salt file. |
-| `failpoint` | `after`: `declaration`, `intent`, `write`, `done` | Arm a test-build kill point: the next `unlearn_apply` stops there as a crash (`expect.crashed`), and the runner restarts the daemon on the same root. |
+| `failpoint` | `after`: `declaration`, `intent`, `write`, `done` | Arm a kill point: the next `unlearn_apply` stops there as a crash (`crashed`), and the runner restarts the daemon on the same root. |
 | `daemon_stop`, `root_uninitialise` | | Stop the daemon; or make the root one that was never initialised. |
 | `serve_option` | `otel_file` | Restart the daemon with `--otel-file`. |
 | `git_commit` | `path`, `message` | Make a repository in the workspace and commit the file. |
-| `ledger_seed` | `excerpt`, `struck?` | Append a claim receipt whose stored excerpt is the text. |
+| `ledger_seed` | `excerpt`, `struck?` | Append a claim receipt whose stored excerpt is the text; with `struck` an erratum strikes it. Binds `${seed.claim_id}`. |
 | `transcript_write` | `session`, `text` | Write a session transcript where `trace` looks for transcripts. |
-| `hook_stop`, `hook_subagent_stop` | `message`, `session`, `turn`, `agent_id?` | Feed a hook input to the CLI's hook entry point. |
-| `guarded_write` | `via`: `hook` or `connector`, `text`, ... | A write that goes through the post-write hook or a connector's guarded write. |
+| `hook_stop`, `hook_subagent_stop` | `message`, `session`, `turn`, `agent_id` (sub-agent only) | Feed a hook input to the CLI's hook entry point. |
+| `guarded_write` | `via`: `hook` or `connector`, `text`, `path?`, `name?` | A write that goes through the post-write hook (to `path`) or a connector's guarded write (`name`). |
 | `adapter_gate` | `text`, `strict`, `session`, `turn` | An adapter's final-answer gate, against the daemon as it stands. |
 | `cli` | `args`, `stdin?` | Run `withsay` with `args`. |
-| `vault_check`, `disk_check` | | Inspect the vault, the repository, the vault-and-temp tree, or the ledger. |
+| `vault_check` | `id` | Inspect the vault of a withholding with the `vault_check` keys below. |
+| `disk_check` | `scope`: `repository`, `vault`, `ledger` | Inspect a tree or the ledger with the `disk_check` keys below. |
 
 ### `expect` keys
 
-Every key is optional and only the keys listed are checked. A step that fails with a daemon error has `expect.error`, and no other key then applies except `appended`.
+Every key is optional and only the keys listed are checked. A step that fails with a daemon error has `error`, and no other key then applies except `appended`. Partial objects (in a list) match by the keys they name; each partial object must match a different element of the response's list; a string value ending in `:` matches by prefix (a channel kind); `reason_contains` matches a substring.
+
+Wire results:
 
 | Key | Meaning |
 | --- | --- |
-| `error` | The `bad_request`, `not_found`, `invalid_state` or `internal` answer. |
-| `status`, `state`, `recovery` | The response member of that name. `status` of a plan is `planned`; of an apply or restore, `applied`, `partly_applied`, `restored`, ...; of a verify, `found`, `not_observed`, `incomplete`, `needs_attention`. |
-| `occurrences`, `actions`, `pending`, `not_reached`, `routes`, `list`, `notices`, `hits`, `withheld` | A list of partial objects. Each must match a different element of the response's list; a string value that ends in `:` matches by prefix (a channel kind), and `reason_contains` matches a substring. |
-| `occurrence_count`, `pending_count` | The length of that list. |
+| `occurrence_count`, `pending_count` | The length of the response's `occurrences` or `pending`. |
 | `no_occurrence` | No occurrence matches the partial object. |
-| `never` | `"NOT_REACHED"`: the response's `never` equals `wording.json` `not_reached`, in order. `never_contains` lists members it must hold. |
-| `withheld_empty`, `notices_empty` | The result's `withheld` (or `notices`) is empty. |
-| `receipts` | A list of partial receipt matchers `{type, rule, verdict, channel, channel_kind, ref, readback, reply, remaining, recovery, action_mode, never}`. Each must match a receipt appended **during this step**. `ref` is `probe.inputs.withdrawal.ref`; `never: "NOT_REACHED"` is the signed list; `reply_note` is the fixed sentence of design section 6. `receipts_lack` and `receipts_lack_kind` assert none matches. |
-| `appended` | The number of receipts (not checkpoints) appended by the step; `appended_at_least` is a floor; `checkpoints_appended` counts checkpoints. |
+| `never` | `"NOT_REACHED"`: the response's `never` equals `wording.json` `not_reached`, in order. `never_contains` lists members it must hold. `never_observed: true` means the verify result's `never_observed` is present and unchanged from `docs/design/frameworks.md` section 19.2. |
+| `withheld_empty`, `notices_empty` | The result's `withheld` (or `notices`) is empty. `withheld_has_no_ranges` means no hit in `withheld` carries a range. |
+| `plan_sha256_equals`, `plan_sha256_differs_from`, `draft_equals` | Compare with the response bound under that name; `draft_prefix` is the prefix of the draft id. |
+| `names_withholding` | An `invalid_state` answer names the withholding id (the draft was already applied). |
+| `reason_contains`, `reason_lacks`, `reason_max_chars` | On the reasons of the receipts the step appended (or, on a hook, on the text sent back). |
+| `pending_placeholder_matches`, `pending_has_post_hs` | Every `pending` placeholder matches `[withheld W-0042 #3]` with this run's id; every restore `pending` entry carries `post_hs`. |
+| `sessions_contain` | The plan's `sessions` hold the session ids. |
+| `list_order` | `newest_first`. |
+| `result_lacks_keys`, `result_lacks_substrings` | None of the keys appears anywhere in the response; none of the strings, nor a 12-character piece of one, is in the response. |
+| `guard_error_contains`, `fail_mode_applies` | The guard reported an error holding the text (`salt missing`) and the policy's fail mode decided the reply. |
+| `no_erratum` | No erratum receipt was appended for the sighting. |
+
+Steps of every kind:
+
+| Key | Meaning |
+| --- | --- |
+| `receipts` | A list of receipt matchers `{type, rule, verdict, channel, channel_kind, ref, readback, reply, remaining, recovery, action_mode, never, reply_note}`. Each must match a receipt appended **during this step**: `channel` is the claim's channel name `kind:name` or `*`; `channel_kind` is the kind only; `ref` is `probe.inputs.withdrawal.ref`; `readback` and `remaining` and `reply` are `observed` members; `recovery` is the `recovery` of `probe.inputs.withholding`; `action_mode` is `probe.inputs.action.mode`; `never: "NOT_REACHED"` is the signed list; `reply_note: true` is the fixed sentence of design section 6. |
+| `receipts_lack`, `receipts_lack_kind` | No receipt matches; or no receipt of that kind (`erratum`) was appended for a withholding claim. |
+| `receipt_count_of_type` | `{type: n}`: the step appended exactly `n` receipts of that type. |
+| `appended` | The number of receipts (not checkpoints) the step appended. Used on steps whose receipts are all known. `sightings_appended` counts `found_in_output` receipts only (steps that also witness other claims). `checkpoints_appended` counts checkpoints. |
 | `receipts_hold_no` | None of the strings, nor any 12-character piece of one, is in any receipt payload appended so far. |
-| `disk_holds_no_text` | The same over every file under the vault, the repository (`.withsay` included) and the temp directory, except `disk_except_paths`. |
+| `disk_holds_no_text`, `disk_except_paths` | The same over every file under the vault, the repository (`.withsay` included) and the temp directory, except the listed paths. |
 | `no_verified_withheld` | No receipt of type `subject.withheld` is VERIFIED. (The runner also checks this after every step: it is the kill rule.) |
 | `ledger_verifies` | `withsay verify` exits 0 on the ledger. |
 | `no_plain_marker_hash` | No receipt of the step holds the unsalted `sha256` of a folded marker. |
-| `exit`, `exit_not`, `exit_in`, `exit_class` | The exit code of a `cli` step; `exit_class` of a wire verify is the exit code the CLI maps to (`2` found, `3` otherwise). |
-| `first_line` | `"HEADER"`: the first line of stdout is `wording.json` `header`. `header_count` counts its occurrences. |
-| `stdout_contains`, `stdout_lacks`, `stderr_or_stdout_contains`, `stdout_order` | Substrings; `stdout_order: "NOT_REACHED"` means the twelve strings appear in order. `stdout_lacks_words: true` means no line holds a banned word of `wording.json` outside its exceptions. |
-| `contains`, `not_contains`, `matches`, `count_of`, `equals_snapshot`, `equals_template`, `mode`, `distinct_placeholders` | `fs_check` assertions. `equals_template` is the full file text in which `<placeholder>` stands for one placeholder of the form `[withheld W-0042 #3]` with this run's withholding id. |
-| `result_lacks_keys` | None of the keys appears anywhere in the response. |
+| `exit_class` | The exit code the CLI maps the result to (`2` found, `3` needs attention or not observed, as design section 4); a wire step is checked as the CLI would exit. |
 | `crashed` | The step ended in the armed kill point. |
+
+`cli` steps: `exit`, `exit_not` (a list), `exit_in` (a list); `first_line` (value `HEADER`: the first line of stdout is `wording.json` `header`), `header_count` (its occurrences); `stdout_contains`, `stdout_lacks`, `stderr_or_stdout_contains`, `stdout_or_stderr_lacks` (substrings); `stdout_order` (value `NOT_REACHED`: the twelve strings appear in order); `stdout_lacks_words` (no line holds a banned word of `wording.json` outside its exceptions); `if_exit_64_contains` (when the exit is 64, the text is in stdout or stderr).
+
+Hook, gate and write steps (`hook_stop`, `hook_subagent_stop`, `guarded_write`, `adapter_gate`): `block` (the hook replied block), `refused` (the write was refused), `released` and `raises` and `warnings` (an adapter gate released the answer, raised, or warned that many times), `withheld_id` (the refusal names the withholding), `reason_contains` and `reason_lacks` on the text sent back.
+
+`fs_check`: `contains`, `not_contains`, `matches` (regular expressions), `count_of` (`[{pattern, n}]`), `equals_snapshot` (a name), `equals_template` (the full file text in which `<placeholder>` stands for one placeholder with this run's withholding id), `mode`, `distinct_placeholders` (that many different placeholders), `placeholder_holds_nothing` (no 12-character piece of any subject text is in a placeholder).
+
+`vault_check`: `dir_mode`, `file_mode`, `encrypted`, `holds_subject` (a vault file holds the subject in clear), `outside_repository`, `readable_by_same_user`, `has_original_for` (the vault holds the original of those action numbers; the check reads file existence, not content).
+
+`disk_check`: `holds_no_text` and `except_paths` (as `disk_holds_no_text`, over `scope`), `file_absent_or_unchanged` (that path is absent or was not written), `declared_markers` (the declaration receipt holds one entry `{h, words, chars}` per marker, `h` being 64 hex characters, with these `words` and `chars`), `signed_lacks_words` (no signed string of the ledger holds the words), `claim_types`, `probe_kind` (every receipt of the withholding has these), `no_verified_withheld`, `ledger_verifies`.
 
 ## The kill rule
 
@@ -113,4 +141,4 @@ A pair with `"missed": true` and a `limit` is a **documented miss**: the guard h
 python3 spec/conformance/unlearn/lint.py
 ```
 
-It checks: ids unique; at least 60 cases; at least 3 cases per rule of design section 6 (the twelve rules, tags matched against receipt expectations); every channel kind of section 3.2; at least 2 cases per red-team tag; the topics of the package brief; each step's `op`; that no `subject.withheld` expectation is VERIFIED; that every marker in a plan is 12 to 512 folded characters and occurs in its subject text; that no case, guard pair or this README uses a banned word outside the exceptions; that no case holds an email, URL, path or real name; that every `guard.json` pair agrees with an independent model of section 8 written in the lint (hits and spans, and no hit for a `missed` pair); at least 40 pairs and the documented limits covered; that `wording.json` holds the lists. The model in the lint is the corpus's own check of itself and is not the implementation.
+It checks: ids unique; at least 60 cases; at least 3 cases per rule of design section 6 (the twelve rules, tags matched against receipt expectations); every channel kind of section 3.2; at least 2 cases per red-team tag; the topics of the package brief; that every step's `op`, `params` keys and `expect` keys are in the closed vocabulary above and that the README documents each name a case uses; that every `${name}` is bound by an earlier step; that no `subject.withheld` expectation is VERIFIED; that every marker in a plan is 12 to 512 folded characters and occurs in its subject text, and that a `bad_request` plan has a cause named in section 5; that the hits of every `unlearn_scan` step, and the sighting or refusal of every witness, hook and guarded write, agree with an independent model of section 8 written in the lint (while the withholding is active); that no case, guard pair or this README uses a banned word outside the exceptions; that no case or pair holds an email, URL, path or real name; that every `guard.json` pair agrees with the same model (hits and spans, and no hit for a `missed` pair); at least 40 pairs and the documented limits covered; that `wording.json` holds the lists. The model in the lint is the corpus's own check of itself and is not the implementation.

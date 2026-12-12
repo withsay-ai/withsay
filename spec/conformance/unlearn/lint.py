@@ -185,6 +185,170 @@ def scan_words(wording):
     return bad
 
 
+# ---- the closed vocabulary of `expect` and `params` (the README documents every name) ----
+RECEIPT_KEYS = {"type", "rule", "verdict", "channel", "channel_kind", "ref", "readback", "reply", "remaining", "recovery",
+                "action_mode", "never", "reply_note"}
+COMMON_EXPECT = {"receipts", "receipts_hold_no", "receipts_lack", "receipts_lack_kind", "receipt_count_of_type", "appended",
+                 "sightings_appended", "checkpoints_appended", "no_verified_withheld", "ledger_verifies",
+                 "no_plain_marker_hash", "disk_holds_no_text", "disk_except_paths", "exit_class", "crashed"}
+WIRE_EXPECT = {"error", "status", "state", "recovery", "occurrences", "actions", "pending", "not_reached", "routes", "list",
+               "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "occurrence_count",
+               "pending_count", "no_occurrence", "withheld_empty", "notices_empty", "never", "never_contains",
+               "never_observed", "plan_sha256_equals", "plan_sha256_differs_from", "draft_equals", "draft_prefix",
+               "names_withholding", "reason_contains", "reason_max_chars", "pending_placeholder_matches",
+               "pending_has_post_hs", "withheld_has_no_ranges", "sessions_contain", "list_order", "result_lacks_keys",
+               "result_lacks_substrings", "guard_error_contains", "fail_mode_applies", "no_erratum"}
+CLI_EXPECT = {"exit", "exit_not", "exit_in", "first_line", "header_count", "stdout_contains", "stdout_lacks",
+              "stderr_or_stdout_contains", "stdout_order", "stdout_lacks_words", "stdout_or_stderr_lacks",
+              "if_exit_64_contains"}
+HOOK_EXPECT = {"block", "refused", "released", "raises", "warnings", "withheld_id", "reason_contains", "reason_lacks",
+               "withheld", "withheld_empty"}
+EXPECT_KEYS = {
+    "fs_check": {"contains", "not_contains", "matches", "count_of", "equals_snapshot", "equals_template", "mode",
+                 "distinct_placeholders", "placeholder_holds_nothing"},
+    "vault_check": {"dir_mode", "file_mode", "encrypted", "holds_subject", "outside_repository", "readable_by_same_user",
+                    "has_original_for"},
+    "disk_check": {"holds_no_text", "except_paths", "file_absent_or_unchanged", "declared_markers", "signed_lacks_words",
+                   "claim_types", "probe_kind", "no_verified_withheld", "ledger_verifies"},
+    "cli": CLI_EXPECT | COMMON_EXPECT,
+    "hook_stop": HOOK_EXPECT | COMMON_EXPECT, "hook_subagent_stop": HOOK_EXPECT | COMMON_EXPECT,
+    "guarded_write": HOOK_EXPECT | COMMON_EXPECT, "adapter_gate": HOOK_EXPECT | COMMON_EXPECT,
+}
+for _o in WIRE_OPS:
+    EXPECT_KEYS[_o] = WIRE_EXPECT | COMMON_EXPECT | {"withheld", "withheld_empty", "notices", "hits"}
+for _o in HARNESS_OPS - set(EXPECT_KEYS):
+    EXPECT_KEYS[_o] = {"crashed"} if _o == "failpoint" else set()
+PARAM_KEYS = {
+    "unlearn_plan": {"subject", "channels", "paths", "also", "scope_file", "recovery", "extend", "context"},
+    "unlearn_apply": {"draft", "resume", "items"}, "unlearn_report": {"id", "phase", "results"},
+    "unlearn_verify": {"id", "routes", "control", "unobserved", "markers"},
+    "unlearn_restore": {"id", "channels", "dry_run", "release_only"}, "unlearn_show": {"id"},
+    "unlearn_scan": {"texts", "session", "record", "site"}, "errata": {"session"},
+    "witness": {"text", "context"},
+    "fs_write": {"path", "text", "mode"}, "fs_snapshot": {"path", "name"}, "fs_check": {"path"}, "fs_chmod": {"path", "mode"},
+    "config_set": {"key", "value"}, "env_set": {"name", "value"}, "env_unset": {"name"}, "salt_remove": set(),
+    "failpoint": {"after"}, "daemon_stop": set(), "daemon_start": set(), "root_uninitialise": set(),
+    "serve_option": {"otel_file"}, "git_commit": {"path", "message"}, "ledger_seed": {"excerpt", "struck"},
+    "transcript_write": {"session", "text"}, "hook_stop": {"message", "session", "turn"},
+    "hook_subagent_stop": {"message", "session", "turn", "agent_id"},
+    "guarded_write": {"via", "text", "path", "name"}, "adapter_gate": {"text", "strict", "session", "turn"},
+    "cli": {"args", "stdin"}, "vault_check": {"id"}, "disk_check": {"scope"},
+}
+RESPONSE_MEMBERS = {"error", "status", "state", "recovery", "occurrences", "actions", "pending", "not_reached", "routes", "list",
+                    "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "never"}
+BUILTIN_VARS = {"P", "W", "last", "plan", "apply", "restore", "verify", "show", "seed", "vault_dir"}
+FAILPOINTS = {"declaration", "intent", "write", "done"}
+SIGHT = {"witness", "hook_stop", "hook_subagent_stop", "guarded_write", "unlearn_scan"}
+
+
+def check_keys(where, s):
+    op = s["op"]
+    if op not in OPS:
+        return
+    for k in s["expect"]:
+        if k not in EXPECT_KEYS.get(op, set()):
+            err(where, f"expect key {k!r} is not in the vocabulary of {op}")
+    for k in s["params"]:
+        if k not in PARAM_KEYS.get(op, set()):
+            err(where, f"param {k!r} is not in the vocabulary of {op}")
+    for r in s["expect"].get("receipts", []) + s["expect"].get("receipts_lack", []):
+        for k in r:
+            if k not in RECEIPT_KEYS:
+                err(where, f"receipt matcher key {k!r} is unknown")
+    if op == "failpoint" and s["params"].get("after") not in FAILPOINTS:
+        err(where, "failpoint after is one of declaration, intent, write, done")
+
+
+def plan_bad_cause(p):
+    """True when a plan request has a cause for bad_request that section 5 names."""
+    subj = p.get("subject", {})
+    text = subj.get("text")
+    if isinstance(text, dict):
+        if text.get("$repeat", {}).get("bytes", 0) > MIB4:
+            return True
+        text = None
+    for m in subj.get("markers", []):
+        if len(fold(m)) < 12 or len(fold(m)) > 512:
+            return True
+        if text is not None and not occurs(m, text):
+            return True
+    chans = p.get("channels", [])
+    if len(chans) > 8:
+        return True
+    for c in chans:
+        if c.get("kind") not in KINDS:
+            return True
+        if c.get("mode") == "delete" and "delete" not in c.get("can", []):
+            return True
+        if len(c.get("items", [])) > 2000:
+            return True
+    return False
+
+
+def check_semantics(c, where):
+    """Variables are bound; bad_request plans have a cause; scans and witnesses agree with an independent model of section 8."""
+    names = set(BUILTIN_VARS)
+    markers, active, policy_skip = [], False, False
+    steps = c["steps"]
+    if any(s["op"] in ("salt_remove", "daemon_stop") or (s["op"] == "config_set" and str(s["params"].get("key", "")).startswith("policy"))
+           for s in steps if isinstance(s, dict) and "op" in s):
+        policy_skip = True
+    for i, s in enumerate(steps):
+        sw = f"{where} step {i}"
+        blob = json.dumps([s["params"], s["expect"]])
+        for m in re.finditer(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", blob):
+            if m.group(1) not in names:
+                err(sw, f"variable ${{{m.group(1)}}} is not bound by an earlier step")
+        if s.get("as"):
+            names.add(s["as"])
+        op, e, p = s["op"], s["expect"], s["params"]
+        if op == "unlearn_plan":
+            subj = p.get("subject", {})
+            if e.get("error") == "bad_request" and not plan_bad_cause(p):
+                err(sw, "a bad_request plan has no cause named in section 5")
+            if e.get("error") is None and isinstance(subj.get("text"), (str, type(None))):
+                markers += subj.get("markers", [])
+        elif op == "unlearn_apply" and "error" not in e:
+            active = True
+        elif op == "unlearn_restore" and e.get("status") in ("restored", "released"):
+            active = False
+        elif op == "unlearn_report" and p.get("phase") == "restore" and any(r.get("remaining") == 0 for r in e.get("receipts", [])):
+            active = False
+        texts = None
+        if op == "unlearn_scan":
+            texts = p["texts"]
+        elif op == "witness":
+            texts = [p["text"]]
+        elif op in ("hook_stop", "hook_subagent_stop"):
+            texts = [p["message"]]
+        elif op == "guarded_write":
+            texts = [p["text"]]
+        if texts is None or e.get("error"):
+            continue
+        want = oracle_hits(texts, markers) if active else []
+        if op == "unlearn_scan":
+            got = [{"text": h["text"], "marker": h["marker"], **({"range": h["range"]} if "range" in h else {})} for h in e.get("hits", [])]
+            exp = [{"text": w["text"], "marker": w["marker"]} for w in want]
+            if [{k: v for k, v in g.items() if k != "range"} for g in got] != exp:
+                err(sw, f"hits differ from the section 8 model {want}")
+            for g, w in zip(got, want):
+                if "range" in g and g["range"] != w["range"]:
+                    err(sw, f"range {g['range']} should be {w['range']}")
+            continue
+        if policy_skip:
+            continue
+        if op == "witness":
+            if e.get("withheld") and not want:
+                err(sw, "expects a withheld hit the section 8 model does not find")
+            if e.get("withheld_empty") and want:
+                err(sw, "expects no hit but the section 8 model finds one")
+        else:
+            if "block" in e and e["block"] != bool(want):
+                err(sw, f"block should be {bool(want)} by the section 8 model")
+            if "refused" in e and e["refused"] != bool(want):
+                err(sw, f"refused should be {bool(want)} by the section 8 model")
+
+
 def check_cases(cases, wording):
     if not isinstance(cases, list):
         err("cases.json", "must be a JSON array")
@@ -258,6 +422,13 @@ def check_cases(cases, wording):
                         err(sw, "more than 8 channels")
             if s["op"] == "unlearn_scan" and "texts" not in s["params"]:
                 err(sw, "unlearn_scan needs texts")
+            check_keys(sw, s)
+            if s["op"].startswith("unlearn_") and any(k in json.dumps(s["params"]) for k in ('"site"', '"vector_column"', '"not_reached"')) \
+                    and "wire-extension" not in tags:
+                err(sw, "uses a member that is not in design section 5; tag the case wire-extension")
+            if s["op"] in ("adapter_gate", "failpoint") and not {"client-op", "test-build"} & set(tags):
+                err(sw, "a client-side or test-build step carries the tag client-op or test-build")
+        check_semantics(c, where)
         for t in tags:
             if t.startswith("rule:"):
                 r = t[5:]
@@ -336,6 +507,13 @@ def check_guard(guard, wording):
             n = len(fold(m))
             if n < 12 or n > 512:
                 err(where, f"marker {m!r} has {n} folded characters")
+        bw = scan_words(wording) if wording else (lambda s: [])
+        for b in bw(g["note"]):
+            err(where, f"banned word in note: {b}")
+        for sx in texts + g["markers"] + [g["note"]]:
+            for rx, what in BAD:
+                if rx.search(sx):
+                    err(where, f"{what} in {sx[:40]!r}")
         want = oracle_hits(texts, g["markers"])
         got = g["expect_hits"]
         for h in got:
@@ -386,7 +564,22 @@ def main():
     readme = os.path.join(HERE, "README.md")
     if not os.path.exists(readme):
         err("README.md", "missing")
-    elif wording:
+    elif cases is not None:
+        text = open(readme, encoding="utf-8").read()
+        used = set()
+        for c in cases:
+            for s in c["steps"]:
+                used |= {s["op"]} - WIRE_OPS
+                used |= set(s["expect"]) - RESPONSE_MEMBERS
+                if s["op"] in HARNESS_OPS:
+                    used |= set(s["params"])
+        for k in sorted(used):
+            if f"`{k}`" not in text:
+                err("README.md", f"the name {k} is used by a case and not documented")
+        for k in sorted(RECEIPT_KEYS):
+            if k not in text:
+                err("README.md", f"the receipt matcher key {k} is not documented")
+    if os.path.exists(readme) and wording:
         bad = scan_words(wording)
         text = open(readme, encoding="utf-8").read()
         for ln, line in enumerate(text.splitlines(), 1):
