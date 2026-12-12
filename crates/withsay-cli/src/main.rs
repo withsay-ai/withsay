@@ -1,10 +1,12 @@
 //! The `withsay` binary (contract §10).
 
 mod anchor;
+mod bundle;
 mod cmd;
 mod engine;
 mod export;
 mod install;
+mod lineage;
 mod otel;
 mod pipeline;
 mod render;
@@ -185,6 +187,11 @@ pub enum Cmd {
         #[arg(long, value_name = "PATH")]
         out: Option<PathBuf>,
     },
+    /// Draw what the ledger recorded about one claim, source or file (read-only; exit 0 means the document was written).
+    #[command(
+        after_help = "Exit codes:\n  0   the document was written (it decides nothing about the subject)\n  4   the document was written, and verification of the ledger failed\n  64  usage error, unknown or ambiguous subject, output exists, or the cap cannot be met\n  1   internal error, or withsay is not initialised here\n\nSUBJECT is erratum:E-0042 (or E-0042), claim:<id or prefix>, source:sha256:<hex>, file:<path>, or nothing for the overview."
+    )]
+    Lineage(lineage::Args),
 }
 
 /// What a hook invocation prints when anything goes wrong (D11, §10.3), or None outside hook mode.
