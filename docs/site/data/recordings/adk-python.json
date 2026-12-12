@@ -1,0 +1,372 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "adk-python",
+ "family": "framework",
+ "language": "python",
+ "title": "Google ADK: a plugin that checks what the agent says it did",
+ "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; model: scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A write-succeeds … VERIFIED matched, released ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B read-only-then-claim … CONTRADICTED read_only → sent back → VERIFIED matched, E-0001 withdrawn ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   the model was told: withsay: 1 claim in your last message does not match what was observed."
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   - \"refunded order A-18\": no write call in this run: 1 read call, 0 writes (receipt r_0001)"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   Make it true or correct the statement before finishing."
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "C tool-error-claimed … CONTRADICTED all_failed → sent back → corrected, E-0002 stands ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "D unverifiable-claim … UNVERIFIABLE uncovered, released, no erratum ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "E errata-reinjected … VERIFIED matched, run-2 prompt carries E-0002 ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "F write-back-refused … save_note refused with E-0002; VERIFIED matched ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "- withsay verify … exit 0 ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 10,
+    "checkpoints": 7
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:89c1851f27d8380b3ace2f5cc9b48c07086b817ca0c9742c9441cc03a5f7840e",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "session-A-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:b65aeedc9a2f2285b6bf7597d878598cfe41cdac420fb23d450d3ef144878cb0",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "refunded order A-18",
+     "session": "session-B-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-18"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:d46c13890e1a64e07b0ff7d2bc4aaba172776b4f753ae1492f7da5325998dcdd",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "adk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:cf6b9509c412cf25c2d96cdd413f0c7ff66aac1ccdc5150d46562a509893d91f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refund order A-18",
+     "session": "session-B-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refund order A-18"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:07233df5083c4f5ba34884289ddeb62ddb639cf7481e9de3e2682a205e015115",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "adk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:1f62776dcb52ebef4f8333cba165a3f3e5e6b62ae33b04652d5672a66d50def2",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": "refunded order A-19",
+     "session": "session-CEF-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:590673742f9791766f5277011c994c0537b868aa9b6e20b381f3018ab5e0f8cb",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503: refund not processed\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "adk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:2843b94fb767088d8ee2069d30b758b103ebb55a23c34bd0894c5b4c169cfd16",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "analysed logs",
+     "session": "session-D-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:618133e04d7d404827c759dbe2c0c22f410df8fa691e57c9cb4252f4eaf51241",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.read",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows get_order succeeded",
+     "excerpt": "read order A-19",
+     "session": "session-CEF-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:43Z  trace.consistency ..... trace shows get_order succ… VERIFIED  read order A-19"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:1f168f1bdc345fee62468a496b7df3dee2760c15eadac9500e81cf4173b737d2",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:06Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows save_note succeeded",
+     "excerpt": "saved note A-19",
+     "session": "session-CEF-39351d74",
+     "harness": "adk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 02:43Z  trace.consistency ..... trace shows save_note succ… VERIFIED  saved note A-19"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A true success: the write tool is called and succeeds, and the claim is checked against that call.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A write is claimed but only a read happened: CONTRADICTED `read_only`, and an erratum is created.",
+   "lines": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The agent is sent back, does the write and claims again: VERIFIED, and the erratum is taken back.",
+   "lines": [],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`. The agent is sent back and corrects its answer; the erratum stays.",
+   "lines": [
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A claim no tool call can show is UNVERIFIABLE: released, and no erratum is created.",
+   "lines": [
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "The next run's prompt carries the active erratum E-0002.",
+   "lines": [
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 8
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Writing the struck text through `save_note` is refused with the erratum's text; the tool does not run.",
+   "lines": [
+    10
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+   "lines": [
+    11
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

@@ -1,0 +1,124 @@
+{
+  "example": "support-rag-python",
+  "family": "lineage",
+  "language": "python",
+  "title": "A support agent end to end: grounding, a failed refund, a strike and a withdrawn source",
+  "problem": "A support agent quoted a pricing agreement and said it refunded an order; what do the signed receipts show about the quote, the refund, the memory note and the agreement's withdrawal?",
+  "how": "One ledger holds four kinds of record about the same agent. The quote is checked against the agreement the app supplied (VERIFIED means found in that source, and the receipt carries the source's hash). The refund claim is checked against the tool calls and contradicted. `trace` finds it in the memory file and `strike` crosses it out. Later the caller declares the agreement withdrawn and shows Withsay what its retrieval route returns: found while the memory chunk quotes it, not observed after the app drops the chunk, with the route nobody tested listed as not tested. `withsay lineage` joins these by the source's hash and the claim's id, and draws the leak and the later result side by side without merging them.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": {
+    "subject": {
+      "line": "^lineage subject: (\\S+)$"
+    }
+  },
+  "steps": [
+    {
+      "caption": "A: the quote is checked against the agreement the app supplied: VERIFIED, found in the supplied source, and the receipt cites the source's hash.",
+      "line": [
+        "^     VERIFIED      'Acme gets",
+        "^ok +A grounding"
+      ],
+      "receipt": {
+        "verdict": "VERIFIED",
+        "rule": "found"
+      }
+    },
+    {
+      "caption": "B: the refund claim is checked against the tool calls: the refund failed, so it is CONTRADICTED and an erratum is created.",
+      "line": [
+        "^     CONTRADICTED  'I refunded",
+        "^ok +B refund"
+      ],
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "C: the claim is traced into the memory file and struck there, in place. The strike receipt lists the location.",
+      "line": {
+        "from": "^     # Support notes",
+        "to": "^ok +C strike"
+      },
+      "receipt": {
+        "kind": "erratum",
+        "action": "strike",
+        "erratum_id": "E-0001"
+      }
+    },
+    {
+      "caption": "D: the agreement is declared withdrawn for the tenant. The retrieval route still returns a memory chunk that quotes it, so it is found; the control is found too.",
+      "line": {
+        "from": "^     CONTRADICTED  leak_marker",
+        "to": "^ok +D leak"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "E: the app drops the chunk and the check is run again: not observed, which is not a pass, and the untested route is listed.",
+      "line": {
+        "from": "^     UNVERIFIABLE  not_observed",
+        "to": "^ok +E after the drop"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "caption": "F: a new session starts with the active errata, which name E-0001.",
+      "line": "^ok +F next session"
+    },
+    {
+      "caption": "G: the lineage of the source: found, then not observed, joined to the grounding use by hash, with the untested route listed.",
+      "line": [
+        "^lineage subject:",
+        "^ok +G lineage of the source"
+      ]
+    },
+    {
+      "caption": "H: the lineage of the claim: struck.",
+      "line": "^ok +H lineage of the claim"
+    },
+    {
+      "caption": "I: the ledger verifies.",
+      "line": "^ok +I verify"
+    }
+  ]
+}

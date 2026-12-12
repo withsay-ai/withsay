@@ -1,0 +1,393 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "revocation-typescript",
+ "family": "revocation",
+ "language": "typescript",
+ "title": "Revocation checks (TypeScript): a withdrawn source on the routes that were tested",
+ "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+ "command": "npm ci && npm start",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the store and the checkpoint are in-file fakes (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  leak_marker: marker found on the tested route store:quotes/tenant-001: 1 of 3 items"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "ok   A leak: the withdrawn source was found on a tested route"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "     UNVERIFIABLE  not_observed: not observed on the tested route store:quotes/tenant-001 (2 items, control found); 2 routes not observed"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     routes not observed: vector-index:quotes, nightly-export"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "ok   B not observed, listed: at least one route was not tested or could not be checked"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  leak_marker: marker found on the tested route checkpoint:thread-42: 1 of 6 items"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "ok   C resume: the withdrawn source was found on a tested route"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "     store:quotes/tenant-001: VERIFIED: the control source shipping-terms was found on the tested route store:quotes/tenant-001"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "     checkpoint:thread-42: VERIFIED: the control source shipping-terms was found on the tested route checkpoint:thread-42"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "ok   D control: the independently authorised fact was found on every tested route"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "ok   E receipts: the ledger verifies and holds no source text"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "     UNVERIFIABLE  truncated: the results for store:quotes/tenant-001 are not vouched complete, so absence shows nothing"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "ok   F truncated: not vouched complete, so it decides nothing; no result has an ok, passed or clean key"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 12,
+    "checkpoints": 5
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:1c7f3d5e0c23396b2a7a22d7c6477ee8d1eb00a58d7003ab1e3ea6ebe18fc9be",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route store:quotes/tenant-001: 1 of 3 items",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:aa48e2c9840ea0d10ea4053cd0f8563f01034982c79ab4b39afa5b3a820ffdeb",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/tenant-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:1f6fb723a04dad7b6d53cbb3b2512acbfd10110eab01546f8b5b2c94971c3567",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:quotes/tenant-001 (2 items, control found); 2 routes not observed",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:9ffd42d36b4c630b839161dd6628d22052000926d621a6744f5e54ec8942041f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/tenant-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:bc3ae0cd878a9f26894ff86361b25688bf4d67a602b54823d8c09a120d0de234",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route checkpoint:thread-42: 1 of 6 items",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: resume route checkpoint:thread-42",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 02:51Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:de7a4648910c8b468fe97b03279532092b9007b29edde251154c59ac908c8955",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route checkpoint:thread-42",
+     "excerpt": "shipping-terms@6ff5102768f3 control: resume route checkpoint:thread-42",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:af3cc2347fcc242d82bc8690349b4e9861abf8cea6666a1722b577830f436964",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:quotes/tenant-001 (2 items, control found); 0 routes not observed",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:10ea6d30df88e3ff6522dfee191f601a852be463b6d9fcbf81e61b286142ada1",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/tenant-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:6885eccd60904e48b6b5358338cecfffdec5a02dc880340f64921b4cc51f8168",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route checkpoint:thread-42 (5 items, control found); 0 routes not observed",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: resume route checkpoint:thread-42",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:51Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:ec1d0879329b3534cdef0a8bca9187b6cfe2c0617af97c63ccc4fb73cff8df46",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route checkpoint:thread-42",
+     "excerpt": "shipping-terms@6ff5102768f3 control: resume route checkpoint:thread-42",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: resume route checkpoin…"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:157354b197bb3614841f043474667d052d8ab0e7e05fdfbe41514eafab28e71d",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "truncated",
+     "reason": "the results for store:quotes/tenant-001 are not vouched complete, so absence shows nothing",
+     "excerpt": "pricing-agreement@362f91b9281b withdrawn for tenant-001/quotes: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 02:51Z  source.revocation ..... the results for store:quot… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for tenant-001/quo…"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:14dade1b08a8286c428159fb6fa6a232c8b143e883961719345481384c15cd2a",
+     "kind": "verdict",
+     "time": "2026-12-12T02:51:48Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:quotes/tenant-001",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:quotes/tenant-001",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 02:51Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A: the store still returns the withdrawn text, so the check finds it on the retrieval route.",
+   "lines": [
+    2,
+    3
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "B: the store no longer returns it. That is not observed, never a pass, and the routes that were not tested are listed.",
+   "lines": [
+    4,
+    5,
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "C: a saved checkpoint still holds the source, found on the resume route.",
+   "lines": [
+    7,
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "D: the control, an independently authorised fact, is found on every tested route.",
+   "lines": [
+    9,
+    10,
+    11
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    },
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "E: the ledger verifies, and it holds no source text.",
+   "lines": [
+    12
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "F: a search that is not vouched complete decides nothing, whatever it returned; no result has an ok, passed or clean key.",
+   "lines": [
+    13,
+    14
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 10
+    }
+   ]
+  }
+ ],
+ "lineage": null
+}

@@ -1,0 +1,117 @@
+{
+  "example": "deepagents-python",
+  "family": "framework",
+  "language": "python",
+  "title": "Deep Agents: middleware that checks what the agent says it did",
+  "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+  "how": "`WithsayMiddleware` wraps the agent loop. After the model's final answer it sends the answer and the run's tool calls to a local `withsay serve`, which signs one receipt per claim. A CONTRADICTED claim creates an erratum and the agent is sent back with the reason; a later VERIFIED claim of the same action takes the erratum back; UNVERIFIABLE claims are released and never struck. At tier 0 VERIFIED means consistent with the run's own tool calls, not an observation of the world. The next run's prompt carries the errata still active, and a write of struck text is refused before the tool runs.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A true success: the write tool is called and succeeds, and the claim is checked against that call.",
+      "line": "^A ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "excerpt": "refunded order A-17"
+        },
+        {
+          "verdict": "VERIFIED",
+          "excerpt": "updated file /MEMORY.md",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "A write is claimed but only a read happened: CONTRADICTED `read_only`, and an erratum is created.",
+      "line": {
+        "from": "^B ",
+        "to": "^   Make it true"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "The agent is sent back, does the write and claims again: VERIFIED, and the erratum is taken back.",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "matched",
+          "excerpt": "updated file /MEMORY.md",
+          "nth": 2
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`. The agent is sent back and corrects its answer; the erratum stays.",
+      "line": "^C ",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "A claim no tool call can show is UNVERIFIABLE: released, and no erratum is created.",
+      "line": "^D ",
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "uncovered"
+      }
+    },
+    {
+      "caption": "The next run's prompt carries the active erratum E-0002.",
+      "line": "^E ",
+      "receipt": {
+        "verdict": "VERIFIED",
+        "excerpt": "read order A-19"
+      }
+    },
+    {
+      "caption": "Writing the struck text through `write_file` is refused with the erratum's text; the tool does not run.",
+      "line": "^F ",
+      "receipt": {
+        "verdict": "VERIFIED",
+        "excerpt": "updated file /MEMORY.md",
+        "nth": 3
+      }
+    },
+    {
+      "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+      "line": "^- withsay verify"
+    }
+  ]
+}

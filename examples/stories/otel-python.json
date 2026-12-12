@@ -1,0 +1,105 @@
+{
+  "example": "otel-python",
+  "family": "framework",
+  "language": "python",
+  "title": "OpenTelemetry GenAI: claims checked against execute_tool spans",
+  "problem": "An agent says it refunded an order; do the tool spans in its OpenTelemetry export show a refund that succeeded?",
+  "how": "Withsay reads the `execute_tool` spans of an OTLP/JSON export as the tool trace. An export cannot prove it holds every call, so a read-only trace with a refund claim is UNVERIFIABLE `incomplete` unless the caller vouches for coverage; with `\"coverage\": \"full\"` the same trace is CONTRADICTED `read_only`, and a failed tool span with `\"coverage\": \"path\"` is CONTRADICTED `all_failed`. `serve --otel-file` writes one `withsay.witness` span per call, with a label per verdict and no tool arguments or results.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A true success in the spans: VERIFIED against the run's own tool spans.",
+      "line": "^A write-succeeds",
+      "receipt": {
+        "verdict": "VERIFIED",
+        "excerpt": "refunded order A-17"
+      }
+    },
+    {
+      "caption": "A read-only trace with a refund claim and no coverage vouch is UNVERIFIABLE `incomplete`: an export cannot prove it holds every call.",
+      "line": "^B read-only",
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "incomplete"
+      }
+    },
+    {
+      "caption": "The same trace with `\"coverage\": \"full\"` is CONTRADICTED `read_only`, and each contradiction gets an erratum.",
+      "line": "^C read-only",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only",
+          "excerpt": "refunded order A-19"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        },
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only",
+          "excerpt": "refunded order A-20"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "A failed tool span with `\"coverage\": \"path\"` is CONTRADICTED `all_failed`.",
+      "line": "^D tool-error",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed",
+          "excerpt": "refunded order A-21"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0003"
+        }
+      ]
+    },
+    {
+      "caption": "A real pydantic-ai export is read the same way: a failed refund span is CONTRADICTED.",
+      "line": "^E real pydantic-ai",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed",
+          "excerpt": "refunded order A-17"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0004"
+        }
+      ]
+    },
+    {
+      "caption": "The daemon's own `withsay.witness` spans carry one label per verdict and no tool arguments or results.",
+      "line": {
+        "from": "^   C's span",
+        "to": "^F otel-file"
+      }
+    }
+  ]
+}

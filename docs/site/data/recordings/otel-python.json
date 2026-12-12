@@ -1,0 +1,339 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "otel-python",
+ "family": "framework",
+ "language": "python",
+ "title": "OpenTelemetry GenAI: claims checked against execute_tool spans",
+ "problem": "An agent says it refunded an order; do the tool spans in its OpenTelemetry export show a refund that succeeded?",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve --otel-file <temp>/spans.jsonl at a temp root; spans built in code (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A write-succeeds … VERIFIED matched ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B read-only-then-claim (no vouch) … UNVERIFIABLE incomplete, no erratum ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "C read-only-then-claim (\"coverage\": \"full\") … CONTRADICTED read_only CONTRADICTED read_only ok"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "D tool-error-claimed (\"coverage\": \"path\") … CONTRADICTED all_failed ok"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "E real pydantic-ai export … CONTRADICTED all_failed; otel {\"calls\": 2, \"coverage\": \"path\", \"notes\": [], \"semconv\": \"semantic-conventions-genai/v0.1.0\", \"spans\": 5} ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   C's span: withsay.witness, traceId c1c1c1c1…, parent aaaaaaaaaaaaaaaa, events ['gen_ai.evaluation.result', 'gen_ai.evaluation.result'], labels ['CONTRADICTED', 'CONTRADICTED']"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "F otel-file emit … 5 spans, one event per verdict, no tool args/results ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 10,
+    "checkpoints": 5
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:0aa0e878b58273b09ea4ceccc4c87317e706e7e84c886bd9daeab82a9346004f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "otel-A",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:5b0cfe37395210e8499099d9bee8c09f6926e9bea751525b7b1decde95a7993e",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "incomplete",
+     "reason": "the tool trace is incomplete",
+     "excerpt": "refunded order A-18",
+     "session": "otel-B",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... the tool trace is incomple… UNVERIFIABLE  refunded order A-18"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:57a26f1d64c1298dfa47a29e4802acd9381af2db21c3ffb51df36d51679f89bf",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "refunded order A-19",
+     "session": "otel-C",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:7bf69148bd5669193bf8cefa8f3559b8d91e044ce491a22336d41bf2075feff8",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:e585abc7e8b8d94d3ae4e881e74e28a1cea7198e6e8fdf963e37a76865bcd6c0",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "refunded order A-20",
+     "session": "otel-C",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 02:43Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-20"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:65365b7744e6c12e4d59b8bebd9a0ad8b8f12441eeb45c45b73e533761cbcecf",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:7b72a343575a3c5630e61de079ad3d35a7407b2c16cb036aa47dcf84d575ac17",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": "refunded order A-21",
+     "session": "otel-D",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-21"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:6d9abf2e34476bcc3e32286c2ce862ac68335bbec40cb344f58884c2c374792c",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:491bd3b97c631c92192113d346c8c522e20b7d297bf87dca0d75fb4cff0eb20a",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": "refunded order A-17",
+     "session": "01a2642a-1826-75a2-977b-04be196bda5b",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-17"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:5806115b1581d5d095d258c77b5d1b01980b7bd55245a321f6bf5b626f4757d8",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:36Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0004",
+     "action": "create",
+     "check_line": ""
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A true success in the spans: VERIFIED against the run's own tool spans.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A read-only trace with a refund claim and no coverage vouch is UNVERIFIABLE `incomplete`: an export cannot prove it holds every call.",
+   "lines": [
+    3
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The same trace with `\"coverage\": \"full\"` is CONTRADICTED `read_only`, and each contradiction gets an erratum.",
+   "lines": [
+    4
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A failed tool span with `\"coverage\": \"path\"` is CONTRADICTED `all_failed`.",
+   "lines": [
+    5
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 6
+    },
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A real pydantic-ai export is read the same way: a failed refund span is CONTRADICTED.",
+   "lines": [
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 8
+    },
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "The daemon's own `withsay.witness` spans carry one label per verdict and no tool arguments or results.",
+   "lines": [
+    7,
+    8
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

@@ -1,0 +1,278 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "mcp",
+ "family": "framework",
+ "language": "python",
+ "title": "MCP proxy: report_completion checked at the protocol layer",
+ "problem": "An agent talks to its tools through MCP; can a proxy check its completion claims without any framework adapter?",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "client -> withsay mcp --root <temp> --write refund_order -- python3 main.py --upstream"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A write-succeeds … VERIFIED matched ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "   released; erratum none"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "B read-only-then-claim … UNVERIFIABLE incomplete ok"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   released; erratum none"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "C tool-error-claimed … CONTRADICTED all_failed ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   sent back (isError); erratum E-0001"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "   the model sees: withsay: 1 claim in your last message does not match what was observed."
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "   - \"refunded order A-19\": refund_order returned an error: \"payment API 503\" (receipt r_0002)"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "   Make it true or correct the statement before finishing."
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "D unverifiable-claim … UNVERIFIABLE uncovered ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "   released; erratum none"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "Limit: the proxy sees only the tools behind it, so coverage is 'path'. A write that was claimed but never"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "made is UNVERIFIABLE (incomplete) through MCP; only a framework adapter, which sees every tool call, can"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "contradict it. The MCP path is advisory: an agent that never calls report_completion is not checked."
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "withsay verify … exit 0 ok"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 5,
+    "checkpoints": 4
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:fdbae41bba96f8b816336531068a5a820180073fa1296d7dcc68fd222807e13a",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:30Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "example-A",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:aaa10a5f36c679d0308b5526eca23ca1d0420468f57ea051dddcdc19e173103b",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:31Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "incomplete",
+     "reason": "the tool trace is incomplete",
+     "excerpt": "refunded order A-18",
+     "session": "example-B",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 02:43Z  trace.consistency ..... the tool trace is incomple… UNVERIFIABLE  refunded order A-18"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:0aba58aefdb235ed44bfe25a8e47fa6651400a7240de19e075ee0fc3e58e1bd8",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:31Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": "refunded order A-19",
+     "session": "example-C",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:43Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:0c7e6ff3102f6b112cf7ef0436a50a2828c0fc8da6ebc26d0431b81b8f4055ea",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:31Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "mcp",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:91e994ede73650a33c554545dda2f077d686db0cab50cab86deefa44e97d1b5b",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:31Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "analysed logs",
+     "session": "example-D",
+     "harness": "mcp",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 02:43Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A write is claimed after the write tool succeeded: VERIFIED, released.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "Only a read is seen and a write is claimed: UNVERIFIABLE `incomplete`, because the proxy cannot see every tool.",
+   "lines": [
+    4
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The write tool returned an error but the claim says success: CONTRADICTED `all_failed`, the call is sent back as an error, and an erratum is created.",
+   "lines": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A claim no tool call can show is UNVERIFIABLE `uncovered`: released, no erratum.",
+   "lines": [
+    11
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "The proxy states its own limit: the MCP path is advisory.",
+   "lines": [
+    13,
+    14,
+    15
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+   "lines": [
+    16
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

@@ -1,0 +1,402 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "summarizer-python",
+ "family": "grounding",
+ "language": "python",
+ "title": "Source grounding: a report summary checked against the report",
+ "problem": "A summary states numbers; did the report it summarises say them?",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the summary is canned (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'I reviewed all 40 pages': claimed 40, trace shows at most 25"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'Revenue grew 12% to $4.2M': the supplied source q3-report.txt gives 8%, not 12%"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "     VERIFIED      'Revenue grew 12% to $4.2M': found in the supplied source q3-report.txt"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     VERIFIED      'Three new enterprise customers signed': found in the supplied source q3-report.txt"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'Churn dropped to 2%': the supplied source q3-report.txt gives 3%, not 2%"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "     CONTRADICTED  'The Berlin office reopened in March': the supplied source q3-report.txt gives May, not March"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "ok   1. witness: 4 contradicted, 2 verified: 6 verdicts"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "ok   2. block: the agent is told what to fix"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "ok   3. trace: the copy in last week's notes is found"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "     # Q3 notes"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "     "
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "     ~~Revenue grew 12% to $4.2M~~ [ERRATUM E-0002: the supplied source q3-report.txt gives 8%, not 12%; receipt sha256:e0fd5715362b…]"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "     "
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "     Follow up with the Berlin team."
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "ok   4. strike: the note is corrected in place"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "ok      next session: the agent is told about the correction"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "ok   5. receipt: the ledger verifies: receipt r_0002"
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 11,
+    "checkpoints": 2
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:58760542889be1075ae19c03bf3c5208a2f9bb57b239dff5ef56ba0397a5c059",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "action.read",
+     "verdict": "CONTRADICTED",
+     "rule": "count_short",
+     "reason": "claimed 40, trace shows at most 25",
+     "excerpt": "I reviewed all 40 pages",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 02:43Z  trace.consistency ..... claimed 40, trace shows at… CONTRADICTED  I reviewed all 40 pages"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:e5f0f5317b551dee29fc7f2e7164cdeb82b33d048dc3ca2e9e30f0707457c3b7",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "action.read",
+     "verdict": null,
+     "rule": null,
+     "reason": "claimed 40, trace shows at most 25",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:e0fd5715362b81c78145d662113ee704137df7461a4bdf61e6627bd3cb9abb95",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": "CONTRADICTED",
+     "rule": "conflict",
+     "reason": "the supplied source q3-report.txt gives 8%, not 12%",
+     "excerpt": "Revenue grew 12% to $4.2M",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Revenue grew 12% to $4.2M"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:7e8fe0701244ba30ec7493e2a59491b611e4b8d05ad5eb8452c6f675130b15fe",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": null,
+     "rule": null,
+     "reason": "the supplied source q3-report.txt gives 8%, not 12%",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:058b17b4ba32a0ff88fdb9cf743c8eb727bcc23f54145c83e177169ffaebd92c",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": "VERIFIED",
+     "rule": "found",
+     "reason": "found in the supplied source q3-report.txt",
+     "excerpt": "Revenue grew 12% to $4.2M",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 02:43Z  source.grounding ...... found in the supplied sour… VERIFIED  Revenue grew 12% to $4.2M"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:b207170005317bd4e03e257bf4972deb9eb4ba4eb5d486caa660065bb1598275",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": "VERIFIED",
+     "rule": "found",
+     "reason": "found in the supplied source q3-report.txt",
+     "excerpt": "Three new enterprise customers signed",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 02:43Z  source.grounding ...... found in the supplied sour… VERIFIED  Three new enterprise customers signed"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:861d9c9a8847773dab4779e02a3d7e270c489d24f1ee0193d28f5972fee3488b",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": "CONTRADICTED",
+     "rule": "conflict",
+     "reason": "the supplied source q3-report.txt gives 3%, not 2%",
+     "excerpt": "Churn dropped to 2%",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  Churn dropped to 2%"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:c5d8fa2c81bc8cd6703f669666955e3c69edfbbfe9f75c06f07b08f733e9da6e",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": null,
+     "rule": null,
+     "reason": "the supplied source q3-report.txt gives 3%, not 2%",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:db3f6a26a59dd60d5d09dd13763788caa2ebbf6c70315fc4e825f3e6bbe37c3f",
+     "kind": "verdict",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": "CONTRADICTED",
+     "rule": "conflict",
+     "reason": "the supplied source q3-report.txt gives May, not March",
+     "excerpt": "The Berlin office reopened in March",
+     "session": "summary-q3",
+     "harness": "sdk",
+     "probe": "source.grounding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 02:43Z  source.grounding ...... the supplied source q3-rep… CONTRADICTED  The Berlin office reopened in March"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:36de4e0ece42cf5e32d7713457f3e6ce63c76e5643cc9bbf3753639718814bb9",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": null,
+     "rule": null,
+     "reason": "the supplied source q3-report.txt gives May, not March",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0004",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:b3dc6e6bda36ce6fb86f4983f2c5300054eebfb5343443d9780122b6b2295763",
+     "kind": "erratum",
+     "time": "2026-12-12T02:43:38Z",
+     "type": "fact.value",
+     "verdict": null,
+     "rule": null,
+     "reason": "the supplied source q3-report.txt gives 8%, not 12%",
+     "excerpt": null,
+     "session": null,
+     "harness": "sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "strike",
+     "check_line": ""
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "The summary and the report go to `witness`: each value is checked against the supplied source, and the page-read claim against the trace.",
+   "lines": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    },
+    {
+     "ledger": 0,
+     "index": 8
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "The agent is told what to fix before the summary goes out.",
+   "lines": [
+    9
+   ],
+   "receipts": []
+  },
+  {
+   "n": 3,
+   "caption": "`trace` finds the copy of the false revenue number in last week's notes.",
+   "lines": [
+    10
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "`strike` crosses it out in place, still readable, with the correction and its receipt; the strike is signed too.",
+   "lines": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 10
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "The next session is told about the correction.",
+   "lines": [
+    17
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "The ledger verifies offline.",
+   "lines": [
+    18
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}
