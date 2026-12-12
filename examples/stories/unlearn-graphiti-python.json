@@ -5,13 +5,8 @@
   "title": "A Graphiti edge fact is withheld and re-embedded; the episode that states it is listed as not reached",
   "problem": "A knowledge graph keeps a fact on an edge, and the episode it came from keeps the same words. What does withholding the edge change, and what does withsay say it left alone?",
   "how": "`GraphitiConnector` implements the connector interface on an in-file fake of a Graphiti graph. `plan` locates the edges and names the one that states the subject; `apply` rewrites that edge's fact to a placeholder on the same edge, re-embeds it with the caller's embedder and keeps the original in a vault outside the repository. Retrieval then returns the placeholder, and a write of the fact back through `add_episode` is refused. `verify` tests only the routes it is given: the connector's own top-k search cannot be vouched complete, a route over the whole scope can, and the episode is another channel that nobody tested until its route is given, when it is found. `restore` writes the original fact, attributes and embedding back. withsay acts on the edge facts it is given and cannot change model weights.",
-  "prepare": null,
-  "run": [
-    "uv",
-    "run",
-    "--locked",
-    "main.py"
-  ],
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
   "command": "uv run --locked main.py",
   "lineage": null,
   "steps": [

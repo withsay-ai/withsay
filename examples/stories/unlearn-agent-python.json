@@ -42,7 +42,7 @@
       "line": ["^   remember", "^R write-back refused"]
     },
     {
-      "caption": "Verify on the three routes tested: not observed, control found on each. Never a pass, and the status stays needs_attention because of the sightings above.",
+      "caption": "Verify on the three routes tested: not observed, control found on each. Never a pass, and the status stays needs_attention: reasons lists the history entries not reached, the 5 sightings above (the CRM tool result, the answer, the request that replays it and two refused writes, one per store) and the untested route.",
       "line": {"from": "^   status needs_attention", "to": "^E verify"},
       "receipt": [
         {"type": "source.withdrawn", "rule": "not_observed", "nth": 1},

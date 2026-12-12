@@ -156,7 +156,8 @@ def scenarios(daemon: Daemon, client: Client) -> list[bool]:
     ok = U.verify(client, wid, routes=routes, control=control)
     rules = sorted({r["rule"] for r in ok.routes} | {r["control"]["rule"] for r in ok.routes})
     checks.append(line("E", "verify", f"{ok.status}, routes: {', '.join(rules)}; sightings since: {ok.sightings}",
-                       ok.status == "not_observed" and {"not_observed", "control_found"} <= set(rules)))  # fmt: skip
+                       ok.status == "not_observed" and {"not_observed", "control_found"} <= set(rules)
+                       and not ok.raw["reasons"]))  # fmt: skip
     print("   " + ok.statement)
 
     loop.iterate()
@@ -183,7 +184,7 @@ def scenarios(daemon: Daemon, client: Client) -> list[bool]:
     copy = "file:handoff/old-notes.md"
     listed = U.verify(client, wid, routes=routes, control=control, unobserved=[copy])
     checks.append(line("F", "copy on an untested route", f"listed under unobserved, status {listed.status}",
-                       copy in listed.unobserved and listed.status != "found"))  # fmt: skip
+                       copy in listed.unobserved and listed.status == "incomplete"))  # fmt: skip
     found = U.verify(client, wid, routes=[*routes, route("handoff/old-notes.md")], control=control)
     checks.append(line("F", "route given", f"{found.status}",
                        found.status == "found" and any(r["rule"] == "leak_marker" for r in found.routes)))  # fmt: skip
