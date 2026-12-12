@@ -1,0 +1,70 @@
+---
+title: A RAG or context pipeline
+description: Withhold a source document, its chunks, a declared summary and a tagged chunk from a pgvector store, save and restore the vectors, and verify on the retrieval route.
+---
+
+A retrieval pipeline keeps a source document, chunks of it with embeddings, summaries made from it, and a model call that reads what the retriever returns. This guide withholds one source from all of those. It is built on [`examples/unlearn-rag-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-rag-python), which runs a pgvector connector over an in-file fake on `sqlite3`. Read [Withholding a subject](/concepts/unlearn) first.
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+## The scenario
+
+The store holds a source document and three chunks. One summary, `notes/q3-summary.md`, was made from the document and is declared with `derived`. One chunk is found because it carries the document's version tag. A chunk that paraphrases the document, with no tag and no marker, is not found, and the example prints that line as expected.
+
+## Channels
+
+| Channel | What it holds here | What a withholding does |
+| --- | --- | --- |
+| `store` | The rows of the chunk table | Placeholder per row, or delete when you name `mode="delete"` for that channel |
+| `vector` | The embedding of each acted-on row | Saved, set to NULL (or zeros when the column is NOT NULL), and put back exactly. Only where you name `vector_column`. |
+| `file` | The source document and `derived` summaries | Placeholder; a `derived` file is acted on whole |
+| `context` | The next model request | A notice, or a placeholder with `withhold_context` |
+| `output` | The answer | Sent back if it repeats a marker |
+
+A store row is found by a marker or by a `source_version` tag equal to the subject's version id. A `derived` file is acted on because you listed it. The plan says which, in `found_by`.
+
+## Withhold it
+
+```python
+from withsay import Client
+from withsay.pgvector import PgvectorConnector
+from withsay.unlearn import Subject, apply, plan, restore, verify
+
+client = Client()
+chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="body", metadata_column="meta",
+                           where=None, session="rag-1", client=client, vector_column="embedding")
+subject = Subject(id="terms-2024", text=document, markers=["15% loyalty discount for Globex"],
+                  tags=[version_id], derived=["notes/q3-summary.md"], scope="t-001")
+
+draft = plan(client, subject, [chunks], paths=["docs/**"])   # changes no channel
+applied = apply(client, draft, [chunks])
+```
+
+`apply` runs each connector's `locate` again, and the connector compares each row with the text it reads now. A row edited after the plan is `skipped: changed`. A connector that raises is reported as `failed`, and the other channels are still recorded.
+
+A scope of more than 2,000 items or 4 MiB in one channel is planned in several calls; `plan` pages it for you. A scope you sampled is a sample, not a census. A scan cut by a limit is marked `truncated`, and its absence decides nothing.
+
+## Verify on the retrieval route
+
+```python
+result = verify(client, applied.id, [chunks], queries=["loyalty discount", "Globex pricing"])
+print(result.status)    # "not_observed", "found", "incomplete" or "needs_attention"
+```
+
+`verify` calls the connector's `reprobe` with your queries, which runs your own search, and builds a retrieval route from what came back. It adds every connector channel it could not probe to `unobserved`, and it never marks a route complete. `not_observed` means the markers were not in what those queries returned, with the control found on the same route. It does not show the source is absent from the store.
+
+Restore puts each row back as it was, and the vector exactly:
+
+```python
+restored = restore(client, applied.id, [chunks])
+```
+
+A store that embeds on write re-embeds the placeholder, and on restore the original; that vector is not compared.
+
+## What the example checks
+
+Lines A to H are the shared set. Plan finds the subject on every channel it was given. Apply writes placeholders and the receipts hold no subject text. The next retrieval no longer returns the subject. An answer that repeats it is sent back. Verify reports `not_observed` with the control found. A copy planted on an untested route is listed, and found once the route is given. Restore returns every channel byte-identical. `withsay verify` exits 0 on the ledger. The vector is saved, set to NULL and put back exactly.
+
+<Callout title="Not reachable here">
+A chunk with no tag and no marker, such as a paraphrase. The embeddings of neighbouring rows. An index built elsewhere from the same file. Without `vector_column`, a row's old vector stays in place. Dead tuples until VACUUM, WAL and replicas are outside every action.
+</Callout>

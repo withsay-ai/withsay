@@ -1,0 +1,60 @@
+---
+title: A tool-calling agent with memory
+description: Withhold one subject from two memory stores and a memory file in a single plan, refuse a write-back, and restore across both stores.
+---
+
+An agent with tools and memory reads from stores and files, calls tools, and writes new facts back. This guide withholds one subject across all of them in one plan. It is built on [`examples/unlearn-agent-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-agent-python), which uses a LangChain `create_agent` agent with a Mem0 fake and a LangGraph Store fake together. Read [Withholding a subject](/concepts/unlearn) first.
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+## The scenario
+
+Two stores and a memory file hold the subject. One plan covers all three. After apply, an attempt by the agent to write the subject back is refused. With `withhold_context=True`, the subject in a tool result is replaced by the placeholder before the model reads it. Restore puts both stores back.
+
+## Channels
+
+| Channel | What it holds here | What a withholding does |
+| --- | --- | --- |
+| `store` | A Mem0 scope and a LangGraph Store namespace | Placeholder per item (`memory.update` for Mem0, `put` for the store), or delete when you name `mode="delete"` |
+| `file` | The agent's memory file | Placeholder over the matched span |
+| `tool_result` | A tool's reply on its way to the model | Placeholder, only with `withhold_context=True` (or `withsay mcp --withhold` for an MCP tool) |
+| `context` | The next model request | A notice, or a placeholder with `withhold_context` |
+| `output` | The final answer | Sent back if it repeats a marker |
+
+## Withhold it
+
+```python
+from withsay import Client
+from withsay.langchain import WithsayMiddleware
+from withsay.langgraph_store import LangGraphStoreConnector
+from withsay.mem0 import Mem0Connector
+from withsay.unlearn import Subject, apply, plan, restore
+
+client = Client()
+mem = Mem0Connector(memory, filters={"user_id": "u1"}, session="ops-1", client=client)
+store = LangGraphStoreConnector(store_obj, namespace=("ops", "u1"), text_key="text", session="ops-1", client=client)
+subject = Subject(id="globex-pricing", text=note, markers=["15% loyalty discount for Globex"], scope="t-001")
+
+draft = plan(client, subject, [mem, store], paths=["memory/**"])   # changes no channel
+applied = apply(client, draft, [mem, store])
+
+agent = create_agent(model, tools=tools,
+                     middleware=[WithsayMiddleware(client=client, session="ops-1",
+                                                   withheld="block", withhold_context=True)])
+```
+
+The constructor arguments of each connector are listed on its page: [Mem0](/memory/mem0), [LangGraph Store](/memory/langgraph-store). Each connector's guarded `add` or `put` already refuses a text that repeats a withheld subject, with no further change to your code. `withheld` is `"block"`, `"report"` or `"off"`; `None` uses the daemon's policy, which is `block`.
+
+A connector does the write and reports it. The daemon signs the report as `applied_reported` together with the read-back, and does not claim to have written to a store itself. Restore puts back the exact earlier text and metadata in each store.
+
+## The agent that writes it back
+
+The write-back is refused in the connector, or where a write passes the post-write hook. A write that goes around both, such as calling `memory.update` on the store directly, is not seen, and the next `verify` is where it would turn up.
+
+## What the example checks
+
+Lines A to H are the shared set, with these additions. The plan lists both stores and the file as channels it found. A write-back of the subject is refused. The tool result is rewritten when `withhold_context=True`. Restore returns both stores and the file as they were.
+
+<Callout title="Not reachable here">
+A tool that reads the source of truth again, such as an API or a database: withhold the subject there, not here. Mem0's `history` rows keep the old text, and a store's own consolidation can rewrite a placeholder. Checkpointer state already saved is seen by a verify that resumes it; nothing edits it.
+</Callout>
