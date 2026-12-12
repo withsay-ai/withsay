@@ -294,8 +294,11 @@ def version_of(meta: Mapping[str, Any]) -> str | None:
 
 def route_version(meta: Mapping[str, Any] | None) -> Any:
     """For `retrieval_route(version=...)`: the tag as stored, so a present non-string raises `TypeError` there
-    instead of being dropped as `version_of` does."""
-    return (meta or {}).get(META_VERSION)
+    instead of being dropped as `version_of` does. An item that holds the connector's own placeholder
+    (`withsay_withheld` set) sends no tag: it keeps the tag it had, and the daemon would match the placeholder as
+    a copy of the source."""
+    m = meta or {}
+    return None if META_WITHHELD in m else m.get(META_VERSION)
 
 
 def why(e: BaseException) -> str:

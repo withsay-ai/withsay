@@ -194,3 +194,15 @@ class _Sink:
 
     def put(self, *args: Any, **kwargs: Any) -> None:
         self.puts.append(args)
+
+
+def test_reprobe_sends_no_source_version_for_a_held_placeholder(store: FakeStore) -> None:
+    tag = "profile@sha256:" + "a" * 64
+    store.seed(NS, "held", {"data": {"text": PH}, "source_version": tag, META_WITHHELD: "W-0042#1"})
+    store.seed(NS, "live", {"data": {"text": "x"}, "source_version": tag})
+    hits = [it for it in store.data.values()]
+    items = conn(store, search=lambda q: hits).reprobe(["Globex"])["items"]
+    assert {i["id"]: i.get("source_version") for i in items} == {
+        "memories.u1/held": None,
+        "memories.u1/live": tag,
+    }

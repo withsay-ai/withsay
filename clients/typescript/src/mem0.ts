@@ -173,7 +173,7 @@ export class Mem0Connector implements Connector {
 
   /** A retrieval route (frameworks.md §19.2) from this memory's own `search`. Never sets `complete`. */
   async reprobe(queries: readonly string[]): Promise<Record<string, unknown>> {
-    return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null), version: (r: any) => r.metadata?.source_version })) };
+    return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null), version: (r: any) => (r.metadata?.[WITHHELD_KEY] === undefined ? r.metadata?.source_version : undefined) })) };
   }
 
   /** `delete` mode's restore: a re-add that infers nothing; Mem0 assigns a new id. */

@@ -283,3 +283,12 @@ def check_strict_truncated_scan(h: Harness) -> None:
     assert h.writes() == writes + 1
     with pytest.raises(ValueError):
         h.make(on_incomplete="wait")
+
+
+def test_route_version_sends_no_tag_for_a_held_placeholder() -> None:
+    """A placeholder keeps the `source_version` it had; sending it would make the daemon match the placeholder as a
+    copy of the source."""
+    tag = "profile@sha256:" + "a" * 64
+    assert core.route_version({core.META_VERSION: tag}) == tag
+    assert core.route_version({core.META_VERSION: tag, core.META_WITHHELD: "W-0001#1"}) is None
+    assert core.route_version(None) is None
