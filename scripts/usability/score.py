@@ -134,7 +134,7 @@ def render(d):
         f"  completed                       {fmt(a['completed'])}",
         f"  within {a['limit_seconds']} seconds             {fmt(a['within_limit'])}",
         f"  within, and asked for no help   {fmt(a['within_limit_no_help'])}",
-        "  median seconds of those who completed (n = %d)   %s" % (a["n_completed"], "none" if med is None else f"{med:g}"),
+        "  median seconds of those who completed (n = %d)   %s" % (a["n_completed"], "none" if med is None else (str(int(med)) if med == int(med) else str(med))),
         f"  participants with one or more errors   {a['participants_with_errors']}",
         f"study 2, comprehension   n = {b['n']} participants, {b['items_scored']} items scored, {b['unanswered']} unanswered",
         f"  correct                         {fmt(b['correct'])}",

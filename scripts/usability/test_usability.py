@@ -141,8 +141,8 @@ class Materials(unittest.TestCase):
         stim = re.search(r"## Stimulus A.*?```text\n(.*?)```", QUESTIONS.read_text(), re.S).group(1)
         self.assertIn(stim, PAGE)
 
-    def test_stimulus_b_is_the_story_of_the_lineage_sample(self):
-        d = json.loads((REPO / "docs/site/public/lineage/sample.json").read_text())
+    def test_stimulus_b_is_the_story_of_the_pinned_lineage_fixture(self):
+        d = json.loads((REPO / "spec/lineage/fixtures/claim-struck.json").read_text())
         stim = re.search(r"## Stimulus B.*?```text\n(.*?)```", QUESTIONS.read_text(), re.S).group(1).splitlines()
         self.assertEqual(stim[0], "status: " + d["statement"])
         self.assertEqual([re.sub(r"^\d+\. ", "", ln) for ln in stim[1:]], [s["text"] for s in d["story"]])
@@ -165,8 +165,10 @@ class Materials(unittest.TestCase):
 class Timer(unittest.TestCase):
     def test_the_page_holds_and_is_parsed(self):
         self.assertEqual(timer.problems(PAGE, CLI), [])
-        steps = timer.parse_page(PAGE)
+        steps = timer.number(timer.parse_page(PAGE))
         self.assertGreaterEqual(len(steps), 5)
+        self.assertEqual([s["run"] for s in steps].count(False), 1)  # the install block is listed, not run
+        self.assertEqual([s["n"] for s in steps], sorted(s["n"] for s in steps))
         self.assertEqual([s["expect"] for s in steps].count(2), 1)  # the one contradicted check
         subs = [w.split()[1] for s in steps for c in s["commands"] for w in [c] if c.startswith("withsay ")]
         self.assertIn("check", subs)
@@ -181,12 +183,18 @@ class Timer(unittest.TestCase):
         self.assertTrue(timer.problems(PAGE.replace("first-receipt", "other"), CLI))                      # no tagged block
         self.assertTrue(timer.problems(PAGE.replace("## 4. ", "## Four. "), CLI))                         # numbering
         self.assertTrue(timer.problems(PAGE.replace("withsay verify", "withsay verify \\"), CLI))         # continuation
+        for bad in ["withsay verify; withsay check x", "withsay verify | cat", "withsay verify $(echo x)", "echo x > /tmp/x",
+                    "echo x > ../x", "cd ..", "cd /", "git clone ~/x", "withsay verify &"]:
+            self.assertTrue(timer.unsafe(bad), bad)
+            self.assertTrue(timer.problems(PAGE.replace("withsay verify", bad, 1), CLI), bad)
+        for good in ["cd work", "echo hello > README", "git remote add origin ../origin.git", 'export WITHSAY_HOME="$PWD/h"']:
+            self.assertIsNone(timer.unsafe(good), good)
 
     def test_dropping_the_expected_exit_fails_the_run(self):
         binary = os.environ.get("WITHSAY_BIN")
         if not binary:
             self.skipTest("WITHSAY_BIN is not set")
-        steps = timer.parse_page(PAGE)
+        steps = timer.number(timer.parse_page(PAGE))
         for s in steps:
             s["expect"] = 0
         report, _ = timer.run(steps, Path(binary).resolve())
@@ -207,6 +215,8 @@ class Timer(unittest.TestCase):
         self.assertRegex(d["receipt"]["id"], r"^r_\d+$")
         self.assertEqual(d["receipt"]["verdict"], "CONTRADICTED")
         self.assertEqual(len(d["steps"]), len(timer.parse_page(PAGE)))
+        self.assertEqual([s["ran"] for s in d["steps"]].count(False), 1)
+        self.assertEqual(d["steps"][0]["n"], 1)  # keyed to the page's heading numbers, install first
         self.assertNotIn(os.path.expanduser("~"), out.read_text())  # no home directory in the report
 
 

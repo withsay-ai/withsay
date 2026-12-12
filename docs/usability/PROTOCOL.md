@@ -13,7 +13,7 @@ What a machine can measure is measured separately: `scripts/usability/first_rece
 | --- | --- | --- |
 | Question | Does a first-time user, with the page as the only guide, reach a first receipt, and how long does it take? | After reading a receipt and a lineage page, do users answer comprehension items with the key? |
 | Participants | Ten | Ten, different people from study 1 |
-| Threshold the owner set | A receipt on the screen within five minutes of the first command | None set in advance; the share correct is reported with its count |
+| Threshold the owner set | A receipt on the screen within five minutes of the participant's start | None set in advance; the share correct is reported with its count |
 | Materials | `first-receipt.mdx`, a prepared machine | Stimuli A and B and items Q01 to Q10 in `QUESTIONS.md`, printed |
 | Sheet tasks | `first_receipt` | `receipt_page`, `lineage_page`, `Q01` to `Q10` |
 
@@ -98,7 +98,8 @@ Item rows set `completed` and `help_asked` to empty, `errors` to `0`, and leave 
 requires `completed`, `help_asked` and `errors` only on the non-item rows; it reads item rows for `answer`.
 
 Record the time from a clock the moderator reads, not from the participant. Do not correct a row afterwards. If a
-row was wrong, add a line to the notes file saying which and why, and leave the row as it was written.
+row was wrong, add a line to the notes file saying which and why, and leave the row as it was written. The two
+exceptions are in sections 6 and 8, and each leaves a line in the notes.
 
 ## 6. What stops a session
 
@@ -107,8 +108,9 @@ Stop the session, thank the participant, and record `completed` as `no` for the 
 - the participant says they want to stop, or the moderator sees distress;
 - study 1: fifteen minutes have elapsed since `start` without a receipt on the screen;
 - a command would act on anything outside the scratch directory (it should not; if it does, stop and tell the owner);
-- the machine or the page fails in a way unrelated to what is being studied (note it; the row is excluded from the
-  score by deleting the whole participant's rows for that task and writing why in the notes).
+- the machine or the page fails in a way unrelated to what is being studied (note it; the task is excluded from
+  the score: copy the sheet, delete that participant's rows for the task from the copy, score the copy, and write why in
+  the notes. The original sheet is not edited).
 
 Do not stop a participant who is slow but moving.
 

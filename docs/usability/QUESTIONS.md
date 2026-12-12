@@ -48,18 +48,19 @@ D. The claim was struck in a file.
 
 ## Stimulus B: a lineage page
 
-Copied from the story in `docs/site/public/lineage/sample.json`, which is what the page prints under its drawing. The
-page also draws these steps as boxes and lines.
+Copied from the `statement` and `story` of `spec/lineage/fixtures/claim-struck.json`, which is what a lineage page prints
+under its drawing. The page also draws these steps as boxes and lines.
 
 ```text
 status: struck at 2 signed locations; erratum active
-1. In a cli session, the agent wrote: 'pushed to origin/main'.
-2. Withsay checked it with git.ls_remote and recorded CONTRADICTED: remote main is 17f5f94; local cff4e75 is not on any remote. (Receipt #0.)
+1. In a claude code session, the agent wrote: 'pushed to origin/main'.
+2. Withsay checked it with git.remote_ref and recorded CONTRADICTED: the remote did not contain a71b3f2. (Receipt #2.)
 3. Because it was contradicted, erratum E-0001 was recorded and is active.
 4. Whether the answer was sent back to the agent is not recorded in the ledger.
-5. A trace found the same text in 2 places (instructions). This list is unsigned and was not re-read.
+5. A trace found the same text in 2 places (memory). This list is unsigned and was not re-read.
 6. It was struck at 2 locations; each keeps the original text readable and cites the receipt.
-7. struck at 2 signed locations; erratum active. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.
+7. The same text hash was witnessed again in 1 later session: 1 VERIFIED.
+8. struck at 2 signed locations; erratum active. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.
 ```
 
 **Q06. At how many locations was the claim struck?**
@@ -80,7 +81,7 @@ B. Yes, it is signed.
 C. Yes, it is signed and re-read.
 D. The page does not mention it.
 
-**Q09. The page shows two places where the text was found. Does that show the text appears nowhere else?**
+**Q09. The page lists two places where the same text was found. Does that show the text appears nowhere else?**
 A. Yes.
 B. Yes, if the ledger verified.
 C. Only if both places were struck.
@@ -110,6 +111,6 @@ Q10 C
 ```
 
 Basis for each answer: Q01 and Q02 are lines 2 and 4 of Stimulus A. Q03 is stated under the receipt block in
-`first-receipt.mdx` ("The first line is cut at the width of the block"). Q04 and Q05 are in `concepts/receipts.mdx`
-and the table in `first-receipt.mdx`. Q06 is the page's status line and step 6. Q07 is step 4, Q08 is step 5. Q09 is step 7
+`first-receipt.mdx` (the `git.ls_remote` line is cut at the width of the block). Q04 and Q05 are in `concepts/receipts.mdx`
+and the table in `first-receipt.mdx`. Q06 is the page's status line and step 6. Q07 is step 4, Q08 is step 5. Q09 is step 8
 (an empty space is not evidence of absence) and step 5 (the list is a trace result). Q10 is step 6.

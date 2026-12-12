@@ -11,12 +11,12 @@ It is not a timed path. A script in this repository runs the fenced commands bel
 
 Build the binary from source. Nothing is published, so there is no release binary; see [Install](/install) for what the build needs.
 
-```sh
+```sh first-receipt not-run
 cargo install --path crates/withsay-cli
 withsay --help
 ```
 
-The automated run does not execute this step. It is given a binary that is already built.
+The automated run lists this step and does not execute it. It is given a binary that is already built.
 
 You also need `git` 2.28 or newer, with a name and an email set (`git config user.name`, `git config user.email`), because step 2 makes a commit.
 
@@ -75,11 +75,11 @@ ed25519 · leaf 0
 | --- | --- |
 | `RECEIPT r_0000` and the time | The receipt's id, which is its position in the log counted from 0, and when the check ran. |
 | `~~pushed to origin/main~~` | The claim as it was written. A contradicted claim is printed with strike marks, and the text stays readable. |
-| `claimed by` | Where the claim came from: the branch and the surface (`cli` here). |
+| `claimed by` | Who made the claim and through what. The agent id comes first, and `main` is what is printed when no agent id was given. The harness comes second, and `cli` means the text was given to `withsay check` on the command line. |
 | `git.ls_remote` | The probe that read the state, what it read (cut short to fit the line) and the verdict. |
 | `ed25519 · leaf 0` | The receipt is signed and is entry 0 of the ledger. |
 
-The first line is cut at the width of the block. The full reason is in the erratum, which a contradicted claim creates:
+The `git.ls_remote` line is cut at the width of the block, so part of the reason is not shown there. The full reason is in the erratum, which a contradicted claim creates:
 
 ```sh first-receipt
 withsay errata --list
@@ -103,16 +103,16 @@ Open `lineage.html` in a browser. It draws the claim, the verdict, the erratum a
 
 ## 8. Take out what `init` wrote
 
-This walk-through installed no hooks, so there are none to take out. If you later ran `withsay init` with a harness, `withsay uninstall --dry-run` lists what it would take out and `withsay uninstall` does it. The ledger, the key and the vault stay on disk; see [Install](/install#uninstall). To remove the scratch directory, delete `ws-first` by hand.
+```sh first-receipt
+withsay uninstall --dry-run
+withsay uninstall
+```
+
+This walk-through installed no hooks, so both commands say there are none to take out, and list what they left in place: the ledger, the key and the vault stay on disk. See [Install](/install#uninstall). To remove the scratch directory, delete `ws-first` by hand.
 
 ## The automated run
 
-`scripts/usability/first_receipt_timer.py` reads this page, takes every block tagged `first-receipt`, and runs the commands one at a time in a new temporary home with a binary you give it. It records the exit code and wall-clock seconds of each command, the receipt id printed by step 5, and writes `first-receipt-run.json`.
-
-```text
-WITHSAY_BIN=/path/to/withsay python3 scripts/usability/first_receipt_timer.py
-python3 scripts/usability/first_receipt_timer.py --check     # reads the page only; no binary
-```
+`scripts/usability/first_receipt_timer.py` reads this page, takes every block tagged `first-receipt`, and runs the commands one at a time in a new temporary home with a binary you give it. It records the exit code and wall-clock seconds of each command, the receipt id printed by step 5, and writes `first-receipt-run.json`. It needs `WITHSAY_BIN` (or `--bin`) set to a built binary. With `--check` it reads this page only and runs nothing; the docs build runs that check, so a page and a script that no longer agree fail the build.
 
 The report says `scope: automated, no participant`. The seconds are what one run on one machine took. They say nothing about how long a person takes, and the page does not claim a time for either.
 

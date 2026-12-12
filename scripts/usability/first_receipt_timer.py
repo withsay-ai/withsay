@@ -6,9 +6,14 @@
 
 The page (docs/site/content/docs/first-receipt.mdx) is the source of the commands: every fenced block whose info
 string holds the word `first-receipt` is a step, and `exit=N` on that string is the exit code the page says the last
-command ends with (default 0). Commands run one line at a time in one shell, in a new temporary home, so an `export`
-or `cd` in one block holds for the next, as it does in a terminal. Nothing outside the temporary directory is read or
-written, and no command reaches a network.
+command ends with (default 0). `not-run` on that string lists the block in the report without running it (the install
+step). Commands run one line at a time in one shell, in a new temporary home, so an `export` or `cd` in one block holds
+for the next, as it does in a terminal.
+
+What keeps a run local: HOME, the config, key and hook directories and the git configuration all point into the
+temporary directory, and the GitHub API address points at a closed local port. The page check allows only the commands
+in ALLOWED and refuses `;`, pipes, command substitution, absolute and home paths, and a `cd` that leaves the directory.
+It is a check on this page, not a sandbox for other text.
 
 The report says what ran: `scope: automated, no participant`. Seconds are wall-clock on this machine for one run.
 """
@@ -28,7 +33,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 PAGE = REPO / "docs/site/content/docs/first-receipt.mdx"
 CLI_PAGE = REPO / "docs/site/content/docs/cli.mdx"
-ALLOWED = {"withsay", "git", "mkdir", "cd", "echo", "export"}
+ALLOWED = {"withsay", "git", "mkdir", "cd", "echo", "export", "cargo"}
 FENCE = re.compile(r"^```(\S*)\s*(.*)$")
 MARK = "__WS_RC__"
 
@@ -47,11 +52,27 @@ def parse_page(text):
         elif line.startswith("```") and in_block:
             if tagged:
                 e = re.search(r"\bexit=(\d+)\b", info)
-                steps.append({"title": title, "expect": int(e.group(1)) if e else 0, "commands": buf})
+                steps.append({"title": title, "expect": int(e.group(1)) if e else 0, "commands": buf,
+                              "run": "not-run" not in info.split()})
             in_block = False
         elif in_block:
             buf.append(line)
     return steps
+
+
+def unsafe(cmd):
+    """Why one command line could leave the temporary directory or do more than one thing, or None."""
+    if re.search(r"[;|`]|\$\(|(?<!&)&(?!&)", cmd):
+        return "no ';', pipe, backtick, command substitution or background job"
+    words = cmd.replace(">", " > ").split()
+    for i, w in enumerate(words):
+        if w.startswith(("/", "~")):
+            return "no absolute or home path"
+        if w == "cd" and (len(words) < i + 2 or not re.fullmatch(r"[\w-][\w.-]*", words[i + 1])):
+            return "cd goes to one named directory below the current one"
+        if w == ">" and (i + 1 >= len(words) or ".." in words[i + 1]):
+            return "a redirect writes below the current directory"
+    return None
 
 
 def problems(text, cli_text):
@@ -72,13 +93,15 @@ def problems(text, cli_text):
         for c in cmds:
             if c.rstrip().endswith("\\") or "<<" in c:
                 out.append(f"one line must be one command (no continuation, no heredoc): {c!r}")
+            if unsafe(c):
+                out.append(f"{unsafe(c)}: {c!r}")
             for part in re.split(r"&&", c):
                 words = part.split()
                 if not words or words[0] not in ALLOWED:
                     out.append(f"command not in the allowed set {sorted(ALLOWED)}: {part.strip()!r}")
                 elif words[0] == "withsay":
                     sub = next((w for w in words[1:] if not w.startswith("-")), None)
-                    if sub not in subs:
+                    if sub is not None and sub not in subs:
                         out.append(f"withsay {sub} has no section in cli.mdx")
     return out
 
@@ -117,6 +140,16 @@ def run_command(sh, cmd):
         lines.append(line.rstrip("\n"))
 
 
+def number(steps):
+    """Add `n` (the page's heading number) and `block` (position under that heading) to each step."""
+    seen = {}
+    for s in steps:
+        n, _, title = s["title"].partition(". ")
+        seen[n] = seen.get(n, 0) + 1
+        s.update(n=int(n), block=seen[n], name=title)
+    return steps
+
+
 def run(steps, binary):
     tmp = Path(os.path.realpath(tempfile.mkdtemp(prefix="first-receipt-")))
     try:
@@ -127,8 +160,12 @@ def run(steps, binary):
         sh = subprocess.Popen(["sh"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               env=env, cwd=tmp, text=True)
         report, receipt = [], None
-        for n, s in enumerate(steps, 1):
+        for s in steps:
             cmds = [c for c in s["commands"] if c.strip()]
+            if not s["run"]:
+                report.append({"n": s["n"], "block": s["block"], "title": s["name"], "ran": False, "ok": True,
+                               "reason": "not run: the binary is given already built", "commands": [{"command": c} for c in cmds]})
+                continue
             rows, ok = [], True
             for i, c in enumerate(cmds):
                 want = s["expect"] if i == len(cmds) - 1 else 0
@@ -144,11 +181,12 @@ def run(steps, binary):
                              "ok": good, "output_head": text.splitlines()[:12]})
                 if code is None:
                     break
-            report.append({"n": n, "title": s["title"], "ok": ok, "seconds": round(sum(r["seconds"] for r in rows), 4),
+            report.append({"n": s["n"], "block": s["block"], "title": s["name"], "ran": True, "ok": ok, "seconds": round(sum(r["seconds"] for r in rows), 4),
                            "commands": rows})
             if not ok:
                 break
         sh.stdin.close()
+        sh.stdout.close()
         sh.wait(timeout=10)
         return report, receipt
     finally:
@@ -169,9 +207,9 @@ def main(argv=None):
         print(f"first-receipt page: {b}", file=sys.stderr)
     if bad:
         return 1
-    steps = parse_page(text)
+    steps = number(parse_page(text))
     if a.check:
-        print(f"first-receipt page holds: {len(steps)} tagged blocks, {sum(len([c for c in s['commands'] if c.strip()]) for s in steps)} commands")
+        print(f"first-receipt page holds: {len(steps)} tagged blocks ({sum(not s['run'] for s in steps)} not run), {sum(len([c for c in s['commands'] if c.strip()]) for s in steps)} commands")
         return 0
     if not a.bin or not os.access(a.bin, os.X_OK):
         print("set WITHSAY_BIN (or --bin) to a built withsay binary", file=sys.stderr)
@@ -190,18 +228,19 @@ def main(argv=None):
             "not_established": [
                 "how long a person takes",
                 "whether a first-time reader reaches a receipt",
-                "the install step, which is not run: the binary was already built",
+                "the install step, which is listed and not run: the binary was already built",
                 "any run on another machine, another binary or another release",
             ],
         },
         "steps": report,
-        "total_seconds": round(sum(r["seconds"] for r in report), 4),
+        "total_seconds": round(sum(r.get("seconds", 0) for r in report), 4),
         "receipt": receipt,
         "ok": ok,
     }
     Path(a.out).write_text(json.dumps(doc, indent=2) + "\n")
     for r in report:
-        print(f"step {r['n']}  {r['seconds']:8.3f} s  {'ok  ' if r['ok'] else 'FAIL'}  {r['title']}")
+        secs = f"{r['seconds']:8.3f} s" if r["ran"] else "  not run"
+        print(f"step {r['n']}.{r['block']}  {secs}  {'ok  ' if r['ok'] else 'FAIL'}  {r['title']}")
     print(f"total {doc['total_seconds']:.3f} s (wall clock, this machine, one run); receipt {receipt and receipt['id']}; wrote {a.out}")
     return 0 if ok else 1
 
