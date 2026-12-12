@@ -222,11 +222,6 @@
    "id": "reply_note",
    "text": "whether the harness honoured the reply is not recorded",
    "where": "observed of a sighting receipt"
-  },
-  {
-   "id": "lineage_unavailable",
-   "text": "not available in this version",
-   "where": "unlearn lineage until lineage has the subject kind, exit 64"
   }
  ],
  "reason_templates": [

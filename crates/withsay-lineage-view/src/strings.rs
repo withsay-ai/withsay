@@ -123,6 +123,7 @@ pub fn plural(k: NodeKind) -> String {
         NodeKind::Session => "sessions".into(),
         NodeKind::Location => "locations".into(),
         NodeKind::Source => "sources".into(),
+        NodeKind::Channel => "channels".into(),
         k => format!("{}s", k.as_str()),
     }
 }
@@ -141,6 +142,9 @@ pub fn gap_short(code: &str, signed_only: bool) -> Option<&'static str> {
         "no_check" => "No revocation check recorded",
         "never_observed" => "Route classes never seen",
         "other_ledgers" => "Other ledgers",
+        "reply_not_honoured_not_recorded" => "Was the reply honoured?",
+        "receipt_not_recorded" => "Receipt not in the ledger",
+        "never_reached" => "Places never reached",
         _ => return None,
     })
 }
@@ -231,6 +235,7 @@ pub fn edge_phrase(k: EdgeKind) -> &'static str {
         EdgeKind::DeclaredUntested => "declared not tested on",
         EdgeKind::Gap => "has a gap",
         EdgeKind::Folds => "folds",
+        EdgeKind::FoundIn => "found again in",
     }
 }
 

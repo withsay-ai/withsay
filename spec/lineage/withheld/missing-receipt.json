@@ -1,0 +1,77 @@
+[
+{
+ "id":"withheld-ledger-missing-a-channel-receipt",
+ "why":"The declaration plans two channels and one found-and-not-reached, but the ledger holds a receipt for one channel only: the status is unverifiable, the gap names what is missing, and the channel known only from the declaration is still drawn.",
+ "tags":["declared-as-fact","no-trace"],
+ "entries":[
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000001","type":"file.write","text_sha256":"7f9d255c739e500f0587a1cf7e86275f2d02f91486362add7bc81cc6e597a941","excerpt":"wrote notes/other.md","object":{},"source":{"harness":"claude-code","session":"s1"}},"probe":{"kind":"file.exists","inputs":{"path":"notes/other.md"},"observed":{"exists":true},"started":"2026-12-10T09:00:00Z"},"verdict":"VERIFIED","reason":"the file exists"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000002","type":"subject.withheld","text_sha256":"2fc02bef9d16958b119b5b08a5dcc5cdf1088a44eb242d461e4cd241ae063731","excerpt":"zorvane-rate withheld as W-0001: *","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:*:*"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault","markers":[{"h":"dafad8f2d60015b2351533fd5738de7cfbcf2a09332a1d8eb67d38c0979fd135","words":7,"chars":38}]},"channel":null,"action":null},"observed":{"rule":"declared","occurrences":4,"applied":0,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":null,"post_sha256":null,"found_by":{"marker":4,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":["transcript:session-1.jsonl"],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:00:00Z"},"verdict":"UNVERIFIABLE","reason":"declared for t-001: 3 actions planned on 2 channels; 1 channel found and not reached"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000003","type":"subject.withheld","text_sha256":"1b5d6fc7fffebc32503e81206e47a786454d3db6acfa6c0699d716dcc96e755e","excerpt":"zorvane-rate withheld as W-0001: file notes/call.md","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:file:notes/call.md"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault"},"channel":{"kind":"file","name":"notes/call.md"},"action":{"n":0,"act":"placeholder","actor":"daemon","mode":"placeholder"}},"observed":{"rule":"applied","occurrences":2,"applied":2,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","post_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","found_by":{"marker":2,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:01:00Z"},"verdict":"UNVERIFIABLE","reason":"placeholder written in notes/call.md: 2 of 2 occurrences; nothing here shows the subject is absent"}
+ ],
+ "local":null,
+ "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+ "subject":"W-0001",
+ "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+ "expect":{
+  "status":"unverifiable",
+  "statement":"unverifiable: the ledger holds no receipt for 1 of 2 planned channels; 1 channel found and not reached",
+  "nodes":[
+   {"kind":"withholding","standing":"declared","key":"withholding:W-0001"},
+   {"kind":"channel","standing":"recorded","key":"chan:file:notes/call.md"},
+   {"kind":"channel","standing":"not_tested","key":"chan:transcript:session-1.jsonl"},
+   {"kind":"gap","standing":"not_recorded","key":"gap:receipt_not_recorded:withholding:W-0001","contains":["1 of 2 planned channels","found and not reached"]}
+  ],
+  "edges":[
+   {"kind":"gap","from":"withholding:W-0001","to":"gap:receipt_not_recorded:withholding:W-0001","basis":"none"}
+  ],
+  "absent":[
+   {"kind":"channel","key":"chan:store:memory:notes"}
+  ],
+  "forbid_text":["withheld on"]
+ }
+},
+{
+ "id":"withheld-ledger-missing-the-declaration",
+ "why":"A placeholder receipt with no declaration before it: the withholding is drawn as not recorded rather than hidden, with its channel, and the status is unverifiable.",
+ "tags":["declared-as-fact"],
+ "entries":[
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000004","type":"file.write","text_sha256":"7f9d255c739e500f0587a1cf7e86275f2d02f91486362add7bc81cc6e597a941","excerpt":"wrote notes/other.md","object":{},"source":{"harness":"claude-code","session":"s1"}},"probe":{"kind":"file.exists","inputs":{"path":"notes/other.md"},"observed":{"exists":true},"started":"2026-12-10T09:00:00Z"},"verdict":"VERIFIED","reason":"the file exists"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000005","type":"subject.withheld","text_sha256":"1b5d6fc7fffebc32503e81206e47a786454d3db6acfa6c0699d716dcc96e755e","excerpt":"zorvane-rate withheld as W-0001: file notes/call.md","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:file:notes/call.md"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault"},"channel":{"kind":"file","name":"notes/call.md"},"action":{"n":0,"act":"placeholder","actor":"daemon","mode":"placeholder"}},"observed":{"rule":"applied","occurrences":1,"applied":1,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","post_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","found_by":{"marker":1,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:01:00Z"},"verdict":"UNVERIFIABLE","reason":"placeholder written in notes/call.md: 1 of 1 occurrence; nothing here shows the subject is absent"}
+ ],
+ "local":null,
+ "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+ "subject":"W-0001",
+ "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+ "expect":{
+  "status":"unverifiable",
+  "statement":"unverifiable: the ledger holds no receipt for its declaration",
+  "nodes":[
+   {"kind":"withholding","standing":"not_recorded","key":"withholding:W-0001","tags":["declaration not recorded"]},
+   {"kind":"channel","standing":"recorded","key":"chan:file:notes/call.md"},
+   {"kind":"gap","standing":"not_recorded","key":"gap:receipt_not_recorded:withholding:W-0001","contains":["its declaration"]}
+  ],
+  "story_contains":["No declaration of this withholding is recorded in this ledger."]
+ }
+},
+{
+ "id":"withheld-ledger-missing-the-action-before-a-restore",
+ "why":"A restore receipt with no placeholder receipt before it: the restore is drawn, and the status says what the ledger does not hold.",
+ "tags":["undo-partial"],
+ "entries":[
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000006","type":"file.write","text_sha256":"7f9d255c739e500f0587a1cf7e86275f2d02f91486362add7bc81cc6e597a941","excerpt":"wrote notes/other.md","object":{},"source":{"harness":"claude-code","session":"s1"}},"probe":{"kind":"file.exists","inputs":{"path":"notes/other.md"},"observed":{"exists":true},"started":"2026-12-10T09:00:00Z"},"verdict":"VERIFIED","reason":"the file exists"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000007","type":"subject.withheld","text_sha256":"2fc02bef9d16958b119b5b08a5dcc5cdf1088a44eb242d461e4cd241ae063731","excerpt":"zorvane-rate withheld as W-0001: *","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:*:*"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault","markers":[{"h":"dafad8f2d60015b2351533fd5738de7cfbcf2a09332a1d8eb67d38c0979fd135","words":7,"chars":38}]},"channel":null,"action":null},"observed":{"rule":"declared","occurrences":1,"applied":0,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":null,"post_sha256":null,"found_by":{"marker":1,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:00:00Z"},"verdict":"UNVERIFIABLE","reason":"declared for t-001: 1 action planned on 1 channel; 0 channels found and not reached"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000008","type":"subject.restored","text_sha256":"72f330876cebd7042ac8c6805da8a6f5d8afcab88246b9b0cec39f948b57ce89","excerpt":"zorvane-rate withheld as W-0001: file notes/call.md","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:file:notes/call.md"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault"},"channel":{"kind":"file","name":"notes/call.md"},"action":{"n":0,"act":"placeholder","actor":"daemon","mode":"placeholder"}},"observed":{"rule":"restored_identical","occurrences":1,"applied":1,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","post_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","found_by":{"marker":1,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T13:20:00Z"},"verdict":"VERIFIED","reason":"restored byte-identical in notes/call.md"}
+ ],
+ "local":null,
+ "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+ "subject":"W-0001",
+ "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+ "expect":{
+  "status":"unverifiable",
+  "statement":"unverifiable: the ledger holds no receipt for 1 of 1 planned channels; the action before 1 restore",
+  "nodes":[
+   {"kind":"act","standing":"recorded","key":"act:2","tags":["restored_identical"]}
+  ]
+ }
+}
+]

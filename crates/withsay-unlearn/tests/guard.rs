@@ -99,19 +99,65 @@ fn several_texts_several_markers_and_byte_ranges() {
 }
 
 #[test]
-fn a_long_text_is_scanned_from_its_tail_and_says_so() {
+fn a_long_text_is_scanned_whole_up_to_the_bound_and_says_so_beyond_it() {
     let a = [active("W-1", 0, "alpha beta gamma", &SALT)];
+    // Over a MiB, under the bound: a marker at either end is found, a marker over a piece boundary too.
     let filler = "word ".repeat(230_000);
-    let head = format!("alpha beta gamma {filler}");
-    let (hits, cut) = guard::scan(&[&head], &a, &SALT);
-    assert!(cut && hits.is_empty());
-    let tail = format!("{filler}alpha beta gamma");
-    let (hits, cut) = guard::scan(&[&tail], &a, &SALT);
-    assert!(cut);
-    assert_eq!(
-        &tail[hits[0].range[0] as usize..hits[0].range[1] as usize],
-        "alpha beta gamma"
-    );
+    for text in [
+        format!("alpha beta gamma {filler}"),
+        format!("{filler}alpha beta gamma"),
+        format!(
+            "{}alpha beta gamma {}",
+            "word ".repeat(209_714),
+            "word ".repeat(1000)
+        ),
+    ] {
+        let (hits, cut) = guard::scan(&[&text], &a, &SALT);
+        assert!(!cut);
+        assert_eq!(hits.len(), 1, "text of {} bytes", text.len());
+        assert_eq!(
+            &text[hits[0].range[0] as usize..hits[0].range[1] as usize],
+            "alpha beta gamma"
+        );
+    }
+}
+
+#[test]
+fn every_distinct_word_count_is_matched() {
+    // 40 withholdings with markers of 2..=41 words: none is ignored (there was a cap of 16 word counts).
+    let words = |k: usize, p: &str| {
+        (0..k)
+            .map(|i| format!("{p}{i}x"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let a: Vec<ActiveMarker> = (2..42)
+        .map(|k| active(&format!("W-{k}"), 0, &words(k, "m"), &SALT))
+        .collect();
+    let text = (2..42)
+        .map(|k| words(k, "m"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let (hits, cut) = guard::scan(&[&text], &a, &SALT);
+    assert!(!cut);
+    let ids: std::collections::BTreeSet<_> = hits.iter().map(|h| h.id.as_str()).collect();
+    assert_eq!(ids.len(), 40);
+}
+
+#[test]
+fn ids_past_the_active_bound_are_named() {
+    let many: Vec<ActiveMarker> = (0..1030)
+        .map(|i| {
+            active(
+                if i < 1024 { "W-1" } else { "W-2" },
+                i,
+                &format!("marker number {i} here"),
+                &SALT,
+            )
+        })
+        .collect();
+    assert_eq!(guard::beyond_bound(&many), ["W-2"]);
+    assert!(guard::beyond_bound(&many[..1024]).is_empty());
 }
 
 #[test]

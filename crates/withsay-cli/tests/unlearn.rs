@@ -1324,3 +1324,98 @@ fn label_names_the_subject_in_list_and_show_and_a_second_apply_is_invalid_state(
         "invalid_state"
     );
 }
+
+// ---------------------------------------------------------------- `unlearn lineage` (design section 12)
+
+fn drawn(fx: &Fx, args: &[&str]) -> Value {
+    let mut a = vec!["lineage", "--format", "json", "--out", "-"];
+    a.extend_from_slice(args);
+    let o = fx.run(&a);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
+fn kinds(d: &Value, kind: &str) -> usize {
+    d["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["kind"] == kind)
+        .count()
+}
+
+#[test]
+fn lineage_draws_one_withholding_from_the_ledger_and_after_a_restore() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let applied = fx.run(&["unlearn", "apply", &cli_plan(&fx), "--yes"]);
+    assert_eq!(code(&applied), 0, "{}", out(&applied));
+    let w = w_of(&out(&applied));
+    let n = lines(&fx.entries());
+
+    // Every spelling draws the same document; `unlearn lineage` is `lineage` for one withholding.
+    let d = drawn(&fx, &[&w]);
+    assert_eq!(d["subject"]["kind"], "withholding");
+    assert_eq!(d["status"], "withheld");
+    assert_eq!(
+        (
+            kinds(&d, "withholding"),
+            kinds(&d, "channel"),
+            kinds(&d, "act")
+        ),
+        (1, 1, 1)
+    );
+    assert_eq!(kinds(&d, "sighting"), 0);
+    assert!(
+        d["nodes"].to_string().contains("never_reached"),
+        "the not-reached list is drawn"
+    );
+    // (`subject.query` echoes what was typed; the rest is the same document.)
+    let same = |mut x: Value| {
+        x["subject"]["query"] = Value::Null;
+        x
+    };
+    let prefixed = drawn(&fx, &[&format!("withholding:{w}")]);
+    assert_eq!(same(prefixed), same(d.clone()));
+    let via = fx.run(&["unlearn", "lineage", &w, "--format", "json", "--out", "-"]);
+    assert_eq!(code(&via), 0, "{}", out(&via));
+    assert_eq!(
+        same(serde_json::from_slice(&via.stdout).unwrap()),
+        same(d.clone())
+    );
+
+    // Every format draws it, and drawing appends nothing.
+    for f in ["html", "svg", "dot"] {
+        let o = fx.run(&["unlearn", "lineage", &w, "--format", f, "--out", "-"]);
+        assert_eq!(code(&o), 0, "{f}: {}", out(&o));
+        assert!(out(&o).contains(&w), "{f}");
+    }
+    let red = fx.run(&[
+        "unlearn", "--redact", "lineage", &w, "--format", "json", "--out", "-",
+    ]);
+    assert_eq!(code(&red), 0, "{}", out(&red));
+    assert!(!out(&red).contains("globex"), "{}", out(&red));
+
+    // A bundle of it checks offline.
+    let dir = fx.root.join("w-bundle");
+    let b = fx.run(&["unlearn", "lineage", &w, "--bundle", dir.to_str().unwrap()]);
+    assert_eq!(code(&b), 0, "{}", out(&b));
+    let c = fx.run(&["lineage", "--check-bundle", dir.to_str().unwrap()]);
+    assert_eq!(code(&c), 0, "{}", out(&c));
+    assert_eq!(lines(&fx.entries()), n);
+
+    // After a restore the picture says so.
+    assert_eq!(code(&fx.run(&["unlearn", "restore", &w])), 0);
+    assert_eq!(drawn(&fx, &[&w])["status"], "restored");
+
+    // An id nobody declared, and an argument that is not a withholding id, are refused.
+    for bad in ["W-9999", "withholding:W-9999"] {
+        let o = fx.run(&["lineage", bad, "--out", "-"]);
+        assert_eq!(code(&o), 64, "{bad}: {}", out(&o));
+    }
+    for bad in ["P-3f9a2c41", "E-0001", "claim:01J"] {
+        let o = fx.run(&["unlearn", "lineage", bad, "--out", "-"]);
+        assert_eq!(code(&o), 64, "{bad}: {}", out(&o));
+    }
+    assert_eq!(code(&fx.run(&["unlearn", "lineage"])), 64);
+}

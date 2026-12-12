@@ -40,7 +40,8 @@
             "claim",
             "source",
             "file",
-            "overview"
+            "overview",
+            "withholding"
           ]
         },
         "id": {
@@ -201,7 +202,15 @@
         "incomplete",
         "no_check",
         "listed",
-        "overview"
+        "overview",
+        "found_again",
+        "unverifiable",
+        "released",
+        "restored_partly",
+        "restored",
+        "withheld_partly",
+        "withheld",
+        "declared"
       ]
     },
     "statement": {
@@ -229,7 +238,8 @@
               "claim",
               "source",
               "file",
-              "overview"
+              "overview",
+              "withholding"
             ]
           },
           "id": {
@@ -251,7 +261,15 @@
               "incomplete",
               "no_check",
               "listed",
-              "overview"
+              "overview",
+              "found_again",
+              "unverifiable",
+              "released",
+              "restored_partly",
+              "restored",
+              "withheld_partly",
+              "withheld",
+              "declared"
             ]
           },
           "statement": {
@@ -320,7 +338,10 @@
               "gap",
               "summary",
               "aggregate",
-              "boundary"
+              "boundary",
+              "withholding",
+              "channel",
+              "sighting"
             ]
           },
           "stage": {
@@ -415,7 +436,8 @@
               "control_for",
               "declared_untested",
               "gap",
-              "folds"
+              "folds",
+              "found_in"
             ]
           },
           "from": {
@@ -442,7 +464,11 @@
               "withdrawal_sha256+inputs.route.sha256+probe.started",
               "observed.unobserved[]",
               "none",
-              "members"
+              "members",
+              "inputs.withholding.id",
+              "inputs.channel.kind+inputs.channel.name",
+              "inputs.withholding.subject.sha256",
+              "inputs.withdrawal.ref"
             ]
           },
           "class": {

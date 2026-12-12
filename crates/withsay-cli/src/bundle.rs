@@ -14,7 +14,7 @@ use withsay_ledger::{
 use withsay_lineage as wl;
 
 /// What `--check-bundle` takes from the bundle without checking it (§7.3), printed every time.
-const CARRIED: &str = "input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded";
+const CARRIED: &str = "input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name";
 const REDACTED_LINE: &str =
     "redacted bundle: receipts not present; signatures, citations and rebuild not checked";
 
@@ -428,7 +428,8 @@ fn citations(doc: &wl::Doc, receipts: &[Receipt]) -> Result<String, String> {
     ))
 }
 
-/// The part of a document step 4 compares (§7.3): everything but aggregate and boundary nodes and their folds edges.
+/// The part of a document step 4 compares (§7.3): everything but aggregate and boundary nodes and their folds edges,
+/// and the count of other versions of a source name (it reads receipts a bundle does not hold).
 fn projection(d: &wl::Doc) -> Value {
     let skip: HashSet<&str> = d
         .nodes
@@ -452,7 +453,8 @@ fn projection(d: &wl::Doc) -> Value {
                 })
                 .collect();
             json!({"id": n.id, "kind": n.kind, "stage": n.stage, "standing": n.standing,
-                   "label": n.label, "tags": n.tags, "fields": n.fields, "evidence": receipts})
+                   "label": n.label, "tags": n.tags, "evidence": receipts,
+                   "fields": n.fields.iter().filter(|(k, _)| k != wl::OTHER_VERSIONS_FIELD).collect::<Vec<_>>()})
         })
         .collect();
     nodes.sort_by_key(|v| v["id"].as_str().unwrap_or_default().to_string());

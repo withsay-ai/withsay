@@ -869,6 +869,30 @@ impl Index {
             .collect::<Result<_, _>>()?)
     }
 
+    /// The salt check value each active withholding was declared with (`None`: declared before it existed), in id
+    /// order. Read from the declaration receipt's `observed`.
+    pub fn salt_checks(&self) -> Result<Vec<(String, Option<String>)>, LedgerError> {
+        let rows = self
+            .conn
+            .prepare(
+                "SELECT w.id, r.observed FROM withholding w JOIN receipt r ON r.idx = w.declared_idx
+                 WHERE w.active = 1 ORDER BY w.id",
+            )?
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, o)| {
+                let check = o
+                    .and_then(|o| serde_json::from_str::<serde_json::Value>(&o).ok())
+                    .and_then(|v| v.get("salt_check")?.as_str().map(String::from));
+                (id, check)
+            })
+            .collect())
+    }
+
     pub fn markers_of(&self, id: &str) -> Result<Vec<WithheldMarkerRow>, LedgerError> {
         Ok(self
             .conn

@@ -1,11 +1,12 @@
 # Lineage
 
-`withsay lineage` draws **what a ledger recorded** about one subject, in the order it was recorded. The subject is a claim, an erratum, a source version or a file; with none it draws an overview. It is a read-only report over evidence Withsay already keeps. It adds no receipt, contacts nothing, and changes no model.
+`withsay lineage` draws **what a ledger recorded** about one subject, in the order it was recorded. The subject is a claim, an erratum, a source version, a file or a withholding; with none it draws an overview. It is a read-only report over evidence Withsay already keeps. It adds no receipt, contacts nothing, and changes no model.
 
 ```sh
 withsay lineage E-0001                      # a claim, by its erratum: writes withsay-lineage-E-0001.html
 withsay lineage source:sha256:3f9a1c0d2e4b  # a source version, by hash
 withsay lineage file:MEMORY.md              # every claim found or struck in one file
+withsay lineage W-0042                      # one withholding: channels, actions, sightings, restores, not reached
 withsay lineage                             # no subject: the overview
 withsay lineage E-0001 --format json        # the withsay-lineage/1 document (also svg and dot)
 ```

@@ -1087,6 +1087,32 @@ fn t11_a_source_bundle_checks_too() {
     assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
 }
 
+/// A second version of the same source id in the ledger is not in the bundle of the first, and the rebuild must still agree.
+#[test]
+fn t11_a_source_bundle_checks_when_another_version_has_the_same_id() {
+    let s = source();
+    let mut r = revocation_request(NOT_HELD);
+    r["withdrawal"]["source"]["text"] = json!(format!("{WTEXT} (second version)"));
+    std::fs::write(s.p.join("c.json"), r.to_string()).unwrap();
+    let out = s.e.run(
+        &s.p,
+        &["--root", ".", "revocation-check", "--request", "c.json"],
+        None,
+    );
+    assert_eq!(out.status.code(), Some(3), "{}", err(&out));
+    let b = PathBuf::from(s.out("sbundle2"));
+    let out = s.lineage(&[&s.subject(), "--bundle", b.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "{}", err(&out));
+    let out = s.lineage(&["--check-bundle", b.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+    // A changed byte is still caught.
+    let mut raw = std::fs::read(b.join("receipts.jsonl")).unwrap();
+    raw[10] = if raw[10] == b'x' { b'y' } else { b'x' };
+    std::fs::write(b.join("receipts.jsonl"), raw).unwrap();
+    let out = s.lineage(&["--check-bundle", b.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(4), "{}", stdout(&out));
+}
+
 #[cfg(unix)]
 #[test]
 fn t11_runs_beside_a_live_serve_that_is_appending() {

@@ -31,7 +31,7 @@ Colour is used only on the verdict word: `VERIFIED` green, `CONTRADICTED` red, `
 | `withsay watch` | `--session <id>`, `--no-follow` | v0.8 |
 | `withsay export` | `--redact`, `--since <YYYY-MM-DD>`, `--out <path>` | v0.8 |
 | `withsay revocation-check` | `--request <path or ->`, `--json` | v0.9 |
-| `withsay unlearn plan\|apply\|verify\|restore\|show\|list\|lineage` | `plan`: `--text`, `--text-file`, `--file`, `--source`, `--claim`, `--marker`, `--marker-file`, `--tag`, `--label`, `--scope`, `--purpose`, `--paths`, `--derived`, `--also`, `--scope-file`, `--recovery`, `--no-recovery`, `--out`; `apply`: `--yes`, `--dry-run`, `--resume`, `--allow-empty`; `verify`: `--request`, `--marker-file`; `restore`: `--channel`, `--dry-run`, `--force`, `--release-only`; `show`: `--content`, `--out`; `list`: `--state`, `--drafts`, `--prune`; all: `--redact` | v0.11 |
+| `withsay unlearn plan\|apply\|verify\|restore\|show\|list\|lineage` | `plan`: `--text`, `--text-file`, `--file`, `--source`, `--claim`, `--marker`, `--marker-file`, `--tag`, `--label`, `--scope`, `--purpose`, `--paths`, `--derived`, `--also`, `--scope-file`, `--recovery`, `--no-recovery`, `--out`; `apply`: `--yes`, `--dry-run`, `--resume`, `--allow-empty`; `verify`: `--request`, `--marker-file`; `restore`: `--channel`, `--dry-run`, `--force`, `--release-only`, `--from-vault`, `--yes`; `show`: `--content`, `--out`; `list`: `--state`, `--drafts`, `--prune`; all: `--redact` | v0.11 |
 | `withsay lineage [SUBJECT]` | `--format html\|svg\|json\|dot`, `--out <path or ->`, `--since <YYYY-MM-DD>`, `--session <id>`, `--redact`, `--signed-only`, `--no-verify`, `--key <pub>` (repeatable), `--max-nodes <n>`, `--open`, `--bundle <dir>`, `--check-bundle <dir>` | |
 
 ### `withsay init`
@@ -125,6 +125,7 @@ withsay unlearn plan    (--text STR | --text-file PATH | --file PATH[:START-END]
 withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume] [--allow-empty]
 withsay unlearn verify  ID [--request PATH|-] [--marker-file PATH]
 withsay unlearn restore ID [--channel NAME]... [--dry-run] [--force] [--release-only]
+withsay unlearn restore ID --from-vault --yes [--channel NAME]...
 withsay unlearn show    ID [--content [--out PATH]]
 withsay unlearn list    [--state STATE] [--drafts [--prune]]
 withsay unlearn lineage ID [FLAGS]
@@ -190,14 +191,15 @@ Puts back what a withholding replaced. A file placeholder is put back where it s
 - For a `--no-recovery` withholding, `restore` exits 64 with `no copy was kept; restoration is not possible. Other copies may exist: see not reached`.
 - `--force` also puts back a placeholder that was edited but still starts as written (`[withheld W-0042 #3`); it never writes where no placeholder stands.
 - `--release-only` stops the guard and the notice and leaves every channel as it is. For a `--no-recovery` withholding it is the only way to stop the guard. It works for a declaration whose manifest the vault lacks.
+- `--from-vault --yes` is the recovery path for a ledger that no longer holds the declaration. It finds `W-id` in the vault by id (the vault of this ledger, else the one directory that holds it; more than one is refused), puts the files back under the same compare-and-set, reads nothing from the ledger and signs nothing. Store items need a connector and the declaration, and are listed as not restored here. It exits 64 without `--yes`.
 
 #### `show`, `list` and `lineage`
 
-`show ID` prints the manifest of a withholding or draft: its label, state, recovery mode, whether the salt is present, sightings, the last verify, and every action with its channel, locator and state. `--content` prints the withheld bytes, only to a terminal or to `--out PATH` (created with mode 0600, never overwritten), never with `--json`, and appends nothing to the ledger. A `--no-recovery` withholding has no content to print and exits 64.
+`show ID` prints the manifest of a withholding or draft: its label, state, recovery mode, whether the salt is `present`, `missing` or `mismatch` (the last two read `status: needs_attention`), sightings, the last verify, and every action with its channel, locator and state. `--content` prints the withheld bytes, only to a terminal or to `--out PATH` (created with mode 0600, never overwritten), never with `--json`, and appends nothing to the ledger. A `--no-recovery` withholding has no content to print and exits 64.
 
-`list` prints `W-id state label declared actions sightings last-verify`, newest first. `--state STATE` filters. `--drafts` lists drafts instead; `--drafts --prune` stops keeping drafts that were never applied. A draft made in recovery mode holds the subject text.
+`list` prints `W-id state label declared actions sightings last-verify`, newest first. `--state STATE` filters. `--drafts` lists drafts instead; `--drafts --prune` stops keeping drafts that were never applied. A draft made in recovery mode holds the subject text. When the last checkpoint covers more entries than the log holds, when no checkpoint covers the entries, or when the vault holds a withholding the ledger has no declaration for, `show` and `list` print an `integrity:` line and the same on stderr.
 
-`lineage ID` is reserved for drawing one withholding. In this version it exits 64 with `withsay unlearn lineage is not available in this version`. `withsay lineage` does not draw withholdings yet.
+`lineage ID [FLAGS]` draws one withholding end to end, from the ledger alone: it is `withsay lineage withholding:ID` with the same flags and the same four formats. `ID` is a withholding id such as `W-0042`; anything else, or an id the ledger does not hold, exits 64. It reads the ledger and nothing else: no vault, no lock, no daemon, and it appends nothing. It draws the subject as the declaration recorded it, the channels found, each action with its receipt, every sighting by the guard with the reply recorded, each restore, and what was not reached. A receipt the ledger does not hold is drawn as unverifiable, not left out. `--redact` placed before the subcommand (`withsay unlearn --redact lineage ID`) is the same flag.
 
 A withholding's state is `no_actions` (the plan held no action), `applied`, `partly_applied`, `restored`, `partly_restored` or `released`. A state reached by a caller's report reads `applied (N caller-reported)` in `list` and `show`: the daemon read nothing back for those actions.
 
@@ -302,7 +304,9 @@ withsay lineage SUBJECT --bundle DIR [--redact]
 withsay lineage --check-bundle DIR [--key KEY]...
 ```
 
-`SUBJECT` is `erratum:E-0042` (or `E-0042`), `claim:<id or prefix>`, `source:sha256:<hex>`, `source:<id>@sha256:<hex>`, or `file:<path>`. With no subject the command draws the overview: one row per contradicted claim and per source with a declaration, newest first.
+`SUBJECT` is `erratum:E-0042` (or `E-0042`), `claim:<id or prefix>`, `source:sha256:<hex>`, `source:<id>@sha256:<hex>`, `file:<path>`, or `withholding:W-0042` (or `W-0042`).
+
+A withholding is drawn left to right: the origin (the source version it names, when the declaration holds one), the channels found, the actions on each channel, what the guard saw (answers, write-backs, context, tool results) with the reply recorded, and what was not reached. A sighting is drawn as a leak path from the withholding, in the alarm style, with its receipt number. Statuses are `withheld`, `withheld_partly`, `restored`, `restored_partly`, `released`, `declared`, `found_again` and `unverifiable`; `released` means the guard and the notice stopped and the channels were left as they were; `declared` means a declaration with no action recorded yet. Each says what the ledger holds, and none shows the subject is absent elsewhere. With no subject the command draws the overview: one row per contradicted claim and per source with a declaration, newest first.
 
 - `--format` is `html` (default; one self-contained page with no network references), `svg` (the static drawing), `json` (the `withsay-lineage/1` document) or `dot` (plain Graphviz).
 - Output goes to `withsay-lineage-<subject>.<ext>` in the current directory, or to `--out`; `--out -` writes the document to stdout. It never overwrites: an existing file exits 64 before any work. A summary (subject, status, counts, what was folded, the verification state) is printed on stderr first.
@@ -323,6 +327,6 @@ Exit 0: the document was written; it decides nothing about the subject. Exit 4: 
 | 2 | At least one claim contradicted (CLI mode only); in `revocation-check` and `unlearn verify`, the withdrawn source was found |
 | 3 | No contradiction, at least one claim unverifiable; `revocation-check` and `unlearn verify` end here whenever nothing was found; `unlearn apply` and `unlearn restore` end here when an action was not carried out |
 | 4 | Ledger or signature verification failed, or no trusted key; in `lineage`, the document was written and verification failed, or a `--check-bundle` step failed |
-| 64 | Usage error; `init` outside a repository; a command or flag not available in this version (`unlearn lineage`) |
+| 64 | Usage error; `init` outside a repository; a flag not available in this version (`--embeddings`) |
 
 Hook mode (`withsay hook …` and `withsay errata --inject …`) always exits 0 and speaks through JSON, because a non-zero exit means different things in each harness. A usage error there also prints `{}` and exits 0. The single exception is `withsay hook claude-code stop --slow`, which exits 2 on a contradiction so Claude Code wakes the agent.

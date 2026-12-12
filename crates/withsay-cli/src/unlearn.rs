@@ -32,8 +32,6 @@ const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
 const SIGHTING_NOTE: &str = "whether the harness honoured the reply is not recorded";
-/// Hook bound of §8: the tail of a longer text is scanned.
-const HOOK_BOUND: usize = 256 << 10;
 /// A plan with more occurrences than this carries a warning (a short or common marker).
 const MANY_OCCURRENCES: usize = 200;
 const WRITER_WAIT: Duration = Duration::from_secs(10);
@@ -108,6 +106,101 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), OpError> {
 pub(crate) fn read_salt(paths: &Paths) -> Option<[u8; 32]> {
     let b = std::fs::read(paths.key_dir.join("withheld.salt")).ok()?;
     <[u8; 32]>::try_from(b.as_slice()).ok()
+}
+
+/// How the salt file stands for one withholding: `missing`, `mismatch` (a salt, but not the one the withholding was
+/// declared with: its check value differs) or `present`. A declaration from before the check value reads `present`.
+fn salt_state(salt: Option<&[u8; 32]>, declared: Option<&str>) -> &'static str {
+    match (salt, declared) {
+        (None, _) => "missing",
+        (Some(s), Some(c)) if wu::guard::salt_check(s) != c => "mismatch",
+        _ => "present",
+    }
+}
+
+/// The salt check value of every active withholding, by id.
+fn salt_checks(index: &withsay_ledger::Index) -> BTreeMap<String, Option<String>> {
+    index
+        .salt_checks()
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
+}
+
+fn salt_mismatch() -> OpError {
+    op_err(
+        "invalid_state",
+        "salt mismatch: the salt file is not the one this withholding was declared with, so the guard cannot match it (restore --release-only stops it)",
+    )
+}
+
+/// The active markers as the guard takes them, in the index's (id, marker) order.
+fn active_set(index: &withsay_ledger::Index) -> Vec<wu::ActiveMarker> {
+    index
+        .active_markers()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|m| {
+            Some(wu::ActiveMarker {
+                id: m.id.clone(),
+                marker: m.marker,
+                words: m.words,
+                h: hex32(&m.h)?,
+            })
+        })
+        .collect()
+}
+
+/// What makes the guard unable to match an active withholding, as lines: the salt file, and markers past the bound.
+fn guard_notes(salt: &str, id: &str, beyond: &[String]) -> Vec<String> {
+    let mut v = Vec::new();
+    match salt {
+        "missing" => {
+            v.push("salt: missing, so the guard cannot match this withholding".to_string())
+        }
+        "mismatch" => {
+            v.push("salt: mismatch, so the guard cannot match this withholding".to_string())
+        }
+        _ => {}
+    }
+    if beyond.iter().any(|b| b == id) {
+        v.push(format!(
+            "guard: markers past the {} the guard matches are not matched",
+            wu::guard::MAX_ACTIVE
+        ));
+    }
+    v
+}
+
+/// `ok`, or what does not fit: the last checkpoint against the entries held, and withholdings the vault holds that
+/// the ledger holds no declaration for. Anyone who can write `.withsay/` can take a declaration out; this is what
+/// shows it (a log and a checkpoint file both cut to the same earlier point show nothing here: an anchor does).
+fn integrity(env: &Env, declared: &BTreeSet<&str>) -> String {
+    let mut bad = Vec::new();
+    match env.ledger.coverage() {
+        Err(m) => bad.push(m),
+        Ok(n) if n > 0 => bad.push(format!("{n} entries follow the last checkpoint")),
+        Ok(_) => {}
+    }
+    let mut stray: Vec<String> = std::fs::read_dir(&env.vault)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| valid_w_id(n) && !declared.contains(n.as_str()))
+        .collect();
+    stray.sort();
+    if !stray.is_empty() {
+        bad.push(format!(
+            "the vault holds {} with no declaration in the ledger (restore --from-vault puts them back)",
+            stray.join(", ")
+        ));
+    }
+    if bad.is_empty() {
+        "ok".into()
+    } else {
+        bad.join("; ")
+    }
 }
 
 fn salt_missing() -> OpError {
@@ -297,17 +390,6 @@ fn b64(bytes: &[u8]) -> String {
     out
 }
 
-fn tail(s: &str, max: usize) -> &str {
-    if s.len() <= max {
-        return s;
-    }
-    let mut from = s.len() - max;
-    while !s.is_char_boundary(from) {
-        from += 1;
-    }
-    &s[from..]
-}
-
 // ------------------------------------------------------------------------------------------------ records
 
 /// What the vault's manifest does not hold: kept beside it (`W-ID/meta.json`, or `drafts/P-ID.meta.json`). No subject
@@ -335,6 +417,9 @@ struct Meta {
     /// The sightings counted when the newest verify ran: later ones make the next result `needs_attention`.
     #[serde(default)]
     verified_sightings: u32,
+    /// The salt check value when the plan was made: `apply` refuses if the salt file is another by then.
+    #[serde(default)]
+    salt_check: Option<String>,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -473,6 +558,13 @@ fn base_observed(rule: Rule) -> Value {
     })
 }
 
+/// The members of `from` set on `into`.
+fn merge(into: &mut Value, from: Value) {
+    if let (Some(a), Value::Object(b)) = (into.as_object_mut(), from) {
+        a.extend(b);
+    }
+}
+
 fn set(o: &mut Value, k: &str, v: Value) {
     o[k] = v;
 }
@@ -543,7 +635,7 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
             turn: r
                 .session
                 .as_ref()
-                .map(|s| s.1.clone())
+                .map(|s| s.1.trim_end_matches(DELIVERED_KEY).to_string())
                 .filter(|t| !t.is_empty()),
             agent_id: None,
             transcript_sha256: None,
@@ -1567,6 +1659,7 @@ impl Engine {
             purpose: subject.purpose.clone(),
             tags: subject.tags.iter().map(|t| wu::hs(&salt, t)).collect(),
             bytes: subject.text.as_deref().map_or(0, str::len),
+            salt_check: Some(wu::guard::salt_check(&salt)),
             ..Meta::default()
         };
         (meta.kind, meta.subject_sha) = match (&subject.text, &subject.sha256) {
@@ -1647,7 +1740,7 @@ fn names(who: &Who, privacy: &Privacy, plan: &Plan) -> Vec<String> {
         .collect()
 }
 
-fn declaration(who: &Who, plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
+fn declaration(who: &Who, plan: &Plan, meta: &Meta, privacy: &Privacy, salt: &[u8; 32]) -> Rcpt {
     let counts = Counts {
         scope: meta.scope.clone(),
         planned: plan.actions.len() as u32,
@@ -1659,6 +1752,7 @@ fn declaration(who: &Who, plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
     set(&mut o, "occurrences", json!(plan.occurrences.len()));
     set(&mut o, "found_by", found_by_counts(plan.occurrences.iter()));
     set(&mut o, "not_reached", json!(names(who, privacy, plan)));
+    set(&mut o, "salt_check", json!(wu::guard::salt_check(salt)));
     Rcpt {
         rule: Rule::Declared,
         channel: None,
@@ -1874,6 +1968,31 @@ impl Engine {
             }
         };
         let salt = salt_opt.ok_or_else(salt_missing)?;
+        // A withholding the guard could not match is refused before anything is signed or changed.
+        if fresh {
+            if meta
+                .salt_check
+                .as_deref()
+                .is_some_and(|c| c != wu::guard::salt_check(&salt))
+            {
+                return Err(op_err(
+                    "invalid_state",
+                    "the salt file is not the one this plan was made with, so the guard would not match its markers: plan again",
+                ));
+            }
+            let held = env.ledger.index().active_markers().map_err(internal)?.len();
+            if held + plan.markers.len() > wu::guard::MAX_ACTIVE {
+                return Err(op_err(
+                    "invalid_state",
+                    format!(
+                        "the guard matches at most {} markers across active withholdings and {held} are active: \
+                         this withholding's {} would not be guarded; restore or release another first",
+                        wu::guard::MAX_ACTIVE,
+                        plan.markers.len()
+                    ),
+                ));
+            }
+        }
         let mut meta_now = meta.clone();
         // Caller occurrences: what the client read now must still be what the plan saw (§5).
         let mut intent: BTreeMap<u32, &ApplyItem> = BTreeMap::new();
@@ -1932,7 +2051,7 @@ impl Engine {
             done: Vec::new(),
         };
         if fresh {
-            let decl = declaration(&tx.who, &plan, &meta, &privacy);
+            let decl = declaration(&tx.who, &plan, &meta, &privacy, &salt);
             tx.put(decl)?;
             meta_now.declared_at = now_rfc3339();
             // Caller actions take their first state before any file is touched.
@@ -2585,6 +2704,105 @@ impl Engine {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ restore --from-vault
+
+impl Engine {
+    /// The recovery path for a ledger that no longer holds the declaration (or is missing): the originals are read from
+    /// the vault by id, file actions are put back under the same compare-and-set as `restore`, and nothing is read
+    /// from or signed into the ledger. Store items need a connector and a ledger and are listed, not restored.
+    pub(crate) fn unlearn_restore_from_vault(
+        &self,
+        id: &str,
+        channels: Option<Vec<String>>,
+    ) -> Result<Value, OpError> {
+        if !valid_w_id(id) {
+            return Err(bad("params.id: expected W-<digits>"));
+        }
+        let loaded = self.config()?;
+        let _g = lock();
+        // The vault of this ledger when it has one, else the one vault directory that holds the id.
+        let held: Vec<PathBuf> = std::fs::read_dir(self.paths.user_dir.join("vault"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|d| d.join(id).join("manifest.json").is_file())
+            .collect();
+        let dir = match held.as_slice() {
+            [d] => d.clone(),
+            [] => return Err(op_err("not_found", format!("no vault holds {id}"))),
+            _ => {
+                return Err(op_err(
+                    "invalid_state",
+                    format!("more than one vault holds {id}: {} of them", held.len()),
+                ));
+            }
+        };
+        let mut vault = Vault::open(&dir, vault_key(&self.ctx.env, &loaded)?).map_err(vmap)?;
+        let m0 = vault.manifest(id).map_err(vmap)?;
+        if m0.recovery == RecoveryMode::None {
+            return Err(op_err("invalid_state", wu::NO_COPY));
+        }
+        if vault.needs_key(id) {
+            return Err(op_err(
+                "invalid_state",
+                "vault key missing: the originals are sealed and unlearn.vault_key_env is not set",
+            ));
+        }
+        let root = self
+            .paths
+            .repo_root
+            .clone()
+            .unwrap_or_else(|| self.ctx.cwd.clone());
+        let chosen = |a: &Action| {
+            channels.as_ref().is_none_or(|names| {
+                let c = &occ_of(&m0.plan, a).channel;
+                names.iter().any(|n| *n == c.name || *n == channel_label(c))
+            })
+        };
+        let todo: Vec<u32> = m0
+            .actions
+            .iter()
+            .filter(|a| {
+                chosen(a)
+                    && a.actor == Actor::Daemon
+                    && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
+            })
+            .map(|a| a.n)
+            .collect();
+        if todo.is_empty() {
+            return Err(bad(
+                "nothing to restore from the vault: every file action here is restored or was never applied",
+            ));
+        }
+        wu::restore_files(id, &root, &mut vault, channels.as_deref());
+        let m = vault.manifest(id).map_err(vmap)?;
+        let acts: Vec<Action> = m
+            .actions
+            .iter()
+            .filter(|a| todo.contains(&a.n))
+            .cloned()
+            .collect();
+        let store: Vec<u32> = m
+            .actions
+            .iter()
+            .filter(|a| a.actor == Actor::Caller && held_item(&a.state))
+            .map(|a| a.n)
+            .collect();
+        Ok(json!({
+            "id": id, "status": state_name(compute_state(&m.actions, false)), "from_vault": true,
+            "actions": actions_json(&acts, &BTreeMap::new()), "pending": [], "store_actions": store,
+            "recovery": recovery_word(m.recovery), "not_reached": not_reached_json(&m.plan),
+            "never": never(), "receipts": [],
+        }))
+    }
+}
+
+/// A store action that is still holding its placeholder.
+fn held_item(s: &ActionState) -> bool {
+    matches!(s, ActionState::Applied | ActionState::NotRestored(_))
+}
+
 // ------------------------------------------------------------------------------------------------ show and list
 
 impl Engine {
@@ -2629,6 +2847,9 @@ impl Engine {
                 }
                 return Ok(out);
             }
+            let salt = env.salt();
+            let checks = salt_checks(env.ledger.index());
+            let beyond = wu::guard::beyond_bound(&active_set(env.ledger.index()));
             let mut out = Vec::new();
             for r in &rows {
                 let (state, actions, reported) =
@@ -2644,13 +2865,24 @@ impl Engine {
                 if p.state.as_deref().is_some_and(|s| s != state) {
                     continue;
                 }
-                out.push(json!({
+                let mut row = json!({
                     "id": r.id, "label": r.label, "state": state, "declared": r.declared_at,
                     "actions": actions, "caller_reported": reported, "sightings": r.sightings,
                     "last_verify": r.last_verify,
-                }));
+                });
+                if r.active {
+                    let w = salt_state(salt.as_ref(), checks.get(&r.id).and_then(|c| c.as_deref()));
+                    let notes = guard_notes(w, &r.id, &beyond);
+                    row["salt"] = json!(w);
+                    if !notes.is_empty() {
+                        row["status"] = json!("needs_attention");
+                        row["notes"] = json!(notes);
+                    }
+                }
+                out.push(row);
             }
-            return Ok(json!({"withholdings": out}));
+            let ids: BTreeSet<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+            return Ok(json!({"withholdings": out, "integrity": integrity(&env, &ids)}));
         };
         if valid_draft_id(&id) {
             let (plan, _) = vault.draft(&id).map_err(vmap)?;
@@ -2669,13 +2901,39 @@ impl Engine {
             .map_err(internal)?
             .ok_or_else(|| op_err("not_found", format!("no withholding {id}")))?;
         let salt_present = env.salt().is_some();
+        let salt_word = if row.active {
+            salt_state(
+                env.salt().as_ref(),
+                salt_checks(env.ledger.index())
+                    .get(&id)
+                    .and_then(|c| c.as_deref()),
+            )
+        } else if salt_present {
+            "present"
+        } else {
+            "missing"
+        };
+        let beyond = wu::guard::beyond_bound(&active_set(env.ledger.index()));
+        let notes = if row.active {
+            guard_notes(salt_word, &id, &beyond)
+        } else {
+            Vec::new()
+        };
+        let ids: BTreeSet<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+        let mut extra = json!({"salt": salt_word, "integrity": integrity(&env, &ids)});
+        if !notes.is_empty() {
+            extra["status"] = json!("needs_attention");
+            extra["notes"] = json!(notes);
+        }
         let Ok(m) = vault.manifest(&id) else {
-            return Ok(json!({
+            let mut v = json!({
                 "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "partly_applied" } else { "released" },
                 "declared": row.declared_at, "recovery": row.recovery, "salt_present": salt_present,
                 "sightings": row.sightings, "last_verify": row.last_verify, "vault": false,
                 "actions": [], "not_reached": [], "never": never(),
-            }));
+            });
+            merge(&mut v, extra);
+            return Ok(v);
         };
         let meta = load_meta(&env.vault, &id).unwrap_or_default();
         let actions: Vec<Value> = m
@@ -2694,13 +2952,15 @@ impl Engine {
                 v
             })
             .collect();
-        Ok(json!({
+        let mut v = json!({
             "id": id, "draft": m.draft, "label": row.label, "state": state_name(compute_state(&m.actions, meta.released)),
             "declared": row.declared_at, "recovery": recovery_word(m.recovery), "salt_present": salt_present,
             "sightings": row.sightings, "last_verify": row.last_verify, "actions": actions,
             "caller_reported": caller_reported(&m.actions),
             "not_reached": not_reached_json(&m.plan), "never": never(),
-        }))
+        });
+        merge(&mut v, extra);
+        Ok(v)
     }
 }
 
@@ -2752,25 +3012,52 @@ impl Site {
     }
 }
 
+/// The reply of a sighting of text that was sent again after a block (`stop_hook_active`): it was delivered.
+const DELIVERED: &str = "delivered_after_block";
+/// Added to the turn of the dedupe key of a `delivered_after_block` sighting, so it is signed once beside the block.
+const DELIVERED_KEY: &str = "#delivered_after_block";
+const TRUNCATED_NOTE: &str = "truncated: the scan stopped at a limit (8 MiB of one text, the work bound, or 1,024 active markers); what it did not read was not checked";
+
 /// What a guard run found. `error` is a daemon-side failure: the caller's fail mode decides (U18).
 pub(crate) struct Guarded {
     pub hits: Vec<wu::Sighting>,
+    /// The scan was cut at a bound: a text past 8 MiB, the work bound, or more active markers than it matches.
     pub truncated: bool,
     pub reply: &'static str,
     /// A sighting was signed now (not a repeat of one already signed for this session and turn).
     pub fresh: bool,
+    /// The text was sent again after this guard blocked it: signed once as `delivered_after_block`, and not blocked
+    /// again (a block is one retry).
+    pub delivered: bool,
+    /// What leaves the guard unable to match something, besides a cut scan: a salt that is missing or not the
+    /// declared one, a ledger whose checkpoint does not match its entries, markers past the bound.
+    pub warnings: Vec<String>,
     pub error: Option<(&'static str, String)>,
 }
 
 impl Guarded {
-    fn empty(error: Option<(&'static str, String)>) -> Guarded {
+    fn empty(error: Option<(&'static str, String)>, warnings: Vec<String>) -> Guarded {
         Guarded {
             hits: Vec::new(),
             truncated: false,
             reply: "",
             fresh: false,
+            delivered: false,
+            warnings,
             error,
         }
+    }
+
+    /// The lines a hook writes to stderr: the warnings, the cut scan, a delivery after a block.
+    pub(crate) fn notes(&self) -> Vec<String> {
+        let mut v = self.warnings.clone();
+        if self.truncated {
+            v.push(TRUNCATED_NOTE.into());
+        }
+        if self.delivered {
+            v.push("the withheld text was sent again after a block and was delivered; signed as delivered_after_block".into());
+        }
+        v
     }
 
     pub(crate) fn ids(&self) -> Vec<String> {
@@ -2788,7 +3075,8 @@ impl Guarded {
 }
 
 /// Matches `texts` against the active markers of the ledger and, with `record`, signs one sighting per (withholding,
-/// session, turn). Never opens the vault. The caller must not hold the engine lock.
+/// session, turn). Never opens the vault. The caller must not hold the engine lock. With `after_block` the text was
+/// sent again after this guard blocked it (`stop_hook_active`): that is signed once as `delivered_after_block`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn guard(
     paths: &Paths,
@@ -2799,30 +3087,53 @@ pub(crate) fn guard(
     site: Site,
     record: bool,
     wait: Duration,
+    after_block: bool,
 ) -> Guarded {
     let _ = env;
     let policy = loaded.config.policy.withheld;
     if policy == WithheldPolicy::Off || texts.iter().all(|t| t.is_empty()) {
-        return Guarded::empty(None);
+        return Guarded::empty(None, Vec::new());
     }
     let Some(dir) = withsay_dir(paths) else {
-        return Guarded::empty(None);
+        return Guarded::empty(None, Vec::new());
     };
     let Ok(mut ledger) = Ledger::open(&dir) else {
-        return Guarded::empty(Some(("internal", "the ledger could not be opened".into())));
+        return Guarded::empty(
+            Some(("internal", "the ledger could not be opened".into())),
+            Vec::new(),
+        );
     };
+    // Entries taken out of the log leave a checkpoint that covers more than the log holds, and a declaration that
+    // is no longer there switches the guard off without a word: say so first.
+    let mut warnings = Vec::new();
+    if let Err(m) = ledger.coverage() {
+        warnings.push(format!("integrity: {m}"));
+    }
     let markers = match ledger.index().active_markers() {
         Ok(m) => m,
-        Err(e) => return Guarded::empty(Some(("internal", e.to_string()))),
+        Err(e) => return Guarded::empty(Some(("internal", e.to_string())), warnings),
     };
     if markers.is_empty() {
-        return Guarded::empty(None);
+        return Guarded::empty(None, warnings);
     }
     let Some(salt) = read_salt(paths) else {
-        return Guarded::empty(Some(("invalid_state", salt_missing().message)));
+        return Guarded::empty(Some(("invalid_state", salt_missing().message)), warnings);
     };
+    // Markers hashed with another salt cannot match: left out, and named.
+    let off: Vec<String> = salt_checks(ledger.index())
+        .into_iter()
+        .filter(|(_, c)| salt_state(Some(&salt), c.as_deref()) == "mismatch")
+        .map(|(id, _)| id)
+        .collect();
+    if !off.is_empty() {
+        warnings.push(format!(
+            "salt mismatch: the salt file is not the one {} was declared with, so the guard cannot match it (restore --release-only stops it)",
+            off.join(", ")
+        ));
+    }
     let active: Vec<wu::ActiveMarker> = markers
         .iter()
+        .filter(|m| !off.contains(&m.id))
         .filter_map(|m| {
             Some(wu::ActiveMarker {
                 id: m.id.clone(),
@@ -2832,11 +3143,19 @@ pub(crate) fn guard(
             })
         })
         .collect();
+    let past = wu::guard::beyond_bound(&active);
+    if !past.is_empty() {
+        warnings.push(format!(
+            "guard capacity: the markers of {} are past the {} the guard matches and are not matched",
+            past.join(", "),
+            wu::guard::MAX_ACTIVE
+        ));
+    }
     let scanned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         wu::guard::scan(texts, &active, &salt)
     }));
     let Ok((hits, truncated)) = scanned else {
-        return Guarded::empty(Some(("internal", "the guard failed".into())));
+        return Guarded::empty(Some(("internal", "the guard failed".into())), warnings);
     };
     let reply = site.reply(policy);
     let mut g = Guarded {
@@ -2844,6 +3163,8 @@ pub(crate) fn guard(
         truncated,
         reply,
         fresh: false,
+        delivered: false,
+        warnings,
         error: None,
     };
     if g.hits.is_empty() || !record {
@@ -2854,6 +3175,8 @@ pub(crate) fn guard(
         return g;
     };
     let _g = lock();
+    let after_block =
+        after_block && policy == WithheldPolicy::Block && matches!(site, Site::Output { .. });
     match record_sightings(
         &mut ledger,
         &signer,
@@ -2861,10 +3184,10 @@ pub(crate) fn guard(
         &g.hits,
         src,
         site,
-        reply,
+        (reply, g.truncated, after_block),
         wait,
     ) {
-        Ok(fresh) => g.fresh = fresh,
+        Ok((fresh, delivered)) => (g.fresh, g.delivered) = (fresh, delivered),
         Err(m) => g.error = Some(("internal", format!("not recorded: {m}"))),
     }
     g
@@ -2878,30 +3201,53 @@ fn record_sightings(
     hits: &[wu::Sighting],
     src: &Source,
     site: Site,
-    reply: &'static str,
+    (reply, truncated, after_block): (&'static str, bool, bool),
     wait: Duration,
-) -> Result<bool, String> {
+) -> Result<(bool, bool), String> {
     let ch = site.channel();
     let turn = src.turn.clone().unwrap_or_default();
-    let key = src.session.clone().map(|s| (s, turn));
+    let key = src.session.clone().map(|s| (s, turn.clone()));
+    let again = src
+        .session
+        .clone()
+        .map(|s| (s, format!("{turn}{DELIVERED_KEY}")));
     let ids: BTreeSet<&str> = hits.iter().map(|h| h.id.as_str()).collect();
     let started = now_rfc3339();
     let mut bodies = Vec::new();
+    let (mut fresh, mut delivered) = (false, false);
     for id in ids {
-        let sha = claim_sha(
-            ClaimType::SubjectWithheld,
-            id,
-            ch.kind.as_str(),
-            &ch.name,
-            key.as_ref(),
-        );
+        let sha = |k: Option<&(String, String)>| {
+            claim_sha(
+                ClaimType::SubjectWithheld,
+                id,
+                ch.kind.as_str(),
+                &ch.name,
+                k,
+            )
+        };
+        let (mut reply, mut session) = (reply, key.clone());
         if let Some((s, _)) = &key
             && ledger
                 .index()
-                .already_contradicted(s, ClaimType::SubjectWithheld, &sha)
+                .already_contradicted(s, ClaimType::SubjectWithheld, &sha(key.as_ref()))
                 .map_err(|e| e.to_string())?
         {
-            continue;
+            // Blocked for this session and turn already: a repeat is not signed again, except the first time the
+            // text comes back after the block, which says it was delivered.
+            if !after_block {
+                continue;
+            }
+            delivered = true;
+            if ledger
+                .index()
+                .already_contradicted(s, ClaimType::SubjectWithheld, &sha(again.as_ref()))
+                .map_err(|e| e.to_string())?
+            {
+                continue;
+            }
+            (reply, session) = (DELIVERED, again.clone());
+        } else {
+            fresh = true;
         }
         let row = ledger
             .index()
@@ -2914,6 +3260,10 @@ fn record_sightings(
         set(&mut o, "occurrences", json!(n));
         set(&mut o, "reply", json!(reply));
         set(&mut o, "reply_note", json!(SIGHTING_NOTE));
+        if truncated {
+            set(&mut o, "truncated", json!(true));
+            set(&mut o, "truncated_note", json!(TRUNCATED_NOTE));
+        }
         let counts = Counts {
             reply: Some(reply.into()),
             session: src.session.clone(),
@@ -2924,7 +3274,7 @@ fn record_sightings(
             Rcpt {
                 rule: Rule::FoundInOutput,
                 channel: Some(ch.clone()),
-                session: key.clone(),
+                session,
                 action: None,
                 observed: o,
                 reason: wu::reason(Rule::FoundInOutput, &ch, &counts, None),
@@ -2935,7 +3285,7 @@ fn record_sightings(
         ));
     }
     if bodies.is_empty() {
-        return Ok(false);
+        return Ok((false, delivered));
     }
     let mut wr = ledger.writer(signer, wait).map_err(|e| e.to_string())?;
     for b in &bodies {
@@ -2943,7 +3293,7 @@ fn record_sightings(
     }
     wr.checkpoint(&loaded.config_sha256)
         .map_err(|e| e.to_string())?;
-    Ok(true)
+    Ok((fresh, delivered))
 }
 
 /// The notice of U15 for every active withholding.
@@ -2962,7 +3312,8 @@ pub(crate) fn notices(index: &withsay_ledger::Index, privacy: &Privacy) -> Vec<V
         .collect()
 }
 
-/// The hook form of the guard: the text is cut to the hook bound, and the Stop budget is the existing one.
+/// The hook form of the guard: the whole text is scanned up to the guard's bounds, and the Stop budget is the
+/// existing one. `after_block` is the harness's `stop_hook_active`.
 pub(crate) fn guard_hook(
     paths: &Paths,
     env: &withsay_core::Env,
@@ -2970,16 +3321,18 @@ pub(crate) fn guard_hook(
     src: &Source,
     text: &str,
     site: Site,
+    after_block: bool,
 ) -> Guarded {
     guard(
         paths,
         env,
         loaded,
-        &[tail(text, HOOK_BOUND)],
+        &[text],
         src,
         site,
         true,
         HOOK_WAIT,
+        after_block,
     )
 }
 
@@ -3017,6 +3370,7 @@ impl Engine {
             site,
             true,
             WRITER_WAIT,
+            false,
         );
         if !g.hits.is_empty() {
             let policy = loaded.config.policy.withheld;
@@ -3036,6 +3390,13 @@ impl Engine {
         }
         if let Some((_, e)) = g.error {
             result["guard_error"] = json!(e);
+        }
+        // A cut scan or a guard that cannot match something is said whether or not a hit was found.
+        if g.truncated {
+            result["guard_truncated"] = json!(true);
+        }
+        if !g.warnings.is_empty() {
+            result["guard_warnings"] = json!(g.warnings);
         }
     }
 
@@ -3071,6 +3432,7 @@ impl Engine {
             site,
             p.record,
             WRITER_WAIT,
+            false,
         );
         if let Some((code, m)) = g.error {
             return Err(op_err(code, m));
@@ -3078,6 +3440,9 @@ impl Engine {
         let mut out = json!({"hits": hits_json(&g.hits, true)});
         if g.truncated {
             out["truncated"] = json!(true);
+        }
+        if !g.warnings.is_empty() {
+            out["warnings"] = json!(g.warnings);
         }
         if !g.hits.is_empty() {
             out["reply"] = json!(g.reply);
@@ -3092,7 +3457,7 @@ impl Engine {
     pub(crate) fn unlearn_verify(&self, p: &Value) -> Result<Value, OpError> {
         let p: VerifyP = params(p)?;
         // What the vault and the index know, read under the lock; the check takes its own.
-        let (req, salt, sightings, why, acted, bound) = {
+        let (req, salt, sightings, why, acted, bound, salt_word) = {
             let _g = lock();
             let env = self.uenv()?;
             let vault = env.open_vault()?;
@@ -3105,11 +3470,21 @@ impl Engine {
                 .ok_or_else(|| op_err("not_found", format!("no withholding {}", p.id)))?;
             // Without the salt the check still runs (its hashes are salted with a throwaway one) and the result
             // is `needs_attention`: the guard cannot match this withholding (§17 red-team 17).
+            // A salt that is not the one it was declared with (`mismatch`) is the same: the guard cannot match it.
             let salt_opt = env.salt();
+            let salt_word = salt_state(
+                salt_opt.as_ref(),
+                salt_checks(env.ledger.index())
+                    .get(&p.id)
+                    .and_then(|c| c.as_deref()),
+            );
             let salt = match salt_opt {
-                Some(s) => s,
-                None if m.recovery == RecoveryMode::None => return Err(salt_missing()),
-                None => {
+                Some(s) if salt_word == "present" => s,
+                _ if m.recovery == RecoveryMode::None && salt_word == "missing" => {
+                    return Err(salt_missing());
+                }
+                _ if m.recovery == RecoveryMode::None => return Err(salt_mismatch()),
+                _ => {
                     let mut b = [0u8; 32];
                     getrandom::fill(&mut b).map_err(|e| internal(e.to_string()))?;
                     b
@@ -3117,9 +3492,8 @@ impl Engine {
             };
             // Why the result is not calm, from what stands now: the same inputs give the same list.
             let mut why: Vec<String> = Vec::new();
-            if salt_opt.is_none() {
-                why.push("the salt is missing: the guard cannot match this withholding".into());
-            }
+            let beyond = wu::guard::beyond_bound(&active_set(env.ledger.index()));
+            why.extend(guard_notes(salt_word, &p.id, &beyond));
             let open = m
                 .actions
                 .iter()
@@ -3209,7 +3583,7 @@ impl Engine {
                 .iter()
                 .map(|a| channel_label(&occ_of(&m.plan, a).channel))
                 .collect();
-            (req, salt, row.sightings, why, acted, bound)
+            (req, salt, row.sightings, why, acted, bound, salt_word)
         };
         let mut req = req;
         if req["context"].is_null() {
@@ -3269,6 +3643,7 @@ impl Engine {
             }
         }
         res["id"] = json!(p.id);
+        res["salt"] = json!(salt_word);
         res["sightings"] = json!(sightings);
         res["not_tested"] = json!(acted.difference(&tested).collect::<Vec<_>>());
         Ok(res)
@@ -3301,8 +3676,8 @@ enum Sub {
     Show(ShowA),
     /// List withholdings, newest first, or drafts.
     List(ListA),
-    /// Draw a withholding (not available in this version).
-    Lineage(LineageA),
+    /// Draw one withholding: where it was found, what was done, what the guard saw, what was not reached.
+    Lineage(crate::lineage::Args),
 }
 
 #[derive(clap::Args)]
@@ -3396,8 +3771,14 @@ struct RestoreA {
     #[arg(long)]
     release_only: bool,
     /// Also put back a placeholder that was edited but still starts as written (`[withheld W-... #N`).
-    #[arg(long, conflicts_with = "release_only")]
+    #[arg(long, conflicts_with_all = ["release_only", "from_vault"])]
     force: bool,
+    /// Read the originals from the vault by id, with no ledger: for a ledger that lost the declaration. Signs nothing.
+    #[arg(long, conflicts_with_all = ["release_only", "dry_run"])]
+    from_vault: bool,
+    /// Confirm --from-vault: nothing in the ledger is checked and no receipt is signed.
+    #[arg(long, requires = "from_vault")]
+    yes: bool,
 }
 
 #[derive(clap::Args)]
@@ -3419,13 +3800,6 @@ struct ListA {
     /// With --drafts: stop keeping drafts that were never applied.
     #[arg(long, requires = "drafts")]
     prune: bool,
-}
-
-#[derive(clap::Args)]
-struct LineageA {
-    id: String,
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-    rest: Vec<String>,
 }
 
 /// An op's error as the command's exit: 64 for a bad request and for the named states, 1 otherwise.
@@ -3558,6 +3932,10 @@ fn clip_chars(s: &str, n: usize) -> String {
 }
 
 pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
+    // Lineage only reads the log: no vault, no lock, no daemon.
+    if let Sub::Lineage(l) = a.cmd {
+        return crate::lineage::run(ctx, l.for_withholding(a.redact)?);
+    }
     let engine = Engine::new(ctx)?;
     let privacy_off = engine
         .config()
@@ -3578,9 +3956,7 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
         Sub::Restore(p) => restore_cmd(ctx, &engine, &v, p),
         Sub::Show(p) => show_cmd(ctx, &engine, &v, p),
         Sub::List(p) => list_cmd(ctx, &engine, &v, p),
-        Sub::Lineage(_) => Err(cmd::usage(
-            "withsay unlearn lineage is not available in this version",
-        )),
+        Sub::Lineage(_) => unreachable!("lineage is handled before the engine opens"),
     }
 }
 
@@ -3968,12 +4344,23 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
 }
 
 fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
-    let res = engine
-        .unlearn_restore(&json!({
-            "id": a.id, "channels": (!a.channel.is_empty()).then_some(&a.channel),
-            "dry_run": a.dry_run, "release_only": a.release_only, "force": a.force,
-        }))
-        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let res = if a.from_vault {
+        if !a.yes {
+            return Err(cmd::usage(
+                "--from-vault reads originals with no ledger to check and signs nothing: pass --yes",
+            ));
+        }
+        engine
+            .unlearn_restore_from_vault(&a.id, (!a.channel.is_empty()).then(|| a.channel.clone()))
+            .map_err(|e| fail(e, &["not_found", "invalid_state"]))?
+    } else {
+        engine
+            .unlearn_restore(&json!({
+                "id": a.id, "channels": (!a.channel.is_empty()).then_some(&a.channel),
+                "dry_run": a.dry_run, "release_only": a.release_only, "force": a.force,
+            }))
+            .map_err(|e| fail(e, &["not_found", "invalid_state"]))?
+    };
     let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
     let acts = res["actions"].as_array().cloned().unwrap_or_default();
     for r in res["receipts"].as_array().into_iter().flatten() {
@@ -4021,6 +4408,16 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
     } else {
         text += &format!("restored {back} of {}\n", acts.len() + pending);
     }
+    if res["from_vault"] == true {
+        text +=
+            "restored from the vault by id: the ledger was not read and no receipt was signed\n";
+        if let Some(n) = res["store_actions"].as_array().filter(|n| !n.is_empty()) {
+            text += &format!(
+                "{} not restored here: they need a connector and the declaration in the ledger\n",
+                withsay_core::plural(n.len(), "store action")
+            );
+        }
+    }
     emit(ctx, v, &res, text);
     let clean_run = res["status"] == "released"
         || (res["dry_run"] != true
@@ -4052,10 +4449,10 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
             v.s(s_of(&res["label"])),
             s_of(&res["declared"]),
             recovery_line(s_of(&res["recovery"])),
-            if res["salt_present"] == true {
-                "present"
-            } else {
-                "missing: the guard cannot match this withholding"
+            match res["salt"].as_str() {
+                Some("mismatch") => "mismatch: the guard cannot match this withholding",
+                Some("missing") => "missing: the guard cannot match this withholding",
+                _ => "present",
             },
             res["sightings"],
             res["last_verify"].as_str().unwrap_or("none"),
@@ -4083,6 +4480,10 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
                 s_of(&x["state"]),
             );
         }
+        if res["status"] == "needs_attention" {
+            text += "  status: needs_attention\n";
+        }
+        text += &integrity_line(&res);
         text += &print_lists(v, &res);
     }
     emit(ctx, v, &res, text);
@@ -4105,6 +4506,17 @@ fn inside(path: &Path, root: &Path) -> bool {
     let mut full = at.canonicalize().unwrap_or(at);
     full.extend(rest.iter().rev());
     full.starts_with(root.canonicalize().unwrap_or_else(|_| root.to_path_buf()))
+}
+
+/// The `integrity:` line of a result that has a problem to say (and the same on stderr); nothing when it is `ok`.
+fn integrity_line(res: &Value) -> String {
+    match res["integrity"].as_str() {
+        Some(i) if i != "ok" => {
+            eprintln!("withsay: integrity: {i}");
+            format!("integrity: {i}\n")
+        }
+        _ => String::new(),
+    }
 }
 
 /// `show --content`: the withheld bytes, to a terminal or a new 0600 file, never as JSON, never recorded.
@@ -4199,7 +4611,14 @@ fn list_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ListA) -> Out {
             w["sightings"],
             w["last_verify"].as_str().unwrap_or("none"),
         );
+        if w["status"] == "needs_attention" {
+            text += "  status: needs_attention\n";
+        }
+        for n in w["notes"].as_array().into_iter().flatten() {
+            text += &format!("  {}\n", s_of(n));
+        }
     }
+    text += &integrity_line(&res);
     emit(ctx, v, &res, text);
     Ok(exit::OK)
 }

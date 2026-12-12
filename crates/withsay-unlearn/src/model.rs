@@ -432,7 +432,8 @@ pub struct Counts {
     pub pending: u32,
     pub items: u32,
     pub readback: Readback,
-    /// The reply a sighting got: `block`, `report`, `refused` or `replaced`.
+    /// The reply a sighting got: `block`, `report`, `refused`, `replaced`, or (a Stop hook, text sent again after a
+    /// block) `delivered_after_block`.
     pub reply: Option<String>,
     /// The session of a sighting.
     pub session: Option<String>,

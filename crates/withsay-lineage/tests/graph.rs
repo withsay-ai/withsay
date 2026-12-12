@@ -462,3 +462,41 @@ fn file_subject_names_the_claims_that_touch_the_path() {
     assert!(d.nodes.iter().all(|n| !n.id.contains(CLAIM_B)));
     assert!(d.statement.starts_with("1 claim"), "{}", d.statement);
 }
+
+/// Two declarations of one source, each checking the same route: the route's newest check decides, not the declaration's.
+fn two_declarations(older: &str, newer: &str) -> Doc {
+    const W2: &str = "9a1bd3c2e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff";
+    let mut l = Led::new();
+    l.ground(
+        CLAIM_C,
+        "loyalty discount is 15%",
+        "sess-a1",
+        &[("pricing-agreement", SRC_SHA)],
+        "VERIFIED",
+        "2026-12-09T14:00:02Z",
+    );
+    let r = "store:memories/t-001";
+    l.revoke(false, W1, r, older, "2026-12-10T10:00:00Z", &[], SRC_SHA);
+    l.revoke(false, W2, r, newer, "2026-12-10T11:30:00Z", &[], SRC_SHA);
+    doc(&l, None, &format!("sha256:{}", &SRC_SHA[..12]), &opts())
+}
+
+#[test]
+fn the_newest_check_of_a_route_decides_across_declarations() {
+    // An earlier leak, then a not-observed check of the same route under a later declaration: not found.
+    let d = two_declarations("leak_marker", "not_observed");
+    assert_eq!(d.status, Status::NotObserved);
+    assert!(!d.statement.starts_with("found"), "{}", d.statement);
+    assert!(
+        d.nodes.iter().any(|n| n
+            .fields
+            .iter()
+            .any(|(k, v)| k == "earlier result that differs" && v.contains("leak_marker"))),
+        "the earlier leak stays in view as history"
+    );
+    // The reverse: the newest check found it, an older one did not.
+    assert_eq!(
+        two_declarations("not_observed", "leak_marker").status,
+        Status::Found
+    );
+}

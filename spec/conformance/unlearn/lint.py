@@ -19,7 +19,7 @@ TOPICS = ["op:plan", "op:apply", "op:verify", "op:restore", "op:show", "op:list"
           "caller-channel", "delete-mode", "concurrency", "notice", "limits", "determinism"]
 WIRE_OPS = {"unlearn_plan", "unlearn_apply", "unlearn_report", "unlearn_verify", "unlearn_restore", "unlearn_show",
             "unlearn_scan", "errata", "witness"}
-HARNESS_OPS = {"fs_write", "fs_snapshot", "fs_check", "config_set", "env_set", "env_unset", "salt_remove", "failpoint",
+HARNESS_OPS = {"fs_write", "fs_snapshot", "fs_check", "config_set", "env_set", "env_unset", "salt_remove", "salt_replace", "failpoint",
                "daemon_stop", "daemon_start", "serve_option", "git_commit", "ledger_seed", "transcript_write",
                "hook_stop", "hook_subagent_stop", "guarded_write", "adapter_gate", "cli", "vault_check", "disk_check",
                "fs_chmod", "root_uninitialise"}
@@ -192,7 +192,7 @@ COMMON_EXPECT = {"receipts", "receipts_hold_no", "receipts_lack", "receipts_lack
                  "sightings_appended", "checkpoints_appended", "no_verified_withheld", "ledger_verifies",
                  "no_plain_marker_hash", "disk_holds_no_text", "disk_except_paths", "exit_class", "crashed"}
 WIRE_EXPECT = {"error", "status", "state", "recovery", "occurrences", "actions", "pending", "not_reached", "routes", "list",
-               "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "occurrence_count",
+               "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "salt", "occurrence_count",
                "pending_count", "no_occurrence", "withheld_empty", "notices_empty", "never", "never_contains",
                "never_observed", "plan_sha256_equals", "plan_sha256_differs_from", "draft_equals", "draft_prefix",
                "names_withholding", "reason_contains", "reason_max_chars", "pending_placeholder_matches",
@@ -226,16 +226,16 @@ PARAM_KEYS = {
     "unlearn_scan": {"texts", "session", "record", "site"}, "errata": {"session"},
     "witness": {"text", "context"},
     "fs_write": {"path", "text", "mode"}, "fs_snapshot": {"path", "name"}, "fs_check": {"path"}, "fs_chmod": {"path", "mode"},
-    "config_set": {"key", "value"}, "env_set": {"name", "value"}, "env_unset": {"name"}, "salt_remove": set(),
+    "config_set": {"key", "value"}, "env_set": {"name", "value"}, "env_unset": {"name"}, "salt_remove": set(), "salt_replace": set(),
     "failpoint": {"after"}, "daemon_stop": set(), "daemon_start": set(), "root_uninitialise": set(),
     "serve_option": {"otel_file"}, "git_commit": {"path", "message"}, "ledger_seed": {"excerpt", "struck"},
-    "transcript_write": {"session", "text"}, "hook_stop": {"message", "session", "turn"},
+    "transcript_write": {"session", "text"}, "hook_stop": {"message", "session", "turn", "stop_hook_active"},
     "hook_subagent_stop": {"message", "session", "turn", "agent_id"},
     "guarded_write": {"via", "text", "path", "name"}, "adapter_gate": {"text", "strict", "session", "turn"},
     "cli": {"args", "stdin"}, "vault_check": {"id"}, "disk_check": {"scope"},
 }
 RESPONSE_MEMBERS = {"error", "status", "state", "recovery", "occurrences", "actions", "pending", "not_reached", "routes", "list",
-                    "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "never"}
+                    "notices", "hits", "withheld", "statement", "unobserved", "sightings", "salt_present", "salt", "never"}
 BUILTIN_VARS = {"P", "W", "last", "plan", "apply", "restore", "verify", "show", "seed", "vault_dir"}
 FAILPOINTS = {"declaration", "intent", "write", "done"}
 SIGHT = {"witness", "hook_stop", "hook_subagent_stop", "guarded_write", "unlearn_scan"}
@@ -290,7 +290,7 @@ def check_semantics(c, where):
     names = set(BUILTIN_VARS)
     markers, active, policy_skip = [], False, False
     steps = c["steps"]
-    if any(s["op"] in ("salt_remove", "daemon_stop") or (s["op"] == "config_set" and str(s["params"].get("key", "")).startswith("policy"))
+    if any(s["op"] in ("salt_remove", "salt_replace", "daemon_stop") or (s["op"] == "config_set" and str(s["params"].get("key", "")).startswith("policy"))
            for s in steps if isinstance(s, dict) and "op" in s):
         policy_skip = True
     for i, s in enumerate(steps):
@@ -323,7 +323,7 @@ def check_semantics(c, where):
             texts = [p["message"]]
         elif op == "guarded_write":
             texts = [p["text"]]
-        if texts is None or e.get("error"):
+        if texts is None or e.get("error") or p.get("stop_hook_active"):
             continue
         want = oracle_hits(texts, markers) if active else []
         if op == "unlearn_scan":

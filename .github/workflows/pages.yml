@@ -32,11 +32,17 @@ jobs:
           cache-dependency-path: docs/site/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: docs/site
+      - run: node scripts/check-recordings.mjs
+        working-directory: docs/site
+      - run: pnpm test:demo
+        working-directory: docs/site
       - run: pnpm build
         working-directory: docs/site
         env:
           DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}/docs
           DOCS_SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+      - run: node scripts/check-budget.mjs
+        working-directory: docs/site
       - name: Assemble the site
         run: |
           mkdir _site

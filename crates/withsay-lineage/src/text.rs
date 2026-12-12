@@ -23,9 +23,12 @@ pub(crate) enum Cat {
     Claim,
     Occ,
     Loc,
+    Withholding,
+    Subject,
+    Channel,
 }
 
-const CATS: [(Cat, &str); 11] = [
+const CATS: [(Cat, &str); 14] = [
     (Cat::Session, "session"),
     (Cat::File, "file"),
     (Cat::Route, "route"),
@@ -37,6 +40,9 @@ const CATS: [(Cat, &str); 11] = [
     (Cat::Claim, "claim"),
     (Cat::Occ, "occurrence"),
     (Cat::Loc, "location"),
+    (Cat::Withholding, "withholding"),
+    (Cat::Subject, "subject"),
+    (Cat::Channel, "channel"),
 ];
 
 fn cat_code(c: Cat) -> char {
@@ -96,6 +102,50 @@ const VOCAB: [&str; 21] = [
 
 pub(crate) fn vocab(s: &str, redact: bool) -> String {
     if redact && !VOCAB.contains(&s) {
+        "unrecognised".to_string()
+    } else {
+        hyg(s)
+    }
+}
+
+/// The rules, replies, recoveries and channel kinds a withholding's receipts carry (unlearn design sections 3 and 6).
+const WVOCAB: [&str; 31] = [
+    "declared",
+    "applied",
+    "applied_reported",
+    "skipped",
+    "failed",
+    "not_reached",
+    "released",
+    "found_in_output",
+    "restored_identical",
+    "restored_reported",
+    "restored_new_id",
+    "not_restored",
+    "block",
+    "report",
+    "refused",
+    "replaced",
+    "vault",
+    "vault_encrypted",
+    "none",
+    "file",
+    "instructions",
+    "store",
+    "vector",
+    "context",
+    "tool_result",
+    "output",
+    "transcript",
+    "checkpoint",
+    "log",
+    "ledger",
+    "history",
+];
+
+/// Like `vocab`, for the words of a withholding's receipts.
+pub(crate) fn wvocab(s: &str, redact: bool) -> String {
+    if redact && !WVOCAB.contains(&s) && !VOCAB.contains(&s) {
         "unrecognised".to_string()
     } else {
         hyg(s)

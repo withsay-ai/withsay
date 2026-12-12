@@ -1,7 +1,9 @@
 //! The recovery vault (§7): `<dir>/drafts/P-ID.rec` and `<dir>/W-ID/{manifest.json, journal.jsonl, originals.rec,
-//! subject.rec}`. Directories 0700, files 0600. A `.rec` file is a header byte (0 plain, 1 sealed) then records
-//! `len (u32 LE) || payload`; sealed payload is `nonce (24) || XChaCha20-Poly1305 ciphertext` (U13). A torn last
-//! record (crash mid-append) is ignored when reading.
+//! subject.rec}`. Directories 0700, files 0600. A `.rec` file is a header byte (bit 0: sealed; bit 1: records carry a
+//! magic and a checksum) then records `"WR" || len (u32 LE) || sha256(payload)[..4] || payload`; sealed payload is
+//! `nonce (24) || XChaCha20-Poly1305 ciphertext` (U13). Files of the older header (0 plain, 1 sealed) hold
+//! `len || payload` records and are still read and appended to. A torn or damaged tail (crash mid-append) is ignored
+//! when reading and cut off before the next append, so a record written after it is never framed as part of it.
 //!
 //! Errors are text whose first word is the wire error class: `invalid_state`, `not_found` or `internal`. No error
 //! holds a key, a subject, a marker or an item text.
@@ -10,12 +12,16 @@ use crate::model::{Action, Original, Plan, RecoveryMode, Subject};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 const AAD: &[u8] = b"withsay-vault/1";
 const SALT_FILE: &str = "withheld.salt";
+const MAGIC: [u8; 2] = *b"WR";
+/// Header bit: the records carry a magic and a checksum.
+const CHECKED: u8 = 2;
 
 fn io<E: std::fmt::Display>(e: E) -> String {
     format!("internal: {e}")
@@ -94,6 +100,39 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
         return Err(io(e));
     }
     sync_dir(dir)
+}
+
+/// One record of the checked framing: `"WR" || len || sha256(payload)[..4] || payload`.
+fn checked_record(payload: &[u8]) -> Vec<u8> {
+    let mut out = MAGIC.to_vec();
+    out.extend((payload.len() as u32).to_le_bytes());
+    out.extend(&Sha256::digest(payload)[..4]);
+    out.extend(payload);
+    out
+}
+
+/// The payloads of the complete records at the head of `rest`, and the bytes they take. A short, mis-framed or
+/// checksum-failing record ends the scan: it and everything after it is a torn or damaged tail.
+fn scan_recs(rest: &[u8], checked: bool) -> (Vec<&[u8]>, usize) {
+    let (pre, post) = if checked { (MAGIC.len(), 4) } else { (0, 0) };
+    let mut at = 0;
+    let mut out = Vec::new();
+    while let Some(len) = rest.get(at + pre..at + pre + 4) {
+        let len = u32::from_le_bytes([len[0], len[1], len[2], len[3]]) as usize;
+        let start = at + pre + 4 + post;
+        let Some(payload) = rest.get(start..start.saturating_add(len)) else {
+            break;
+        };
+        if checked
+            && (rest[at..at + pre] != MAGIC
+                || Sha256::digest(payload)[..4] != rest[at + pre + 4..start])
+        {
+            break;
+        }
+        out.push(payload);
+        at = start + len;
+    }
+    (out, at)
 }
 
 /// 64 hex characters of `unlearn.vault_key_env` to the 32 key bytes. The text is never echoed.
@@ -282,16 +321,14 @@ impl Vault {
             .map_err(|_| invalid("the vault key does not open this record"))
     }
 
-    /// Frames records; the header byte says whether this vault seals.
+    /// Frames records; `header` adds the header byte, which says whether this vault seals. Always the checked framing.
     fn frame(&self, records: &[Vec<u8>], header: bool) -> Result<Vec<u8>, String> {
         let mut out = Vec::new();
         if header {
-            out.push(u8::from(self.key.is_some()));
+            out.push(CHECKED | u8::from(self.key.is_some()));
         }
         for r in records {
-            let p = self.seal(r)?;
-            out.extend((p.len() as u32).to_le_bytes());
-            out.extend(p);
+            out.extend(checked_record(&self.seal(r)?));
         }
         Ok(out)
     }
@@ -302,46 +339,51 @@ impl Vault {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(io(e)),
         };
-        let Some((&head, mut rest)) = bytes.split_first() else {
+        let Some((&head, rest)) = bytes.split_first() else {
             return Ok(Some(Vec::new()));
         };
-        let sealed = head == 1;
-        let mut out = Vec::new();
-        while rest.len() >= 4 {
-            let len = u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]) as usize;
-            if rest.len() < 4 + len {
-                break; // torn tail
-            }
-            out.push(self.open_record(sealed, &rest[4..4 + len])?);
-            rest = &rest[4 + len..];
-        }
-        Ok(Some(out))
+        scan_recs(rest, head & CHECKED != 0)
+            .0
+            .into_iter()
+            .map(|p| self.open_record(head & 1 == 1, p))
+            .collect::<Result<_, _>>()
+            .map(Some)
     }
 
-    /// Appends records with one write and one fsync.
+    /// Appends records with one write and one fsync, durable before return. The file keeps the sealing it was started
+    /// with. A torn tail is cut off first (and the cut made durable), so the records are framed where the last complete
+    /// one ended.
     fn append_recs(&self, path: &Path, records: &[Vec<u8>]) -> Result<(), String> {
         if records.is_empty() {
             return Ok(());
         }
         let existing = fs::read(path).ok().filter(|b| !b.is_empty());
+        let fresh = existing.is_none();
         let bytes = match &existing {
             None => self.frame(records, true)?,
-            Some(b) if b[0] == 1 => {
-                if self.key.is_none() {
+            Some(b) => {
+                if b[0] & 1 == 1 && self.key.is_none() {
                     return Err(invalid("vault key missing"));
                 }
-                self.frame(records, false)?
-            }
-            Some(_) => {
-                let mut o = Vec::new();
-                for p in records {
-                    o.extend((p.len() as u32).to_le_bytes());
-                    o.extend(p);
+                let good = 1 + scan_recs(&b[1..], b[0] & CHECKED != 0).1;
+                if good < b.len() {
+                    let f = private_options().write(true).open(path).map_err(io)?;
+                    f.set_len(good as u64).map_err(io)?;
+                    f.sync_all().map_err(io)?;
                 }
-                o
+                if b[0] & CHECKED != 0 {
+                    self.frame(records, false)?
+                } else {
+                    let mut o = Vec::new();
+                    for r in records {
+                        let sealed = self.seal(r)?;
+                        o.extend((sealed.len() as u32).to_le_bytes());
+                        o.extend(sealed);
+                    }
+                    o
+                }
             }
         };
-        let fresh = existing.is_none();
         let mut f = private_options()
             .create(true)
             .append(true)
@@ -574,7 +616,7 @@ impl Vault {
                     .ok()?
                     .read_exact(&mut b)
                     .ok()?;
-                Some(b[0] == 1 && self.key.is_none())
+                Some(b[0] & 1 == 1 && self.key.is_none())
             })
             .unwrap_or(false)
     }

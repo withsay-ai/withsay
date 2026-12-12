@@ -49,6 +49,7 @@ export WITHSAY_BIN=$PWD/target/debug/withsay
 | [`unlearn-mem0-typescript/`](unlearn-mem0-typescript/) | The same A to H lines through `withsay/unlearn` on a Mem0 fake and a note file, including `mode: "delete"` and `restored_new_id` | `npm ci && npm start` |
 | [`unlearn-multiagent-python/`](unlearn-multiagent-python/) | A Deep Agents coordinator and sub-agent over one note and one team memory: the sub-agent's answer that repeats the subject is sent back, both agents get the notice, and a hand-off already delivered is listed as not reached | `uv run --locked main.py` |
 | [`unlearn-mcp-otel-python/`](unlearn-mcp-otel-python/) | `withsay mcp --withhold` replaces the subject in a tool result; an `--otel-file` that quotes it is reported as `log`, found and not edited | `uv run --locked main.py` |
+| [`source-withdrawal-python/`](source-withdrawal-python/) | One finance document used by four agents with four memory stores, then withdrawn: plan, apply an approved plan by hash, verify twice (the first check misses the store nobody listed, and the old figure resurfaces there), then a pack anyone can check with `withsay verify`. Answers are scripted; the page is at `/demo` | `uv run --locked main.py` |
 
 ## Scenarios
 

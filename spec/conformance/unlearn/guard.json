@@ -625,5 +625,113 @@
   "expect_hits": [],
   "missed": true,
   "limit": "other-units"
+ },
+ {
+  "note": "twenty markers of twenty distinct word counts are all matched",
+  "text": "kappa2xaword kappa2xbword || kappa3xaword kappa3xbword kappa3xcword || kappa4xaword kappa4xbword kappa4xcword kappa4xdword || kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword || kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword || kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword || kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword || kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword || kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword || kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword || kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword || kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword || kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword || kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword || kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword || kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword || kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword || kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword || kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword || kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword",
+  "markers": [
+   "kappa2xaword kappa2xbword",
+   "kappa3xaword kappa3xbword kappa3xcword",
+   "kappa4xaword kappa4xbword kappa4xcword kappa4xdword",
+   "kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword",
+   "kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword",
+   "kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword",
+   "kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword",
+   "kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword",
+   "kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword",
+   "kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword",
+   "kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword",
+   "kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword",
+   "kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword",
+   "kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword",
+   "kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword",
+   "kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword",
+   "kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword",
+   "kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword",
+   "kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword",
+   "kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "kappa2xaword kappa2xbword"
+   },
+   {
+    "marker": 1,
+    "span": "kappa3xaword kappa3xbword kappa3xcword"
+   },
+   {
+    "marker": 2,
+    "span": "kappa4xaword kappa4xbword kappa4xcword kappa4xdword"
+   },
+   {
+    "marker": 3,
+    "span": "kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword"
+   },
+   {
+    "marker": 4,
+    "span": "kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword"
+   },
+   {
+    "marker": 5,
+    "span": "kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword"
+   },
+   {
+    "marker": 6,
+    "span": "kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword"
+   },
+   {
+    "marker": 7,
+    "span": "kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword"
+   },
+   {
+    "marker": 8,
+    "span": "kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword"
+   },
+   {
+    "marker": 9,
+    "span": "kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword"
+   },
+   {
+    "marker": 10,
+    "span": "kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword"
+   },
+   {
+    "marker": 11,
+    "span": "kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword"
+   },
+   {
+    "marker": 12,
+    "span": "kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword"
+   },
+   {
+    "marker": 13,
+    "span": "kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword"
+   },
+   {
+    "marker": 14,
+    "span": "kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword"
+   },
+   {
+    "marker": 15,
+    "span": "kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword"
+   },
+   {
+    "marker": 16,
+    "span": "kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword"
+   },
+   {
+    "marker": 17,
+    "span": "kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword"
+   },
+   {
+    "marker": 18,
+    "span": "kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword"
+   },
+   {
+    "marker": 19,
+    "span": "kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword"
+   }
+  ]
  }
 ]
