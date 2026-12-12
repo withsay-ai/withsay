@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-unlearn-agent"
+version = "0.0.0"
+description = "withsay withholding on a tool-calling agent: a Mem0 fake, a LangGraph Store fake and a memory file in one plan, a refused write-back and a rewritten tool result"
+requires-python = ">=3.11"
+dependencies = ["withsay[langchain]", "langchain==1.6.0", "langgraph==1.3.2"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

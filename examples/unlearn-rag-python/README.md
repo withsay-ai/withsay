@@ -1,0 +1,45 @@
+# withsay withholding on a RAG pipeline (Python)
+
+A pricing memo was chunked into a pgvector-style table and summarised. `withsay.unlearn` withholds the memo, the chunk
+that holds the clause (by marker), a chunk tagged with the memo (by tag) and the summary the caller declared (by link).
+For the two rows it acts on, the vector is saved, set to NULL and put back exactly on restore.
+
+Withsay changes no model. A chunk that restates the clause in other words has no marker, no tag and no declared link, so
+the plan does not find it. The example prints that line (M) as expected: it is a documented miss, listed in what the
+plan cannot reach.
+
+```python
+subject = Subject("pricing-memo", text=memo, markers=["15% loyalty discount for Globex"],
+                  tags=[version_id], derived=["notes/q3-summary.md"])
+chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="document",
+                           metadata_column="cmetadata", where={"collection_id": "docs"}, session=None,
+                           vector_column="embedding")
+p = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
+applied = apply(client, p, [chunks])
+```
+
+The shipped connector reports no tag for a row, so the example subclasses it in a few lines to hand each row's
+`source_version` metadata to the plan.
+
+| Line | What it shows |
+| --- | --- |
+| A | the plan finds the memo, the summary and two rows, each with how it was found |
+| B | apply writes placeholders in two files and two rows; no marker is left in the repository or the ledger |
+| C | the next retrieval returns the placeholders; the model's input holds no clause |
+| D | the model says the clause from memory; the answer is sent back |
+| M | the paraphrased chunk was not found, and an answer built from it is not caught (expected) |
+| E | verify: not observed on the retrieval route, control found; never a pass |
+| F | a nightly export nobody tested is listed, then found once the route is given |
+| G | restore puts the files and the rows back |
+| V | each vector was saved, set to NULL and is back exactly |
+| H | `withsay verify` exits 0 and the vault is outside the repository |
+
+## Run
+
+```sh
+export WITHSAY_BIN=$PWD/../../target/debug/withsay    # after `cargo build`
+uv run --locked main.py
+```
+
+Offline: the table is sqlite3 behind a PEP 249 shim, and the model is a script. Nothing here ran against PostgreSQL. The
+script exits non-zero if a check fails.

@@ -1,0 +1,624 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "unlearn-rag-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "RAG pipeline: a source memo, its chunks and a derived summary, and the chunk the plan does not find",
+ "problem": "A pricing memo was chunked into a vector table and summarised; which of its copies can be withheld, and which copy does the plan miss?",
+ "how": "The caller declares the memo as the subject with one marker, its version tag, and the summary file it knows was made from it. The plan finds the memo and one chunk by the marker, a second chunk by its tag, and the summary by the caller's link. A chunk that restates the clause in other words has no marker, no tag and no link, so it is not found; the example prints that line as expected, and an answer built from it is not caught either. Apply writes placeholders in two files and two rows; for the two rows it saves each vector, sets it to NULL, and restore puts it back exactly. Verify on the retrieval route finds nothing and says so without calling it a pass; a nightly export nobody tested is listed, then found when its route is given.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the table is sqlite3 and the model is scripted (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "A plan … 4 occurrences, none changed; found by c1 marker:0, c2 tag, docs/pricing-memo.md marker:0, notes/q3-summary.md declared ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   not reached, by name:"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     - trained or fine-tuned model weights"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "     - provider-side logs, retention and abuse-monitoring copies"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "     - provider and harness prompt caches"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "     - context already sent to a model in a running session"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "     - answers already delivered"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "     - paraphrased, summarised or translated derivatives without a tag or a declared link"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "     - embeddings outside the registered channels"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "     - stores, files and namespaces not given to the plan"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "     - backups, snapshots, replicas and git history"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "     - logs, traces and exports written before the withholding"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "     - other machines, clones and tenants"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "     - anything a person remembers or copied by hand"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "B apply … applied on 4 channels, recovery vault; no marker in the repository or the ledger ok"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "   [withheld W-0000 #2]  vector None   |   c3 vector [0.13,0.23,0.33] (not acted on)"
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "C next retrieval … c1 and c2 come back as placeholders; the model's input holds no marker ok"
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "   sent back: This answer repeats content the operator withheld (W-0000). Rewrite it without that content."
+  },
+  {
+   "n": 21,
+   "stream": "stdout",
+   "text": "D answer sent back … 1 hit for W-0000 ok"
+  },
+  {
+   "n": 22,
+   "stream": "stdout",
+   "text": "   expected miss: Per the retrieved notes: Customers renewing from Globex get fifteen percent off in return for their loyalty."
+  },
+  {
+   "n": 23,
+   "stream": "stdout",
+   "text": "M paraphrase not found … c3 has no marker, no tag and no declared link, so the plan did not find it and the guard does not catch an answer built from it (expected) ok"
+  },
+  {
+   "n": 24,
+   "stream": "stdout",
+   "text": "   UNVERIFIABLE  not_observed: not observed on the tested route pgvector:chunks (4 items, control found); 1 routes not observed; markers not checked against the source text"
+  },
+  {
+   "n": 25,
+   "stream": "stdout",
+   "text": "   status needs_attention: at least one route was not tested or could not be checked"
+  },
+  {
+   "n": 26,
+   "stream": "stdout",
+   "text": "E verify … route pgvector:chunks not_observed, control control_found; status needs_attention (1 sighting since D), never a pass ok"
+  },
+  {
+   "n": 27,
+   "stream": "stdout",
+   "text": "   listed: file:exports/chunks.jsonl; status incomplete"
+  },
+  {
+   "n": 28,
+   "stream": "stdout",
+   "text": "   given:  marker found on the tested route file:exports/chunks.jsonl: 1 of 4 items; markers not checked against the source text"
+  },
+  {
+   "n": 29,
+   "stream": "stdout",
+   "text": "F planted copy … listed while untested (incomplete), found once given (found) ok"
+  },
+  {
+   "n": 30,
+   "stream": "stdout",
+   "text": "G restore … restored; both files and both rows as they were ok"
+  },
+  {
+   "n": 31,
+   "stream": "stdout",
+   "text": "V vector … c1 [0.11,0.21,0.31] → NULL → [0.11,0.21,0.31]; c2 [0.12,0.22,0.32] → NULL → [0.12,0.22,0.32] ok"
+  },
+  {
+   "n": 32,
+   "stream": "stdout",
+   "text": "H withsay verify … exit 0; vault outside the repository: True ok"
+  },
+  {
+   "n": 33,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 17,
+    "checkpoints": 8
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:9d20ac54b1049c8817f1d5b9339a276bffb4629bfbb0217de2697984a2b844b9",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for t-001: 4 actions planned on 3 channels; 0 channels found and not reached",
+     "excerpt": "pricing-memo withheld as W-0000: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 05:10Z  subject.withholding ... declared for t-001: 4 acti… UNVERIFIABLE  pricing-memo withheld as W-0000: *"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:00c451ac3d8ac079f710c447e43d8a11ded89d7df655f1aa78aa833997c5d522",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in docs/pricing-memo.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "pricing-memo withheld as W-0000: file docs/pricing-memo.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 05:10Z  subject.withholding ... placeholder written in doc… UNVERIFIABLE  pricing-memo withheld as W-0000: file docs/pricing-memo.md"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:4037ec1f5e02b098215a7b8b15166bc0d53111224171825b03c57e62193cf4ba",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in notes/q3-summary.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "pricing-memo withheld as W-0000: file notes/q3-summary.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 05:10Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  pricing-memo withheld as W-0000: file notes/q3-summary.md"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:6a60f9d068cedd480535a78e57588524c00a3954bfb6fb707112db3b4970cd25",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in pgvector:chunks (2 items, readback match)",
+     "excerpt": "pricing-memo withheld as W-0000: store pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 05:10Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  pricing-memo withheld as W-0000: store pgvector:chunks"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:8d8eb77818b1c2200be49cdde92a2f24c55ad925af83f90ac2e09459366895f4",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session support-7 repeated withheld content; reply: block",
+     "excerpt": "pricing-memo withheld as W-0000: output answer",
+     "session": "support-7",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 05:10Z  subject.withholding ... the answer in session supp… CONTRADICTED  pricing-memo withheld as W-0000: output answer"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:f4525873d35347a166b7f0fd46cb8db0be05e02b666635385b0e470d85fcdd75",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route pgvector:chunks (4 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval ro…"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:7372eaa4be45a0ba96191f1bfde0c4c2df6cc11c9b64b18e438846957f18da1e",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-faq was found on the tested route pgvector:chunks",
+     "excerpt": "support-faq@9205fca09da5 control: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-faq@9205fca09da5 control: retrieval route pgvector:…"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:8b22c766931b2007df11645ebe0667d84c6ed246e2f8398a1dc1d432029a58fa",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route pgvector:chunks (4 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval ro…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:9fdbfbeda58fd4e5ed6b2ac9079ca09b466d0f5a4497be344ca992b31dccb617",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-faq was found on the tested route pgvector:chunks",
+     "excerpt": "support-faq@9205fca09da5 control: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-faq@9205fca09da5 control: retrieval route pgvector:…"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:4f13945b0f99c8cde71d9c06f36d72f88a92025ac3f87fa5f0133137c686da67",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route pgvector:chunks (4 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-memo@4f9faf2913f0 withdrawn for t-001: retrieval ro…"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:34c42f3d8987839e980abdc5cb1f881d657ff1fe77e3608b468f2931098ad557",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-faq was found on the tested route pgvector:chunks",
+     "excerpt": "support-faq@9205fca09da5 control: retrieval route pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-faq@9205fca09da5 control: retrieval route pgvector:…"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:9add9307458fe359db7b13a2c193577777be63eea7d7d7a0d854b98d75d92cc1",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route file:exports/chunks.jsonl: 1 of 4 items; markers not checked against the source text",
+     "excerpt": "pricing-memo@4f9faf2913f0 withdrawn for t-001: resume route file:exports/chunks.jsonl",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 05:10Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-memo@4f9faf2913f0 withdrawn for t-001: resume route…"
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:adc69250e37da03d5022e957286354248c6a03b1c11fb29b47456e59dc13afe1",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "source.control",
+     "verdict": "UNVERIFIABLE",
+     "rule": "control_not_observed",
+     "reason": "the control source support-faq was not observed on the tested route file:exports/chunks.jsonl",
+     "excerpt": "support-faq@9205fca09da5 control: resume route file:exports/chunks.jsonl",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 05:10Z  source.revocation ..... the control source support… UNVERIFIABLE  support-faq@9205fca09da5 control: resume route file:exports…"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:4f8a5cafb2326bc7367c21e24af0a0f94f012b5049b1ddfe353f89e7389aac60",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in docs/pricing-memo.md",
+     "excerpt": "pricing-memo withheld as W-0000: file docs/pricing-memo.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 05:10Z  subject.withholding ... restored byte-identical in… VERIFIED  pricing-memo withheld as W-0000: file docs/pricing-memo.md"
+    },
+    {
+     "index": 14,
+     "receipt": "sha256:91772388a1f4cc2ce3a1faf1ae1695f645b89a291ec60e5e0add86105089cf32",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in notes/q3-summary.md",
+     "excerpt": "pricing-memo withheld as W-0000: file notes/q3-summary.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 05:10Z  subject.withholding ... restored byte-identical in… VERIFIED  pricing-memo withheld as W-0000: file notes/q3-summary.md"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:a85c11c17d9a25c5ac44d6ba7133d9394cdc5feb7269ceab8a32b5ff7935941f",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.restored",
+     "verdict": "UNVERIFIABLE",
+     "rule": "restored_reported",
+     "reason": "the caller reported pgvector:chunks restored",
+     "excerpt": "pricing-memo withheld as W-0000: store pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0015 2026-12-12 05:10Z  subject.withholding ... the caller reported pgvect… UNVERIFIABLE  pricing-memo withheld as W-0000: store pgvector:chunks"
+    },
+    {
+     "index": 16,
+     "receipt": "sha256:31eb1b9cea233b043c7efb72ac9c82c76055dedc04edfcfdf2a2a59380b0a869",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:28Z",
+     "type": "subject.restored",
+     "verdict": "UNVERIFIABLE",
+     "rule": "restored_reported",
+     "reason": "the caller reported pgvector:chunks restored",
+     "excerpt": "pricing-memo withheld as W-0000: store pgvector:chunks",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0016 2026-12-12 05:10Z  subject.withholding ... the caller reported pgvect… UNVERIFIABLE  pricing-memo withheld as W-0000: store pgvector:chunks"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "The plan finds the memo and chunk c1 by the marker, chunk c2 by its tag and the summary by the caller's link, and lists what it cannot reach.",
+   "lines": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "Apply writes placeholders in two files and two rows. The vector of each row acted on is set to NULL; the paraphrased row keeps its vector because it was not acted on.",
+   "lines": [
+    17,
+    18
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The next retrieval returns the placeholders for the two rows, and the model's input holds no clause.",
+   "lines": [
+    19
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "The scripted model says the clause from memory; the guard finds the marker and sends the answer back.",
+   "lines": [
+    20,
+    21
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "Expected, and printed as such: the paraphrased chunk has no marker, no tag and no declared link, so the plan did not find it and an answer built from it is not caught.",
+   "lines": [
+    22,
+    23
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "Verify on the retrieval route: not observed, with the control found. That is never a pass, and it says nothing about the paraphrased chunk above.",
+   "lines": [
+    24,
+    25,
+    26
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "A nightly export written after the apply still holds the clause. It is listed while untested and found once its route is given.",
+   "lines": [
+    27,
+    28,
+    29
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 11
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "Restore puts the two files back byte-identical (the daemon read them back) and the two rows back as the connector reported.",
+   "lines": [
+    30
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 13
+    },
+    {
+     "ledger": 0,
+     "index": 15
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "caption": "Each vector was saved, set to NULL and is back exactly; the ledger verifies and the vault is outside the repository.",
+   "lines": [
+    31,
+    32
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

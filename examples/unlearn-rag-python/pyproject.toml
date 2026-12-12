@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-unlearn-rag"
+version = "0.0.0"
+description = "withsay withholding on a RAG pipeline: a source document, its chunks and a derived summary, with a vector saved, set to NULL and put back"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

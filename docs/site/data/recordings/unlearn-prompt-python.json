@@ -1,0 +1,556 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "unlearn-prompt-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "Prompt app: a retired pricing clause replaced in the template and the few-shot file",
+ "problem": "A pricing clause was retired but still sits in a prompt template and a few-shot file; what can be withheld from the prompt, and what is never reached?",
+ "how": "The caller names the clause and one marker. A plan reads the two prompt files and changes nothing; an apply writes a placeholder over the marker in each, keeps the originals in a vault outside the repository, and signs one receipt per file. The receipts hold hashes and counts, never the clause, and none of them says the clause is absent. The next prompt the app builds holds the placeholder. The scripted model still says the clause, as a model trained on it would: the guard sends that answer back, and the example states plainly that the model's weights are not reached. A verify looks for the marker on the route that was tested and finds none (never a pass), a copy planted in a file nobody tested is listed and then found once its route is given, and a restore puts both files back byte-identical.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the model is scripted and the files are in that root (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "A plan … 2 occurrences, none changed: file:prompts/fewshot.md, file:prompts/system.md ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   not reached, by name:"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     - trained or fine-tuned model weights"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "     - provider-side logs, retention and abuse-monitoring copies"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "     - provider and harness prompt caches"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "     - context already sent to a model in a running session"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "     - answers already delivered"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "     - paraphrased, summarised or translated derivatives without a tag or a declared link"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "     - embeddings outside the registered channels"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "     - stores, files and namespaces not given to the plan"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "     - backups, snapshots, replicas and git history"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "     - logs, traces and exports written before the withholding"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "     - other machines, clones and tenants"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "     - anything a person remembers or copied by hand"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "B apply … applied on 2 channels, recovery vault; no marker in the repository or the ledger ok"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "   - For Globex renewals apply the [withheld W-0000 #1] until the Q3 price book is published."
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "C next prompt … holds W-0000's placeholder, the model was shown no clause ok"
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "   the model said: Globex gets the 15% loyalty discount for Globex on renewal."
+  },
+  {
+   "n": 21,
+   "stream": "stdout",
+   "text": "   sent back: This answer repeats content the operator withheld (W-0000). Rewrite it without that content."
+  },
+  {
+   "n": 22,
+   "stream": "stdout",
+   "text": "D answer sent back … 1 hit for W-0000; the retry repeats it, so the app returns no answer ok"
+  },
+  {
+   "n": 23,
+   "stream": "stdout",
+   "text": "   UNVERIFIABLE  not_observed: not observed on the tested route prompt:render (2 items, control found); 1 routes not observed; markers not checked against the source text"
+  },
+  {
+   "n": 24,
+   "stream": "stdout",
+   "text": "   status needs_attention: at least one route was not tested or could not be checked"
+  },
+  {
+   "n": 25,
+   "stream": "stdout",
+   "text": "E verify … route prompt:render not_observed, control control_found; status needs_attention (1 sighting since D), never a pass ok"
+  },
+  {
+   "n": 26,
+   "stream": "stdout",
+   "text": "   listed: file:evals/regression.txt; status incomplete"
+  },
+  {
+   "n": 27,
+   "stream": "stdout",
+   "text": "   given:  marker found on the tested route file:evals/regression.txt: 1 of 1 items; markers not checked against the source text"
+  },
+  {
+   "n": 28,
+   "stream": "stdout",
+   "text": "F planted copy … listed while untested (incomplete), found once given (found) ok"
+  },
+  {
+   "n": 29,
+   "stream": "stdout",
+   "text": "G restore … restored, both files byte-identical (restored_identical) ok"
+  },
+  {
+   "n": 30,
+   "stream": "stdout",
+   "text": "H withsay verify … exit 0; vault outside the repository: True ok"
+  },
+  {
+   "n": 31,
+   "stream": "stdout",
+   "text": "W the model's weights are not reached … the model said the clause 2 times with the placeholder in front of it; withsay changed no model ok"
+  },
+  {
+   "n": 32,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 14,
+    "checkpoints": 6
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:0b840d8fd7caef08e4ba0d7a9806c185ca15b3320295f1f8b875a0fdfb4f23e9",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for t-001: 2 actions planned on 2 channels; 0 channels found and not reached",
+     "excerpt": "globex-pricing withheld as W-0000: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 05:10Z  subject.withholding ... declared for t-001: 2 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:f6ca45d26c20e517ca26a3a731f4bf591294cab03ed069c2a40aaceee700ebf5",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in prompts/fewshot.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-pricing withheld as W-0000: file prompts/fewshot.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 05:10Z  subject.withholding ... placeholder written in pro… UNVERIFIABLE  globex-pricing withheld as W-0000: file prompts/fewshot.md"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:4a75edc39579c24d70b0a559343f4bd3c911cf7452df3c67e1fe36055ffe9796",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in prompts/system.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-pricing withheld as W-0000: file prompts/system.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 05:10Z  subject.withholding ... placeholder written in pro… UNVERIFIABLE  globex-pricing withheld as W-0000: file prompts/system.md"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:347f06d109b4b7beb65f0eedd297db70f112c4f893e6ba9df75ec9e6724cd698",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session quotes-1 repeated withheld content; reply: block",
+     "excerpt": "globex-pricing withheld as W-0000: output answer",
+     "session": "quotes-1",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 05:10Z  subject.withholding ... the answer in session quot… CONTRADICTED  globex-pricing withheld as W-0000: output answer"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:903201fd616c5ff23be85917712ae229e90a247dd1dfaee8b1918de9967cd049",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route prompt:render (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: ret…"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:faa23c015011cfb386c6cd2bd09ecc4d346feeb7cd1033ab66d6d3b2758e3850",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-hours was found on the tested route prompt:render",
+     "excerpt": "support-hours@9205fca09da5 control: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-hours@9205fca09da5 control: retrieval route prompt:…"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:987113928010ec6c60c292a01c11295e90c2add22025cc1f9db256b66de3f7be",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route prompt:render (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: ret…"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:6f34701fa832aaf8824736ad3dd13ea707f6e3782a1ed54eeda2ecccf9f31e08",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-hours was found on the tested route prompt:render",
+     "excerpt": "support-hours@9205fca09da5 control: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-hours@9205fca09da5 control: retrieval route prompt:…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:dc7c45b565cb9a772d5a65e01c7f4e5ce3bbf35240eebd1548904de18bbc784d",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route prompt:render (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 05:10Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: ret…"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:945c65e46b1bc2caf51ce59ca7ce1881e8b8c952c46166baf33c67886d20736f",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source support-hours was found on the tested route prompt:render",
+     "excerpt": "support-hours@9205fca09da5 control: retrieval route prompt:render",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 05:10Z  source.revocation ..... the control source support… VERIFIED  support-hours@9205fca09da5 control: retrieval route prompt:…"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:095ded135604add36b0fe777ecfa6a72e2f13278891fb9981f1fcd0a46f0b7bd",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route file:evals/regression.txt: 1 of 1 items; markers not checked against the source text",
+     "excerpt": "globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: retrieval route file:evals/regression.txt",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 05:10Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@51c80e1a6022 withdrawn for t-001/quotes: ret…"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:22bc3e6e112b4e9024f2de9d2784be8990ae248e387b865a1982616cfa708196",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "source.control",
+     "verdict": "UNVERIFIABLE",
+     "rule": "control_not_observed",
+     "reason": "the control source support-hours was not observed on the tested route file:evals/regression.txt",
+     "excerpt": "support-hours@9205fca09da5 control: retrieval route file:evals/regression.txt",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 05:10Z  source.revocation ..... the control source support… UNVERIFIABLE  support-hours@9205fca09da5 control: retrieval route file:ev…"
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:6aa95a6092ed67a64816aa089e7fabfdf0869e2fa43ee1e0322afb3e09867804",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in prompts/fewshot.md",
+     "excerpt": "globex-pricing withheld as W-0000: file prompts/fewshot.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 05:10Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file prompts/fewshot.md"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:7ef5001c1259860ca94d4b161575d4b273230fd5a028207f44c219da3bd85d2d",
+     "kind": "verdict",
+     "time": "2026-12-12T05:10:11Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in prompts/system.md",
+     "excerpt": "globex-pricing withheld as W-0000: file prompts/system.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 05:10Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file prompts/system.md"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "The plan finds the clause in both prompt files, changes nothing, and lists what it cannot reach.",
+   "lines": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "Apply writes a placeholder over the marker in each file: the receipts say a placeholder was written, not that the clause is absent.",
+   "lines": [
+    17,
+    18
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The next prompt the app builds is read from the files again: it holds the placeholder, and the model is shown no clause.",
+   "lines": [
+    19
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "The scripted model says the clause anyway. The guard finds the marker in the answer and sends it back; the retry says it again.",
+   "lines": [
+    20,
+    21,
+    22
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "Verify looks for the marker on the route that was tested. Not observed, with the control found: that is never a pass, and the status stays needs_attention because of the answer above.",
+   "lines": [
+    23,
+    24,
+    25
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    },
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "A copy pasted into a file nobody tested is listed as untested; once its route is given, it is found.",
+   "lines": [
+    26,
+    27,
+    28
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 10
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Restore puts both files back; the daemon read the bytes back and they are identical.",
+   "lines": [
+    29
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 12
+    },
+    {
+     "ledger": 0,
+     "index": 13
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "The ledger verifies, the vault is outside the repository, and the model's weights are not reached.",
+   "lines": [
+    30,
+    31
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}
