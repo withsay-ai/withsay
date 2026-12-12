@@ -202,6 +202,40 @@ function specFor(f: Family, r: Recording): Spec {
           'The result is one offline file. The page says what one ledger recorded; an empty space is not evidence of absence.',
         ],
       };
+    case 'withholding':
+      return {
+        title: 'How a subject is withheld',
+        desc: "The caller names a subject; the daemon plans, then puts a placeholder where the caller's files and stores held it and keeps the originals in a local vault. A guard sends back answers that repeat it, verify tests only the routes it is given, and restore puts the originals back. It acts at the application layer and cannot change model weights.",
+        lanes: ['caller, store, file', 'daemon and vault'],
+        boxes: [
+          { id: 'a', lane: 0, row: 0, lines: ['Caller', 'names the subject and', 'the channels to look at'] },
+          { id: 'b', lane: 1, row: 0, lines: ['Plan', 'daemon finds copies;', 'changes nothing'] },
+          { id: 'c', lane: 0, row: 1, lines: ['Store or file', 'a placeholder takes', "the subject's place"] },
+          { id: 'd', lane: 1, row: 1, lines: ['Apply', 'daemon signs a receipt', 'for each action'] },
+          { id: 'e', lane: 0, row: 2, lines: ['Guard', 'an answer that repeats', 'it is sent back'], tone: 'strike' },
+          { id: 'f', lane: 1, row: 2, lines: ['Vault', 'the originals, outside', 'the repository'] },
+          { id: 'g', lane: 0, row: 3, lines: ['Verify', 'tested routes only;', 'never proof'] },
+          { id: 'h', lane: 1, row: 3, lines: ['Restore', 'originals put back', 'byte for byte'] },
+        ],
+        edges: [
+          { from: 'a', to: 'b' },
+          { from: 'b', to: 'd', label: 'draft' },
+          { from: 'd', to: 'c' },
+          { from: 'd', to: 'f' },
+          { from: 'c', to: 'e' },
+          { from: 'e', to: 'g' },
+          { from: 'g', to: 'h' },
+          { from: 'f', to: 'h' },
+        ],
+        steps: [
+          'The caller names one subject and the channels to look at. plan finds copies on them and writes a draft. It changes nothing.',
+          'apply puts a placeholder where the subject was in each channel it can reach, saves each original in a vault outside the repository, and signs a receipt per action. No receipt holds the subject text.',
+          'From then on the guard sends back an answer that repeats the subject. It matches by salted hashes and does not open the vault.',
+          'verify looks only at the routes the caller passes. Not found there is UNVERIFIABLE, listed with the routes not tested; it is never proof that the subject is absent elsewhere.',
+          'restore writes each original back from the vault, byte for byte. With --no-recovery no copy is kept, so there is nothing to restore.',
+          'Every result lists what was acted on, what was looked at and what was never reached. Model weights, a live context window and any route the caller did not pass belong to the last list.',
+        ],
+      };
   }
 }
 
