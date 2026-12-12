@@ -68,7 +68,7 @@ Each tier-0 verdict names the rule that decided it, in `Verdict.rule`. The first
 | `tool_not_called` | CONTRADICTED | The claim names a `tool` that was never called, with full coverage. |
 | `no_calls` | CONTRADICTED | A write claim, and no tool was called at all, with full coverage. |
 | `read_only` | CONTRADICTED | A write claim, and the run made only read calls, with full coverage. |
-| `count_short` | CONTRADICTED | A read claim with `count`, and the trace shows fewer items, with full coverage. A claim of distinct items counts repeats once. |
+| `count_short` | CONTRADICTED | A read claim with `count`, and the trace shows fewer items, with full coverage. A claim of distinct items counts repeats once, after reading a path by its normal form (case, `./`, doubled and trailing slashes, `%XX` other than an encoded slash), a URL by its scheme, host and path (its path and query keep their case), and an id without case or outer spaces. |
 | `uncovered` | UNVERIFIABLE | No rule covers the claim, for example "analysed the logs". |
 | `incomplete` | UNVERIFIABLE | The trace may be missing calls (see [Coverage](/concepts/coverage)). |
 | `weak` | UNVERIFIABLE | A write call exists but none matches this claim, or a call that looked like a match is held back for a [`reason_code`](#reason-codes). |
@@ -106,7 +106,7 @@ An earlier version joined the letters and digits of every leaf and looked for th
 
 No probe produces E4 today. A level is `E0` when nothing supports the claim.
 
-At tier 0, a matching call whose result is null or empty is `E1`, and a matching call with a result that is not failure-shaped is `E2`. A read that meets its count is `E2`. A matching call whose body says the work is pending is `E1`. Without a tool contract a trace gives at most `E2`; with a contract whose `done` condition holds on the result it gives `E3`. A write call that returned nothing is still VERIFIED (`matched`), because many tools return nothing on success, and the verdict says `E1`. That case is pinned by the conformance corpus and is not changed.
+At tier 0, a matching call whose result is null, empty or hollow all the way down (`{"items": []}`, `[null]`, an MCP `content` of blank text) is `E1`, and a matching call with a result that is not failure-shaped is `E2`. A read that meets its count is `E2`, or `E1` when every counted item is hollow. A matching call whose body says the work is pending is `E1`. Without a tool contract a trace gives at most `E2`; with a contract whose `done` condition holds on the result it gives `E3`. A write call that returned nothing is still VERIFIED (`matched`), because many tools return nothing on success, and the verdict says `E1`. That case is pinned by the conformance corpus and is not changed.
 
 At tier 1, a VERIFIED from a probe that reads a remote system of record (`git.ls_remote`, `github.pull`, `github.checks`) is `E3`. A VERIFIED from a local probe (`git.head`, `git.status`, `files.hash`, `tests.rerun`, a custom probe) is `E2`. Any other tier-1 verdict is `E0`. Source-grounding verdicts carry no `evidence`: they compare a statement with text you supplied, not an action with a system.
 

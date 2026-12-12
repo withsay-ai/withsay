@@ -1369,6 +1369,50 @@ fn distinct_counts_once_per_identity() {
 }
 
 #[test]
+fn distinct_keys_are_normalised_for_paths_and_ids() {
+    let files = json!({"verb":"read","object":"distinct files","count":2});
+    let read = |items: Value| {
+        full(
+            files.clone(),
+            "full",
+            json!([{"seq":0,"tool":"list_files","effect":"read","args":{},"result":items}]),
+            json!({}),
+            None,
+        )
+        .0
+    };
+    // One file spelled two ways is one file: case, `./`, a trailing slash, doubled slashes, `%XX`, a `.` segment.
+    for same in [
+        json!([{"path":"src/A.rs"},{"path":"./src/a.rs"}]),
+        json!([{"path":"src/dir"},{"path":"src/dir/"}]),
+        json!([{"path":"src//a.rs"},{"path":"src/./a.rs"}]),
+        json!([{"path":"src/my file.rs"},{"path":"src/my%20file.rs"}]),
+        json!([{"url":"https://x.test/a/b"},{"url":"HTTPS://X.test/a/b/"}]),
+        json!([{"path":"src/a.rs"},"././SRC/a.rs"]),
+        json!([{"id":"A-1"},{"id":" a-1 "}]),
+        json!([{"id":17},{"id":"17"}]),
+        json!([{"name":"./src/a.rs"},{"name":"src/a.rs"}]),
+        json!([{"id":"x/Y/"},{"key":"x/y"}]),
+        json!([{"url":"https://x.test/a?q=1"},{"url":"https://X.test/a/?q=1"}]),
+    ] {
+        assert_eq!(read(same.clone()), CountShort, "{same}");
+    }
+    // Different names stay different; a plain id is not percent-decoded; the root slash stays.
+    for other in [
+        json!([{"path":"src/a.rs"},{"path":"src/b.rs"}]),
+        json!([{"path":"a/b"},{"path":"ab"}]),
+        json!([{"id":"A%2D1"},{"id":"A-1"}]),
+        json!([{"path":"/"},{"path":"."}]),
+        // An encoded slash stays one name; a URL's own path and query keep their case.
+        json!([{"path":"a%2Fb"},{"path":"a/b"}]),
+        json!([{"url":"https://x.test/A"},{"url":"https://x.test/a"}]),
+        json!([{"url":"https://x.test/a?q=A"},{"url":"https://x.test/a?q=a"}]),
+    ] {
+        assert_eq!(read(other.clone()), CountMet, "{other}");
+    }
+}
+
+#[test]
 fn evidence_levels_and_the_minimum() {
     let r = run1(json!([refund_a17(0, json!(null))]));
     assert_eq!((r.0, r.1.as_str()), (Matched, "E1"));
@@ -1476,4 +1520,81 @@ fn a_bare_number_is_not_read_out_of_a_date_a_decimal_or_a_version() {
         leaf_names("refund A-17 done", "a-17"),
         Some(Ident::Bounded)
     ));
+}
+
+// ---- review-response appendix: evidence of an empty or failed result ----
+
+#[test]
+fn a_hollow_result_is_at_most_e1() {
+    // Nested emptiness is still no result: the call was invoked, nothing came back.
+    for result in [
+        json!({"items": []}),
+        json!({"data": null, "error": null}),
+        json!([null]),
+        json!([""]),
+        json!({"content": []}),
+        json!({"content": [{"type": "text", "text": ""}], "isError": false}),
+        json!({"result": {"rows": [{}]}}),
+    ] {
+        let r = run1(json!([refund_a17(0, result.clone())]));
+        assert_eq!((r.0, r.1.as_str()), (Matched, "E1"), "{result}");
+        let r = full(
+            refund(),
+            "full",
+            json!([refund_a17(0, result.clone())]),
+            json!({}),
+            Some(Evidence::E2),
+        );
+        assert_eq!(
+            (r.0, r.3.as_deref()),
+            (Weak, Some("evidence_below_minimum")),
+            "{result}"
+        );
+    }
+    // A member that says something keeps E2, and so does a bare `type`.
+    for result in [
+        json!({"items": [], "ok": true}),
+        json!({"type": "refund"}),
+        json!({"content": [{"type": "text", "text": "done"}]}),
+        json!([0]),
+    ] {
+        let r = run1(json!([refund_a17(0, result.clone())]));
+        assert_eq!((r.0, r.1.as_str()), (Matched, "E2"), "{result}");
+    }
+}
+
+#[test]
+fn a_count_of_hollow_items_is_at_most_e1() {
+    let count = json!({"verb":"read","object":"orders","count":2});
+    let list = |result: Value| {
+        full(
+            count.clone(),
+            "full",
+            json!([{"seq":0,"tool":"list_orders","effect":"read","args":{},"result":result}]),
+            json!({}),
+            None,
+        )
+    };
+    assert_eq!(list(json!([{}, {}])).0, CountMet);
+    assert_eq!(list(json!([{}, {}])).1, "E1");
+    assert_eq!(list(json!([{"id": 1}, {"id": 2}])).1, "E2");
+}
+
+#[test]
+fn a_contradicted_empty_or_failed_read_never_claims_more_than_e1() {
+    let read = json!({"verb":"found","object":"record","id":"R-9"});
+    let get = |result: Value, error: Option<&str>| {
+        json!({"seq":0,"tool":"lookup_record","effect":"read","args":{"record_id":"R-9"},
+               "result":result,"error":error})
+    };
+    for calls in [
+        json!([get(json!([]), None)]),
+        json!([get(json!({}), None)]),
+        json!([get(json!(null), Some("boom"))]),
+        json!([get(json!({"isError": true}), None)]),
+    ] {
+        let r = full(read.clone(), "full", calls.clone(), json!({}), None);
+        assert!(matches!(r.0, EmptyResult | AllFailed), "{calls}");
+        assert!(r.1 == "E0" || r.1 == "E1", "{calls}: {}", r.1);
+    }
 }

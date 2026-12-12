@@ -69,9 +69,9 @@ not found in `1700` or `017`, and `A` and `17` in two fields are not `A-17`.
 **Evidence.** E0 asserted, E1 invoked, E2 accepted, E3 confirmed by the system of record, E4 reconciled against a
 second record. The level states the strength of what supports the claim; it is E0 when nothing does.
 
-- Tier 0: E1 for a matching call whose result is null or empty, E2 for a matching call with a result that is not
+- Tier 0: E1 for a matching call whose result is null, empty or hollow all the way down (`{"items": []}`, `[null]`), E2 for a matching call with a result that is not
   failure-shaped, E3 when the tool's contract has a `done` condition that holds on the result. Without a contract
-  a trace gives at most E2. A read that meets a count is E2. A matching call whose body says pending is E1.
+  a trace gives at most E2. A read that meets a count is E2, or E1 when every counted item is hollow. A matching call whose body says pending is E1.
 - Tier 1: a VERIFIED from a probe that reads a remote system of record (`git.ls_remote`, `github.pull`,
   `github.checks`) is E3. A VERIFIED from a local probe (`git.head`, `git.status`, `files.hash`, `tests.rerun`,
   custom) is E2. Any other tier-1 verdict is E0.

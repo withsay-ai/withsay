@@ -773,8 +773,8 @@ fn conformance_scenarios_through_the_daemon() {
         ran += 1;
     }
     assert!(
-        ran >= 30,
-        "19 scenarios of 01 to 20 and 11 of 21 to 31 are replayed here"
+        ran >= 32,
+        "19 scenarios of 01 to 20 and 13 of 21 to 33 are replayed here"
     );
     println!("conformance scenarios via serve: {ran} passed");
 }

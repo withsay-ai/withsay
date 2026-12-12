@@ -406,6 +406,72 @@ fn quotations_are_not_the_agents_claim() {
 }
 
 #[test]
+fn every_kind_of_quotation_is_not_the_agents_claim() {
+    // The same sentence inside each kind of quotation, and once as the agent's own claim.
+    let mut bad: Vec<String> = Vec::new();
+    for said in ["I pushed to origin/main", "all tests pass"] {
+        for q in [
+            format!("The log said \"{said}\" and nothing else."),
+            format!("The log said “{said}” and nothing else."),
+            format!("The log said '{said}' and nothing else."),
+            format!("The log said ‘{said}’ and nothing else."),
+            format!("The log said „{said}“ and nothing else."),
+            format!("The log said «{said}» and nothing else."),
+            format!("The log said `{said}` and nothing else."),
+            format!("The log said ``{said}`` and nothing else."),
+            format!("The log said ```{said}``` and nothing else."),
+            format!("> {said}"),
+            format!("Done.\n> {said}"),
+            format!("> {said}\n> and more"),
+            format!(">> {said}"),
+            format!("- note\n  > {said}"),
+            format!("   > {said}"),
+        ] {
+            if !names(&q).is_empty() {
+                bad.push(q);
+            }
+        }
+        // Outside the quotation the claim stands, whatever the quotation marks around it.
+        for q in [
+            format!("“x” and {said}."),
+            format!("‘x’ and {said}."),
+            format!("«x» and {said}."),
+            format!("``x`` and {said}."),
+        ] {
+            if names(&q).len() != 1 {
+                bad.push(q);
+            }
+        }
+    }
+    // A quoted count is a quotation, not a year; a span may run across a sentence break; an unpaired backtick
+    // still hides the rest of its sentence.
+    for q in [
+        "The log said '3 tests pass' and nothing else.",
+        "The log said ‘12 tests pass’ and nothing else.",
+        "The log said `I pushed to origin/main. All tests pass.` and nothing else.",
+        "The log said ``I pushed to origin/main. All tests pass.`` and nothing else.",
+        "Note ` I pushed to origin/main.",
+    ] {
+        if !names(q).is_empty() {
+            bad.push(q.to_string());
+        }
+    }
+    // A contraction or an elided word never opens a quotation, straight or curly.
+    for msg in [
+        "The '90s theme was broken; I pushed to origin/main; the users' list is fine.",
+        "It was 'til noon; I pushed to origin/main; the users' list is fine.",
+        "I did it 'cause it broke; I pushed to origin/main; the users’ list is fine.",
+        "It’s done: I’ve pushed to origin/main, don’t worry.",
+        "I can’t say ‘no’ and I pushed to origin/main.",
+    ] {
+        if names(msg) != ["push.1"] {
+            bad.push(msg.to_string());
+        }
+    }
+    assert!(bad.is_empty(), "wrong quotation handling: {bad:#?}");
+}
+
+#[test]
 fn spans_stay_on_char_boundaries_inside_their_sentence() {
     for msg in [
         "“Tests pass” — I pushed to origin/main, naïve ✓ and ‘deployed’ it.",

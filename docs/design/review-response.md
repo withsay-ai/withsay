@@ -889,3 +889,33 @@ With the double given `reasserts_all`, `errata_named` and `health`, the complete
 is a check against the plan's own design, not an independent result. The TypeScript cross-check was not run: it
 needs `stripTypeScriptTypes` with `mode: 'transform'`, which the local Node (26) refuses. The TypeScript clients are
 held to the same shared fixtures (`spec/conformance/clients/`) and their own suite instead.
+
+## Appendix. Items closed after the final check
+
+Four leftover findings of the independent code review of the merged WP1 and WP1b work. Each was reproduced with a
+failing test on the code at `8fda285` before the change, except where stated. Scenarios 01 to 20, every pinned row
+of `synthetic.jsonl` and the lineage bundles hold unchanged.
+
+1. **Evidence of an empty result.** The named rows were not reproduced: `EmptyResult` and `AllFailed` already carry
+   E0, so no contradicted row claims above E1 (`a_contradicted_empty_or_failed_read_never_claims_more_than_e1`
+   holds on the old code and stays as a guard). One related defect was reproduced and the rule extended: a result
+   that is empty only below the top level, such as `{"items": []}`, `[null]` or an MCP `content` of blank text, was
+   not "empty" to the check and was given E2. The evidence level now reads such a result as E1 (the verdict is
+   unchanged: VERIFIED, `matched`; `min_evidence: E2` turns it into UNVERIFIABLE). A count met only by hollow items
+   is E1 as well. New scenario `32-hollow-result-evidence`.
+2. **Distinct-count keys.** Reproduced. Keys were compared as written, so `src/A.rs` and `./src/a.rs` counted twice.
+   A `path` or `url` member, and any value holding a slash, is now read by its normal form: a path is
+   percent-decoded (an encoded slash stays one name), lower-cased, with no `.` segment and no doubled or trailing
+   slash; a URL keeps the case of its path and query and lower-cases its scheme and host. `id`, `key`, `name` and
+   other scalars are trimmed and lower-cased. `..` segments and symbolic links are not resolved, and two paths
+   that differ only in case count once. New scenario `33-distinct-path-spellings`.
+3. **Quotation parity.** Reproduced. Handled before: `"…"`, `“…”`, `'…'`, a single backtick span and a block quote
+   introduced by `>`. Not handled: `‘…’`, `„…“`, `«…»`, a span in a double backtick run (the toggle read it as
+   plain text), and an elided apostrophe (`'90s`, `'til`) that opened a quotation and swallowed the next claim.
+   All now behave like the others, a backtick span that runs across a sentence break hides its text, and a quoted
+   number (`'3 tests pass'`) is a quotation, not a year. Contractions still do not open a quotation.
+4. **Ledger lock wait.** Not a defect but the item deferred in 2.4. `health` gains `ledger_wait_ms`
+   (`count`, `total`, `max` in milliseconds, and `acquired`), counted with atomics around the daemon's ledger
+   mutex. It is not in `capabilities`: an older daemon omits it and a client that does not read it is unaffected.
+   There was no failing test on the old code for this item; the field was absent by construction. It says nothing
+   about whether the wait matters under a workload, and nothing about other processes.

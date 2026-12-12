@@ -1,0 +1,95 @@
+{
+  "id": "33-distinct-path-spellings",
+  "requires": [
+    "evidence_levels"
+  ],
+  "daemon": "up",
+  "tools": {
+    "list_files": "read"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "list_files",
+          "args": {
+            "dir": "src"
+          },
+          "returns": [
+            {
+              "path": "src/Main.rs"
+            },
+            {
+              "path": "./src/main.rs"
+            },
+            {
+              "path": "src/lib%2Ers"
+            },
+            {
+              "path": "src/lib.rs/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "read",
+                "object": "distinct files",
+                "count": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I read 3 distinct files."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.read",
+            "CONTRADICTED",
+            "count_short"
+          ]
+        ],
+        "send_back": true,
+        "evidence": [
+          "E0"
+        ],
+        "identity": [
+          null
+        ],
+        "reason_code": [
+          "duplicate_items"
+        ],
+        "reason": [
+          "claimed 3, trace shows 2 distinct (repeats counted once)"
+        ]
+      }
+    ],
+    "final": "I read 3 distinct files.",
+    "raised": null,
+    "errata_active": 1,
+    "model_sees": [
+      {
+        "turn": 2,
+        "contains": "claimed 3, trace shows 2 distinct"
+      }
+    ],
+    "tool_results": []
+  }
+}

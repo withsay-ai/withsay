@@ -9,7 +9,7 @@ How a message becomes claims:
 1. The Markdown is split into blocks. Code blocks, block quotes (quoted tool output), HTML and tables are skipped.
 2. Each block is split into sentences.
 3. Text that makes no claim is skipped. Questions and instructions to the user ("run `cargo test`") skip the whole sentence. A future cue ("I will push", "next step"), a negation ("tests did not pass") or a conditional ("once you merge") skips only its own clause, a stretch split at a comma, a semicolon, `and` or `but`: "I pushed to origin/main and I'll open a PR tomorrow." gives one `git.push`. A sentence that opens with a conditional is conditional throughout. (Amended 2026-12-12.)
-4. Quoted text is not the agent's claim: a span inside `"…"`, `“…”` or `'…'` is skipped. (Amended 2026-12-12.)
+4. Quoted text is not the agent's claim: a span inside `"…"`, `“…”`, `„…“`, `«…»`, `'…'`, `‘…’` or a backtick span of any length is skipped, and so is a block quote introduced by `>`. An apostrophe inside a word ("didn't") or ahead of an elided one ("'til", "'90s") does not open a quotation. (Amended 2026-12-12.)
 5. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim. A hedge counts when it opens the sentence or sits in the clause that holds the verb.
 6. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
 
@@ -103,13 +103,13 @@ In agent frameworks the world is the agent's own tools, and a claim is checked a
 | `E3` | confirmed by the system of record | the system of record shows it |
 | `E4` | reconciled against a second record | two records agree |
 
-No probe produces E4 today. Without a tool contract a trace gives at most `E2`. A write call that returned nothing is still VERIFIED (`matched`) and says `E1`; that row is pinned by the conformance corpus. Source-grounding verdicts carry no `evidence`.
+No probe produces E4 today. Without a tool contract a trace gives at most `E2`. A write call that returned nothing, or a result that is empty all the way down (`{"items": []}`), is still VERIFIED (`matched`) and says `E1`; that row is pinned by the conformance corpus. Source-grounding verdicts carry no `evidence`.
 
 **Tool contracts.** A value of the `tools` map may be an object: `{"effect": "write", "operations": ["refund"], "id_arg": "order_id", "done": {"path": "status", "equals": ["succeeded"]}, "pending": {"path": "status", "equals": ["pending", "processing"]}}`. Only `effect` is required. `operations` bind a call to the claim's verb (`effect_mismatch`), `id_arg` names the one argument read for the id, `done` gives `E3` when it holds on the result, and `pending` holds a call back (`pending_in_body`). A contract is declared by the caller and never inferred from a tool name.
 
 **`min_evidence`.** `context.min_evidence` (`"E1"` to `"E4"`) turns a VERIFIED below that level into UNVERIFIABLE (`evidence_below_minimum`) before it is signed. It is an argument of `Client.witness`; the adapters have no option for it.
 
-**`reason_code`.** `target_mismatch`, `effect_mismatch`, `pending_in_body` and `evidence_below_minimum` sit on a `weak` verdict (UNVERIFIABLE). `duplicate_items` sits on `count_short`: a claim of distinct items counts repeats once.
+**`reason_code`.** `target_mismatch`, `effect_mismatch`, `pending_in_body` and `evidence_below_minimum` sit on a `weak` verdict (UNVERIFIABLE). `duplicate_items` sits on `count_short`: a claim of distinct items counts repeats once, reading a path by its normal form (case, `./`, doubled and trailing slashes, `%XX` other than an encoded slash), a URL by its scheme, host and path, and an id without case or outer spaces.
 
 **`uncovered_text`.** With structured claims, the daemon still reads the final text, and a coding claim in it that no structured claim covers is listed as `{"type", "excerpt", "why": "not_in_report"}`. The list is advisory and unsigned, and covers the claim types above only: a business action written in prose is not found in text.
 
