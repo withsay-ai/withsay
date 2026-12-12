@@ -42,6 +42,95 @@ pub const LEGEND: [(Standing, &str); 8] = [
 ];
 pub const LEGEND_ALARM: &str = "heavy outline: CONTRADICTED, or found on a tested route";
 
+/// The legend of the page: (class of the mark, its word, what it means).
+pub const LEGEND_TAGS: [(&str, &str, &str); 7] = [
+    ("tg s", "SIGNED", "a receipt in the ledger"),
+    ("tg u", "UNSIGNED", "from the local index"),
+    ("tg d", "DECLARED", "stated by a caller"),
+    ("tg m", "SUMMARY", "derived"),
+    ("stamp s", "UNWITNESSED", "no probe read it"),
+    ("stamp c", "CONTRADICTED", "a strike"),
+    ("stamp c", "FOUND", "found on a tested route"),
+];
+
+pub const READ_FIRST: &str = "Read this first";
+pub const READ_FIRST_TEXT: &str = "Withsay.ai changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence that nothing happened.";
+pub const TRAIL: &str = "The trail";
+pub const TRAIL_SUB: &str = "Five stages, left to right. Click any item to follow it.";
+pub const TRAIL_SUB_STATIC: &str = "Five stages, left to right. The outline and the evidence follow below.";
+pub const HOW_TO_READ: &str = "How to read this";
+pub const HOW_LEAD: &str = "Each column is a stage. ";
+pub const HOW_JS: &str = "Click an item to see what led to it and what came of it";
+pub const HOW_JS_STORY: &str = ", or play the walkthrough.";
+pub const HOW_STATIC: &str = "Read each column from top to bottom. The walkthrough is listed under Evidence.";
+pub const NOTHING_HERE: &str = "Nothing recorded here.";
+pub const NOT_IN_LEDGER: &str = "Not in the ledger";
+pub const RECEIPT_DETAILS: &str = "Receipt details";
+pub const EVIDENCE_LEAD: &str = "Each receipt is a signed entry in the ledger. Items marked unsigned come from the local index.";
+pub const WALKTHROUGH: &str = "The walkthrough, as a list";
+pub const TAB_TRAIL: &str = "Trail";
+pub const TAB_OUTLINE: &str = "Outline";
+pub const TAB_EVIDENCE: &str = "Evidence";
+pub const THEME_BUTTON: &str = "Light / dark";
+pub const BRAND_TAG: &str = "lineage";
+pub const BRAND_LABEL: &str = "Withsay.ai lineage";
+
+/// (stage, column title, line under it) for the trail.
+pub fn trail_stage(s: Stage) -> (&'static str, &'static str) {
+    match s {
+        Stage::Origin => ("Started", "Session, source or claim"),
+        Stage::Found => ("Turned up", "Places it was seen"),
+        Stage::Action => ("Checked", "Checks and corrections"),
+        Stage::Output => ("At the output", "What reached the answer"),
+        Stage::Now => ("Where it stands", "Newest recorded state"),
+    }
+}
+
+/// (title, line under it) for the outline.
+pub fn outline_stage(s: Stage) -> (&'static str, &'static str) {
+    match s {
+        Stage::Origin => ("Where it entered", "The session, source or claim this started from."),
+        Stage::Found => ("Where it was seen", "Places it turned up."),
+        Stage::Action => ("What was done", "Checks, corrections and strikes the ledger recorded."),
+        Stage::Output => ("At the output", "What the ledger recorded about blocks, injections, refusals and edits."),
+        Stage::Now => ("Where it stands", "The newest recorded state, and what nothing has looked at."),
+    }
+}
+
+/// Plural of a stack of look-alike items.
+pub fn plural(k: NodeKind) -> String {
+    match k {
+        NodeKind::Occurrence => "places it was seen".into(),
+        NodeKind::Verdict => "verdicts".into(),
+        NodeKind::Check => "checks".into(),
+        NodeKind::Use => "uses".into(),
+        NodeKind::Route => "routes".into(),
+        NodeKind::Claim => "claims".into(),
+        NodeKind::Session => "sessions".into(),
+        NodeKind::Location => "locations".into(),
+        NodeKind::Source => "sources".into(),
+        k => format!("{}s", k.as_str()),
+    }
+}
+
+/// The short line a gap takes in the trail (the outline keeps the ledger's own sentence).
+pub fn gap_short(code: &str, signed_only: bool) -> Option<&'static str> {
+    Some(match code {
+        "block_not_recorded" => "Was the answer sent back?",
+        "inject_not_recorded" => "Was the correction shown later?",
+        "refusal_not_recorded" => "Was a write-back refused?",
+        "store_strike_not_recorded" => "Memory-store strikes",
+        "undo_result_not_recorded" => "Were the files restored?",
+        "no_occurrences" if signed_only => "Local index not read",
+        "no_occurrences" => "No occurrences in the local index",
+        "files_not_reread" => "Files not re-read since",
+        "no_check" => "No revocation check recorded",
+        "never_observed" => "Route classes never seen",
+        "other_ledgers" => "Other ledgers",
+        _ => return None,
+    })
+}
+
 pub fn standing_words(s: Standing) -> &'static str {
     match s {
         Standing::Recorded => "recorded (signed)",

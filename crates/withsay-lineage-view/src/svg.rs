@@ -1,22 +1,27 @@
-//! The one SVG drawer. The same markup serves the standalone file (no script, no style element)
-//! and the inline graph of the page: light colours are presentation attributes, the page's
-//! stylesheet overrides them by class for the dark theme. Hatches, dots and arrowheads are plain
-//! `<line>`, `<circle>` and `<path>` geometry: no pattern, marker, use, filter, href or url().
+//! The standalone SVG (`--format svg`), in the page's brand language: paper and ink, receipt
+//! strips with a dashed top edge, mono-caps stamps, square corners, no shadow, no fade. Colours are
+//! presentation attributes (light theme); there is no script and no style element. Hatches, dots
+//! and arrowheads are plain `<line>`, `<circle>` and `<path>` geometry: no pattern, marker, use,
+//! filter, href or url().
 use crate::esc::{cut, text};
 use crate::layout::{self, COL_PITCH, LEFT, Layout, NodeBox, PAGE_W};
 use crate::strings as s;
 use std::fmt::Write;
 use withsay_lineage::{Chain, Class, Doc, EdgeKind, Node, NodeKind, Stage, Standing, Status};
 
-pub const INK: &str = "#1c1b19";
-pub const SHEET: &str = "#fffdf8";
-pub const PAPER: &str = "#f7f4ee";
-pub const MUTE: &str = "#5d584d";
-pub const BLUE: &str = "#1f4fb5";
-pub const VERM: &str = "#b5301a";
-pub const YEL: &str = "#f2dd7e";
-const MONO: &str = "ui-monospace,Menlo,Consolas,monospace";
-const SANS: &str = "system-ui,-apple-system,Segoe UI,sans-serif";
+pub const INK: &str = "#15171A";
+pub const SHEET: &str = "#FCFCF8";
+pub const PAPER: &str = "#F5F5F0";
+pub const RULE: &str = "#C9CCC4";
+pub const MUTE: &str = "#565B63";
+pub const BLUE: &str = "#23408E";
+/// The strike: lines, the slash and stamps only.
+pub const VERM: &str = "#D7381E";
+/// Vermilion for small red text.
+pub const VERM_T: &str = "#B42C15";
+pub const YEL: &str = "#EFE3A6";
+const MONO: &str = "Sometype Mono,SFMono-Regular,Menlo,Consolas,monospace";
+const SANS: &str = "Libre Franklin,Franklin Gothic Medium,Helvetica Neue,Arial,sans-serif";
 
 /// Cut lengths (fixed numbers, so a cut depends on length only).
 pub const CUT_LABEL: usize = 26;
@@ -95,31 +100,18 @@ fn note_text(doc: &Doc, n: &Node) -> String {
     }
 }
 
-/// The accessible description of a node: its `<title>` (`button == false`) or the name of its
-/// outline button (`button == true`), which starts with the visible text so the name contains it.
-pub fn node_name(doc: &Doc, n: &Node, button: bool) -> String {
-    let mut o = if button {
-        let mut v = format!("{} {}", s::stage_words(n.stage), n.label);
-        if !n.tags.is_empty() {
-            v.push(' ');
-            v.push_str(&n.tags.join(", "));
-        }
-        v.push_str(", ");
-        v.push_str(s::standing_words(n.standing));
-        v
-    } else {
-        let mut v = format!(
-            "{}, {}, {}",
-            s::stage_words(n.stage),
-            n.label,
-            s::standing_words(n.standing)
-        );
-        for t in &n.tags {
-            v.push_str(", ");
-            v.push_str(t);
-        }
-        v
-    };
+/// The accessible description of a node: its `<title>`.
+pub fn node_name(doc: &Doc, n: &Node) -> String {
+    let mut o = format!(
+        "{}, {}, {}",
+        s::stage_words(n.stage),
+        n.label,
+        s::standing_words(n.standing)
+    );
+    for t in &n.tags {
+        o.push_str(", ");
+        o.push_str(t);
+    }
     let mut receipt = String::from("no receipt");
     for &e in &n.evidence {
         if let Some(ev) = doc.evidence.iter().find(|x| x.n == e) {
@@ -157,7 +149,7 @@ fn rect(
     };
     p!(
         o,
-        "<rect class=\"{cls}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"3\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"{sw}\"{d}/>",
+        "<rect class=\"{cls}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"{sw}\"{d}/>",
         b.0,
         b.1,
         b.2,
@@ -167,7 +159,7 @@ fn rect(
 
 /// The outline marks of one standing, as geometry (§9.2).
 pub fn shapes(st: Standing, alarm: bool, x: i32, y: i32, w: i32, h: i32) -> String {
-    let (sw, col) = if alarm { ("2.5", VERM) } else { ("1.5", INK) };
+    let (sw, col) = if alarm { ("3", INK) } else { ("2", INK) };
     let mut o = String::new();
     let full = (x, y, w, h);
     match st {
@@ -223,10 +215,7 @@ pub fn shapes(st: Standing, alarm: bool, x: i32, y: i32, w: i32, h: i32) -> Stri
             );
         }
         Standing::NotRecorded => {
-            p!(
-                o,
-                "<rect class=\"hit\" x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"transparent\" stroke=\"none\"/>"
-            );
+            rect(&mut o, "bx slip", YEL, YEL, "0", "", full);
             p!(
                 o,
                 "<path class=\"bk\" d=\"M{} {y} L{x} {y} L{x} {} L{} {}\" fill=\"none\" stroke=\"{col}\" stroke-width=\"{sw}\"/>",
@@ -247,9 +236,17 @@ pub fn shapes(st: Standing, alarm: bool, x: i32, y: i32, w: i32, h: i32) -> Stri
             );
         }
         Standing::NotShown => {
-            rect(&mut o, "bx st", SHEET, col, "1", "", (x + 6, y + 6, w, h));
-            rect(&mut o, "bx st", SHEET, col, "1", "", (x + 3, y + 3, w, h));
             rect(&mut o, "bx", SHEET, col, sw, "", full);
+            for dy in [4, 8] {
+                p!(
+                    o,
+                    "<line class=\"st\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{col}\" stroke-width=\"1\"/>",
+                    x + 4 * dy / 4,
+                    y + h + dy,
+                    x + w - 4 * dy / 4,
+                    y + h + dy
+                );
+            }
         }
     }
     o
@@ -397,6 +394,23 @@ fn edge_group(doc: &Doc, lay: &Layout, i: usize) -> String {
     o
 }
 
+/// Colour of the frame around the tag line, for the nodes that carry a stamp word.
+fn stamp_colour(n: &Node) -> Option<&'static str> {
+    if is_alarm(n) {
+        Some(VERM_T)
+    } else if n
+        .tags
+        .iter()
+        .any(|t| matches!(t.as_str(), "VERIFIED" | "control_found"))
+    {
+        Some(BLUE)
+    } else if n.standing == Standing::NotObserved {
+        Some(MUTE)
+    } else {
+        None
+    }
+}
+
 fn node_group(doc: &Doc, k: usize, b: &NodeBox) -> String {
     let n = &doc.nodes[k];
     let alarm = is_alarm(n);
@@ -411,26 +425,10 @@ fn node_group(doc: &Doc, k: usize, b: &NodeBox) -> String {
         if alarm { " alarm" } else { "" },
         if struck { " struck" } else { "" }
     );
-    p!(o, "<title>{}</title>", text(&node_name(doc, n, false)));
+    p!(o, "<title>{}</title>", text(&node_name(doc, n)));
     let desc: Vec<String> = n.fields.iter().map(|(a, v)| format!("{a}: {v}")).collect();
     p!(o, "<desc>{}</desc>", text(&desc.join("; ")));
     o.push_str(&shapes(n.standing, alarm, b.x, b.y, b.w, b.h));
-    p!(
-        o,
-        "<rect class=\"hlr\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"3\" fill=\"{YEL}\" opacity=\"0\"/>",
-        b.x,
-        b.y,
-        b.w,
-        b.h
-    );
-    p!(
-        o,
-        "<rect class=\"ring\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"5\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"3\" opacity=\"0\"/>",
-        b.x - 4,
-        b.y - 4,
-        b.w + 8,
-        b.h + 8
-    );
     if matches!(chain, Chain::Failed | Chain::NotRun | Chain::UncheckedTail) {
         p!(
             o,
@@ -450,25 +448,44 @@ fn node_group(doc: &Doc, k: usize, b: &NodeBox) -> String {
         b.y + 15,
         n.seq
     );
+    let tag = tag_text(n);
+    let stamp = stamp_colour(n);
+    if let Some(c) = stamp {
+        p!(
+            o,
+            "<rect class=\"stp\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"13\" fill=\"none\" stroke=\"{c}\" stroke-width=\"1.5\"/>",
+            b.x + 41,
+            b.y + 5,
+            tag.chars().count() as i32 * 6 + 8
+        );
+    }
     p!(
         o,
-        "<text class=\"tg\" x=\"{}\" y=\"{}\" font-size=\"10\" font-family=\"{MONO}\" fill=\"{INK}\">{}</text>",
-        b.x + 44,
+        "<text class=\"tg\" x=\"{}\" y=\"{}\" font-size=\"10\" font-weight=\"700\" font-family=\"{MONO}\" fill=\"{}\">{}</text>",
+        b.x + 45,
         b.y + 15,
-        text(&tag_text(n))
+        stamp.unwrap_or(INK),
+        text(&tag)
     );
-    let deco = if struck {
-        " text-decoration=\"line-through\""
-    } else {
-        ""
-    };
     p!(
         o,
-        "<text class=\"lb\" x=\"{}\" y=\"{}\" font-size=\"12\" font-family=\"{SANS}\" fill=\"{INK}\"{deco}>{}</text>",
+        "<text class=\"lb\" x=\"{}\" y=\"{}\" font-size=\"12\" font-weight=\"500\" font-family=\"{SANS}\" fill=\"{INK}\">{}</text>",
         b.x + 10,
         b.y + 31,
         text(&cut(&n.label, CUT_LABEL))
     );
+    if struck {
+        // the strike: a vermilion line, tilted; the label stays legible
+        let w = (cut(&n.label, CUT_LABEL).chars().count() as i32 * 6).min(b.w - 20);
+        p!(
+            o,
+            "<line class=\"sk\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{VERM}\" stroke-width=\"1.5\"/>",
+            b.x + 8,
+            b.y + 29,
+            b.x + 12 + w,
+            b.y + 27
+        );
+    }
     let note = note_text(doc, n);
     if !note.is_empty() {
         p!(
@@ -494,15 +511,11 @@ pub fn graph_body(doc: &Doc, lay: &Layout) -> String {
         Stage::Output,
         Stage::Now,
     ] {
+        let (title, sub) = s::trail_stage(st);
+        let x = LEFT + i32::from(layout::column(st)) * COL_PITCH;
         p!(
             o,
-            "<text class=\"ch\" x=\"{}\" y=\"18\" font-size=\"11\" font-family=\"{SANS}\" fill=\"{MUTE}\">{}</text>",
-            LEFT + i32::from(layout::column(st)) * COL_PITCH,
-            text(&format!(
-                "{}: {}",
-                s::stage_words(st),
-                s::stage_question(st)
-            ))
+            "<text class=\"ch\" x=\"{x}\" y=\"14\" font-size=\"11\" font-weight=\"700\" font-family=\"{SANS}\" fill=\"{INK}\">{title}</text><text class=\"cs\" x=\"{x}\" y=\"26\" font-size=\"9\" font-family=\"{MONO}\" fill=\"{MUTE}\">{sub}</text>"
         );
     }
     o.push_str("</g><g class=\"edges\">");
@@ -517,16 +530,6 @@ pub fn graph_body(doc: &Doc, lay: &Layout) -> String {
     }
     o.push_str("</g>");
     o
-}
-
-/// The inline graph of the page (an `<svg>` with the contract id).
-pub fn graph_svg(doc: &Doc, lay: &Layout) -> String {
-    format!(
-        "<svg id=\"wl-graph\" class=\"wl-svg\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"{w}\" height=\"{h}\" aria-hidden=\"true\" focusable=\"false\">{}</svg>",
-        graph_body(doc, lay),
-        w = lay.width,
-        h = lay.height
-    )
 }
 
 /// Legend swatches, three per row; returns the markup and its height.
@@ -638,12 +641,37 @@ pub fn standalone(doc: &Doc, lay: &Layout) -> String {
             text(body)
         );
     };
-    t(
-        &mut o,
-        30,
-        20,
-        INK,
-        &format!("{} ({})", s::TITLE, s::SUBTITLE),
+    // top rule, the symbol (a w and the slash), the title, and the status as a tilted stamp
+    p!(
+        o,
+        "<rect x=\"{LEFT}\" y=\"0\" width=\"{}\" height=\"3\" fill=\"{INK}\"/>",
+        PAGE_W - 2 * LEFT
+    );
+    p!(
+        o,
+        "<g transform=\"translate({LEFT},10) scale(0.4375)\"><path d=\"M5 15 14 46 23 23 32 46 41 15\" fill=\"none\" stroke=\"{INK}\" stroke-width=\"8\" stroke-linejoin=\"miter\" stroke-miterlimit=\"2\"/><path d=\"M45.5 60 59.5 4\" fill=\"none\" stroke=\"{VERM}\" stroke-width=\"6.5\"/></g>"
+    );
+    p!(
+        o,
+        "<text x=\"{}\" y=\"30\" font-size=\"20\" font-weight=\"800\" font-family=\"{SANS}\" fill=\"{INK}\">{}</text>",
+        LEFT + 40,
+        text(&format!("{} ({})", s::TITLE, s::SUBTITLE))
+    );
+    let word = s::status_words(doc.status).to_uppercase();
+    let stamp_col = match doc.status {
+        Status::Struck | Status::Contradicted | Status::Found => VERM_T,
+        _ => MUTE,
+    };
+    let sw = word.chars().count() as i32 * 9 + 20;
+    let (sx, sy) = (PAGE_W - LEFT - sw, 14);
+    p!(
+        o,
+        "<g transform=\"rotate(-3 {} {})\"><rect x=\"{sx}\" y=\"{sy}\" width=\"{sw}\" height=\"26\" fill=\"none\" stroke=\"{stamp_col}\" stroke-width=\"2\"/><text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" font-family=\"{MONO}\" fill=\"{stamp_col}\">{}</text></g>",
+        sx + sw / 2,
+        sy + 13,
+        sx + sw / 2,
+        sy + 18,
+        text(&word)
     );
     t(
         &mut o,
@@ -681,8 +709,10 @@ pub fn standalone(doc: &Doc, lay: &Layout) -> String {
     }
     p!(
         o,
-        "<g transform=\"translate(0,{})\">{leg}</g>",
-        head_h + rows + 16
+        "<line x1=\"{LEFT}\" y1=\"{y}\" x2=\"{}\" y2=\"{y}\" stroke=\"{RULE}\" stroke-width=\"1\"/><g transform=\"translate(0,{})\">{leg}</g>",
+        PAGE_W - LEFT,
+        head_h + rows + 16,
+        y = head_h + rows + 8
     );
     t(
         &mut o,
@@ -693,12 +723,4 @@ pub fn standalone(doc: &Doc, lay: &Layout) -> String {
     );
     o.push_str("</svg>\n");
     o
-}
-
-/// The legend as a small inline drawing for the page header.
-pub fn legend_svg() -> String {
-    let (body, h) = legend(0);
-    format!(
-        "<svg class=\"wl-legend\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {PAGE_W} {h}\" width=\"{PAGE_W}\" height=\"{h}\" aria-hidden=\"true\" focusable=\"false\">{body}</svg>"
-    )
 }
