@@ -106,6 +106,10 @@ class GraphitiConnector:
         self.strict = strict
         self.channel = "store:" + (name or "graphiti:" + ",".join(self.group_ids))[:100]
         self.can: tuple[str, ...] = ("placeholder",)
+        self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
+            "episodes and entity summaries that state the fact",
+            "the edge stays valid and retrievable (as the placeholder)",
+        )
         self._search = search or self._native_search
         self._located: dict[str, str] = {}  # uuid -> the fact `locate` read
 

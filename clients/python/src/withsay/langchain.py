@@ -19,7 +19,7 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
 - Deep Agents' summarisation runs in `wrap_model_call` outside this middleware: errata are appended after it.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
-repeats withheld content does (`None` follows the daemon; "off" also drops the notices that are injected beside the
+repeats withheld content does (`None` acts as "block"; "off" also drops the notices that are injected beside the
 errata). `withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
 and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps what it holds.
 A daemon failure leaves the request as it is (one warning), or raises under `strict`.

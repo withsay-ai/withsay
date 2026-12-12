@@ -18,7 +18,7 @@ Python has no SessionStart/PostCompact events: errata are injected on UserPrompt
 PreCompact on the next PostToolUse. A resumed session cannot be detected, so pass `resumed=True`.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a Stop or SubagentStop
-whose message repeats withheld content does (`None` follows the daemon; "off" also drops the notices injected beside
+whose message repeats withheld content does (`None` acts as "block"; "off" also drops the notices injected beside
 the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
 reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
 """

@@ -26,7 +26,7 @@ Checked against openai-agents 0.27.0 (offline, `agents.testing.ScriptedModel`):
 Unsupported (untested): streaming (`Runner.run_streamed`) and structured `output_type` agents.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
-repeats withheld content does (`None` follows the daemon; "off" also drops the notices that `with_errata` appends).
+repeats withheld content does (`None` acts as "block"; "off" also drops the notices that `with_errata` appends).
 `withhold_context=True` is an option of `run_verified` only: it chains a `RunConfig.call_model_input_filter` after
 yours that sends the text of the model input to `unlearn_scan` and puts the placeholder over matched spans, in copies
 (the session keeps what it holds). The guardrail, the hooks and `with_errata` cannot rewrite a model input, so they

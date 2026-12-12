@@ -111,6 +111,10 @@ class Mem0Connector:
             raise ValueError("limit must be at least 1")
         self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
+        self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
+            "Mem0 history rows keep the old text (old_memory)",
+            "a consolidation may rewrite the memory",
+        )
         self._search = search or self._native_search
         self._located: dict[str, _Item] = {}
         self.memory = memory
@@ -242,7 +246,12 @@ class Mem0Connector:
         return list(res["results"] if isinstance(res, dict) else res)
 
     def _get(self, memory_id: str) -> _Item | None:
-        raw = self.memory.get(memory_id)
+        try:
+            raw = self.memory.get(memory_id)
+        except Exception as e:  # the platform client raises on a missing id (u: which class); OSS returns None
+            if "not found" not in str(e).lower() and "notfound" not in type(e).__name__.lower():
+                raise
+            return None
         found = _items([raw]) if isinstance(raw, dict) else []
         return found[0] if found else None
 

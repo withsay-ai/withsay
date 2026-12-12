@@ -163,6 +163,12 @@ class FakePlatform(_Store):
             "results": results,
         })  # fmt: skip
 
+    def get(self, memory_id: str) -> dict[str, Any] | None:
+        if memory_id not in self.rows:  # the platform client raises on a missing id (as its `update` does)
+            self.calls.append(("get", (memory_id,), {}))
+            raise PlatformError("The requested resource was not found")
+        return super().get(memory_id)
+
     def add(self, messages: Any, **kwargs: Any) -> Any:
         self.calls.append(("add", (messages,), copy.deepcopy(kwargs)))
         ids = {k: v for k, v in kwargs.items() if k in IDENTITY and v}

@@ -48,6 +48,11 @@ def test_channel_and_modes(pg: FakePg) -> None:
     assert conn(pg, name="pgvector:docs").channel == "store:pgvector:docs"
 
 
+def test_not_reached_depends_on_the_vector_column(pg: FakePg) -> None:
+    assert any("old vector stays" in n for n in conn(pg).not_reached)
+    assert not any("vector" in n for n in conn(pg, vector_column=VECTOR).not_reached)
+
+
 def test_locate_honours_limit_and_never_names_the_vector_without_vector_column(pg: FakePg) -> None:
     for i in range(5):
         pg.seed(f"r{i}", f"fact number {i}", {"rank": i})

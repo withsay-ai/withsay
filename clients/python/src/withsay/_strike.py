@@ -156,13 +156,13 @@ def unsupported(can: Sequence[str], action: Pending) -> Outcome | None:
 
 
 def withheld_instruction(instruction: str | None, hits: Sequence[Hit], policy: str | None) -> str | None:
-    """What an adapter sends back for a gate result. `policy` is the adapter's `withheld` option: None follows the
-    daemon (its `instruction` as given); "block" adds the fixed sentence when withheld content was seen and the
-    daemon did not already send it; "report" and "off" drop that sentence and keep any other instruction."""
-    if policy is None:
-        return instruction
+    """What an adapter sends back for a gate result. `policy` is the adapter's `withheld` option. None and "block"
+    add the fixed sentence when withheld content was seen and the daemon did not already send it (the design's default
+    policy is block, and a witness result carries the hits but not the daemon's policy, so None cannot tell "report"
+    apart: say "report" to not send the answer back). "report" and "off" drop that sentence and keep any other
+    instruction."""
     sentence = withheld_sentence(hits)
-    if policy == "block" and sentence:
+    if policy in (None, "block") and sentence:
         if instruction is None:
             return sentence
         return instruction if sentence in instruction else f"{instruction}\n{sentence}"

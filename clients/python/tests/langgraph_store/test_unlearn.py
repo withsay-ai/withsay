@@ -35,6 +35,10 @@ def test_channel_and_modes(store: FakeStore) -> None:
     assert (c.channel, c.can) == ("store:langgraph:memories.u1", ("placeholder", "delete"))
 
 
+def test_not_reached_is_declared(store: FakeStore) -> None:
+    assert any("directly" in n for n in conn(store).not_reached)
+
+
 def test_locate_honours_limit_and_carries_the_whole_value(store: FakeStore) -> None:
     for i in range(5):
         store.seed(NS, f"k{i}", {"data": {"text": f"fact {i}"}, "n": i})

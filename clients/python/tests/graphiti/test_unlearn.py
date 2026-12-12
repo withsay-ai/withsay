@@ -33,6 +33,10 @@ def test_channel_and_modes(graphiti: FakeGraphiti) -> None:
     assert (c.channel, c.can) == ("store:graphiti:g1", ("placeholder",))
 
 
+def test_not_reached_is_declared(graphiti: FakeGraphiti) -> None:
+    assert any("episodes" in n for n in conn(graphiti).not_reached)
+
+
 async def test_locate_honours_limit_and_carries_the_attributes(graphiti: FakeGraphiti) -> None:
     for i in range(5):
         graphiti.seed(f"fact number {i}", rank=i)

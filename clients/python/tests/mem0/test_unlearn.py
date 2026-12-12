@@ -34,6 +34,19 @@ def test_channel_and_modes(mem: FakeMemory) -> None:
     assert conn(mem, name="mem0:custom").channel == "store:mem0:custom"
 
 
+def test_not_reached_is_declared(mem: FakeMemory) -> None:
+    assert any("history" in n for n in conn(mem).not_reached)
+
+
+def test_a_platform_that_raises_on_a_missing_id_reads_as_absent(plat: FakePlatform) -> None:
+    plat.allow_delete = True
+    mid = plat.seed(FACT)
+    c = conn(plat, platform=True)
+    c.locate()
+    assert c.remove(pending(mid, "delete")).state == "applied"  # the read-back `get` raises: the memory is absent
+    assert c.restore(pending(mid, "delete"), Original(FACT, {})).state == "restored_new_id"
+
+
 def test_locate_honours_limit_and_says_so(mem: FakeMemory) -> None:
     ids = [mem.seed(f"fact number {i}", {"k": i}) for i in range(5)]
     cut = conn(mem, limit=3).locate()

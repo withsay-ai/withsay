@@ -44,7 +44,7 @@ Checked against google-adk 2.16.1 (google-genai 3.9.0) on CPython 3.11 and 3.14:
 - Not verified: Workflow nodes, live (bidi) mode.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a gated answer that
-repeats withheld content does (`None` follows the daemon; "off" also drops the notices appended beside the errata).
+repeats withheld content does (`None` acts as "block"; "off" also drops the notices appended beside the errata).
 `withhold_context=True` makes `before_model_callback` send the text of `llm_request.contents` (text parts and the
 string values of function responses) to `unlearn_scan` and put the placeholder over matched spans, in deep copies:
 the events the session service holds keep their text. Hosted tools and what the model saw in earlier calls are not

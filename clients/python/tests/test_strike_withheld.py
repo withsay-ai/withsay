@@ -83,7 +83,8 @@ def test_unsupported_modes_and_placeholders_are_refused() -> None:
 
 @pytest.mark.parametrize(
     ("policy", "instruction", "expected"),
-    [(None, None, None), (None, "x", "x"),
+    [(None, None, core.withheld_sentence([Hit(0, "W-0042", 0)])),
+     (None, "x", "x\n" + core.withheld_sentence([Hit(0, "W-0042", 0)])),
      ("block", None, core.withheld_sentence([Hit(0, "W-0042", 0)])),
      ("block", "x", "x\n" + core.withheld_sentence([Hit(0, "W-0042", 0)])),
      ("report", core.withheld_sentence([Hit(0, "W-0042", 0)]), None),

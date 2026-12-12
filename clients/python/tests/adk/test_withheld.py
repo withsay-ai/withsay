@@ -43,7 +43,7 @@ def test_options_are_checked() -> None:
 
 @pytest.mark.parametrize(
     ("policy", "daemon_instruction", "sent_back"),
-    [("block", None, True), ("block", SENTENCE, True), (None, None, False), (None, SENTENCE, True),
+    [("block", None, True), ("block", SENTENCE, True), (None, None, True), (None, SENTENCE, True),
      ("report", None, False), ("report", SENTENCE, False), ("off", SENTENCE, False)],
 )  # fmt: skip
 async def test_the_answer_is_sent_back_as_the_option_says(

@@ -136,6 +136,10 @@ class LangGraphStoreConnector:
         self._path = text_key.split(".")
         self.channel = "store:" + (name or "langgraph:" + ".".join(self.namespace))[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
+        self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
+            "a store a graph writes through directly",
+            "the store's own history, backups and the earlier vectors of an index it did not re-embed",
+        )
         self._search = search or self._native_search
         self._located: dict[str, _Item] = {}
 

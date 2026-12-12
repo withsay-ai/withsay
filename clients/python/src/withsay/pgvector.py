@@ -161,6 +161,11 @@ class PgvectorConnector:
         label = ":".join([f"pgvector:{schema + '.' if schema else ''}{table}", *(str(v) for v in where.values())])
         self.channel = "store:" + (name or label)[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
+        self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
+            "dead tuples until VACUUM, WAL and replicas",
+            "rows of other tables that embed the same text",
+            *(() if vector_column else ("the old vector stays: no vector_column was given",)),
+        )
         self._search = search
         self._located: dict[str, _Row] = {}
         self.conn = conn

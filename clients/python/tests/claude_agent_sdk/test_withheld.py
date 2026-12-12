@@ -35,7 +35,8 @@ def test_options_are_checked() -> None:
     ("policy", "daemon_instruction", "reply"),
     [("block", None, {"decision": "block", "reason": SENTENCE}),
      ("block", SENTENCE, {"decision": "block", "reason": SENTENCE}),
-     (None, None, {}), (None, SENTENCE, {"decision": "block", "reason": SENTENCE}),
+     (None, None, {"decision": "block", "reason": SENTENCE}),
+     (None, SENTENCE, {"decision": "block", "reason": SENTENCE}),
      ("report", None, {}), ("report", SENTENCE, {}), ("off", SENTENCE, {})],
 )  # fmt: skip
 async def test_stop_replies_as_the_option_says(
