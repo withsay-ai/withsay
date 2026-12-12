@@ -30,8 +30,11 @@ Limits:
    of a page. A NULL id or two equal ids within one page raise `ValueError`, in `undo` too: fix the rows, then undo;
    a repeat split exactly at a page boundary cannot be seen with `"id" > %s` and goes unreported.
 6. A strike is not a ledger receipt (F32): the trail is the `withsay_*` metadata keys, `policy.strike` is not
-   consulted and `apply=True` is the caller's consent. Errata stored hashed are never matched. A row restating two
-   errata is struck under one. `undo()` against a daemon for another ledger root restores everything.
+   consulted and `apply=True` is the caller's consent. Errata stored hashed are never matched. A row restating
+   several errata is struck under all of them (`withsay_corrections`), and `undo` takes back one correction at a
+   time, re-rendering the row with the rest while any still applies; a daemon that does not send every correction
+   (`reasserts_all`) strikes under one, and the report line says so. `undo()` against a daemon for another ledger
+   root restores everything.
 7. Metadata is round-tripped through Python's `json`: a float is written back as Python's shortest repr of the
    parsed double, so a number with more digits than a double holds loses them. `NaN` / `Infinity` literals make the
    row `skipped: "metadata"`; a number out of double range (`1e400`) cannot be written back and the row is skipped.
@@ -51,7 +54,14 @@ DELETE; `restore` then INSERTs the row again under the same id (the vector too, 
 row comes back with no vector, which the outcome says). Not reached: the old vector when `vector_column` is not
 given, dead tuples until VACUUM, WAL, replicas, backups, rows of other tables that embed the same text. A table with
 other NOT NULL columns the connector does not know cannot be re-inserted: `restore` then reports the driver's error.
-`reprobe` needs `search=` (this connector has no similarity search) and never sets `complete`.
+`reprobe` needs `search=` (this connector has no similarity search) and never sets `complete`. A row carries a
+version tag only when the search returns the metadata: a mapping with the `metadata_column` (or `meta`) key, or a
+third element; its `source_version` string is the tag, and a row without the metadata carries none.
+
+A write waits when its check was cut or did not run in full only with `on_incomplete="stop"` (`WithsayIncomplete`);
+the default `"proceed"` writes as before. `strict` keeps its meaning. `restore` writes the original text and the
+row's current metadata minus `withsay_withheld` (and `withsay_vector`), so a key a person edited during the hold is
+kept and the outcome names it.
 """
 
 from __future__ import annotations
@@ -61,7 +71,7 @@ import itertools
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ._strike import (
@@ -72,15 +82,23 @@ from ._strike import (
     META_VECTOR,
     META_WITHHELD,
     Change,
+    OnIncomplete,
     Report,
     WithsayStruck,
+    check_on_incomplete,
+    decide_undo,
     intact,
+    join_notes,
+    one_per_item,
+    ordered,
     placeholder_of,
     refuse,
-    restored_meta,
+    restore_meta,
+    route_version,
     struck_meta,
     struck_text,
     tag_of,
+    undo_candidate,
     unsupported,
     version_of,
     why,
@@ -121,7 +139,9 @@ class PgvectorConnector:
     withsay session whose errata apply; `None` means every active erratum of the ledger root. `to_json` turns the
     metadata dict into the metadata parameter (pass `psycopg.types.json.Jsonb` or `psycopg2.extras.Json` if the
     driver refuses a string); the default `json.dumps(…, allow_nan=False)` refuses NaN / Infinity, so such a row is
-    skipped, never written. `limit` bounds a scan; `strict` makes `check` / `insert` raise instead of failing open.
+    skipped, never written. `limit` bounds a scan; `strict` makes `check` / `insert` raise instead of failing open;
+    `on_incomplete="stop"` makes them raise `WithsayIncomplete` when the check of the text was cut or did not run in
+    full.
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `pgvector:<table>` and the `where`
     values, joined by `:`), `vector_column` names the column to save, null and put back (never read otherwise), and
@@ -143,12 +163,15 @@ class PgvectorConnector:
         to_json: Callable[[dict[str, Any]], Any] = _DUMPS,
         limit: int = 10_000,
         strict: bool = False,
+        on_incomplete: OnIncomplete = "proceed",
         vector_column: str | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        check_on_incomplete(on_incomplete)
+        self.on_incomplete: OnIncomplete = on_incomplete
         if where is not None and not where:
             raise ValueError("where={} would mean the whole table: pass where=None to say so")
         where = dict(where or {})
@@ -191,52 +214,49 @@ class PgvectorConnector:
         for r in rows:
             if r.meta is not None and intact(r.text, r.meta):
                 continue
-            e = self.client.reasserts(r.text, self.session)
-            if e is None:
+            found = ordered(self.client.reasserts_all(r.text, self.session))
+            if not found:
                 continue
-            after = struck_text(r.text, e)
+            e = found[0]
+            after = struck_text(r.text, found)
             if r.meta is None:  # known before any write, so reported in a dry run too
                 skipped: str | None = "metadata"
             else:
-                skipped = self._update(r.raw_id, r.text, after, struck_meta(r.meta, r.text, e)) if apply else None
+                skipped = self._update(r.raw_id, r.text, after, struck_meta(r.meta, r.text, found)) if apply else None
             changes.append(Change(str(r.raw_id), e.erratum_id, e.receipt, r.text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
-        return Report(tuple(changes), scanned, complete)
+        note = one_per_item(self.client) if changes else None
+        return Report(tuple(replace(c, note=note) for c in changes), scanned, complete)
 
     def undo(self, erratum_id: str | None = None) -> Report:
-        """Restore struck rows byte-identical and set the flag false.
-
-        With `erratum_id`, those struck under it; without, those whose erratum is no longer active. A row changed
-        since the strike, or whose erratum flag is not a string, is skipped as `"changed"`. Raises on a daemon
-        failure or a failed scan.
+        """Take back one correction at a time. With `erratum_id`, that correction is withdrawn from the rows struck
+        under it; without, every correction that is no longer active. A row that still re-asserts a correction is
+        rendered again with the rest and stays marked; otherwise its original text goes back byte-identical and the
+        flag is set false. A row changed since the strike, or whose erratum flag is not a string, is skipped as
+        `"changed"`. Raises on a daemon failure or a failed scan.
         """
         rows, scanned, complete = self._scan()
-        struck = [r for r in rows if r.meta is not None and r.meta.get(META_STRUCK) is True]
-        if erratum_id is not None:
-            struck = [r for r in struck if r.meta is not None and r.meta.get(META_ERRATUM) == erratum_id]
-        else:
-            active = {e.erratum_id for e in self.client.errata(None).items}
-            # a non-str flag (a list is unhashable) is kept here and reported "changed" below, never raised
-            struck = [r for r in struck if r.meta is not None and not _str_in(r.meta.get(META_ERRATUM), active)]
+        active = {e.erratum_id for e in self.client.errata(None).items} if erratum_id is None else set()
+        # a non-str flag (a list is unhashable) is a candidate here and reported "changed" below, never raised
+        todo = [(r, r.meta) for r in rows if r.meta is not None and r.meta.get(META_STRUCK) is True]
+        todo = [(r, m) for r, m in todo if undo_candidate(m, erratum_id, active)]
+        one = one_per_item(self.client) if todo else None
         changes: list[Change] = []
-        for r in struck:
-            meta = r.meta or {}
-            eid, original, receipt = (
-                str(meta.get(META_ERRATUM)),
-                meta.get(META_ORIGINAL),
-                str(meta.get(META_RECEIPT) or ""),
-            )
-            if not isinstance(original, str) or not intact(r.text, meta):
-                changes.append(Change(str(r.raw_id), eid, receipt, r.text, r.text, False, "changed"))
+        for r, meta in todo:
+            eid, receipt = str(meta.get(META_ERRATUM)), str(meta.get(META_RECEIPT) or "")
+            u = decide_undo(self.client, self.session, r.text, meta, erratum_id, active, single=one is not None)
+            note = join_notes(u.note, one)
+            if u.state == "changed":
+                changes.append(Change(str(r.raw_id), eid, receipt, r.text, r.text, False, "changed", note))
                 continue
-            skipped = self._update(r.raw_id, r.text, original, restored_meta(meta))
-            changes.append(Change(str(r.raw_id), eid, receipt, r.text, original, skipped is None, skipped))
+            skipped = self._update(r.raw_id, r.text, u.text, {**meta, **u.flags})
+            changes.append(Change(str(r.raw_id), eid, receipt, r.text, u.text, skipped is None, skipped, note))
         return Report(tuple(changes), scanned, complete)
 
     def check(self, text: str) -> None:
         """Raise `WithsayStruck` if `text` re-asserts an active erratum; for write paths the connector does not own
         (an ORM, `PGVector.add_texts`). A daemon failure logs one warning per process and passes, unless `strict`."""
-        refuse(self.client, [text], self.session, strict=self.strict)
+        refuse(self.client, [text], self.session, strict=self.strict, on_incomplete=self.on_incomplete)
 
     def insert(self, values: dict[str, Any]) -> None:
         """`INSERT INTO T (<keys>) VALUES (%s, …)` and commit, refused with `WithsayStruck` when the text column's value
@@ -338,7 +358,8 @@ class PgvectorConnector:
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put the row back (text, metadata and, with `vector_column`, the vector), only if it still holds the
         placeholder; a deleted row is INSERTed again under its id."""
-        meta = {k: v for k, v in original.metadata.items() if k != META_VECTOR}
+        before = {k: v for k, v in original.metadata.items() if k != META_VECTOR}
+        meta = before
         vector = original.vector if original.vector is not None else original.metadata.get(META_VECTOR)
         raw_id = self._located[action.locator].raw_id if action.locator in self._located else action.locator
         try:
@@ -359,6 +380,7 @@ class PgvectorConnector:
             tag = None if now is None or now.meta is None else now.meta.get(META_WITHHELD)
             if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
                 return Outcome("not_restored", why="changed since it was withheld" if now else "the row is absent")
+            meta, kept = restore_meta(now.meta or {}, before)  # `remove` changed only the text and the flag
             reason = self._update(raw_id, now.text, original.text, meta, vector=vector)
             if reason is not None:
                 return Outcome("not_restored" if reason == "changed" else "failed", why=reason)
@@ -366,7 +388,7 @@ class PgvectorConnector:
         except Exception as e:
             self.conn.rollback()
             return Outcome("failed", why=why(e))
-        return Outcome("restored", readback=back.text if back else None)
+        return Outcome("restored", readback=back.text if back else None, why=kept)
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from the caller's `search`; `complete` is never set. There is no default: a table has no
@@ -377,9 +399,15 @@ class PgvectorConnector:
         def field(r: Any, i: int, key: str) -> Any:
             return r.get(key) if isinstance(r, Mapping) else r[i]
 
+        def meta(r: Any) -> Any:
+            if isinstance(r, Mapping):
+                return r.get(self.metadata_column, r.get("meta"))
+            return r[2] if len(r) > 2 else None
+
         return retrieval_route(
-            self.channel, self._search, queries, id=lambda r: str(field(r, 0, "id")), text=lambda r: field(r, 1, "text")
-        )
+            self.channel, self._search, queries, id=lambda r: str(field(r, 0, "id")),
+            text=lambda r: field(r, 1, "text"), version=lambda r: route_version(_meta(meta(r))),
+        )  # fmt: skip
 
     def _get(self, raw_id: Any) -> _Row | None:
         """The row with this id in the scope, or None."""
@@ -445,14 +473,19 @@ def _row(raw: Any) -> _Row | None:
     vec = str(raw[3]) if len(raw) > 3 and raw[3] is not None else None
     if not isinstance(text, str) or not text:
         return None
+    return _Row(raw_id, text, _meta(meta), vec)
+
+
+def _meta(meta: Any) -> dict[str, Any] | None:
+    """The metadata column's value as a dict; None when it is not a JSON object."""
     if meta is None:  # SQL NULL only; a JSON null is not an object
-        return _Row(raw_id, text, {}, vec)
+        return {}
     if isinstance(meta, str):
         try:
             meta = json.loads(meta, parse_constant=_reject_constant)
         except ValueError:
-            return _Row(raw_id, text, None, vec)
-    return _Row(raw_id, text, dict(meta) if isinstance(meta, dict) else None, vec)
+            return None
+    return dict(meta) if isinstance(meta, dict) else None
 
 
 def _zeros(vector: str) -> str:
