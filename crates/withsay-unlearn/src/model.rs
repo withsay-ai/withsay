@@ -29,8 +29,8 @@ pub const NOT_REACHED: [&str; 12] = [
     "anything a person remembers or copied by hand",
 ];
 
-/// §6: the rule that decided one receipt. `FoundInOutput` to `Released` belong to `subject.withheld`, the
-/// last four to `subject.restored`.
+/// §6: the rule that decided one receipt. `FoundInOutput` to `DeliveryReported` belong to `subject.withheld`, the
+/// last five to `subject.restored`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
@@ -42,6 +42,8 @@ pub enum Rule {
     AppliedReported,
     Applied,
     Released,
+    /// What the host says it did with a reply to a sighting. Declared by the host, never observed.
+    DeliveryReported,
     RestoredIdentical,
     RestoredSpan,
     RestoredReported,
@@ -69,6 +71,7 @@ impl Rule {
             Rule::AppliedReported => "applied_reported",
             Rule::Applied => "applied",
             Rule::Released => "released",
+            Rule::DeliveryReported => "delivery_reported",
             Rule::RestoredIdentical => "restored_identical",
             Rule::RestoredSpan => "restored_span",
             Rule::RestoredReported => "restored_reported",
@@ -452,4 +455,7 @@ pub struct Counts {
     pub reply: Option<String>,
     /// The session of a sighting.
     pub session: Option<String>,
+    /// A delivery report: `acted_on`, `not_acted_on` or `not_known`, and the ledger index of the sighting it names.
+    pub outcome: Option<String>,
+    pub sighting_index: Option<u64>,
 }

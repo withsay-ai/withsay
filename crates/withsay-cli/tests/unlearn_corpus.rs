@@ -257,6 +257,8 @@ impl Run {
         match path {
             "P" => self.p.clone().map(Value::String),
             "W" => self.w.clone().map(Value::String),
+            "S" => self.receipt_of("found_in_output", true).map(Value::String),
+            "D" => self.receipt_of("declared", false).map(Value::String),
             "vault_dir" => self.vault_dir().map(|p| json!(p.display().to_string())),
             _ => {
                 let (head, rest) = path.split_once('.').unwrap_or((path, ""));
@@ -384,6 +386,25 @@ impl Run {
 
     // ---------------------------------------------------------------------------------------- receipts
 
+    /// The receipt hash of the newest (or first) receipt of this withholding with this rule.
+    fn receipt_of(&self, rule: &str, newest: bool) -> Option<String> {
+        let t = std::fs::read_to_string(self.root.join(".withsay/log/entries.jsonl")).ok()?;
+        let mut hit = t.lines().filter(|l| {
+            let env: Value = serde_json::from_str(l).unwrap_or(Value::Null);
+            let st: Value = env["payload"]
+                .as_str()
+                .and_then(|p| B64.decode(p).ok())
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or(Value::Null);
+            let pr = &st["predicate"]["probe"];
+            pr["observed"]["rule"] == rule
+                && Some(pr["inputs"]["withholding"]["id"].as_str().unwrap_or(""))
+                    == self.w.as_deref()
+        });
+        let l = if newest { hit.next_back() } else { hit.next() }?;
+        Some(withsay_ledger::receipt_hash(l.as_bytes()))
+    }
+
     fn receipts(&self) -> Vec<Value> {
         let t = std::fs::read_to_string(self.root.join(".withsay/log/entries.jsonl"))
             .unwrap_or_default();
@@ -420,6 +441,7 @@ impl Run {
                 "channel_kind" => v.as_str() == Some(ck.unwrap_or("*")),
                 "ref" => inp["withdrawal"]["ref"] == *v,
                 "readback" => obs["readback"] == *v,
+                "outcome" => inp["delivery"]["outcome"] == *v,
                 "remaining" => obs["remaining"] == *v,
                 "reply" => obs["reply"] == *v,
                 "recovery" => inp["withholding"]["recovery"] == *v,
@@ -615,7 +637,8 @@ impl Run {
             }
             "fs_check" | "vault_check" | "disk_check" => {}
             "witness" | "errata" | "unlearn_plan" | "unlearn_apply" | "unlearn_report"
-            | "unlearn_verify" | "unlearn_restore" | "unlearn_show" | "unlearn_scan" => {
+            | "unlearn_verify" | "unlearn_restore" | "unlearn_show" | "unlearn_scan"
+            | "delivery_report" => {
                 if op == "unlearn_plan" {
                     self.last_plan_subject = params["subject"].clone();
                 }

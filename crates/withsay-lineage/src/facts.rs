@@ -71,6 +71,17 @@ pub(crate) struct Wh<'a> {
     pub post: Option<&'a str>,
     pub not_reached: Vec<&'a str>,
     pub never: Vec<&'a str>,
+    /// `inputs.delivery` of a delivery report.
+    pub delivery: Option<Delivery<'a>>,
+}
+
+/// What a host said about a sighting: its word, not an observation.
+pub(crate) struct Delivery<'a> {
+    pub sighting: &'a str,
+    pub outcome: &'a str,
+    pub harness: Option<&'a str>,
+    pub agent: Option<&'a str>,
+    pub note: Option<&'a str>,
 }
 
 fn s<'a>(v: &'a Value, p: &str) -> Option<&'a str> {
@@ -281,6 +292,13 @@ impl<'a> Fact<'a> {
             post: s(o, "/post_sha256"),
             not_reached: list(o, "/not_reached"),
             never: list(o, "/never"),
+            delivery: s(i, "/delivery/sighting").map(|sighting| Delivery {
+                sighting,
+                outcome: s(i, "/delivery/outcome").unwrap_or(""),
+                harness: s(i, "/delivery/reporter/harness"),
+                agent: s(i, "/delivery/reporter/agent"),
+                note: s(i, "/delivery/note"),
+            }),
         })
     }
 

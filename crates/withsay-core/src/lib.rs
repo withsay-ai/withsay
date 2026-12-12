@@ -42,6 +42,13 @@ pub fn now_rfc3339() -> String {
         .unwrap_or_default()
 }
 
+/// Unix seconds of an RFC 3339 time with an offset (`2026-12-10T09:14:02Z`, `...+02:00`); `None` for any other text.
+pub fn parse_rfc3339(s: &str) -> Option<i64> {
+    time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)
+        .ok()
+        .map(|t| t.unix_timestamp())
+}
+
 /// `1 route`, `2 routes`: a count with its regular noun, for the sentences receipts and reasons are made of.
 pub fn plural(n: impl TryInto<u64>, noun: &str) -> String {
     let n = n.try_into().unwrap_or(u64::MAX);
@@ -63,6 +70,14 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rfc3339_parses_with_an_offset_and_nothing_else() {
+        assert_eq!(parse_rfc3339("1970-01-01T00:00:10Z"), Some(10));
+        assert_eq!(parse_rfc3339("1970-01-01T02:00:10+02:00"), Some(10));
+        assert_eq!(parse_rfc3339("1970-01-01"), None);
+        assert_eq!(parse_rfc3339("tomorrow"), None);
+    }
 
     #[test]
     fn ids_time_hash() {

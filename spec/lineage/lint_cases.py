@@ -46,7 +46,7 @@ NODE_KINDS, EDGE_KINDS, BASES = set(ENUM["NodeKind"]), set(ENUM["EdgeKind"]), se
 STANDINGS, STATUSES = set(ENUM["Standing"]), set(ENUM["Status"])
 # What the withholding drawing (unlearn design 12) added. cases.json predates it and does not use it; spec/lineage/withheld/ covers it.
 WH_NODES, WH_EDGES = {"withholding", "channel", "sighting"}, {"found_in"}
-WH_BASES = {"inputs.withholding.id", "inputs.channel.kind+inputs.channel.name", "inputs.withholding.subject.sha256", "inputs.withdrawal.ref"}
+WH_BASES = {"inputs.withholding.id", "inputs.channel.kind+inputs.channel.name", "inputs.withholding.subject.sha256", "inputs.withdrawal.ref", "inputs.delivery.sighting"}
 WH_STATUSES = {"found_again", "unverifiable", "released", "restored_partly", "restored", "withheld_partly", "withheld", "declared"}
 for _n, _have, _want in (("NodeKind", NODE_KINDS, WH_NODES), ("EdgeKind", EDGE_KINDS, WH_EDGES), ("Basis", BASES, WH_BASES), ("Status", STATUSES, WH_STATUSES)):
     if not _want <= _have:
@@ -59,7 +59,7 @@ RED_TEAM = ["no-trace", "stale-index", "edited-after-strike", "undo-partial", "p
             "redact-id-leak", "two-meanings", "other-root", "exit-0", "story-overclaims", "recording-drift", "unreadable-entry"]
 # design 4.4: which basis strings each edge kind may carry
 BASIS_FOR = {
-    "made_in": {"claim.source.session"}, "judged": {"claim.id"}, "corrected_by": {"erratum.receipt"}, "acted": {"erratum.erratum_id", "inputs.withholding.id", "inputs.channel.kind+inputs.channel.name"},
+    "made_in": {"claim.source.session"}, "judged": {"claim.id"}, "corrected_by": {"erratum.receipt"}, "acted": {"erratum.erratum_id", "inputs.withholding.id", "inputs.channel.kind+inputs.channel.name", "inputs.delivery.sighting"},
     "struck_at": {"locations[]"}, "found_at": {"occurrence.claim_id", "inputs.withholding.id"}, "copied_from": {"occurrence.derived_from"},
     "same_place": {"path=locator+byte_range"}, "seen_again": {"claim.type+claim.text_sha256"}, "checked_against": {"inputs.sources[].sha256"},
     "uses_claim": {"claim.id"}, "declares": {"inputs.withdrawal.source.sha256", "inputs.withholding.subject.sha256"},

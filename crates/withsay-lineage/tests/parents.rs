@@ -20,7 +20,12 @@ fn allowed(k: EdgeKind) -> Vec<Basis> {
         K::MadeIn => vec![B::ClaimSourceSession],
         K::Judged | K::UsesClaim => vec![B::ClaimId],
         K::CorrectedBy => vec![B::ErratumReceipt],
-        K::Acted => vec![B::ErratumId, B::ChannelKindName, B::WithholdingId],
+        K::Acted => vec![
+            B::ErratumId,
+            B::ChannelKindName,
+            B::WithholdingId,
+            B::DeliverySighting,
+        ],
         K::StruckAt => vec![B::Locations],
         K::FoundAt => vec![B::OccurrenceClaimId, B::WithholdingId],
         K::CopiedFrom => vec![B::OccurrenceDerivedFrom],

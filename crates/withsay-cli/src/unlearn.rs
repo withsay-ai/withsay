@@ -430,6 +430,9 @@ struct Meta {
     /// report's receipt was signed by a report that was killed before it saved, and is not signed again.
     #[serde(default)]
     mark: u64,
+    /// `approval` of the apply, as the caller declared it (never authenticated).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    approval: Option<Value>,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -468,6 +471,8 @@ struct Who {
     recovery: &'static str,
     /// The plan's markers and the salt: a name that matches one is signed as a hash.
     shield: Option<(Vec<wu::ActiveMarker>, [u8; 32])>,
+    /// The approval the caller declared when it applied: recorded under a key that says so, never checked.
+    approval: Option<Value>,
 }
 
 impl Who {
@@ -520,6 +525,7 @@ impl Who {
             bytes: Some(m.bytes),
             tags: m.tags.clone(),
             recovery: recovery_word(plan.recovery),
+            approval: m.approval.clone(),
         }
     }
 
@@ -542,6 +548,7 @@ impl Who {
                 _ => "none",
             },
             shield: None,
+            approval: None,
         }
     }
 }
@@ -675,11 +682,14 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
     if let Some(m) = &r.markers {
         w["markers"] = json!(m);
     }
-    let inputs = json!({
+    let mut inputs = json!({
         "withholding": w,
         "channel": r.channel.as_ref().map(|c| json!({"kind": c.kind.as_str(), "name": who.name(privacy, &c.name)})),
         "action": r.action.map(|(n, act, actor)| json!({"n": n, "act": act, "actor": actor, "mode": act})),
     });
+    if let Some(a) = &who.approval {
+        inputs["approval_declared"] = a.clone();
+    }
     // The reason templates name the scope and the channel: with excerpts off they go out as the ordinals too.
     let mut reason = r.reason;
     for raw in r
@@ -852,7 +862,24 @@ struct ApplyP {
     /// A retry with the same id, draft and digest does nothing twice.
     #[serde(default)]
     operation_id: Option<String>,
+    /// Who approved and until when, as the caller declares it. Recorded and shown; the daemon cannot check it.
+    #[serde(default)]
+    approval: Option<ApprovalP>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApprovalP {
+    approver: String,
+    #[serde(default)]
+    policy_version: Option<String>,
+    /// RFC 3339 with an offset.
+    #[serde(default)]
+    expires_at: Option<String>,
+}
+
+/// What a signed receipt says about an approval the caller declared.
+const APPROVAL_LABEL: &str = "declared by the caller; not authenticated";
 
 #[derive(Deserialize)]
 struct ResultP {
@@ -930,6 +957,8 @@ struct VerifyP {
 
 /// What every op that reads or writes a withholding needs.
 struct Env<'a> {
+    /// The `.withsay` directory: the log is read from it directly.
+    dir: PathBuf,
     loaded: Loaded,
     signer: Signer,
     ledger: Ledger,
@@ -964,6 +993,7 @@ impl Engine {
             .clone()
             .unwrap_or_else(|| self.ctx.cwd.clone());
         Ok(Env {
+            dir,
             loaded,
             signer,
             ledger,
@@ -2007,6 +2037,29 @@ impl Engine {
                 "params.operation_id: 1 to 64 characters of A-Z a-z 0-9 . _ -",
             ));
         }
+        let approval_exp = match p.approval.as_ref() {
+            None => None,
+            Some(a) => {
+                let text = |s: &str, n: usize| {
+                    (1..=n).contains(&s.chars().count()) && !s.chars().any(char::is_control)
+                };
+                if !text(&a.approver, 200) {
+                    return Err(bad("params.approval.approver: 1 to 200 characters"));
+                }
+                if a.policy_version.as_deref().is_some_and(|v| !text(v, 64)) {
+                    return Err(bad("params.approval.policy_version: 1 to 64 characters"));
+                }
+                match a.expires_at.as_deref() {
+                    None => None,
+                    Some(t) => Some((
+                        withsay_core::parse_rfc3339(t).ok_or_else(|| {
+                            bad("params.approval.expires_at: expected an RFC 3339 time with an offset, such as 2026-12-31T00:00:00Z")
+                        })?,
+                        t.to_string(),
+                    )),
+                }
+            }
+        };
         let _g = lock();
         let mut env = self.uenv()?;
         // A draft that does not exist is not_found before a missing salt is reported.
@@ -2014,6 +2067,12 @@ impl Engine {
         let mut vault = env.open_vault()?;
         let privacy = env.loaded.config.privacy.clone();
         let sha = env.loaded.config_sha256.clone();
+        let approval = p.approval.as_ref().map(|a| {
+            json!({
+                "approver": red(&privacy, &a.approver), "policy_version": a.policy_version,
+                "expires_at": a.expires_at, "recorded_as": APPROVAL_LABEL,
+            })
+        });
         // A retry of an apply that completed: the same operation id, draft and digest returns the stored result.
         if let (Some(op), false) = (&p.operation_id, p.resume) {
             for r in env.ledger.index().withholdings().map_err(internal)? {
@@ -2029,7 +2088,8 @@ impl Engine {
                     return Err(op_err(
                         "invalid_state",
                         format!(
-                            "operation_id {op} was used for {} with another draft or digest",
+                            "operation_id {op} was used for {} with another draft or digest; \
+                             an operation id names one apply, so use a new id to apply a different plan",
                             r.id
                         ),
                     ));
@@ -2085,6 +2145,18 @@ impl Engine {
         };
         // The plan that is applied is the plan that was approved: checked before the first signature or write.
         if fresh {
+            // A caller-declared approval that has run out is not applied: checked before anything is signed or written.
+            if let Some((exp, at)) = &approval_exp
+                && *exp <= withsay_core::parse_rfc3339(&now_rfc3339()).unwrap_or(0)
+            {
+                return Err(op_err(
+                    "invalid_state",
+                    format!(
+                        "the approval declared by the caller expired at {at}; nothing was applied"
+                    ),
+                ));
+            }
+            meta.approval.clone_from(&approval);
             let now = digest_of(&plan);
             match &expected {
                 Some(e) if *e != now => {
@@ -2319,7 +2391,7 @@ impl Engine {
         }
         let done = tx.finish(&sha)?;
         let state = compute_state(&acts, meta.released);
-        let out = json!({
+        let mut out = json!({
             "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
             "caller_reported": caller_reported(&acts),
             "pending": pending_json(&w, &plan, &acts), "recovery": recovery_word(plan.recovery),
@@ -2327,6 +2399,9 @@ impl Engine {
             "plan_sha256": digest_of(&plan), "mode": manifest.mode.as_deref().unwrap_or("local"),
             "replayed": false,
         });
+        if let Some(a) = &meta.approval {
+            out["approval_declared"] = a.clone();
+        }
         if manifest.operation_id.is_some() {
             meta.apply_result = Some(out.clone());
         }
@@ -3154,6 +3229,7 @@ impl Engine {
                 "actions": [], "not_reached": [], "never": never(),
             });
             merge(&mut v, extra);
+            add_reports(&mut v, &env, &id);
             return Ok(v);
         };
         let meta = load_meta(&env.vault, &id).unwrap_or_default();
@@ -3182,7 +3258,317 @@ impl Engine {
             "mode": m.mode.as_deref().unwrap_or("local"), "plan_sha256": m.plan.plan_sha256,
         });
         merge(&mut v, extra);
+        add_reports(&mut v, &env, &id);
+        if let Some(a) = &meta.approval {
+            v["approval_declared"] = a.clone();
+        }
         Ok(v)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ unlearn_delivery_report
+
+/// What a receipt of a delivery report says about whose word it is.
+const HOST_DECLARED: &str = "declared by the host; not observed by Withsay.ai";
+const HOST_DECLARED_NOTE: &str = "declared by the host; Withsay.ai did not observe it";
+const OUTCOMES: [&str; 3] = ["acted_on", "not_acted_on", "not_known"];
+
+#[derive(Deserialize)]
+struct DeliveryP {
+    withholding: String,
+    sighting: String,
+    outcome: String,
+    #[serde(default)]
+    reporter: Option<Value>,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+/// A readable receipt of the log: its index, its hash and what it says.
+struct Logged {
+    index: u64,
+    hash: String,
+    st: withsay_core::Statement,
+}
+
+impl Logged {
+    fn probe(&self) -> Option<&ProbeRecord> {
+        self.st
+            .predicate
+            .probe
+            .as_ref()
+            .filter(|p| p.kind == wu::KIND)
+    }
+}
+
+/// Every readable receipt of `log/entries.jsonl`, in index order.
+/// shortcut: reads the whole log on each call; fine while reports and shows are rare, index it if they are not.
+fn read_log(dir: &Path) -> Vec<Logged> {
+    let Ok(bytes) = std::fs::read(dir.join("log/entries.jsonl")) else {
+        return Vec::new();
+    };
+    let mut lines: Vec<&[u8]> = bytes.split(|b| *b == b'\n').collect();
+    if lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    lines
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            Some(Logged {
+                index: i as u64,
+                hash: withsay_ledger::receipt_hash(l),
+                st: withsay_ledger::open_unverified(l)?,
+            })
+        })
+        .collect()
+}
+
+/// One delivery report as the ledger holds it.
+struct Reported {
+    index: u64,
+    receipt: String,
+    sighting: String,
+    outcome: String,
+    reply: String,
+    reporter: Value,
+    note: Option<String>,
+}
+
+/// The delivery reports of one withholding, in index order.
+fn delivery_reports(log: &[Logged], w: &str) -> Vec<Reported> {
+    log.iter()
+        .filter_map(|l| {
+            let p = l.probe()?;
+            let at = |ptr: &str| p.inputs.pointer(ptr).and_then(Value::as_str);
+            (p.observed.get("rule").and_then(Value::as_str) == Some("delivery_reported")
+                && at("/withholding/id") == Some(w))
+            .then(|| Reported {
+                index: l.index,
+                receipt: l.hash.clone(),
+                sighting: at("/delivery/sighting").unwrap_or("").into(),
+                outcome: at("/delivery/outcome").unwrap_or("").into(),
+                reply: p
+                    .observed
+                    .get("reply")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+                reporter: p
+                    .inputs
+                    .pointer("/delivery/reporter")
+                    .cloned()
+                    .unwrap_or(Value::Null),
+                note: at("/delivery/note").map(str::to_string),
+            })
+        })
+        .collect()
+}
+
+/// A report for `unlearn_show`: the ledger index of the sighting it names, when that receipt is still there.
+/// `delivery_reports` of a withholding, when it has any: the host's word, labelled so.
+fn add_reports(v: &mut Value, env: &Env, id: &str) {
+    let log = read_log(&env.dir);
+    let reports: Vec<Value> = delivery_reports(&log, id)
+        .iter()
+        .map(|r| reported_json(&log, r))
+        .collect();
+    if !reports.is_empty() {
+        v["delivery_reports"] = json!(reports);
+    }
+}
+
+fn reported_json(log: &[Logged], r: &Reported) -> Value {
+    let at = log.iter().find(|l| l.hash == r.sighting).map(|l| l.index);
+    json!({
+        "receipt": r.receipt, "index": r.index, "sighting": r.sighting, "sighting_index": at,
+        "reply": r.reply, "outcome": r.outcome, "reporter": r.reporter, "note": r.note,
+        "recorded_as": HOST_DECLARED,
+    })
+}
+
+impl Engine {
+    /// W7: the host says what it did with the reply to a sighting. Signed as the host's word (rule
+    /// `delivery_reported`, UNVERIFIABLE), never as something Withsay.ai saw; the sighting stays a sighting.
+    pub(crate) fn unlearn_delivery_report(&self, p: &Value) -> Result<Value, OpError> {
+        let p: DeliveryP = params(p)?;
+        if !valid_w_id(&p.withholding) {
+            return Err(bad("params.withholding: expected W-<number>"));
+        }
+        if !(p.sighting.len() == 71
+            && p.sighting.starts_with("sha256:")
+            && p.sighting[7..]
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()))
+        {
+            return Err(bad("params.sighting: expected sha256:<64 lower-case hex>"));
+        }
+        if !OUTCOMES.contains(&p.outcome.as_str()) {
+            return Err(bad(
+                "params.outcome: expected one of acted_on, not_acted_on, not_known",
+            ));
+        }
+        if p.note.as_deref().is_some_and(|n| n.chars().count() > 200) {
+            return Err(bad("params.note: at most 200 characters"));
+        }
+        let word = |v: &Value, k: &str| -> Result<Option<String>, OpError> {
+            match v.get(k) {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::String(s)) if (1..=64).contains(&s.chars().count()) => {
+                    Ok(Some(s.clone()))
+                }
+                _ => Err(bad(format!(
+                    "params.reporter.{k}: null or 1 to 64 characters"
+                ))),
+            }
+        };
+        let reporter = match &p.reporter {
+            None | Some(Value::Null) => (None, None),
+            Some(v @ Value::Object(o)) if o.keys().all(|k| k == "harness" || k == "agent") => {
+                (word(v, "harness")?, word(v, "agent")?)
+            }
+            Some(_) => {
+                return Err(bad(
+                    "params.reporter: expected an object with harness and agent only",
+                ));
+            }
+        };
+        let _g = lock();
+        let mut env = self.uenv()?;
+        let row = env
+            .ledger
+            .index()
+            .withholding(&p.withholding)
+            .map_err(internal)?
+            .ok_or_else(|| op_err("not_found", format!("no withholding {}", p.withholding)))?;
+        let log = read_log(&env.dir);
+        let hit = log.iter().find(|l| l.hash == p.sighting).ok_or_else(|| {
+            op_err(
+                "not_found",
+                format!("no receipt {} in this ledger", p.sighting),
+            )
+        })?;
+        let probe = hit
+            .probe()
+            .filter(|pr| {
+                pr.observed.get("rule").and_then(Value::as_str) == Some("found_in_output")
+                    && pr.inputs.pointer("/withholding/id").and_then(Value::as_str)
+                        == Some(row.id.as_str())
+            })
+            .ok_or_else(|| {
+                op_err(
+                    "invalid_state",
+                    format!(
+                        "receipt #{} is not a sighting of {}: only a guard sighting can be reported on",
+                        hit.index, row.id
+                    ),
+                )
+            })?;
+        let reply = probe
+            .observed
+            .get("reply")
+            .and_then(Value::as_str)
+            .unwrap_or("report")
+            .to_string();
+        // The same sighting and outcome as the newest report: nothing is signed again.
+        let prior = delivery_reports(&log, &row.id);
+        if let Some(last) = prior.iter().rev().find(|r| r.sighting == p.sighting)
+            && last.outcome == p.outcome
+        {
+            return Ok(json!({
+                "receipt": last.receipt, "index": last.index, "reply": last.reply, "outcome": last.outcome,
+                "replayed": true, "recorded_as": HOST_DECLARED,
+            }));
+        }
+        let ch = probe
+            .inputs
+            .pointer("/channel/kind")
+            .and_then(Value::as_str)
+            .zip(
+                probe
+                    .inputs
+                    .pointer("/channel/name")
+                    .and_then(Value::as_str),
+            )
+            .and_then(|(k, n)| parse_channel(&format!("{k}:{n}")))
+            .ok_or_else(|| {
+                op_err(
+                    "invalid_state",
+                    format!("receipt #{} names no channel", hit.index),
+                )
+            })?;
+        let claim = hit.st.predicate.claim.as_ref();
+        let session = claim
+            .and_then(|c| c.source.session.clone())
+            .unwrap_or_default();
+        let turn = claim
+            .and_then(|c| c.source.turn.clone())
+            .unwrap_or_default();
+        let privacy = env.loaded.config.privacy.clone();
+        let mut who = Who::indexed(&row.id, &row.draft, &row.label, &row.scope, &row.recovery);
+        // A note or a name that holds a marker of an active withholding is signed as a hash, as any name is.
+        who.shield = env.salt().map(|s| (active_set(env.ledger.index()), s));
+        let counts = Counts {
+            reply: Some(reply.clone()),
+            session: (!session.is_empty()).then(|| session.clone()),
+            outcome: Some(p.outcome.clone()),
+            sighting_index: Some(hit.index),
+            ..Counts::default()
+        };
+        let observed = json!({
+            "rule": Rule::DeliveryReported.as_str(), "reply": reply,
+            "declared_note": HOST_DECLARED_NOTE, "never": never(),
+        });
+        let started = now_rfc3339();
+        let mut b = body(
+            &who,
+            Rcpt {
+                rule: Rule::DeliveryReported,
+                channel: Some(ch.clone()),
+                session: Some((session.clone(), turn.clone())),
+                action: None,
+                observed,
+                reason: wu::reason(Rule::DeliveryReported, &ch, &counts, None),
+                markers: None,
+            },
+            &privacy,
+            &started,
+        );
+        if let ReceiptBody::Verdict {
+            claim,
+            probe: Some(pr),
+            ..
+        } = &mut b
+        {
+            // Its own identity: it cannot collide with the key of the sighting it names.
+            claim.text_sha256 = sha256_hex(
+                format!(
+                    "{}\n{}\n{}\n{}\n{session}\n{turn}\ndelivery_report\n{}",
+                    ClaimType::SubjectWithheld.as_str(),
+                    row.id,
+                    ch.kind.as_str(),
+                    ch.name,
+                    p.sighting
+                )
+                .as_bytes(),
+            );
+            let show = |s: &Option<String>| s.as_ref().map(|s| who.name(&privacy, s));
+            pr.inputs["delivery"] = json!({
+                "sighting": p.sighting, "outcome": p.outcome,
+                "reporter": {"harness": show(&reporter.0), "agent": show(&reporter.1)},
+                "note": show(&p.note),
+            });
+        }
+        let mut wr = env
+            .ledger
+            .writer(&env.signer, WRITER_WAIT)
+            .map_err(internal)?;
+        let a = wr.append(&b).map_err(internal)?;
+        wr.checkpoint(&env.loaded.config_sha256).map_err(internal)?;
+        Ok(json!({
+            "receipt": a.receipt, "index": a.index, "reply": reply, "outcome": p.outcome,
+            "replayed": false, "recorded_as": HOST_DECLARED,
+        }))
     }
 }
 
@@ -4775,6 +5161,33 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
             Some("local") => text += "  local mode: applied without a plan digest\n",
             Some(_) => text += &format!("  bound to plan {}\n", short(s_of(&res["plan_sha256"]))),
             None => {}
+        }
+        if let Some(a) = res.get("approval_declared").filter(|a| a.is_object()) {
+            text += &format!(
+                "  approval ({}): approver {}, policy version {}, expires {}\n",
+                s_of(&a["recorded_as"]),
+                v.s(s_of(&a["approver"])),
+                a["policy_version"].as_str().unwrap_or("not given"),
+                a["expires_at"].as_str().unwrap_or("not given"),
+            );
+        }
+        for r in res["delivery_reports"].as_array().into_iter().flatten() {
+            let said = match s_of(&r["outcome"]) {
+                "acted_on" => "acted on",
+                "not_acted_on" => "did not act on",
+                _ => "does not know about",
+            };
+            let note = r["note"]
+                .as_str()
+                .map(|n| format!("; note: {}", v.s(n)))
+                .unwrap_or_default();
+            text += &format!(
+                "  #{} the host reported it {said} the reply {} to the sighting at #{} ({}){note}\n",
+                r["index"],
+                s_of(&r["reply"]),
+                r["sighting_index"],
+                s_of(&r["recorded_as"]),
+            );
         }
         for x in res["actions"].as_array().into_iter().flatten() {
             let why = x["why"]

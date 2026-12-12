@@ -21,7 +21,8 @@
   "restored_span",
   "restored_reported",
   "restored_new_id",
-  "not_restored"
+  "not_restored",
+  "delivery_reported"
  ],
  "states": [
   "no_actions",
@@ -222,6 +223,16 @@
    "id": "reply_note",
    "text": "whether the harness honoured the reply is not recorded",
    "where": "observed of a sighting receipt"
+  },
+  {
+   "id": "host_declared",
+   "text": "declared by the host; not observed by Withsay.ai",
+   "where": "every surface that prints or draws a delivery report: the op result, the reason, show and the page"
+  },
+  {
+   "id": "host_declared_note",
+   "text": "declared by the host; Withsay.ai did not observe it",
+   "where": "observed.declared_note of a delivery report receipt"
   }
  ],
  "reason_templates": [
@@ -233,6 +244,13 @@
   "the answer in session <s> repeated withheld content; reply: <reply>",
   "restored byte-identical in <name>",
   "the caller reported <name> restored",
-  "<name> was not restored: <why>"
- ]
+  "<name> was not restored: <why>",
+  "the host reported it acted on | did not act on | does not know about the reply <reply> to the sighting at #<n>; not observed by Withsay.ai"
+ ],
+ "host_voice": {
+  "label": "declared by the host; not observed by Withsay.ai",
+  "outcome_phrases": ["acted on", "did not act on", "does not know about"],
+  "outcomes": ["acted_on", "not_acted_on", "not_known"],
+  "rule": "The outcome phrases are the host's words. They appear only in a sentence that says the host reported it and that carries the label or sits beside it (a receipt reason, show, the label and story line of the page); never in a sentence Withsay.ai says in its own voice, and never as a status, a verdict or a result key."
+ }
 }

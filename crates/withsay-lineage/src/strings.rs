@@ -38,6 +38,8 @@ pub const SY_WH_DECLARED_NONE: &str =
 pub const SY_WH_DOC: &str = "The subject is a document; its hash is {}.";
 pub const SY_WH_CHANNEL: &str = "On {}: {}. (Receipt #{}.)";
 pub const SY_WH_SIGHT: &str = "At #{} the guard matched it in {}; the reply was {}. Whether the harness honoured the reply is not recorded.";
+pub const SY_WH_SIGHT_STATED: &str = "At #{} the guard matched it in {}; the reply was {}.";
+pub const SY_WH_HOST: &str = "At #{} the host reported it {} the reply {} to the sighting at #{}. Declared by the host; not observed by Withsay.ai.";
 pub const SY_WH_RELEASED: &str =
     "At #{} the guard and the notice were stopped; the channels were left as they were.";
 pub const SY_WH_NEVER: &str = "Places this withholding never reaches: {}.";
@@ -49,6 +51,8 @@ pub const L_WH_CHANNEL: &str = "{} {}";
 pub const L_WH_SIGHT: &str = "found again in {} at #{}";
 pub const L_WH_ACT: &str = "{} at #{}";
 pub const L_WH_REPORTED: &str = "reported by the caller";
+pub const L_WH_HOST: &str = "host reported: {}, at #{}";
+pub const WH_DECLARED_BY_HOST: &str = "declared by the host; not observed by Withsay.ai";
 pub const L_WH_NOT_REACHED: &str = "found, not reached";
 pub const NEVER_REACHED_FIELD: &str = "never reached";
 

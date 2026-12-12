@@ -67,6 +67,7 @@ closed!(Basis {
     ControlFor = "withdrawal_sha256+inputs.route.sha256+probe.started",
     ObservedUnobserved = "observed.unobserved[]",
     WithholdingId = "inputs.withholding.id",
+    DeliverySighting = "inputs.delivery.sighting",
     ChannelKindName = "inputs.channel.kind+inputs.channel.name",
     WithholdingSubjectSha256 = "inputs.withholding.subject.sha256",
     WithdrawalRef = "inputs.withdrawal.ref",

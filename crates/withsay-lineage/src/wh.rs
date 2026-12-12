@@ -22,6 +22,8 @@ pub(crate) struct WhView {
     pub released: Vec<usize>,
     pub chans: BTreeMap<(String, String), Chan>,
     pub sightings: Vec<usize>,
+    /// `delivery_reported`: what the host says it did with a reply. Never counted as a sighting or an apply.
+    pub reports: Vec<usize>,
     /// Revocation receipts whose `inputs.withdrawal.ref` names this withholding.
     pub checks: Vec<usize>,
     /// Receipts of this withholding whose rule this build does not know: drawn, never skipped.
@@ -57,6 +59,7 @@ impl<'a> Idx<'a> {
                 ("declared", _) => v.declared.push(p),
                 ("released", _) => v.released.push(p),
                 ("found_in_output", _) => v.sightings.push(p),
+                ("delivery_reported", _) => v.reports.push(p),
                 ("applied" | "applied_reported" | "skipped" | "failed", Some(k)) => {
                     v.chans.entry(k).or_default().acts.push(p)
                 }

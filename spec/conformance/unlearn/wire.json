@@ -993,6 +993,122 @@
         "mode": "bound",
         "replayed": true
       }
+    },
+    {
+      "name": "delivery_report: the host says it acted on the reply to a sighting (the daemon signs the host's word; `sighting` is the receipt hash of a `found_in_output` receipt of the same withholding, read from the ledger)",
+      "op": "delivery_report",
+      "request": {
+        "withholding": "W-0042",
+        "sighting": "<computed>",
+        "outcome": "acted_on",
+        "reporter": {
+          "harness": "claude-code",
+          "agent": null
+        },
+        "note": "the stop hook returned the block to the model"
+      },
+      "result": {
+        "receipt": "<computed>",
+        "index": "<computed>",
+        "reply": "block",
+        "outcome": "acted_on",
+        "replayed": false,
+        "recorded_as": "declared by the host; not observed by Withsay.ai"
+      }
+    },
+    {
+      "name": "delivery_report: the same sighting and outcome again; nothing is signed, `replayed` is true",
+      "op": "delivery_report",
+      "request": {
+        "withholding": "W-0042",
+        "sighting": "<computed>",
+        "outcome": "acted_on",
+        "reporter": {
+          "harness": "claude-code",
+          "agent": null
+        },
+        "note": "the stop hook returned the block to the model"
+      },
+      "result": {
+        "receipt": "<computed>",
+        "index": "<computed>",
+        "reply": "block",
+        "outcome": "acted_on",
+        "replayed": true,
+        "recorded_as": "declared by the host; not observed by Withsay.ai"
+      }
+    },
+    {
+      "name": "delivery_report: another outcome for the same sighting is signed again; the page draws the newest",
+      "op": "delivery_report",
+      "request": {
+        "withholding": "W-0042",
+        "sighting": "<computed>",
+        "outcome": "not_known",
+        "reporter": {
+          "harness": "claude-code",
+          "agent": null
+        }
+      },
+      "result": {
+        "receipt": "<computed>",
+        "index": "<computed>",
+        "reply": "block",
+        "outcome": "not_known",
+        "replayed": false,
+        "recorded_as": "declared by the host; not observed by Withsay.ai"
+      }
+    },
+    {
+      "name": "apply: with an approval the caller declares; recorded under `approval_declared`, never checked (the daemon cannot say who approved)",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-5b20c9d1",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "ops-lead",
+          "policy_version": "policy-3",
+          "expires_at": "2999-01-01T00:00:00Z"
+        }
+      },
+      "result": {
+        "id": "W-0044",
+        "status": "applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [],
+        "recovery": "vault",
+        "not_reached": [],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "plan_sha256": "<computed>",
+        "mode": "local",
+        "replayed": false,
+        "approval_declared": {
+          "approver": "ops-lead",
+          "policy_version": "policy-3",
+          "expires_at": "2999-01-01T00:00:00Z",
+          "recorded_as": "declared by the caller; not authenticated"
+        }
+      }
     }
   ],
   "errors": [
@@ -1050,6 +1166,31 @@
       "op": "unlearn_apply",
       "why": "expected_plan_sha256 that is not 64 hex characters, or an operation_id outside 1 to 64 of A-Z a-z 0-9 . _ -",
       "code": "bad_request"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "approval.expires_at is in the past: nothing is signed or changed (the approval is the caller's declaration; the daemon does not check it)",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "an approval with no approver, an approver or policy_version over its length, an expires_at that is not RFC 3339 with an offset, or a member that is not approver, policy_version or expires_at",
+      "code": "bad_request"
+    },
+    {
+      "op": "delivery_report",
+      "why": "an outcome that is not acted_on, not_acted_on or not_known; a note over 200 characters; a sighting that is not sha256 and 64 lower-case hex; a reporter with a member other than harness and agent",
+      "code": "bad_request"
+    },
+    {
+      "op": "delivery_report",
+      "why": "a sighting hash that is no receipt of this ledger, or a withholding that does not exist",
+      "code": "not_found"
+    },
+    {
+      "op": "delivery_report",
+      "why": "a receipt that is not a found_in_output receipt of that withholding (the declaration, an action, or a sighting of another withholding)",
+      "code": "invalid_state"
     }
   ]
 }

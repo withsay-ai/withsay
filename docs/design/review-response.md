@@ -212,7 +212,7 @@ holds them, whether active or withdrawn (the reason of a withdrawn correction is
 `ids` the reply is as today.
 
 **W4. `health` result** (WP1): `capabilities`: a list of strings: `evidence_levels`, `tool_contracts`,
-`min_evidence`, `reasserts_all`, `errata_named`, `uncovered_text`.
+`min_evidence`, `reasserts_all`, `errata_named`, `uncovered_text`, and later `delivery_report` (the host delivery report, W7).
 
 **W5. `unlearn_apply`** (WP2; `spec/conformance/unlearn/wire.json` and its README)
 
@@ -231,7 +231,7 @@ holds them, whether active or withdrawn (the reason of a withdrawn correction is
 **W6. `unlearn_scan`**: unchanged on the wire. `truncated` and `warnings` are already sent. WP2 documents them in
 `wire.json` if they are not there.
 
-**W7.** Reserved for the host delivery report (2.2 item 5). Not built in this round.
+**W7. `delivery_report`** (2.2 item 5; `docs/design/delivery-report.md`). Built in the delivery-report branch: request `{withholding, sighting, outcome, reporter?, note?}`, result `{receipt, index, reply, outcome, replayed, recorded_as}`, errors `bad_request`, `not_found`, `invalid_state`; `health.capabilities` gains `delivery_report`. The signed shape is a `subject.withheld` receipt with the rule `delivery_reported` and the verdict `UNVERIFIABLE`. The wire corpus carries it in `spec/conformance/unlearn/wire.json`.
 
 **W8. `withsay lineage --check-bundle DIR [--key K]… [--require-key] --json`** (WP3; `spec/lineage/bundles/README.md`)
 

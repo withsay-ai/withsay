@@ -33974,5 +33974,711 @@
     }
    }
   ]
+ },
+ {
+  "id": "dr-01-the-host-says-what-it-did-with-the-reply",
+  "why": "W7: a delivery report is signed as the host's word (UNVERIFIABLE, labelled declared by the host); the same sighting and outcome again signs nothing and says replayed",
+  "tags": [
+   "guard-block",
+   "scan",
+   "channel:output",
+   "wire-extension",
+   "op:plan",
+   "op:apply",
+   "op:scan",
+   "op:delivery_report",
+   "rule:delivery_reported",
+   "idempotent",
+   "delivery-report"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "session": "s-1",
+     "record": true,
+     "site": "output"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     },
+     "note": "the stop hook returned the block to the model"
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "delivery_reported",
+       "verdict": "UNVERIFIABLE",
+       "channel": "output:answer",
+       "reply": "block",
+       "outcome": "acted_on",
+       "never": "NOT_REACHED"
+      }
+     ],
+     "appended": 1,
+     "checkpoints_appended": 1,
+     "result_has": {
+      "outcome": "acted_on",
+      "reply": "block",
+      "replayed": false,
+      "recorded_as": "declared by the host; not observed by Withsay.ai"
+     },
+     "no_verified_withheld": true,
+     "ledger_verifies": true
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     },
+     "note": "the stop hook returned the block to the model"
+    },
+    "expect": {
+     "appended": 0,
+     "result_has": {
+      "outcome": "acted_on",
+      "replayed": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "dr-02-another-outcome-is-signed-again",
+  "why": "W7: a different outcome for the same sighting is a new statement, and the newest is the one the page draws; the guard's sighting count does not change",
+  "tags": [
+   "guard-block",
+   "scan",
+   "channel:output",
+   "wire-extension",
+   "op:plan",
+   "op:apply",
+   "op:scan",
+   "op:delivery_report",
+   "op:show",
+   "rule:delivery_reported",
+   "delivery-report"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "session": "s-1",
+     "record": true,
+     "site": "output"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "not_known",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "delivery_reported",
+       "verdict": "UNVERIFIABLE",
+       "channel": "output:answer",
+       "reply": "block",
+       "outcome": "not_known",
+       "never": "NOT_REACHED"
+      }
+     ],
+     "appended": 1,
+     "result_has": {
+      "outcome": "not_known",
+      "replayed": false
+     }
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "not_acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "delivery_reported",
+       "verdict": "UNVERIFIABLE",
+       "channel": "output:answer",
+       "reply": "block",
+       "outcome": "not_acted_on",
+       "never": "NOT_REACHED"
+      }
+     ],
+     "appended": 1,
+     "result_has": {
+      "outcome": "not_acted_on",
+      "replayed": false
+     }
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "not_acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "appended": 0,
+     "result_has": {
+      "replayed": true
+     }
+    }
+   },
+   {
+    "op": "unlearn_show",
+    "params": {
+     "id": "${W}"
+    },
+    "expect": {
+     "sightings": 1
+    }
+   }
+  ]
+ },
+ {
+  "id": "dr-03-a-report-names-a-sighting-of-that-withholding",
+  "why": "W7: an outcome that is not one of the three, a hash the ledger does not hold, and a receipt that is not a sighting of the withholding are each refused, and nothing is signed",
+  "tags": [
+   "guard-block",
+   "scan",
+   "channel:output",
+   "wire-extension",
+   "wire-errors",
+   "op:plan",
+   "op:apply",
+   "op:scan",
+   "op:delivery_report",
+   "rule:delivery_reported",
+   "delivery-report"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   },
+   {
+    "op": "unlearn_scan",
+    "params": {
+     "texts": [
+      "The Zorvane retainer rate is 4.75 per cent."
+     ],
+     "session": "s-1",
+     "record": true,
+     "site": "output"
+    },
+    "expect": {
+     "hits": [
+      {
+       "text": 0,
+       "id": "${W}",
+       "marker": 0,
+       "range": [
+        4,
+        42
+       ]
+      }
+     ],
+     "sightings_appended": 1
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "maybe",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "error": "bad_request",
+     "appended": 0
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     },
+     "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "expect": {
+     "error": "bad_request",
+     "appended": 0
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "error": "not_found",
+     "appended": 0
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${D}",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0
+    }
+   },
+   {
+    "op": "delivery_report",
+    "params": {
+     "withholding": "${W}",
+     "sighting": "${S}",
+     "outcome": "acted_on",
+     "reporter": {
+      "harness": "claude-code",
+      "agent": null
+     }
+    },
+    "expect": {
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "delivery_reported",
+       "verdict": "UNVERIFIABLE",
+       "channel": "output:answer",
+       "reply": "block",
+       "outcome": "acted_on",
+       "never": "NOT_REACHED"
+      }
+     ],
+     "appended": 1
+    }
+   }
+  ]
+ },
+ {
+  "id": "ap-approval-01-a-declared-approval-is-recorded-and-not-checked",
+  "why": "an approval the caller declares is recorded in the receipt inputs and the result under a label that says it is the caller's word; the daemon does not check it",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "approval"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "approval": {
+      "approver": "ops-lead",
+      "policy_version": "policy-3",
+      "expires_at": "2999-01-01T00:00:00Z"
+     }
+    },
+    "expect": {
+     "status": "applied",
+     "result_has": {
+      "approval_declared": {
+       "approver": "ops-lead",
+       "policy_version": "policy-3",
+       "expires_at": "2999-01-01T00:00:00Z",
+       "recorded_as": "declared by the caller; not authenticated"
+      }
+     },
+     "ledger_verifies": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "ap-approval-02-an-expired-approval-applies-nothing",
+  "why": "an approval whose expires_at is in the past is refused as invalid_state before anything is signed or written; the draft stays and applies without it",
+  "tags": [
+   "apply",
+   "channel:file",
+   "op:plan",
+   "op:apply",
+   "approval",
+   "wire-errors"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": [],
+     "approval": {
+      "approver": "ops-lead",
+      "policy_version": "policy-3",
+      "expires_at": "2020-01-01T00:00:00Z"
+     }
+    },
+    "expect": {
+     "error": "invalid_state",
+     "appended": 0
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/call.md"
+    },
+    "expect": {
+     "equals_snapshot": "orig"
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   }
+  ]
  }
 ]

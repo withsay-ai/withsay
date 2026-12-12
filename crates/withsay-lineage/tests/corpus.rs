@@ -394,6 +394,21 @@ fn ledger_of(c: &Value) -> Result<Led, String> {
                 .clone();
             e["erratum"]["receipt"] = json!(h);
         }
+        if let Some(r) = e["probe"]["inputs"]["delivery"]["sighting"]
+            .as_str()
+            .and_then(|r| r.strip_prefix('@'))
+        {
+            let n: usize = r
+                .parse()
+                .map_err(|_| format!("bad receipt reference @{r}"))?;
+            let h = l
+                .entries
+                .get(n)
+                .ok_or(format!("@{n} names a later entry"))?
+                .hash
+                .clone();
+            e["probe"]["inputs"]["delivery"]["sighting"] = json!(h);
+        }
         let raw = e.to_string();
         if let Err(err) = l.try_push(e) {
             if err.to_string().contains("unknown variant") {
