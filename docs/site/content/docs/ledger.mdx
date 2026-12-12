@@ -72,7 +72,7 @@ verification failed: 5 problem(s)
 
 *Amended 2026-12-12.* `withsay lineage --check-bundle DIR` repeats steps 1 and 2 above for the receipts of one lineage, without the whole log. Its keys come from `--key`, or else from the bundle, and it says which: `holds` for caller keys, `signer_unconfirmed` for the bundle's own, `failed` otherwise. `--require-key` refuses to run without `--key`. It follows no key rotation from the key you give it: list every key that signed a cited receipt. The fixtures and the `--json` shape are in `spec/lineage/bundles/README.md`; the result is described on [Lineage](/concepts/lineage#who-the-check-trusted).
 
-Delivery is not in the ledger. Whether a host acted on a decision is "not recorded", and a signed shape for it is a proposal (`docs/design/delivery-report.md`, work package WP12, not in this tree yet).
+Delivery is not observed by the ledger. Whether a host acted on a decision is "not recorded" unless the host reports it: a `delivery_report` receipt (rule `delivery_reported`, verdict `UNVERIFIABLE`) holds the host's statement, labelled "declared by the host; not observed by Withsay.ai" (`docs/design/delivery-report.md`).
 
 ## Concurrency
 

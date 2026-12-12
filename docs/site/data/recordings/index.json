@@ -526,11 +526,11 @@
   "language": "python",
   "title": "Prompt app: a retired pricing clause replaced in the template and the few-shot file",
   "problem": "A pricing clause was retired but still sits in a prompt template and a few-shot file; what can be withheld from the prompt, and what is never reached?",
-  "steps": 8,
-  "receipts": 14,
+  "steps": 9,
+  "receipts": 15,
   "verdicts": {
    "CONTRADICTED": 2,
-   "UNVERIFIABLE": 7,
+   "UNVERIFIABLE": 8,
    "VERIFIED": 5
   }
  },

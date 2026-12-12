@@ -53,6 +53,7 @@ The example prints lettered lines and exits 1 if any check fails.
 - **B.** `apply` writes placeholders. The receipts hold no subject text.
 - **C.** The next render no longer reads the clause. The example asserts the model's scripted input.
 - **D.** The scripted model repeats the clause, and the answer is sent back: `sent back: the answer repeated withheld content (W-0042)`.
+- **D2.** The app says what it did with that reply, with `delivery_report(client, applied.id, sighting, "acted_on")`: here, that it returned no answer. The ledger holds this as the app's word, "declared by the host; not observed by Withsay.ai". The same report again is a replay, and the report does not change the status of the withholding. The sighting hash is the receipt hash of the guard's `found_in_output` receipt; the example reads it from the ledger.
 - **E.** `verify` on the rendered-prompt route: the route's rule is `not_observed`, with the control found on the same route. The status reads `needs_attention` because the guard saw the subject in D. `withsay unlearn verify` exits 3 for any result that is not a find, and never exits 0.
 - **F.** A copy planted on a route nobody tested is listed as unobserved, and found once that route is given.
 - **G.** `withsay unlearn restore W-0042` returns each file byte-identical.
