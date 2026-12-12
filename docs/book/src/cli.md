@@ -31,7 +31,7 @@ Colour is used only on the verdict word: `VERIFIED` green, `CONTRADICTED` red, `
 | `withsay watch` | `--session <id>`, `--no-follow` | v0.8 |
 | `withsay export` | `--redact`, `--since <YYYY-MM-DD>`, `--out <path>` | v0.8 |
 | `withsay revocation-check` | `--request <path or ->`, `--json` | v0.9 |
-| `withsay unlearn plan\|apply\|verify\|restore\|show\|list\|lineage` | `plan`: `--text`, `--text-file`, `--file`, `--source`, `--claim`, `--marker`, `--marker-file`, `--tag`, `--label`, `--scope`, `--purpose`, `--paths`, `--derived`, `--also`, `--scope-file`, `--recovery`, `--no-recovery`, `--out`; `apply`: `--yes`, `--dry-run`, `--resume`; `verify`: `--request`, `--marker-file`; `restore`: `--channel`, `--dry-run`, `--release-only`; `show`: `--content`, `--out`; `list`: `--state`, `--drafts`, `--prune`; all: `--redact` | v0.11 |
+| `withsay unlearn plan\|apply\|verify\|restore\|show\|list\|lineage` | `plan`: `--text`, `--text-file`, `--file`, `--source`, `--claim`, `--marker`, `--marker-file`, `--tag`, `--label`, `--scope`, `--purpose`, `--paths`, `--derived`, `--also`, `--scope-file`, `--recovery`, `--no-recovery`, `--out`; `apply`: `--yes`, `--dry-run`, `--resume`, `--allow-empty`; `verify`: `--request`, `--marker-file`; `restore`: `--channel`, `--dry-run`, `--force`, `--release-only`; `show`: `--content`, `--out`; `list`: `--state`, `--drafts`, `--prune`; all: `--redact` | v0.11 |
 | `withsay lineage [SUBJECT]` | `--format html\|svg\|json\|dot`, `--out <path or ->`, `--since <YYYY-MM-DD>`, `--session <id>`, `--redact`, `--signed-only`, `--no-verify`, `--key <pub>` (repeatable), `--max-nodes <n>`, `--open`, `--bundle <dir>`, `--check-bundle <dir>` | |
 
 ### `withsay init`
@@ -122,9 +122,9 @@ withsay unlearn plan    (--text STR | --text-file PATH | --file PATH[:START-END]
                         [--marker STR]... [--marker-file PATH] [--tag VERSION]... [--label NAME] [--scope NAME]
                         [--purpose NAME] [--paths GLOB]... [--derived PATH]... [--also N]...
                         [--scope-file span|whole] [--recovery | --no-recovery] [--out PATH]
-withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume]
+withsay unlearn apply   DRAFT [--yes] [--dry-run] [--resume] [--allow-empty]
 withsay unlearn verify  ID [--request PATH|-] [--marker-file PATH]
-withsay unlearn restore ID [--channel NAME]... [--dry-run] [--release-only]
+withsay unlearn restore ID [--channel NAME]... [--dry-run] [--force] [--release-only]
 withsay unlearn show    ID [--content [--out PATH]]
 withsay unlearn list    [--state STATE] [--drafts [--prune]]
 withsay unlearn lineage ID [FLAGS]
@@ -153,7 +153,8 @@ It prints the line above, one line per occurrence (`<n> <kind>:<name> <locator> 
 Applies a draft. It shows the plan again and asks for `yes` on a terminal unless `--yes`; `--dry-run` stops there. It declares the withholding in the ledger, then for each action reads the channel, records its intent and, in recovery mode, the original in the vault, writes the placeholder only if the channel still holds what the plan saw, and records the result. A channel that changed since the plan is `skipped: changed` and is left as it was. Several actions in one file run from the highest offset to the lowest.
 
 - The placeholder in a file is `[withheld W-0042 #3]`, where `#3` is the action's ordinal (the first is `#0`). It holds no excerpt, no hash of the content and no original.
-- An unknown draft, or one already applied, exits 64.
+- An unknown draft, or one already applied, exits 64. So does a plan that holds no action, unless `--allow-empty` is given: the guard then matches the markers, no placeholder is written, the status is `no_actions` and the exit is 3.
+- A file is written once, whatever the number of its occurrences. A symbolic link is never written through or over.
 - Apply is resumable per channel and not atomic across channels. A crash leaves a journal and the state `partly_applied`; `apply --resume` finishes or marks each open step.
 - Output: one line per receipt in the format of `check`, `status:`, `recovery: vault | vault (encrypted) | none`, the lists, and `nothing was verified; run: withsay unlearn verify W-0042`.
 
@@ -176,16 +177,19 @@ Looks for the subject in what the routes you give it returned. It builds a revoc
  "unobserved": ["file:archive/old.md"]}
 ```
 
+`status` is `found`, `needs_attention` (a failed, skipped or pending action, a channel found and not reached, a missing salt, or a guard sighting since the last check that covered every route), `incomplete` or `not_observed`, in that order of precedence. `reasons` says why a result is not calm; the same inputs give the same status.
+
 Verify never exits 0, because not finding the subject on the routes you tested shows nothing about the routes you did not.
 
 #### `restore`
 
-Puts back what a withholding replaced. A channel is put back only if it still holds exactly what apply wrote; otherwise the action is `not_restored: changed since it was withheld` and the channel is left alone.
+Puts back what a withholding replaced. A file placeholder is put back where it still stands, whatever else changed in the file: the span is compared, not the file, and every other edit stays. A placeholder that was edited or cut is `not_restored: changed since it was withheld` and is left alone. A store channel is put back only if it still holds exactly what apply wrote.
 
-- A file is read back after the write. `restored byte-identical` is printed and recorded only when the bytes match; that is the one `VERIFIED` verdict this feature records. A store's connector reports its restore, and the receipt says `the caller reported <name> restored`.
+- A file is read back after the write. `restored byte-identical` is printed and recorded only when the whole file equals what it was before apply; that is the one `VERIFIED` verdict this feature records. When the file differs elsewhere the span is put back, the edit stays, and the receipt is `restored_span` (`UNVERIFIABLE`). A store's connector reports its restore, and the receipt says `the caller reported <name> restored`.
 - `--channel NAME` restores some channels. `--dry-run` prints what would be restored and what has changed since. The last line is `restored N of M`.
 - For a `--no-recovery` withholding, `restore` exits 64 with `no copy was kept; restoration is not possible. Other copies may exist: see not reached`.
-- `--release-only` stops the guard and the notice and leaves every channel as it is. For a `--no-recovery` withholding it is the only way to stop the guard.
+- `--force` also puts back a placeholder that was edited but still starts as written (`[withheld W-0042 #3`); it never writes where no placeholder stands.
+- `--release-only` stops the guard and the notice and leaves every channel as it is. For a `--no-recovery` withholding it is the only way to stop the guard. It works for a declaration whose manifest the vault lacks.
 
 #### `show`, `list` and `lineage`
 
@@ -195,7 +199,7 @@ Puts back what a withholding replaced. A channel is put back only if it still ho
 
 `lineage ID` is reserved for drawing one withholding. In this version it exits 64 with `withsay unlearn lineage is not available in this version`. `withsay lineage` does not draw withholdings yet.
 
-A withholding's state is `applied`, `partly_applied`, `restored`, `partly_restored` or `released`.
+A withholding's state is `no_actions` (the plan held no action), `applied`, `partly_applied`, `restored`, `partly_restored` or `released`. A state reached by a caller's report reads `applied (N caller-reported)` in `list` and `show`: the daemon read nothing back for those actions.
 
 #### Exit codes
 

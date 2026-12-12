@@ -65,7 +65,10 @@ pub fn marker_spans(text: &str, folded: &[String]) -> Vec<(u32, [u64; 2])> {
         }
         for win in ws.windows(mw.len()) {
             if win.iter().zip(&mw).all(|(a, b)| a.text == *b) {
-                out.push((i as u32, [win[0].start as u64, win[mw.len() - 1].end as u64]));
+                out.push((
+                    i as u32,
+                    [win[0].start as u64, win[mw.len() - 1].end as u64],
+                ));
             }
         }
     }

@@ -113,7 +113,9 @@ fn collect(
             Err(None) => {}
         }
     }
-    if let Ok(t) = transcript.map_or(Err(None), |p| read(p, ArtifactKind::Transcript, Format::Jsonl, follow)) {
+    if let Ok(t) = transcript.map_or(Err(None), |p| {
+        read(p, ArtifactKind::Transcript, Format::Jsonl, follow)
+    }) {
         out.push(t);
     }
     Found {
@@ -139,7 +141,9 @@ fn read(
     };
     let link = std::fs::symlink_metadata(path).map_err(|_| None)?;
     if !follow && link.file_type().is_symlink() {
-        let to = std::fs::canonicalize(path).or_else(|_| std::fs::read_link(path)).ok();
+        let to = std::fs::canonicalize(path)
+            .or_else(|_| std::fs::read_link(path))
+            .ok();
         // A link to nothing holds nothing.
         return match &to {
             Some(t) if t.is_file() => left("a symbolic link".into(), to),
@@ -155,7 +159,12 @@ fn read(
     }
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
-        Err(e) => return left(format!("could not be read ({e}), so it was not scanned"), None),
+        Err(e) => {
+            return left(
+                format!("could not be read ({e}), so it was not scanned"),
+                None,
+            );
+        }
     };
     let text = match String::from_utf8(bytes) {
         Ok(t) => t,

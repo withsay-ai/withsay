@@ -397,9 +397,16 @@ fn t3_an_edited_placeholder_is_not_restored_without_force_and_is_with_it() {
             |s| matches!(s, ActionState::NotRestored(w) if w == "changed since it was withheld")
         )
     );
-    assert!(String::from_utf8(n).unwrap().contains("[withheld W-0042 #0 ]"));
+    assert!(
+        String::from_utf8(n)
+            .unwrap()
+            .contains("[withheld W-0042 #0 ]")
+    );
     let (states, n, _, _) = restore_after(edit, true);
-    assert!(states.iter().all(|s| *s == ActionState::Restored), "{states:?}");
+    assert!(
+        states.iter().all(|s| *s == ActionState::Restored),
+        "{states:?}"
+    );
     assert_eq!(n, NOTE.as_bytes());
 }
 
@@ -426,10 +433,15 @@ fn a_symbolic_link_is_skipped_and_the_file_behind_it_is_left_alone() {
     let mut v = rig.vault(None);
     let acts = apply_files(W, &p, &root, &mut v, RecoveryMode::Vault);
     assert!(
-        acts.iter().all(|a| matches!(&a.state, ActionState::Skipped(w) if w.contains("symbolic link"))),
+        acts.iter()
+            .all(|a| matches!(&a.state, ActionState::Skipped(w) if w.contains("symbolic link"))),
         "{acts:?}"
     );
-    assert!(fs::symlink_metadata(root.join("n.md")).unwrap().is_symlink());
+    assert!(
+        fs::symlink_metadata(root.join("n.md"))
+            .unwrap()
+            .is_symlink()
+    );
     assert_eq!(fs::read(&outside).unwrap(), NOTE.as_bytes());
 }
 
@@ -457,7 +469,8 @@ fn a_flood_of_occurrences_in_one_file_is_one_rewrite_and_restores_exactly() {
     assert_eq!(now.matches("[withheld W-0042 #").count(), 1500);
     // every action shares the file's one before and one after hash: a single write
     let lines = v.journal_lines(W).unwrap();
-    let posts: std::collections::BTreeSet<_> = lines.iter().filter_map(|l| l.post.clone()).collect();
+    let posts: std::collections::BTreeSet<_> =
+        lines.iter().filter_map(|l| l.post.clone()).collect();
     assert_eq!(posts.len(), 1);
     let back = restore_files(W, &root, &mut v, None);
     assert!(back.iter().all(|a| a.state == ActionState::Restored));
@@ -692,6 +705,32 @@ fn t5_a_kill_during_restore_is_finished_by_the_next_restore() {
         }
         k += 1;
         assert!(k < 200);
+    }
+}
+
+#[test]
+fn a_restore_stopped_after_its_intent_never_reads_as_applied() {
+    for k in 0..12 {
+        let c = case(RecoveryMode::Vault);
+        let mut v = c.rig.vault(None);
+        apply_files(W, &c.plan, &c.root, &mut v, RecoveryMode::Vault);
+        KILL_AFTER.with(|x| x.set(Some(k)));
+        let _ = catch_unwind(AssertUnwindSafe(|| restore_files(W, &c.root, &mut v, None)));
+        KILL_AFTER.with(|x| x.set(None));
+        let lines = v.journal_lines(W).unwrap();
+        let acts = resume(W, &c.root, &mut v);
+        for a in acts {
+            let started = lines
+                .iter()
+                .any(|l| l.n == a.n && l.step == Step::RestoreIntent);
+            let finished = lines.iter().any(|l| l.n == a.n && l.step == Step::Restored);
+            if started && !finished {
+                assert!(
+                    matches!(a.state, ActionState::NotRestored(_)),
+                    "k={k} {a:?}"
+                );
+            }
+        }
     }
 }
 

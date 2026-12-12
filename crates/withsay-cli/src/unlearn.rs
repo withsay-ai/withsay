@@ -874,16 +874,21 @@ fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
 
 /// Words so common that a marker made of them finds copies of nothing in particular.
 const STOPWORDS: &[&str] = &[
-    "a", "about", "after", "all", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can", "for", "from",
-    "had", "has", "have", "he", "her", "his", "i", "if", "in", "into", "is", "it", "its", "me", "my", "no", "not",
-    "of", "on", "or", "our", "she", "so", "that", "the", "their", "them", "then", "there", "they", "this", "to",
-    "up", "was", "we", "were", "what", "when", "which", "who", "will", "with", "you", "your",
+    "a", "about", "after", "all", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can",
+    "for", "from", "had", "has", "have", "he", "her", "his", "i", "if", "in", "into", "is", "it",
+    "its", "me", "my", "no", "not", "of", "on", "or", "our", "she", "so", "that", "the", "their",
+    "them", "then", "there", "they", "this", "to", "up", "was", "we", "were", "what", "when",
+    "which", "who", "will", "with", "you", "your",
 ];
 
 /// A plan that found many copies, or a marker of common words: said before anything is applied.
 fn plan_warnings(plan: &Plan, folded: &[String]) -> Vec<String> {
     let mut out = Vec::new();
-    let files: BTreeSet<&str> = plan.occurrences.iter().map(|o| o.locator.as_str()).collect();
+    let files: BTreeSet<&str> = plan
+        .occurrences
+        .iter()
+        .map(|o| o.locator.as_str())
+        .collect();
     if plan.occurrences.len() > MANY_OCCURRENCES {
         out.push(format!(
             "{} in {}: a short or common marker finds many copies; check the markers before you apply",
@@ -1169,7 +1174,11 @@ impl Engine {
         // Files: trace each marker over the configured targets and `paths`.
         for pat in &p.paths {
             let pat = Path::new(pat);
-            if pat.is_absolute() || pat.components().any(|c| c == std::path::Component::ParentDir) {
+            if pat.is_absolute()
+                || pat
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir)
+            {
                 return Err(bad(
                     "params.paths: a pattern inside the repository: not absolute, no `..`",
                 ));
@@ -1277,7 +1286,8 @@ impl Engine {
             if meta.file_type().is_symlink() {
                 extra.push((
                     channel,
-                    "declared derivative is a symbolic link: it is never written through or over".into(),
+                    "declared derivative is a symbolic link: it is never written through or over"
+                        .into(),
                 ));
                 continue;
             }
@@ -1322,9 +1332,9 @@ impl Engine {
                 .filter_map(|f| f.byte_start.zip(f.byte_end).map(|(s, e)| [s, e]))
                 .collect();
             traced.sort();
-            let whole_traced = files
-                .iter()
-                .any(|f| f.locator == t.locator && f.stage == Stage::Exact && f.byte_start.is_none());
+            let whole_traced = files.iter().any(|f| {
+                f.locator == t.locator && f.stage == Stage::Exact && f.byte_start.is_none()
+            });
             // A running maximum of the ends makes the overlap test one binary search.
             let mut reach: Vec<u64> = Vec::with_capacity(traced.len());
             for r in &traced {
@@ -1336,7 +1346,8 @@ impl Engine {
                     k > 0 && reach[k - 1] > s
                 }
             };
-            let missed: Vec<&(u32, [u64; 2])> = spans.iter().filter(|(_, r)| !covered(*r)).collect();
+            let missed: Vec<&(u32, [u64; 2])> =
+                spans.iter().filter(|(_, r)| !covered(*r)).collect();
             if missed.is_empty() {
                 continue;
             }
@@ -1353,7 +1364,11 @@ impl Engine {
                 };
                 files.push(withsay_core::Occurrence {
                     id: None,
-                    claim_id: format!("marker:{}@sha256:{}", missed[0].0, sha256_hex(t.text.as_bytes())),
+                    claim_id: format!(
+                        "marker:{}@sha256:{}",
+                        missed[0].0,
+                        sha256_hex(t.text.as_bytes())
+                    ),
                     artifact_kind: kind,
                     locator: t.locator.clone(),
                     byte_start: None,
@@ -1762,7 +1777,11 @@ fn caller_reported(actions: &[Action]) -> usize {
     actions
         .iter()
         .filter(|a| {
-            a.actor == Actor::Caller && matches!(a.state, ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId)
+            a.actor == Actor::Caller
+                && matches!(
+                    a.state,
+                    ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId
+                )
         })
         .count()
 }
@@ -1890,7 +1909,7 @@ impl Engine {
         let who = Who::of(&w, &plan, &meta, Some(salt));
         if fresh {
             // Under the ledger lock: another apply of this draft may have declared it since the check above. The
-            // draft is taken before the declaration, so a second apply finds it gone and declares nothing.
+            // draft is taken before the declaration, so a second apply finds no draft and declares nothing.
             if let Some(won) = wr
                 .index()
                 .withholding_of_draft(&p.draft)
@@ -2248,8 +2267,10 @@ impl Engine {
                 v
             })
             .collect();
-        Ok(json!({"id": p.id, "status": state_name(state), "actions": actions,
-                  "caller_reported": caller_reported(&m.actions), "receipts": done}))
+        Ok(
+            json!({"id": p.id, "status": state_name(state), "actions": actions,
+                  "caller_reported": caller_reported(&m.actions), "receipts": done}),
+        )
     }
 }
 
@@ -2409,10 +2430,11 @@ impl Engine {
             } else {
                 Rule::NotRestored
             };
-            let why = mine
-                .iter()
-                .find_map(|a| state_why(&a.state))
-                .or((!identical && !span).then_some("the bytes read back differ from the original"));
+            let why =
+                mine.iter()
+                    .find_map(|a| state_why(&a.state))
+                    .or((!identical && !span)
+                        .then_some("the bytes read back differ from the original"));
             let mut o = base_observed(rule);
             set(&mut o, "occurrences", json!(mine.len()));
             set(
@@ -2617,7 +2639,7 @@ impl Engine {
                             caller_reported(&m.actions),
                         ),
                         _ if r.active => ("partly_applied", 0, 0),
-                        _ => ("restored", 0, 0),
+                        _ => ("released", 0, 0),
                     };
                 if p.state.as_deref().is_some_and(|s| s != state) {
                     continue;
@@ -2649,7 +2671,7 @@ impl Engine {
         let salt_present = env.salt().is_some();
         let Ok(m) = vault.manifest(&id) else {
             return Ok(json!({
-                "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "partly_applied" } else { "restored" },
+                "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "partly_applied" } else { "released" },
                 "declared": row.declared_at, "recovery": row.recovery, "salt_present": salt_present,
                 "sightings": row.sightings, "last_verify": row.last_verify, "vault": false,
                 "actions": [], "not_reached": [], "never": never(),
@@ -3187,14 +3209,7 @@ impl Engine {
                 .iter()
                 .map(|a| channel_label(&occ_of(&m.plan, a).channel))
                 .collect();
-            (
-                req,
-                salt,
-                row.sightings,
-                why,
-                acted,
-                bound,
-            )
+            (req, salt, row.sightings, why, acted, bound)
         };
         let mut req = req;
         if req["context"].is_null() {
@@ -3224,9 +3239,16 @@ impl Engine {
             "not_observed"
         };
         if incomplete && !leak {
+            let open = res["routes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|r| r["rule"] != "not_observed")
+                .count()
+                + res["unobserved"].as_array().map_or(0, Vec::len);
             reasons.push(format!(
-                "the check did not cover every route: {} not observed",
-                withsay_core::plural(res["unobserved"].as_array().map_or(0, Vec::len), "route")
+                "the check did not show every route empty: {} not shown",
+                withsay_core::plural(open, "route")
             ));
         }
         res["status"] = json!(status);
@@ -3784,9 +3806,7 @@ fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, mut a: ApplyA) -> Out {
         text += "no placeholder was written: the plan held no action\n";
     }
     if let Some(n) = res["caller_reported"].as_u64().filter(|n| *n > 0) {
-        text += &format!(
-            "{n} applied by caller report; the daemon read nothing back for them\n"
-        );
+        text += &format!("{n} applied by caller report; the daemon read nothing back for them\n");
     }
     text += &format!("{}\n", recovery_line(s_of(&res["recovery"])));
     for r in res["receipts"].as_array().into_iter().flatten() {
@@ -3843,7 +3863,8 @@ fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
             let mut unobserved = BTreeSet::new();
             for x in shown["actions"].as_array().into_iter().flatten() {
                 let (ch, loc) = (s_of(&x["channel"]), s_of(&x["locator"]));
-                if x["actor"] == "daemon" && matches!(s_of(&x["state"]), "applied" | "not_restored") {
+                if x["actor"] == "daemon" && matches!(s_of(&x["state"]), "applied" | "not_restored")
+                {
                     let Ok(bytes) = std::fs::read_to_string(root.join(loc)) else {
                         unobserved.insert(ch.to_string());
                         continue;
@@ -4045,8 +4066,10 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
                 .map(|w| format!(": {w}"))
                 .unwrap_or_default();
             let basis = if x["basis"] == "caller_reported"
-                && matches!(s_of(&x["state"]), "applied" | "restored" | "restored_new_id")
-            {
+                && matches!(
+                    s_of(&x["state"]),
+                    "applied" | "restored" | "restored_new_id"
+                ) {
                 " (caller-reported, not read back by the daemon)"
             } else {
                 ""

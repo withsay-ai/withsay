@@ -426,8 +426,7 @@ fn batch(
 
 /// The placeholder stands in `path` exactly once: what `restore` looks for. False for a symlink.
 pub fn placeholder_in(path: &Path, ph: &str) -> bool {
-    !is_symlink(path)
-        && std::fs::read(path).is_ok_and(|b| find_all(&b, ph.as_bytes()).len() == 1)
+    !is_symlink(path) && std::fs::read(path).is_ok_and(|b| find_all(&b, ph.as_bytes()).len() == 1)
 }
 
 fn find_all(hay: &[u8], needle: &[u8]) -> Vec<usize> {
@@ -486,6 +485,9 @@ pub fn restore_files_with(
     settle(w, vault, m)
 }
 
+/// (action, start, end, forced, placeholder, original): one span of a restore.
+type Spot<'a> = (&'a Action, usize, usize, bool, &'a str, &'a [u8]);
+
 /// A placeholder that was edited but still starts as written (`[withheld W-0042 #3`): up to its closing bracket on
 /// the same line. `None` when it stands once, never, or more than once.
 fn edited_placeholder(bytes: &[u8], ph: &str) -> Option<(usize, usize)> {
@@ -530,7 +532,10 @@ fn restore_group(
         return not_all(vault, NO_COPY);
     }
     if is_symlink(path) {
-        return not_all(vault, "a symbolic link: it is never written through or over");
+        return not_all(
+            vault,
+            "a symbolic link: it is never written through or over",
+        );
     }
     let Ok(bytes) = std::fs::read(path) else {
         return not_all(vault, "changed since it was withheld");
@@ -539,8 +544,10 @@ fn restore_group(
     let mut lost: Vec<Line> = Vec::new();
     for a in &todo {
         let il = st.get(&a.n).and_then(|s| s.intent.clone());
-        let (Some(range), Some(ph)) = (il.as_ref().and_then(|l| l.range), il.and_then(|l| l.placeholder))
-        else {
+        let (Some(range), Some(ph)) = (
+            il.as_ref().and_then(|l| l.range),
+            il.and_then(|l| l.placeholder),
+        ) else {
             lost.push(with_why(a.n, Step::NotRestored, "journal is damaged"));
             continue;
         };
@@ -559,7 +566,7 @@ fn restore_group(
         }
     }
     let _ = log_batch(vault, w, &lost);
-    let mut edits: Vec<(&Action, usize, usize, bool, &str, &[u8])> = Vec::new();
+    let mut edits: Vec<Spot> = Vec::new();
     let mut refused: Vec<Line> = Vec::new();
     let mut already: Vec<Line> = Vec::new();
     for (a, ph, _, original) in &rows {
@@ -624,7 +631,13 @@ fn restore_group(
     } else {
         let lines: Vec<Line> = names
             .iter()
-            .map(|n| with_why(*n, Step::NotRestored, "the bytes read back differ from the original"))
+            .map(|n| {
+                with_why(
+                    *n,
+                    Step::NotRestored,
+                    "the bytes read back differ from the original",
+                )
+            })
             .collect();
         let _ = log_batch(vault, w, &lines);
     }
