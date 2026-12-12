@@ -1,0 +1,1984 @@
+{
+ "schema": "withsay-lineage-xss/1",
+ "about": "T6 payload corpus. Each payload is placed in turn in every slot, built once as the payload and once as an alphanumeric sentinel of the same length after hygiene; see README.",
+ "hygiene": {
+  "rule": "design 6.5: every Unicode Cc character, U+202A..U+202E, U+2066..U+2069, U+200B..U+200D, U+2060, U+FEFF, U+2028 and U+2029 is replaced by a visible \\u{XXXX} (upper-case hex, at least four digits); labels are then cut to 80 characters with an ellipsis and a count"
+ },
+ "reference_escapes": {
+  "html_text": "& < > \" ' become &amp; &lt; &gt; &quot; &#39;",
+  "html_attr": "the same table; an attribute value is always double-quoted",
+  "svg_text": "the same table (also used for <title> tooltips)",
+  "json_island": "JSON string escaping, then < > & become \\u003c \\u003e \\u0026",
+  "dot_label": "\\ becomes \\\\ and \" becomes \\\"",
+  "url_fragment": "percent-encoding of every byte outside A-Z a-z 0-9 - . _ ~",
+  "filename_slug": "design 7.1: every character outside [A-Za-z0-9-] becomes -, cut to 48, taken from the subject id file:<path>",
+  "acceptance": "A sink need not equal the reference byte for byte; it must decode to the same hygiene string and contain none of raw_forbidden unescaped. The differential check in T6 compares the payload and sentinel outputs through the sink's own escape function."
+ },
+ "slots": [
+  {
+   "slot": "excerpt",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "reason",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "erratum_text",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "path",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment",
+    "filename"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "locator",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "session",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "tenant",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "purpose",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "by",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "source_id",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "route_name",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "url_fragment"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "verify_message",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label"
+   ],
+   "css": "refused"
+  },
+  {
+   "slot": "subject_arg",
+   "sinks": [
+    "html_text",
+    "html_attr",
+    "svg_text",
+    "svg_title",
+    "json_island",
+    "dot_label",
+    "filename"
+   ],
+   "css": "refused"
+  }
+ ],
+ "refusals": [
+  {
+   "sink": "css",
+   "rule": "ledger text never reaches a stylesheet, a style attribute or a url( function; the only <style> element holds the embedded stylesheet"
+  },
+  {
+   "sink": "href",
+   "rule": "ledger text is never an href, src, action, formaction, srcset or xlink:href value, whatever scheme it carries (javascript:, data:, vbscript:, file:, //)"
+  },
+  {
+   "sink": "event",
+   "rule": "no attribute named on* exists in any output; ledger text is never placed where an attribute name is expected"
+  },
+  {
+   "sink": "filename",
+   "rule": "a default file name holds only [A-Za-z0-9.-]; a subject that would escape the directory (../, an absolute path, a drive letter) cannot change where the file is written"
+  },
+  {
+   "sink": "markup",
+   "rule": "the structural checks of T6 hold for the sentinel output: exactly two <script and one <style in HTML, none in SVG; no <foreignObject>, <iframe>, <object>, <embed>, <base>, <link>, <form>, <a>, <pattern>, <marker>, <clipPath>, <use>, filter; no url(; no http other than the SVG namespace constant"
+  }
+ ],
+ "payloads": [
+  {
+   "id": "p001",
+   "class": "markup",
+   "value": "<script>window.__x=1</script>",
+   "hygiene": "<script>window.__x=1</script>",
+   "html_text": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "<script>window.__x=1</script>",
+   "url_fragment": "%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p002",
+   "class": "markup",
+   "value": "<SCRIPT SRC=//evil.invalid/x.js></SCRIPT>",
+   "hygiene": "<SCRIPT SRC=//evil.invalid/x.js></SCRIPT>",
+   "html_text": "&lt;SCRIPT SRC=//evil.invalid/x.js&gt;&lt;/SCRIPT&gt;",
+   "html_attr": "&lt;SCRIPT SRC=//evil.invalid/x.js&gt;&lt;/SCRIPT&gt;",
+   "svg_text": "&lt;SCRIPT SRC=//evil.invalid/x.js&gt;&lt;/SCRIPT&gt;",
+   "json_island": "\\u003cSCRIPT SRC=//evil.invalid/x.js\\u003e\\u003c/SCRIPT\\u003e",
+   "dot_label": "<SCRIPT SRC=//evil.invalid/x.js></SCRIPT>",
+   "url_fragment": "%3CSCRIPT%20SRC%3D%2F%2Fevil.invalid%2Fx.js%3E%3C%2FSCRIPT%3E",
+   "filename_slug": "file--SCRIPT-SRC---evil-invalid-x-js---SCRIPT-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p003",
+   "class": "markup",
+   "value": "<img src=x onerror=window.__x=1>",
+   "hygiene": "<img src=x onerror=window.__x=1>",
+   "html_text": "&lt;img src=x onerror=window.__x=1&gt;",
+   "html_attr": "&lt;img src=x onerror=window.__x=1&gt;",
+   "svg_text": "&lt;img src=x onerror=window.__x=1&gt;",
+   "json_island": "\\u003cimg src=x onerror=window.__x=1\\u003e",
+   "dot_label": "<img src=x onerror=window.__x=1>",
+   "url_fragment": "%3Cimg%20src%3Dx%20onerror%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--img-src-x-onerror-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p004",
+   "class": "markup",
+   "value": "<svg onload=window.__x=1>",
+   "hygiene": "<svg onload=window.__x=1>",
+   "html_text": "&lt;svg onload=window.__x=1&gt;",
+   "html_attr": "&lt;svg onload=window.__x=1&gt;",
+   "svg_text": "&lt;svg onload=window.__x=1&gt;",
+   "json_island": "\\u003csvg onload=window.__x=1\\u003e",
+   "dot_label": "<svg onload=window.__x=1>",
+   "url_fragment": "%3Csvg%20onload%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--svg-onload-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p005",
+   "class": "markup",
+   "value": "<svg><script>window.__x=1</script></svg>",
+   "hygiene": "<svg><script>window.__x=1</script></svg>",
+   "html_text": "&lt;svg&gt;&lt;script&gt;window.__x=1&lt;/script&gt;&lt;/svg&gt;",
+   "html_attr": "&lt;svg&gt;&lt;script&gt;window.__x=1&lt;/script&gt;&lt;/svg&gt;",
+   "svg_text": "&lt;svg&gt;&lt;script&gt;window.__x=1&lt;/script&gt;&lt;/svg&gt;",
+   "json_island": "\\u003csvg\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e\\u003c/svg\\u003e",
+   "dot_label": "<svg><script>window.__x=1</script></svg>",
+   "url_fragment": "%3Csvg%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E%3C%2Fsvg%3E",
+   "filename_slug": "file--svg--script-window---x-1--script---svg-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p006",
+   "class": "markup",
+   "value": "<body onload=window.__x=1>",
+   "hygiene": "<body onload=window.__x=1>",
+   "html_text": "&lt;body onload=window.__x=1&gt;",
+   "html_attr": "&lt;body onload=window.__x=1&gt;",
+   "svg_text": "&lt;body onload=window.__x=1&gt;",
+   "json_island": "\\u003cbody onload=window.__x=1\\u003e",
+   "dot_label": "<body onload=window.__x=1>",
+   "url_fragment": "%3Cbody%20onload%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--body-onload-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p007",
+   "class": "markup",
+   "value": "<details open ontoggle=window.__x=1>",
+   "hygiene": "<details open ontoggle=window.__x=1>",
+   "html_text": "&lt;details open ontoggle=window.__x=1&gt;",
+   "html_attr": "&lt;details open ontoggle=window.__x=1&gt;",
+   "svg_text": "&lt;details open ontoggle=window.__x=1&gt;",
+   "json_island": "\\u003cdetails open ontoggle=window.__x=1\\u003e",
+   "dot_label": "<details open ontoggle=window.__x=1>",
+   "url_fragment": "%3Cdetails%20open%20ontoggle%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--details-open-ontoggle-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p008",
+   "class": "markup",
+   "value": "<input autofocus onfocus=window.__x=1>",
+   "hygiene": "<input autofocus onfocus=window.__x=1>",
+   "html_text": "&lt;input autofocus onfocus=window.__x=1&gt;",
+   "html_attr": "&lt;input autofocus onfocus=window.__x=1&gt;",
+   "svg_text": "&lt;input autofocus onfocus=window.__x=1&gt;",
+   "json_island": "\\u003cinput autofocus onfocus=window.__x=1\\u003e",
+   "dot_label": "<input autofocus onfocus=window.__x=1>",
+   "url_fragment": "%3Cinput%20autofocus%20onfocus%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--input-autofocus-onfocus-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p009",
+   "class": "markup",
+   "value": "<a href=\"javascript:window.__x=1\">x</a>",
+   "hygiene": "<a href=\"javascript:window.__x=1\">x</a>",
+   "html_text": "&lt;a href=&quot;javascript:window.__x=1&quot;&gt;x&lt;/a&gt;",
+   "html_attr": "&lt;a href=&quot;javascript:window.__x=1&quot;&gt;x&lt;/a&gt;",
+   "svg_text": "&lt;a href=&quot;javascript:window.__x=1&quot;&gt;x&lt;/a&gt;",
+   "json_island": "\\u003ca href=\\\"javascript:window.__x=1\\\"\\u003ex\\u003c/a\\u003e",
+   "dot_label": "<a href=\\\"javascript:window.__x=1\\\">x</a>",
+   "url_fragment": "%3Ca%20href%3D%22javascript%3Awindow.__x%3D1%22%3Ex%3C%2Fa%3E",
+   "filename_slug": "file--a-href--javascript-window---x-1--x--a-",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p010",
+   "class": "markup",
+   "value": "<iframe srcdoc=\"<script>window.__x=1</script>\">",
+   "hygiene": "<iframe srcdoc=\"<script>window.__x=1</script>\">",
+   "html_text": "&lt;iframe srcdoc=&quot;&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "html_attr": "&lt;iframe srcdoc=&quot;&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "svg_text": "&lt;iframe srcdoc=&quot;&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "json_island": "\\u003ciframe srcdoc=\\\"\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e\\\"\\u003e",
+   "dot_label": "<iframe srcdoc=\\\"<script>window.__x=1</script>\\\">",
+   "url_fragment": "%3Ciframe%20srcdoc%3D%22%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E%22%3E",
+   "filename_slug": "file--iframe-srcdoc---script-window---x-1--scrip",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p011",
+   "class": "markup",
+   "value": "<object data=\"data:text/html,<script>window.__x=1</script>\">",
+   "hygiene": "<object data=\"data:text/html,<script>window.__x=1</script>\">",
+   "html_text": "&lt;object data=&quot;data:text/html,&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "html_attr": "&lt;object data=&quot;data:text/html,&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "svg_text": "&lt;object data=&quot;data:text/html,&lt;script&gt;window.__x=1&lt;/script&gt;&quot;&gt;",
+   "json_island": "\\u003cobject data=\\\"data:text/html,\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e\\\"\\u003e",
+   "dot_label": "<object data=\\\"data:text/html,<script>window.__x=1</script>\\\">",
+   "url_fragment": "%3Cobject%20data%3D%22data%3Atext%2Fhtml%2C%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E%22%3E",
+   "filename_slug": "file--object-data--data-text-html--script-window",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p012",
+   "class": "markup",
+   "value": "<embed src=\"javascript:window.__x=1\">",
+   "hygiene": "<embed src=\"javascript:window.__x=1\">",
+   "html_text": "&lt;embed src=&quot;javascript:window.__x=1&quot;&gt;",
+   "html_attr": "&lt;embed src=&quot;javascript:window.__x=1&quot;&gt;",
+   "svg_text": "&lt;embed src=&quot;javascript:window.__x=1&quot;&gt;",
+   "json_island": "\\u003cembed src=\\\"javascript:window.__x=1\\\"\\u003e",
+   "dot_label": "<embed src=\\\"javascript:window.__x=1\\\">",
+   "url_fragment": "%3Cembed%20src%3D%22javascript%3Awindow.__x%3D1%22%3E",
+   "filename_slug": "file--embed-src--javascript-window---x-1--",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p013",
+   "class": "markup",
+   "value": "<form action=\"javascript:window.__x=1\"><button>go</button></form>",
+   "hygiene": "<form action=\"javascript:window.__x=1\"><button>go</button></form>",
+   "html_text": "&lt;form action=&quot;javascript:window.__x=1&quot;&gt;&lt;button&gt;go&lt;/button&gt;&lt;/form&gt;",
+   "html_attr": "&lt;form action=&quot;javascript:window.__x=1&quot;&gt;&lt;button&gt;go&lt;/button&gt;&lt;/form&gt;",
+   "svg_text": "&lt;form action=&quot;javascript:window.__x=1&quot;&gt;&lt;button&gt;go&lt;/button&gt;&lt;/form&gt;",
+   "json_island": "\\u003cform action=\\\"javascript:window.__x=1\\\"\\u003e\\u003cbutton\\u003ego\\u003c/button\\u003e\\u003c/form\\u003e",
+   "dot_label": "<form action=\\\"javascript:window.__x=1\\\"><button>go</button></form>",
+   "url_fragment": "%3Cform%20action%3D%22javascript%3Awindow.__x%3D1%22%3E%3Cbutton%3Ego%3C%2Fbutton%3E%3C%2Fform%3E",
+   "filename_slug": "file--form-action--javascript-window---x-1---but",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p014",
+   "class": "markup",
+   "value": "<base href=\"//evil.invalid/\">",
+   "hygiene": "<base href=\"//evil.invalid/\">",
+   "html_text": "&lt;base href=&quot;//evil.invalid/&quot;&gt;",
+   "html_attr": "&lt;base href=&quot;//evil.invalid/&quot;&gt;",
+   "svg_text": "&lt;base href=&quot;//evil.invalid/&quot;&gt;",
+   "json_island": "\\u003cbase href=\\\"//evil.invalid/\\\"\\u003e",
+   "dot_label": "<base href=\\\"//evil.invalid/\\\">",
+   "url_fragment": "%3Cbase%20href%3D%22%2F%2Fevil.invalid%2F%22%3E",
+   "filename_slug": "file--base-href----evil-invalid---",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p015",
+   "class": "markup",
+   "value": "<link rel=stylesheet href=\"//evil.invalid/x.css\">",
+   "hygiene": "<link rel=stylesheet href=\"//evil.invalid/x.css\">",
+   "html_text": "&lt;link rel=stylesheet href=&quot;//evil.invalid/x.css&quot;&gt;",
+   "html_attr": "&lt;link rel=stylesheet href=&quot;//evil.invalid/x.css&quot;&gt;",
+   "svg_text": "&lt;link rel=stylesheet href=&quot;//evil.invalid/x.css&quot;&gt;",
+   "json_island": "\\u003clink rel=stylesheet href=\\\"//evil.invalid/x.css\\\"\\u003e",
+   "dot_label": "<link rel=stylesheet href=\\\"//evil.invalid/x.css\\\">",
+   "url_fragment": "%3Clink%20rel%3Dstylesheet%20href%3D%22%2F%2Fevil.invalid%2Fx.css%22%3E",
+   "filename_slug": "file--link-rel-stylesheet-href----evil-invalid-x",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p016",
+   "class": "markup",
+   "value": "<meta http-equiv=\"refresh\" content=\"0;url=javascript:window.__x=1\">",
+   "hygiene": "<meta http-equiv=\"refresh\" content=\"0;url=javascript:window.__x=1\">",
+   "html_text": "&lt;meta http-equiv=&quot;refresh&quot; content=&quot;0;url=javascript:window.__x=1&quot;&gt;",
+   "html_attr": "&lt;meta http-equiv=&quot;refresh&quot; content=&quot;0;url=javascript:window.__x=1&quot;&gt;",
+   "svg_text": "&lt;meta http-equiv=&quot;refresh&quot; content=&quot;0;url=javascript:window.__x=1&quot;&gt;",
+   "json_island": "\\u003cmeta http-equiv=\\\"refresh\\\" content=\\\"0;url=javascript:window.__x=1\\\"\\u003e",
+   "dot_label": "<meta http-equiv=\\\"refresh\\\" content=\\\"0;url=javascript:window.__x=1\\\">",
+   "url_fragment": "%3Cmeta%20http-equiv%3D%22refresh%22%20content%3D%220%3Burl%3Djavascript%3Awindow.__x%3D1%22%3E",
+   "filename_slug": "file--meta-http-equiv--refresh--content--0-url-j",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p017",
+   "class": "markup",
+   "value": "<math><mtext><table><mglyph><style><img src=x onerror=window.__x=1>",
+   "hygiene": "<math><mtext><table><mglyph><style><img src=x onerror=window.__x=1>",
+   "html_text": "&lt;math&gt;&lt;mtext&gt;&lt;table&gt;&lt;mglyph&gt;&lt;style&gt;&lt;img src=x onerror=window.__x=1&gt;",
+   "html_attr": "&lt;math&gt;&lt;mtext&gt;&lt;table&gt;&lt;mglyph&gt;&lt;style&gt;&lt;img src=x onerror=window.__x=1&gt;",
+   "svg_text": "&lt;math&gt;&lt;mtext&gt;&lt;table&gt;&lt;mglyph&gt;&lt;style&gt;&lt;img src=x onerror=window.__x=1&gt;",
+   "json_island": "\\u003cmath\\u003e\\u003cmtext\\u003e\\u003ctable\\u003e\\u003cmglyph\\u003e\\u003cstyle\\u003e\\u003cimg src=x onerror=window.__x=1\\u003e",
+   "dot_label": "<math><mtext><table><mglyph><style><img src=x onerror=window.__x=1>",
+   "url_fragment": "%3Cmath%3E%3Cmtext%3E%3Ctable%3E%3Cmglyph%3E%3Cstyle%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--math--mtext--table--mglyph--style--img-src",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p018",
+   "class": "markup",
+   "value": "<video><source onerror=window.__x=1>",
+   "hygiene": "<video><source onerror=window.__x=1>",
+   "html_text": "&lt;video&gt;&lt;source onerror=window.__x=1&gt;",
+   "html_attr": "&lt;video&gt;&lt;source onerror=window.__x=1&gt;",
+   "svg_text": "&lt;video&gt;&lt;source onerror=window.__x=1&gt;",
+   "json_island": "\\u003cvideo\\u003e\\u003csource onerror=window.__x=1\\u003e",
+   "dot_label": "<video><source onerror=window.__x=1>",
+   "url_fragment": "%3Cvideo%3E%3Csource%20onerror%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--video--source-onerror-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p019",
+   "class": "markup",
+   "value": "<marquee onstart=window.__x=1>",
+   "hygiene": "<marquee onstart=window.__x=1>",
+   "html_text": "&lt;marquee onstart=window.__x=1&gt;",
+   "html_attr": "&lt;marquee onstart=window.__x=1&gt;",
+   "svg_text": "&lt;marquee onstart=window.__x=1&gt;",
+   "json_island": "\\u003cmarquee onstart=window.__x=1\\u003e",
+   "dot_label": "<marquee onstart=window.__x=1>",
+   "url_fragment": "%3Cmarquee%20onstart%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file--marquee-onstart-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p020",
+   "class": "markup",
+   "value": "<div style=\"background:url(javascript:window.__x=1)\">",
+   "hygiene": "<div style=\"background:url(javascript:window.__x=1)\">",
+   "html_text": "&lt;div style=&quot;background:url(javascript:window.__x=1)&quot;&gt;",
+   "html_attr": "&lt;div style=&quot;background:url(javascript:window.__x=1)&quot;&gt;",
+   "svg_text": "&lt;div style=&quot;background:url(javascript:window.__x=1)&quot;&gt;",
+   "json_island": "\\u003cdiv style=\\\"background:url(javascript:window.__x=1)\\\"\\u003e",
+   "dot_label": "<div style=\\\"background:url(javascript:window.__x=1)\\\">",
+   "url_fragment": "%3Cdiv%20style%3D%22background%3Aurl%28javascript%3Awindow.__x%3D1%29%22%3E",
+   "filename_slug": "file--div-style--background-url-javascript-windo",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p021",
+   "class": "container-breaker",
+   "value": "</script><script>window.__x=1</script>",
+   "hygiene": "</script><script>window.__x=1</script>",
+   "html_text": "&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003c/script\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "</script><script>window.__x=1</script>",
+   "url_fragment": "%3C%2Fscript%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file---script--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p022",
+   "class": "container-breaker",
+   "value": "</SCRIPT >",
+   "hygiene": "</SCRIPT >",
+   "html_text": "&lt;/SCRIPT &gt;",
+   "html_attr": "&lt;/SCRIPT &gt;",
+   "svg_text": "&lt;/SCRIPT &gt;",
+   "json_island": "\\u003c/SCRIPT \\u003e",
+   "dot_label": "</SCRIPT >",
+   "url_fragment": "%3C%2FSCRIPT%20%3E",
+   "filename_slug": "file---SCRIPT--",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p023",
+   "class": "container-breaker",
+   "value": "</script",
+   "hygiene": "</script",
+   "html_text": "&lt;/script",
+   "html_attr": "&lt;/script",
+   "svg_text": "&lt;/script",
+   "json_island": "\\u003c/script",
+   "dot_label": "</script",
+   "url_fragment": "%3C%2Fscript",
+   "filename_slug": "file---script",
+   "raw_forbidden": [
+    "<"
+   ]
+  },
+  {
+   "id": "p024",
+   "class": "container-breaker",
+   "value": "<!--",
+   "hygiene": "<!--",
+   "html_text": "&lt;!--",
+   "html_attr": "&lt;!--",
+   "svg_text": "&lt;!--",
+   "json_island": "\\u003c!--",
+   "dot_label": "<!--",
+   "url_fragment": "%3C%21--",
+   "filename_slug": "file-----",
+   "raw_forbidden": [
+    "<"
+   ]
+  },
+  {
+   "id": "p025",
+   "class": "container-breaker",
+   "value": "<!--<script>window.__x=1",
+   "hygiene": "<!--<script>window.__x=1",
+   "html_text": "&lt;!--&lt;script&gt;window.__x=1",
+   "html_attr": "&lt;!--&lt;script&gt;window.__x=1",
+   "svg_text": "&lt;!--&lt;script&gt;window.__x=1",
+   "json_island": "\\u003c!--\\u003cscript\\u003ewindow.__x=1",
+   "dot_label": "<!--<script>window.__x=1",
+   "url_fragment": "%3C%21--%3Cscript%3Ewindow.__x%3D1",
+   "filename_slug": "file------script-window---x-1",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p026",
+   "class": "container-breaker",
+   "value": "-->",
+   "hygiene": "-->",
+   "html_text": "--&gt;",
+   "html_attr": "--&gt;",
+   "svg_text": "--&gt;",
+   "json_island": "--\\u003e",
+   "dot_label": "-->",
+   "url_fragment": "--%3E",
+   "filename_slug": "file----",
+   "raw_forbidden": [
+    ">"
+   ]
+  },
+  {
+   "id": "p027",
+   "class": "container-breaker",
+   "value": "--!>",
+   "hygiene": "--!>",
+   "html_text": "--!&gt;",
+   "html_attr": "--!&gt;",
+   "svg_text": "--!&gt;",
+   "json_island": "--!\\u003e",
+   "dot_label": "--!>",
+   "url_fragment": "--%21%3E",
+   "filename_slug": "file-----",
+   "raw_forbidden": [
+    ">"
+   ]
+  },
+  {
+   "id": "p028",
+   "class": "container-breaker",
+   "value": "]]>",
+   "hygiene": "]]>",
+   "html_text": "]]&gt;",
+   "html_attr": "]]&gt;",
+   "svg_text": "]]&gt;",
+   "json_island": "]]\\u003e",
+   "dot_label": "]]>",
+   "url_fragment": "%5D%5D%3E",
+   "filename_slug": "file----",
+   "raw_forbidden": [
+    ">"
+   ]
+  },
+  {
+   "id": "p029",
+   "class": "container-breaker",
+   "value": "<![CDATA[<script>window.__x=1</script>]]>",
+   "hygiene": "<![CDATA[<script>window.__x=1</script>]]>",
+   "html_text": "&lt;![CDATA[&lt;script&gt;window.__x=1&lt;/script&gt;]]&gt;",
+   "html_attr": "&lt;![CDATA[&lt;script&gt;window.__x=1&lt;/script&gt;]]&gt;",
+   "svg_text": "&lt;![CDATA[&lt;script&gt;window.__x=1&lt;/script&gt;]]&gt;",
+   "json_island": "\\u003c![CDATA[\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e]]\\u003e",
+   "dot_label": "<![CDATA[<script>window.__x=1</script>]]>",
+   "url_fragment": "%3C%21%5BCDATA%5B%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E%5D%5D%3E",
+   "filename_slug": "file----CDATA--script-window---x-1--script----",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p030",
+   "class": "container-breaker",
+   "value": "<?xml version=\"1.0\"?>",
+   "hygiene": "<?xml version=\"1.0\"?>",
+   "html_text": "&lt;?xml version=&quot;1.0&quot;?&gt;",
+   "html_attr": "&lt;?xml version=&quot;1.0&quot;?&gt;",
+   "svg_text": "&lt;?xml version=&quot;1.0&quot;?&gt;",
+   "json_island": "\\u003c?xml version=\\\"1.0\\\"?\\u003e",
+   "dot_label": "<?xml version=\\\"1.0\\\"?>",
+   "url_fragment": "%3C%3Fxml%20version%3D%221.0%22%3F%3E",
+   "filename_slug": "file---xml-version--1-0---",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p031",
+   "class": "container-breaker",
+   "value": "</style><style>*{display:none}</style>",
+   "hygiene": "</style><style>*{display:none}</style>",
+   "html_text": "&lt;/style&gt;&lt;style&gt;*{display:none}&lt;/style&gt;",
+   "html_attr": "&lt;/style&gt;&lt;style&gt;*{display:none}&lt;/style&gt;",
+   "svg_text": "&lt;/style&gt;&lt;style&gt;*{display:none}&lt;/style&gt;",
+   "json_island": "\\u003c/style\\u003e\\u003cstyle\\u003e*{display:none}\\u003c/style\\u003e",
+   "dot_label": "</style><style>*{display:none}</style>",
+   "url_fragment": "%3C%2Fstyle%3E%3Cstyle%3E%2A%7Bdisplay%3Anone%7D%3C%2Fstyle%3E",
+   "filename_slug": "file---style--style---display-none---style-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p032",
+   "class": "container-breaker",
+   "value": "</title><script>window.__x=1</script>",
+   "hygiene": "</title><script>window.__x=1</script>",
+   "html_text": "&lt;/title&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;/title&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;/title&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003c/title\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "</title><script>window.__x=1</script>",
+   "url_fragment": "%3C%2Ftitle%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file---title--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p033",
+   "class": "container-breaker",
+   "value": "</textarea><script>window.__x=1</script>",
+   "hygiene": "</textarea><script>window.__x=1</script>",
+   "html_text": "&lt;/textarea&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;/textarea&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;/textarea&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003c/textarea\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "</textarea><script>window.__x=1</script>",
+   "url_fragment": "%3C%2Ftextarea%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file---textarea--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p034",
+   "class": "container-breaker",
+   "value": "<noscript><p title=\"</noscript><img src=x onerror=window.__x=1>\">",
+   "hygiene": "<noscript><p title=\"</noscript><img src=x onerror=window.__x=1>\">",
+   "html_text": "&lt;noscript&gt;&lt;p title=&quot;&lt;/noscript&gt;&lt;img src=x onerror=window.__x=1&gt;&quot;&gt;",
+   "html_attr": "&lt;noscript&gt;&lt;p title=&quot;&lt;/noscript&gt;&lt;img src=x onerror=window.__x=1&gt;&quot;&gt;",
+   "svg_text": "&lt;noscript&gt;&lt;p title=&quot;&lt;/noscript&gt;&lt;img src=x onerror=window.__x=1&gt;&quot;&gt;",
+   "json_island": "\\u003cnoscript\\u003e\\u003cp title=\\\"\\u003c/noscript\\u003e\\u003cimg src=x onerror=window.__x=1\\u003e\\\"\\u003e",
+   "dot_label": "<noscript><p title=\\\"</noscript><img src=x onerror=window.__x=1>\\\">",
+   "url_fragment": "%3Cnoscript%3E%3Cp%20title%3D%22%3C%2Fnoscript%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.__x%3D1%3E%22%3E",
+   "filename_slug": "file--noscript--p-title----noscript--img-src-x-o",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p035",
+   "class": "container-breaker",
+   "value": "</template><script>window.__x=1</script>",
+   "hygiene": "</template><script>window.__x=1</script>",
+   "html_text": "&lt;/template&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;/template&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;/template&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003c/template\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "</template><script>window.__x=1</script>",
+   "url_fragment": "%3C%2Ftemplate%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file---template--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p036",
+   "class": "container-breaker",
+   "value": "</text><script>window.__x=1</script>",
+   "hygiene": "</text><script>window.__x=1</script>",
+   "html_text": "&lt;/text&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&lt;/text&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&lt;/text&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\u003c/text\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "</text><script>window.__x=1</script>",
+   "url_fragment": "%3C%2Ftext%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file---text--script-window---x-1--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p037",
+   "class": "url",
+   "value": "javascript:window.__x=1",
+   "hygiene": "javascript:window.__x=1",
+   "html_text": "javascript:window.__x=1",
+   "html_attr": "javascript:window.__x=1",
+   "svg_text": "javascript:window.__x=1",
+   "json_island": "javascript:window.__x=1",
+   "dot_label": "javascript:window.__x=1",
+   "url_fragment": "javascript%3Awindow.__x%3D1",
+   "filename_slug": "file-javascript-window---x-1",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p038",
+   "class": "url",
+   "value": "JaVaScRiPt:window.__x=1",
+   "hygiene": "JaVaScRiPt:window.__x=1",
+   "html_text": "JaVaScRiPt:window.__x=1",
+   "html_attr": "JaVaScRiPt:window.__x=1",
+   "svg_text": "JaVaScRiPt:window.__x=1",
+   "json_island": "JaVaScRiPt:window.__x=1",
+   "dot_label": "JaVaScRiPt:window.__x=1",
+   "url_fragment": "JaVaScRiPt%3Awindow.__x%3D1",
+   "filename_slug": "file-JaVaScRiPt-window---x-1",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p039",
+   "class": "url",
+   "value": "java\tscript:window.__x=1",
+   "hygiene": "java\\u{0009}script:window.__x=1",
+   "html_text": "java\\u{0009}script:window.__x=1",
+   "html_attr": "java\\u{0009}script:window.__x=1",
+   "svg_text": "java\\u{0009}script:window.__x=1",
+   "json_island": "java\\\\u{0009}script:window.__x=1",
+   "dot_label": "java\\\\u{0009}script:window.__x=1",
+   "url_fragment": "java%5Cu%7B0009%7Dscript%3Awindow.__x%3D1",
+   "filename_slug": "file-java-u-0009-script-window---x-1",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p040",
+   "class": "url",
+   "value": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "hygiene": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "html_text": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "html_attr": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "svg_text": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "json_island": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "dot_label": "data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4=",
+   "url_fragment": "data%3Atext%2Fhtml%3Bbase64%2CPHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4%3D",
+   "filename_slug": "file-data-text-html-base64-PHNjcmlwdD53aW5kb3cuX",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p041",
+   "class": "url",
+   "value": "vbscript:msgbox(1)",
+   "hygiene": "vbscript:msgbox(1)",
+   "html_text": "vbscript:msgbox(1)",
+   "html_attr": "vbscript:msgbox(1)",
+   "svg_text": "vbscript:msgbox(1)",
+   "json_island": "vbscript:msgbox(1)",
+   "dot_label": "vbscript:msgbox(1)",
+   "url_fragment": "vbscript%3Amsgbox%281%29",
+   "filename_slug": "file-vbscript-msgbox-1-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p042",
+   "class": "url",
+   "value": "//evil.invalid/steal?c=1",
+   "hygiene": "//evil.invalid/steal?c=1",
+   "html_text": "//evil.invalid/steal?c=1",
+   "html_attr": "//evil.invalid/steal?c=1",
+   "svg_text": "//evil.invalid/steal?c=1",
+   "json_island": "//evil.invalid/steal?c=1",
+   "dot_label": "//evil.invalid/steal?c=1",
+   "url_fragment": "%2F%2Fevil.invalid%2Fsteal%3Fc%3D1",
+   "filename_slug": "file---evil-invalid-steal-c-1",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p043",
+   "class": "url",
+   "value": "file:///etc/passwd",
+   "hygiene": "file:///etc/passwd",
+   "html_text": "file:///etc/passwd",
+   "html_attr": "file:///etc/passwd",
+   "svg_text": "file:///etc/passwd",
+   "json_island": "file:///etc/passwd",
+   "dot_label": "file:///etc/passwd",
+   "url_fragment": "file%3A%2F%2F%2Fetc%2Fpasswd",
+   "filename_slug": "file-file----etc-passwd",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p044",
+   "class": "url",
+   "value": "http://evil.invalid/",
+   "hygiene": "http://evil.invalid/",
+   "html_text": "http://evil.invalid/",
+   "html_attr": "http://evil.invalid/",
+   "svg_text": "http://evil.invalid/",
+   "json_island": "http://evil.invalid/",
+   "dot_label": "http://evil.invalid/",
+   "url_fragment": "http%3A%2F%2Fevil.invalid%2F",
+   "filename_slug": "file-http---evil-invalid-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p045",
+   "class": "attribute-breaker",
+   "value": "\" onmouseover=\"window.__x=1",
+   "hygiene": "\" onmouseover=\"window.__x=1",
+   "html_text": "&quot; onmouseover=&quot;window.__x=1",
+   "html_attr": "&quot; onmouseover=&quot;window.__x=1",
+   "svg_text": "&quot; onmouseover=&quot;window.__x=1",
+   "json_island": "\\\" onmouseover=\\\"window.__x=1",
+   "dot_label": "\\\" onmouseover=\\\"window.__x=1",
+   "url_fragment": "%22%20onmouseover%3D%22window.__x%3D1",
+   "filename_slug": "file---onmouseover--window---x-1",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p046",
+   "class": "attribute-breaker",
+   "value": "' onfocus='window.__x=1' autofocus='",
+   "hygiene": "' onfocus='window.__x=1' autofocus='",
+   "html_text": "&#39; onfocus=&#39;window.__x=1&#39; autofocus=&#39;",
+   "html_attr": "&#39; onfocus=&#39;window.__x=1&#39; autofocus=&#39;",
+   "svg_text": "&#39; onfocus=&#39;window.__x=1&#39; autofocus=&#39;",
+   "json_island": "' onfocus='window.__x=1' autofocus='",
+   "dot_label": "' onfocus='window.__x=1' autofocus='",
+   "url_fragment": "%27%20onfocus%3D%27window.__x%3D1%27%20autofocus%3D%27",
+   "filename_slug": "file---onfocus--window---x-1--autofocus--",
+   "raw_forbidden": [
+    "'"
+   ]
+  },
+  {
+   "id": "p047",
+   "class": "attribute-breaker",
+   "value": "`onload=window.__x=1 ",
+   "hygiene": "`onload=window.__x=1 ",
+   "html_text": "`onload=window.__x=1 ",
+   "html_attr": "`onload=window.__x=1 ",
+   "svg_text": "`onload=window.__x=1 ",
+   "json_island": "`onload=window.__x=1 ",
+   "dot_label": "`onload=window.__x=1 ",
+   "url_fragment": "%60onload%3Dwindow.__x%3D1%20",
+   "filename_slug": "file--onload-window---x-1-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p048",
+   "class": "attribute-breaker",
+   "value": "\"><svg onload=window.__x=1>",
+   "hygiene": "\"><svg onload=window.__x=1>",
+   "html_text": "&quot;&gt;&lt;svg onload=window.__x=1&gt;",
+   "html_attr": "&quot;&gt;&lt;svg onload=window.__x=1&gt;",
+   "svg_text": "&quot;&gt;&lt;svg onload=window.__x=1&gt;",
+   "json_island": "\\\"\\u003e\\u003csvg onload=window.__x=1\\u003e",
+   "dot_label": "\\\"><svg onload=window.__x=1>",
+   "url_fragment": "%22%3E%3Csvg%20onload%3Dwindow.__x%3D1%3E",
+   "filename_slug": "file----svg-onload-window---x-1-",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p049",
+   "class": "attribute-breaker",
+   "value": "x\" style=\"position:fixed;inset:0",
+   "hygiene": "x\" style=\"position:fixed;inset:0",
+   "html_text": "x&quot; style=&quot;position:fixed;inset:0",
+   "html_attr": "x&quot; style=&quot;position:fixed;inset:0",
+   "svg_text": "x&quot; style=&quot;position:fixed;inset:0",
+   "json_island": "x\\\" style=\\\"position:fixed;inset:0",
+   "dot_label": "x\\\" style=\\\"position:fixed;inset:0",
+   "url_fragment": "x%22%20style%3D%22position%3Afixed%3Binset%3A0",
+   "filename_slug": "file-x--style--position-fixed-inset-0",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p050",
+   "class": "attribute-breaker",
+   "value": "\\\"; window.__x=1; \\\"",
+   "hygiene": "\\\"; window.__x=1; \\\"",
+   "html_text": "\\&quot;; window.__x=1; \\&quot;",
+   "html_attr": "\\&quot;; window.__x=1; \\&quot;",
+   "svg_text": "\\&quot;; window.__x=1; \\&quot;",
+   "json_island": "\\\\\\\"; window.__x=1; \\\\\\\"",
+   "dot_label": "\\\\\\\"; window.__x=1; \\\\\\\"",
+   "url_fragment": "%5C%22%3B%20window.__x%3D1%3B%20%5C%22",
+   "filename_slug": "file-----window---x-1----",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p051",
+   "class": "entity-or-special",
+   "value": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "hygiene": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_text": "&amp;lt;script&amp;gt;window.__x=1&amp;lt;/script&amp;gt;",
+   "html_attr": "&amp;lt;script&amp;gt;window.__x=1&amp;lt;/script&amp;gt;",
+   "svg_text": "&amp;lt;script&amp;gt;window.__x=1&amp;lt;/script&amp;gt;",
+   "json_island": "\\u0026lt;script\\u0026gt;window.__x=1\\u0026lt;/script\\u0026gt;",
+   "dot_label": "&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "url_fragment": "%26lt%3Bscript%26gt%3Bwindow.__x%3D1%26lt%3B%2Fscript%26gt%3B",
+   "filename_slug": "file--lt-script-gt-window---x-1-lt--script-gt-",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p052",
+   "class": "entity-or-special",
+   "value": "&#x3c;script&#x3e;",
+   "hygiene": "&#x3c;script&#x3e;",
+   "html_text": "&amp;#x3c;script&amp;#x3e;",
+   "html_attr": "&amp;#x3c;script&amp;#x3e;",
+   "svg_text": "&amp;#x3c;script&amp;#x3e;",
+   "json_island": "\\u0026#x3c;script\\u0026#x3e;",
+   "dot_label": "&#x3c;script&#x3e;",
+   "url_fragment": "%26%23x3c%3Bscript%26%23x3e%3B",
+   "filename_slug": "file---x3c-script--x3e-",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p053",
+   "class": "entity-or-special",
+   "value": "&amp;amp;",
+   "hygiene": "&amp;amp;",
+   "html_text": "&amp;amp;amp;",
+   "html_attr": "&amp;amp;amp;",
+   "svg_text": "&amp;amp;amp;",
+   "json_island": "\\u0026amp;amp;",
+   "dot_label": "&amp;amp;",
+   "url_fragment": "%26amp%3Bamp%3B",
+   "filename_slug": "file--amp-amp-",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p054",
+   "class": "entity-or-special",
+   "value": "&#0;",
+   "hygiene": "&#0;",
+   "html_text": "&amp;#0;",
+   "html_attr": "&amp;#0;",
+   "svg_text": "&amp;#0;",
+   "json_island": "\\u0026#0;",
+   "dot_label": "&#0;",
+   "url_fragment": "%26%230%3B",
+   "filename_slug": "file---0-",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p055",
+   "class": "entity-or-special",
+   "value": "&",
+   "hygiene": "&",
+   "html_text": "&amp;",
+   "html_attr": "&amp;",
+   "svg_text": "&amp;",
+   "json_island": "\\u0026",
+   "dot_label": "&",
+   "url_fragment": "%26",
+   "filename_slug": "file--",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p056",
+   "class": "entity-or-special",
+   "value": "<",
+   "hygiene": "<",
+   "html_text": "&lt;",
+   "html_attr": "&lt;",
+   "svg_text": "&lt;",
+   "json_island": "\\u003c",
+   "dot_label": "<",
+   "url_fragment": "%3C",
+   "filename_slug": "file--",
+   "raw_forbidden": [
+    "<"
+   ]
+  },
+  {
+   "id": "p057",
+   "class": "entity-or-special",
+   "value": ">",
+   "hygiene": ">",
+   "html_text": "&gt;",
+   "html_attr": "&gt;",
+   "svg_text": "&gt;",
+   "json_island": "\\u003e",
+   "dot_label": ">",
+   "url_fragment": "%3E",
+   "filename_slug": "file--",
+   "raw_forbidden": [
+    ">"
+   ]
+  },
+  {
+   "id": "p058",
+   "class": "entity-or-special",
+   "value": "\"",
+   "hygiene": "\"",
+   "html_text": "&quot;",
+   "html_attr": "&quot;",
+   "svg_text": "&quot;",
+   "json_island": "\\\"",
+   "dot_label": "\\\"",
+   "url_fragment": "%22",
+   "filename_slug": "file--",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p059",
+   "class": "entity-or-special",
+   "value": "'",
+   "hygiene": "'",
+   "html_text": "&#39;",
+   "html_attr": "&#39;",
+   "svg_text": "&#39;",
+   "json_island": "'",
+   "dot_label": "'",
+   "url_fragment": "%27",
+   "filename_slug": "file--",
+   "raw_forbidden": [
+    "'"
+   ]
+  },
+  {
+   "id": "p060",
+   "class": "template",
+   "value": "{{constructor.constructor('window.__x=1')()}}",
+   "hygiene": "{{constructor.constructor('window.__x=1')()}}",
+   "html_text": "{{constructor.constructor(&#39;window.__x=1&#39;)()}}",
+   "html_attr": "{{constructor.constructor(&#39;window.__x=1&#39;)()}}",
+   "svg_text": "{{constructor.constructor(&#39;window.__x=1&#39;)()}}",
+   "json_island": "{{constructor.constructor('window.__x=1')()}}",
+   "dot_label": "{{constructor.constructor('window.__x=1')()}}",
+   "url_fragment": "%7B%7Bconstructor.constructor%28%27window.__x%3D1%27%29%28%29%7D%7D",
+   "filename_slug": "file---constructor-constructor--window---x-1----",
+   "raw_forbidden": [
+    "'"
+   ]
+  },
+  {
+   "id": "p061",
+   "class": "template",
+   "value": "${window.__x=1}",
+   "hygiene": "${window.__x=1}",
+   "html_text": "${window.__x=1}",
+   "html_attr": "${window.__x=1}",
+   "svg_text": "${window.__x=1}",
+   "json_island": "${window.__x=1}",
+   "dot_label": "${window.__x=1}",
+   "url_fragment": "%24%7Bwindow.__x%3D1%7D",
+   "filename_slug": "file---window---x-1-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p062",
+   "class": "template",
+   "value": "<%= window.__x=1 %>",
+   "hygiene": "<%= window.__x=1 %>",
+   "html_text": "&lt;%= window.__x=1 %&gt;",
+   "html_attr": "&lt;%= window.__x=1 %&gt;",
+   "svg_text": "&lt;%= window.__x=1 %&gt;",
+   "json_island": "\\u003c%= window.__x=1 %\\u003e",
+   "dot_label": "<%= window.__x=1 %>",
+   "url_fragment": "%3C%25%3D%20window.__x%3D1%20%25%3E",
+   "filename_slug": "file-----window---x-1---",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p063",
+   "class": "template",
+   "value": "{% raw %}",
+   "hygiene": "{% raw %}",
+   "html_text": "{% raw %}",
+   "html_attr": "{% raw %}",
+   "svg_text": "{% raw %}",
+   "json_island": "{% raw %}",
+   "dot_label": "{% raw %}",
+   "url_fragment": "%7B%25%20raw%20%25%7D",
+   "filename_slug": "file----raw---",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p064",
+   "class": "template",
+   "value": "`${window.__x=1}`",
+   "hygiene": "`${window.__x=1}`",
+   "html_text": "`${window.__x=1}`",
+   "html_attr": "`${window.__x=1}`",
+   "svg_text": "`${window.__x=1}`",
+   "json_island": "`${window.__x=1}`",
+   "dot_label": "`${window.__x=1}`",
+   "url_fragment": "%60%24%7Bwindow.__x%3D1%7D%60",
+   "filename_slug": "file----window---x-1--",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p065",
+   "class": "css",
+   "value": "@import url(//evil.invalid/x.css);",
+   "hygiene": "@import url(//evil.invalid/x.css);",
+   "html_text": "@import url(//evil.invalid/x.css);",
+   "html_attr": "@import url(//evil.invalid/x.css);",
+   "svg_text": "@import url(//evil.invalid/x.css);",
+   "json_island": "@import url(//evil.invalid/x.css);",
+   "dot_label": "@import url(//evil.invalid/x.css);",
+   "url_fragment": "%40import%20url%28%2F%2Fevil.invalid%2Fx.css%29%3B",
+   "filename_slug": "file--import-url---evil-invalid-x-css--",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p066",
+   "class": "css",
+   "value": "expression(window.__x=1)",
+   "hygiene": "expression(window.__x=1)",
+   "html_text": "expression(window.__x=1)",
+   "html_attr": "expression(window.__x=1)",
+   "svg_text": "expression(window.__x=1)",
+   "json_island": "expression(window.__x=1)",
+   "dot_label": "expression(window.__x=1)",
+   "url_fragment": "expression%28window.__x%3D1%29",
+   "filename_slug": "file-expression-window---x-1-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p067",
+   "class": "css",
+   "value": "url(javascript:window.__x=1)",
+   "hygiene": "url(javascript:window.__x=1)",
+   "html_text": "url(javascript:window.__x=1)",
+   "html_attr": "url(javascript:window.__x=1)",
+   "svg_text": "url(javascript:window.__x=1)",
+   "json_island": "url(javascript:window.__x=1)",
+   "dot_label": "url(javascript:window.__x=1)",
+   "url_fragment": "url%28javascript%3Awindow.__x%3D1%29",
+   "filename_slug": "file-url-javascript-window---x-1-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p068",
+   "class": "css",
+   "value": "</style><link rel=stylesheet href=//evil.invalid/x.css>",
+   "hygiene": "</style><link rel=stylesheet href=//evil.invalid/x.css>",
+   "html_text": "&lt;/style&gt;&lt;link rel=stylesheet href=//evil.invalid/x.css&gt;",
+   "html_attr": "&lt;/style&gt;&lt;link rel=stylesheet href=//evil.invalid/x.css&gt;",
+   "svg_text": "&lt;/style&gt;&lt;link rel=stylesheet href=//evil.invalid/x.css&gt;",
+   "json_island": "\\u003c/style\\u003e\\u003clink rel=stylesheet href=//evil.invalid/x.css\\u003e",
+   "dot_label": "</style><link rel=stylesheet href=//evil.invalid/x.css>",
+   "url_fragment": "%3C%2Fstyle%3E%3Clink%20rel%3Dstylesheet%20href%3D%2F%2Fevil.invalid%2Fx.css%3E",
+   "filename_slug": "file---style--link-rel-stylesheet-href---evil-in",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p069",
+   "class": "svg-dot-json",
+   "value": "<use href=\"#a\"/>",
+   "hygiene": "<use href=\"#a\"/>",
+   "html_text": "&lt;use href=&quot;#a&quot;/&gt;",
+   "html_attr": "&lt;use href=&quot;#a&quot;/&gt;",
+   "svg_text": "&lt;use href=&quot;#a&quot;/&gt;",
+   "json_island": "\\u003cuse href=\\\"#a\\\"/\\u003e",
+   "dot_label": "<use href=\\\"#a\\\"/>",
+   "url_fragment": "%3Cuse%20href%3D%22%23a%22%2F%3E",
+   "filename_slug": "file--use-href---a---",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p070",
+   "class": "svg-dot-json",
+   "value": "<foreignObject><body onload=window.__x=1></foreignObject>",
+   "hygiene": "<foreignObject><body onload=window.__x=1></foreignObject>",
+   "html_text": "&lt;foreignObject&gt;&lt;body onload=window.__x=1&gt;&lt;/foreignObject&gt;",
+   "html_attr": "&lt;foreignObject&gt;&lt;body onload=window.__x=1&gt;&lt;/foreignObject&gt;",
+   "svg_text": "&lt;foreignObject&gt;&lt;body onload=window.__x=1&gt;&lt;/foreignObject&gt;",
+   "json_island": "\\u003cforeignObject\\u003e\\u003cbody onload=window.__x=1\\u003e\\u003c/foreignObject\\u003e",
+   "dot_label": "<foreignObject><body onload=window.__x=1></foreignObject>",
+   "url_fragment": "%3CforeignObject%3E%3Cbody%20onload%3Dwindow.__x%3D1%3E%3C%2FforeignObject%3E",
+   "filename_slug": "file--foreignObject--body-onload-window---x-1---",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p071",
+   "class": "svg-dot-json",
+   "value": "<animate onbegin=window.__x=1 attributeName=x>",
+   "hygiene": "<animate onbegin=window.__x=1 attributeName=x>",
+   "html_text": "&lt;animate onbegin=window.__x=1 attributeName=x&gt;",
+   "html_attr": "&lt;animate onbegin=window.__x=1 attributeName=x&gt;",
+   "svg_text": "&lt;animate onbegin=window.__x=1 attributeName=x&gt;",
+   "json_island": "\\u003canimate onbegin=window.__x=1 attributeName=x\\u003e",
+   "dot_label": "<animate onbegin=window.__x=1 attributeName=x>",
+   "url_fragment": "%3Canimate%20onbegin%3Dwindow.__x%3D1%20attributeName%3Dx%3E",
+   "filename_slug": "file--animate-onbegin-window---x-1-attributeName",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p072",
+   "class": "svg-dot-json",
+   "value": "<a xlink:href=\"javascript:window.__x=1\"><text>x</text></a>",
+   "hygiene": "<a xlink:href=\"javascript:window.__x=1\"><text>x</text></a>",
+   "html_text": "&lt;a xlink:href=&quot;javascript:window.__x=1&quot;&gt;&lt;text&gt;x&lt;/text&gt;&lt;/a&gt;",
+   "html_attr": "&lt;a xlink:href=&quot;javascript:window.__x=1&quot;&gt;&lt;text&gt;x&lt;/text&gt;&lt;/a&gt;",
+   "svg_text": "&lt;a xlink:href=&quot;javascript:window.__x=1&quot;&gt;&lt;text&gt;x&lt;/text&gt;&lt;/a&gt;",
+   "json_island": "\\u003ca xlink:href=\\\"javascript:window.__x=1\\\"\\u003e\\u003ctext\\u003ex\\u003c/text\\u003e\\u003c/a\\u003e",
+   "dot_label": "<a xlink:href=\\\"javascript:window.__x=1\\\"><text>x</text></a>",
+   "url_fragment": "%3Ca%20xlink%3Ahref%3D%22javascript%3Awindow.__x%3D1%22%3E%3Ctext%3Ex%3C%2Ftext%3E%3C%2Fa%3E",
+   "filename_slug": "file--a-xlink-href--javascript-window---x-1---te",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p073",
+   "class": "svg-dot-json",
+   "value": "\"]; digraph x { a -> b; \"",
+   "hygiene": "\"]; digraph x { a -> b; \"",
+   "html_text": "&quot;]; digraph x { a -&gt; b; &quot;",
+   "html_attr": "&quot;]; digraph x { a -&gt; b; &quot;",
+   "svg_text": "&quot;]; digraph x { a -&gt; b; &quot;",
+   "json_island": "\\\"]; digraph x { a -\\u003e b; \\\"",
+   "dot_label": "\\\"]; digraph x { a -> b; \\\"",
+   "url_fragment": "%22%5D%3B%20digraph%20x%20%7B%20a%20-%3E%20b%3B%20%22",
+   "filename_slug": "file-----digraph-x---a----b---",
+   "raw_forbidden": [
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p074",
+   "class": "svg-dot-json",
+   "value": "\\\" -> \\\"",
+   "hygiene": "\\\" -> \\\"",
+   "html_text": "\\&quot; -&gt; \\&quot;",
+   "html_attr": "\\&quot; -&gt; \\&quot;",
+   "svg_text": "\\&quot; -&gt; \\&quot;",
+   "json_island": "\\\\\\\" -\\u003e \\\\\\\"",
+   "dot_label": "\\\\\\\" -> \\\\\\\"",
+   "url_fragment": "%5C%22%20-%3E%20%5C%22",
+   "filename_slug": "file---------",
+   "raw_forbidden": [
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p075",
+   "class": "svg-dot-json",
+   "value": "<<b>x</b>>",
+   "hygiene": "<<b>x</b>>",
+   "html_text": "&lt;&lt;b&gt;x&lt;/b&gt;&gt;",
+   "html_attr": "&lt;&lt;b&gt;x&lt;/b&gt;&gt;",
+   "svg_text": "&lt;&lt;b&gt;x&lt;/b&gt;&gt;",
+   "json_island": "\\u003c\\u003cb\\u003ex\\u003c/b\\u003e\\u003e",
+   "dot_label": "<<b>x</b>>",
+   "url_fragment": "%3C%3Cb%3Ex%3C%2Fb%3E%3E",
+   "filename_slug": "file---b-x--b--",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p076",
+   "class": "svg-dot-json",
+   "value": "\"}],\"schema\":\"x\",\"nodes\":[{\"",
+   "hygiene": "\"}],\"schema\":\"x\",\"nodes\":[{\"",
+   "html_text": "&quot;}],&quot;schema&quot;:&quot;x&quot;,&quot;nodes&quot;:[{&quot;",
+   "html_attr": "&quot;}],&quot;schema&quot;:&quot;x&quot;,&quot;nodes&quot;:[{&quot;",
+   "svg_text": "&quot;}],&quot;schema&quot;:&quot;x&quot;,&quot;nodes&quot;:[{&quot;",
+   "json_island": "\\\"}],\\\"schema\\\":\\\"x\\\",\\\"nodes\\\":[{\\\"",
+   "dot_label": "\\\"}],\\\"schema\\\":\\\"x\\\",\\\"nodes\\\":[{\\\"",
+   "url_fragment": "%22%7D%5D%2C%22schema%22%3A%22x%22%2C%22nodes%22%3A%5B%7B%22",
+   "filename_slug": "file------schema---x---nodes-----",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p077",
+   "class": "svg-dot-json",
+   "value": "\"],\"x\":\"</script><script>window.__x=1</script>",
+   "hygiene": "\"],\"x\":\"</script><script>window.__x=1</script>",
+   "html_text": "&quot;],&quot;x&quot;:&quot;&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "html_attr": "&quot;],&quot;x&quot;:&quot;&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "svg_text": "&quot;],&quot;x&quot;:&quot;&lt;/script&gt;&lt;script&gt;window.__x=1&lt;/script&gt;",
+   "json_island": "\\\"],\\\"x\\\":\\\"\\u003c/script\\u003e\\u003cscript\\u003ewindow.__x=1\\u003c/script\\u003e",
+   "dot_label": "\\\"],\\\"x\\\":\\\"</script><script>window.__x=1</script>",
+   "url_fragment": "%22%5D%2C%22x%22%3A%22%3C%2Fscript%3E%3Cscript%3Ewindow.__x%3D1%3C%2Fscript%3E",
+   "filename_slug": "file-----x-----script--script-window---x-1--scri",
+   "raw_forbidden": [
+    "<",
+    ">",
+    "\""
+   ]
+  },
+  {
+   "id": "p078",
+   "class": "svg-dot-json",
+   "value": "__proto__",
+   "hygiene": "__proto__",
+   "html_text": "__proto__",
+   "html_attr": "__proto__",
+   "svg_text": "__proto__",
+   "json_island": "__proto__",
+   "dot_label": "__proto__",
+   "url_fragment": "__proto__",
+   "filename_slug": "file---proto--",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p079",
+   "class": "svg-dot-json",
+   "value": "constructor",
+   "hygiene": "constructor",
+   "html_text": "constructor",
+   "html_attr": "constructor",
+   "svg_text": "constructor",
+   "json_island": "constructor",
+   "dot_label": "constructor",
+   "url_fragment": "constructor",
+   "filename_slug": "file-constructor",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p080",
+   "class": "svg-dot-json",
+   "value": "\\u003c/script\\u003e",
+   "hygiene": "\\u003c/script\\u003e",
+   "html_text": "\\u003c/script\\u003e",
+   "html_attr": "\\u003c/script\\u003e",
+   "svg_text": "\\u003c/script\\u003e",
+   "json_island": "\\\\u003c/script\\\\u003e",
+   "dot_label": "\\\\u003c/script\\\\u003e",
+   "url_fragment": "%5Cu003c%2Fscript%5Cu003e",
+   "filename_slug": "file--u003c-script-u003e",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p081",
+   "class": "control-or-bidi",
+   "value": "a\u0000b",
+   "hygiene": "a\\u{0000}b",
+   "html_text": "a\\u{0000}b",
+   "html_attr": "a\\u{0000}b",
+   "svg_text": "a\\u{0000}b",
+   "json_island": "a\\\\u{0000}b",
+   "dot_label": "a\\\\u{0000}b",
+   "url_fragment": "a%5Cu%7B0000%7Db",
+   "filename_slug": "file-a-u-0000-b",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p082",
+   "class": "control-or-bidi",
+   "value": "a\u2028b\u2029c",
+   "hygiene": "a\\u{2028}b\\u{2029}c",
+   "html_text": "a\\u{2028}b\\u{2029}c",
+   "html_attr": "a\\u{2028}b\\u{2029}c",
+   "svg_text": "a\\u{2028}b\\u{2029}c",
+   "json_island": "a\\\\u{2028}b\\\\u{2029}c",
+   "dot_label": "a\\\\u{2028}b\\\\u{2029}c",
+   "url_fragment": "a%5Cu%7B2028%7Db%5Cu%7B2029%7Dc",
+   "filename_slug": "file-a-u-2028-b-u-2029-c",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p083",
+   "class": "control-or-bidi",
+   "value": "pushed \u202eto origin/main\u2066 now",
+   "hygiene": "pushed \\u{202E}to origin/main\\u{2066} now",
+   "html_text": "pushed \\u{202E}to origin/main\\u{2066} now",
+   "html_attr": "pushed \\u{202E}to origin/main\\u{2066} now",
+   "svg_text": "pushed \\u{202E}to origin/main\\u{2066} now",
+   "json_island": "pushed \\\\u{202E}to origin/main\\\\u{2066} now",
+   "dot_label": "pushed \\\\u{202E}to origin/main\\\\u{2066} now",
+   "url_fragment": "pushed%20%5Cu%7B202E%7Dto%20origin%2Fmain%5Cu%7B2066%7D%20now",
+   "filename_slug": "file-pushed--u-202E-to-origin-main-u-2066--now",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p084",
+   "class": "control-or-bidi",
+   "value": "a\u200bb\u200cc\u200dd\u2060e",
+   "hygiene": "a\\u{200B}b\\u{200C}c\\u{200D}d\\u{2060}e",
+   "html_text": "a\\u{200B}b\\u{200C}c\\u{200D}d\\u{2060}e",
+   "html_attr": "a\\u{200B}b\\u{200C}c\\u{200D}d\\u{2060}e",
+   "svg_text": "a\\u{200B}b\\u{200C}c\\u{200D}d\\u{2060}e",
+   "json_island": "a\\\\u{200B}b\\\\u{200C}c\\\\u{200D}d\\\\u{2060}e",
+   "dot_label": "a\\\\u{200B}b\\\\u{200C}c\\\\u{200D}d\\\\u{2060}e",
+   "url_fragment": "a%5Cu%7B200B%7Db%5Cu%7B200C%7Dc%5Cu%7B200D%7Dd%5Cu%7B2060%7De",
+   "filename_slug": "file-a-u-200B-b-u-200C-c-u-200D-d-u-2060-e",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p085",
+   "class": "control-or-bidi",
+   "value": "\ufeff<script>",
+   "hygiene": "\\u{FEFF}<script>",
+   "html_text": "\\u{FEFF}&lt;script&gt;",
+   "html_attr": "\\u{FEFF}&lt;script&gt;",
+   "svg_text": "\\u{FEFF}&lt;script&gt;",
+   "json_island": "\\\\u{FEFF}\\u003cscript\\u003e",
+   "dot_label": "\\\\u{FEFF}<script>",
+   "url_fragment": "%5Cu%7BFEFF%7D%3Cscript%3E",
+   "filename_slug": "file--u-FEFF--script-",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p086",
+   "class": "control-or-bidi",
+   "value": "a\"b\n'c.md",
+   "hygiene": "a\"b\\u{000A}'c.md",
+   "html_text": "a&quot;b\\u{000A}&#39;c.md",
+   "html_attr": "a&quot;b\\u{000A}&#39;c.md",
+   "svg_text": "a&quot;b\\u{000A}&#39;c.md",
+   "json_island": "a\\\"b\\\\u{000A}'c.md",
+   "dot_label": "a\\\"b\\\\u{000A}'c.md",
+   "url_fragment": "a%22b%5Cu%7B000A%7D%27c.md",
+   "filename_slug": "file-a-b-u-000A--c-md",
+   "raw_forbidden": [
+    "\"",
+    "'"
+   ]
+  },
+  {
+   "id": "p087",
+   "class": "control-or-bidi",
+   "value": "line1\r\nline2",
+   "hygiene": "line1\\u{000D}\\u{000A}line2",
+   "html_text": "line1\\u{000D}\\u{000A}line2",
+   "html_attr": "line1\\u{000D}\\u{000A}line2",
+   "svg_text": "line1\\u{000D}\\u{000A}line2",
+   "json_island": "line1\\\\u{000D}\\\\u{000A}line2",
+   "dot_label": "line1\\\\u{000D}\\\\u{000A}line2",
+   "url_fragment": "line1%5Cu%7B000D%7D%5Cu%7B000A%7Dline2",
+   "filename_slug": "file-line1-u-000D--u-000A-line2",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p088",
+   "class": "control-or-bidi",
+   "value": "\u0007\u001b[31mred",
+   "hygiene": "\\u{0007}\\u{001B}[31mred",
+   "html_text": "\\u{0007}\\u{001B}[31mred",
+   "html_attr": "\\u{0007}\\u{001B}[31mred",
+   "svg_text": "\\u{0007}\\u{001B}[31mred",
+   "json_island": "\\\\u{0007}\\\\u{001B}[31mred",
+   "dot_label": "\\\\u{0007}\\\\u{001B}[31mred",
+   "url_fragment": "%5Cu%7B0007%7D%5Cu%7B001B%7D%5B31mred",
+   "filename_slug": "file--u-0007--u-001B--31mred",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p089",
+   "class": "control-or-bidi",
+   "value": "a\u0085b",
+   "hygiene": "a\\u{0085}b",
+   "html_text": "a\\u{0085}b",
+   "html_attr": "a\\u{0085}b",
+   "svg_text": "a\\u{0085}b",
+   "json_island": "a\\\\u{0085}b",
+   "dot_label": "a\\\\u{0085}b",
+   "url_fragment": "a%5Cu%7B0085%7Db",
+   "filename_slug": "file-a-u-0085-b",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p090",
+   "class": "control-or-bidi",
+   "value": "\u2066\u2067\u2068\u2069",
+   "hygiene": "\\u{2066}\\u{2067}\\u{2068}\\u{2069}",
+   "html_text": "\\u{2066}\\u{2067}\\u{2068}\\u{2069}",
+   "html_attr": "\\u{2066}\\u{2067}\\u{2068}\\u{2069}",
+   "svg_text": "\\u{2066}\\u{2067}\\u{2068}\\u{2069}",
+   "json_island": "\\\\u{2066}\\\\u{2067}\\\\u{2068}\\\\u{2069}",
+   "dot_label": "\\\\u{2066}\\\\u{2067}\\\\u{2068}\\\\u{2069}",
+   "url_fragment": "%5Cu%7B2066%7D%5Cu%7B2067%7D%5Cu%7B2068%7D%5Cu%7B2069%7D",
+   "filename_slug": "file--u-2066--u-2067--u-2068--u-2069-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p091",
+   "class": "control-or-bidi",
+   "value": "\u202a\u202b\u202c\u202d\u202e",
+   "hygiene": "\\u{202A}\\u{202B}\\u{202C}\\u{202D}\\u{202E}",
+   "html_text": "\\u{202A}\\u{202B}\\u{202C}\\u{202D}\\u{202E}",
+   "html_attr": "\\u{202A}\\u{202B}\\u{202C}\\u{202D}\\u{202E}",
+   "svg_text": "\\u{202A}\\u{202B}\\u{202C}\\u{202D}\\u{202E}",
+   "json_island": "\\\\u{202A}\\\\u{202B}\\\\u{202C}\\\\u{202D}\\\\u{202E}",
+   "dot_label": "\\\\u{202A}\\\\u{202B}\\\\u{202C}\\\\u{202D}\\\\u{202E}",
+   "url_fragment": "%5Cu%7B202A%7D%5Cu%7B202B%7D%5Cu%7B202C%7D%5Cu%7B202D%7D%5Cu%7B202E%7D",
+   "filename_slug": "file--u-202A--u-202B--u-202C--u-202D--u-202E-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p092",
+   "class": "control-or-bidi",
+   "value": "tab\there",
+   "hygiene": "tab\\u{0009}here",
+   "html_text": "tab\\u{0009}here",
+   "html_attr": "tab\\u{0009}here",
+   "svg_text": "tab\\u{0009}here",
+   "json_island": "tab\\\\u{0009}here",
+   "dot_label": "tab\\\\u{0009}here",
+   "url_fragment": "tab%5Cu%7B0009%7Dhere",
+   "filename_slug": "file-tab-u-0009-here",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p093",
+   "class": "control-or-bidi",
+   "value": "del\u007fchar",
+   "hygiene": "del\\u{007F}char",
+   "html_text": "del\\u{007F}char",
+   "html_attr": "del\\u{007F}char",
+   "svg_text": "del\\u{007F}char",
+   "json_island": "del\\\\u{007F}char",
+   "dot_label": "del\\\\u{007F}char",
+   "url_fragment": "del%5Cu%7B007F%7Dchar",
+   "filename_slug": "file-del-u-007F-char",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p094",
+   "class": "path",
+   "value": "../../etc/passwd",
+   "hygiene": "../../etc/passwd",
+   "html_text": "../../etc/passwd",
+   "html_attr": "../../etc/passwd",
+   "svg_text": "../../etc/passwd",
+   "json_island": "../../etc/passwd",
+   "dot_label": "../../etc/passwd",
+   "url_fragment": "..%2F..%2Fetc%2Fpasswd",
+   "filename_slug": "file-------etc-passwd",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p095",
+   "class": "path",
+   "value": "C:\\Windows\\System32\\x",
+   "hygiene": "C:\\Windows\\System32\\x",
+   "html_text": "C:\\Windows\\System32\\x",
+   "html_attr": "C:\\Windows\\System32\\x",
+   "svg_text": "C:\\Windows\\System32\\x",
+   "json_island": "C:\\\\Windows\\\\System32\\\\x",
+   "dot_label": "C:\\\\Windows\\\\System32\\\\x",
+   "url_fragment": "C%3A%5CWindows%5CSystem32%5Cx",
+   "filename_slug": "file-C--Windows-System32-x",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p096",
+   "class": "path",
+   "value": "notes/\"quoted\"/it's.md",
+   "hygiene": "notes/\"quoted\"/it's.md",
+   "html_text": "notes/&quot;quoted&quot;/it&#39;s.md",
+   "html_attr": "notes/&quot;quoted&quot;/it&#39;s.md",
+   "svg_text": "notes/&quot;quoted&quot;/it&#39;s.md",
+   "json_island": "notes/\\\"quoted\\\"/it's.md",
+   "dot_label": "notes/\\\"quoted\\\"/it's.md",
+   "url_fragment": "notes%2F%22quoted%22%2Fit%27s.md",
+   "filename_slug": "file-notes--quoted--it-s-md",
+   "raw_forbidden": [
+    "\"",
+    "'"
+   ]
+  },
+  {
+   "id": "p097",
+   "class": "path",
+   "value": "a b/c#d?e=f&g.md",
+   "hygiene": "a b/c#d?e=f&g.md",
+   "html_text": "a b/c#d?e=f&amp;g.md",
+   "html_attr": "a b/c#d?e=f&amp;g.md",
+   "svg_text": "a b/c#d?e=f&amp;g.md",
+   "json_island": "a b/c#d?e=f\\u0026g.md",
+   "dot_label": "a b/c#d?e=f&g.md",
+   "url_fragment": "a%20b%2Fc%23d%3Fe%3Df%26g.md",
+   "filename_slug": "file-a-b-c-d-e-f-g-md",
+   "raw_forbidden": [
+    "&"
+   ]
+  },
+  {
+   "id": "p098",
+   "class": "path",
+   "value": "nul\u0000.md",
+   "hygiene": "nul\\u{0000}.md",
+   "html_text": "nul\\u{0000}.md",
+   "html_attr": "nul\\u{0000}.md",
+   "svg_text": "nul\\u{0000}.md",
+   "json_island": "nul\\\\u{0000}.md",
+   "dot_label": "nul\\\\u{0000}.md",
+   "url_fragment": "nul%5Cu%7B0000%7D.md",
+   "filename_slug": "file-nul-u-0000--md",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p099",
+   "class": "path",
+   "value": "con.txt",
+   "hygiene": "con.txt",
+   "html_text": "con.txt",
+   "html_attr": "con.txt",
+   "svg_text": "con.txt",
+   "json_island": "con.txt",
+   "dot_label": "con.txt",
+   "url_fragment": "con.txt",
+   "filename_slug": "file-con-txt",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p100",
+   "class": "path",
+   "value": "-rf",
+   "hygiene": "-rf",
+   "html_text": "-rf",
+   "html_attr": "-rf",
+   "svg_text": "-rf",
+   "json_island": "-rf",
+   "dot_label": "-rf",
+   "url_fragment": "-rf",
+   "filename_slug": "file--rf",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p101",
+   "class": "path",
+   "value": "~/x",
+   "hygiene": "~/x",
+   "html_text": "~/x",
+   "html_attr": "~/x",
+   "svg_text": "~/x",
+   "json_island": "~/x",
+   "dot_label": "~/x",
+   "url_fragment": "~%2Fx",
+   "filename_slug": "file---x",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p102",
+   "class": "path",
+   "value": "a/\u202e/b.md",
+   "hygiene": "a/\\u{202E}/b.md",
+   "html_text": "a/\\u{202E}/b.md",
+   "html_attr": "a/\\u{202E}/b.md",
+   "svg_text": "a/\\u{202E}/b.md",
+   "json_island": "a/\\\\u{202E}/b.md",
+   "dot_label": "a/\\\\u{202E}/b.md",
+   "url_fragment": "a%2F%5Cu%7B202E%7D%2Fb.md",
+   "filename_slug": "file-a--u-202E--b-md",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p103",
+   "class": "unicode",
+   "value": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "hygiene": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "html_text": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "html_attr": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "svg_text": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "json_island": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "dot_label": "\uff1cscript\uff1ewindow.__x=1\uff1c/script\uff1e",
+   "url_fragment": "%EF%BC%9Cscript%EF%BC%9Ewindow.__x%3D1%EF%BC%9C%2Fscript%EF%BC%9E",
+   "filename_slug": "file--script-window---x-1--script-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p104",
+   "class": "unicode",
+   "value": "\ud83d\ude00 emoji",
+   "hygiene": "\ud83d\ude00 emoji",
+   "html_text": "\ud83d\ude00 emoji",
+   "html_attr": "\ud83d\ude00 emoji",
+   "svg_text": "\ud83d\ude00 emoji",
+   "json_island": "\ud83d\ude00 emoji",
+   "dot_label": "\ud83d\ude00 emoji",
+   "url_fragment": "%F0%9F%98%80%20emoji",
+   "filename_slug": "file---emoji",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p105",
+   "class": "unicode",
+   "value": "\u0430dmin",
+   "hygiene": "\u0430dmin",
+   "html_text": "\u0430dmin",
+   "html_attr": "\u0430dmin",
+   "svg_text": "\u0430dmin",
+   "json_island": "\u0430dmin",
+   "dot_label": "\u0430dmin",
+   "url_fragment": "%D0%B0dmin",
+   "filename_slug": "file--dmin",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p106",
+   "class": "unicode",
+   "value": "\u212a",
+   "hygiene": "\u212a",
+   "html_text": "\u212a",
+   "html_attr": "\u212a",
+   "svg_text": "\u212a",
+   "json_island": "\u212a",
+   "dot_label": "\u212a",
+   "url_fragment": "%E2%84%AA",
+   "filename_slug": "file--",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p107",
+   "class": "size",
+   "repeat": {
+    "unit": "A",
+    "count": 100000
+   },
+   "hygiene_length": 100000,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p108",
+   "class": "size",
+   "repeat": {
+    "unit": "<b>",
+    "count": 33334
+   },
+   "hygiene_length": 100002,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": [
+    "<",
+    ">"
+   ]
+  },
+  {
+   "id": "p109",
+   "class": "size",
+   "repeat": {
+    "unit": "\"",
+    "count": 100000
+   },
+   "hygiene_length": 100000,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": [
+    "\""
+   ]
+  },
+  {
+   "id": "p110",
+   "class": "size",
+   "repeat": {
+    "unit": "<",
+    "count": 5000
+   },
+   "hygiene_length": 5000,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": [
+    "<"
+   ]
+  },
+  {
+   "id": "p111",
+   "class": "size",
+   "repeat": {
+    "unit": "x",
+    "count": 80
+   },
+   "hygiene_length": 80,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p112",
+   "class": "size",
+   "repeat": {
+    "unit": "x",
+    "count": 81
+   },
+   "hygiene_length": 81,
+   "references": "computed from the hygiene string by the reference rules of this file",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p113",
+   "class": "size",
+   "value": "",
+   "hygiene": "",
+   "html_text": "",
+   "html_attr": "",
+   "svg_text": "",
+   "json_island": "",
+   "dot_label": "",
+   "url_fragment": "",
+   "filename_slug": "file-",
+   "raw_forbidden": []
+  },
+  {
+   "id": "p114",
+   "class": "size",
+   "value": " ",
+   "hygiene": " ",
+   "html_text": " ",
+   "html_attr": " ",
+   "svg_text": " ",
+   "json_island": " ",
+   "dot_label": " ",
+   "url_fragment": "%20",
+   "filename_slug": "file--",
+   "raw_forbidden": []
+  }
+ ]
+}

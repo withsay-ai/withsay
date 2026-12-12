@@ -1,0 +1,163 @@
+{
+ "schema": "withsay-lineage-wording/1",
+ "source": "docs/design/lineage.md sections 3, 4.3, 4.7 and 10 (T12)",
+ "header": "Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.",
+ "gap_text": {
+  "block_not_recorded": "Whether a hook or adapter sent this answer back is not recorded in the ledger.",
+  "inject_not_recorded": "Whether this erratum was shown to a later session is not recorded in the ledger.",
+  "refusal_not_recorded": "Whether a write-back of this text was refused is not recorded in the ledger.",
+  "store_strike_not_recorded": "Strikes inside a memory store are kept in the store's own metadata, not in this ledger.",
+  "undo_result_not_recorded": "Whether each file was restored is not recorded.",
+  "no_occurrences": "No occurrences in the local index; this does not show the text is nowhere else.",
+  "no_occurrences_signed_only": "The local index was not read.",
+  "files_not_reread": "Files were not re-read; they may have changed since.",
+  "no_check": "No revocation check is recorded for this source version.",
+  "never_observed": "Route classes this check never sees.",
+  "other_ledgers": "Other ledger roots, machines and tenants are not part of this picture."
+ },
+ "gap_text_note": "no_occurrences has two texts: the first when the index was read and held no rows, the second (no_occurrences_signed_only) with --signed-only. never_observed is the text of the fixed list's node; the list itself follows in never_observed_list. The never_observed text is taken from the phase-0 fixtures (design 4.3 gives none).",
+ "never_observed_list": [
+  "direct store reads that bypass the tested route",
+  "vector similarity over embeddings of the withdrawn text",
+  "paraphrased or summarised derivatives without a version tag",
+  "caches, including prompt caches",
+  "logs, traces and transcripts",
+  "backups and snapshots not supplied",
+  "fine-tuned or trained model weights",
+  "other tenants, stores and namespaces",
+  "delayed jobs and exports"
+ ],
+ "statements": {
+  "struck": "struck at {n} signed locations; erratum active",
+  "erratum_active": "erratum active; no strike recorded",
+  "correction_taken_back": "correction taken back at #{n}; the receipt gives the reason",
+  "strike_undone": "strike undone; whether each file was restored is not recorded",
+  "contradicted": "contradicted; no erratum recorded",
+  "no_contradiction": "no CONTRADICTED verdict is recorded for this claim",
+  "found": "found on a tested route at the newest check",
+  "not_observed": "not observed on the tested routes; this does not show the source is gone",
+  "incomplete": "at least one route was not tested or could not be checked",
+  "no_check": "no revocation check is recorded for this source version",
+  "listed": "{n} claims have a receipt or index row naming this path"
+ },
+ "statement_note": "{n} is a decimal count (for correction_taken_back, the receipt index). The overview statement is not in design 4.7; its shape in the phase-0 overview fixture is '<N> subjects: <n> claims, <n> sources' (singular source when 1).",
+ "sentences": {
+  "not_observed_fixed": "not observed on the tested routes; this does not show the source is gone",
+  "not_observed_per_route": "not observed on the tested route {name}; this does not show the source is gone",
+  "erratum_active": "erratum active",
+  "taken_back": "correction taken back at #{n}",
+  "struck": "struck at {n} locations (signed)",
+  "undone": "strike undone; whether each file was restored is not recorded",
+  "declared_withdrawn": "declared withdrawn by the caller for {tenant}, effective {time}",
+  "found_on_route": "found on the tested route {name}",
+  "grounding_found": "found in the supplied source",
+  "occurrence": "found by a trace on {first_seen} (unsigned, not re-read)",
+  "zero_occurrences": "no occurrences in the local index; this does not show the text is nowhere else"
+ },
+ "banned": {
+  "scope": "text a reader sees: GAP_TEXT, HEADER, the statements, story templates, every user-facing string constant, string literals of viewer.js, content: values of viewer.css, CLI help, and the visible text of goldens built from the phase-0 fixtures. Not in scope: code identifiers, CSS properties, ledger enum values shown as tags (source.withdrawn, withdraw, git.clean), and free text quoted from the ledger.",
+  "match": "whole words, case ignored",
+  "words": [
+   "clean",
+   "cleaned",
+   "deleted",
+   "erased",
+   "purged",
+   "removed",
+   "compliant",
+   "compliance",
+   "safe",
+   "passed",
+   "blocked",
+   "resolved",
+   "fixed",
+   "gone",
+   "enforced",
+   "breach",
+   "violation"
+  ],
+  "stems": [
+   "unlearn",
+   "forgot"
+  ],
+  "phrases": [
+   "kept out",
+   "revoked by Withsay",
+   "no copies",
+   "still in"
+  ],
+  "regulations": [
+   "GDPR",
+   "CCPA",
+   "HIPAA",
+   "SOC 2",
+   "ISO 27001",
+   "PCI DSS"
+  ],
+  "conditional": {
+   "gone": {
+    "allowed_only_inside": [
+     "not observed on the tested routes; this does not show the source is gone",
+     "this does not show the source is gone"
+    ]
+   },
+   "withdrawn": {
+    "allowed_only_inside": [
+     "declared withdrawn",
+     "declared withdrawn by the caller for"
+    ],
+    "also_allowed": [
+     "source.withdrawn",
+     "the ledger enum value withdrawn shown as a tag"
+    ]
+   },
+   "restored": {
+    "allowed_only_inside": [
+     "strike undone; whether each file was restored is not recorded",
+     "Whether each file was restored is not recorded."
+    ]
+   }
+  },
+  "public_items_never_named": [
+   "ok",
+   "passed",
+   "clean"
+  ]
+ },
+ "allowed_context": [
+  {
+   "rule": "ledger_text",
+   "text": "Words inside text the ledger holds (excerpt, reason, erratum text, path, locator, session, tenant, purpose, by, source id, route name) are data: shown as given, escaped, never reworded. Corpus inputs may therefore hold any word."
+  },
+  {
+   "rule": "enum_values",
+   "text": "Ledger enum values shown as tags or fields (claim types such as source.withdrawn and git.clean, erratum actions such as withdraw, verdict words) are not product wording."
+  },
+  {
+   "rule": "fixed_sentence",
+   "text": "The word gone is allowed only inside the fixed sentence 'this does not show the source is gone'."
+  },
+  {
+   "rule": "declared_withdrawn",
+   "text": "The word withdrawn is allowed only as 'declared withdrawn' (a caller's act) or inside an enum value; an erratum that was taken back is never called withdrawn on the surface."
+  },
+  {
+   "rule": "corpus_negatives",
+   "text": "Banned words may appear in test data that forbids them (forbid_text, forbid_substrings, the banned list itself) and in entries."
+  }
+ ],
+ "claims_not_made": [
+  "unlearned",
+  "forgotten",
+  "deleted",
+  "erased",
+  "purged",
+  "removed",
+  "gone",
+  "cleaned",
+  "blocked",
+  "kept out by Withsay",
+  "a system, tenant or output is clean, safe, compliant or passed",
+  "any named regulation"
+ ]
+}
