@@ -3,6 +3,12 @@ title: Examples
 description: One runnable, offline example per framework and memory store. No API keys, no network, nothing outside a temporary directory.
 ---
 
+Each card below is one example, replayed from a recording of the real run: its command, its output, and the verdicts and receipts it wrote. Filter by family, language or verdict, then open one to step through it.
+
+<ExampleGrid />
+
+## About the examples
+
 Each directory in [`examples/`](https://github.com/rushabh31/withsay.ai/tree/main/examples) runs on its own with one command. Each starts its own withsay daemon (or none, for `cli` and `mcp`) in a temporary directory with a temporary `HOME`, runs its scenarios, checks them, and exits non-zero if a check fails. By default nothing uses the network, an API key or a real model: the model is scripted. Package installs go into `.venv/` or `node_modules/` inside the example's directory, and the withsay client is always the local one in `clients/`.
 
 Build the binary first and point the examples at it:

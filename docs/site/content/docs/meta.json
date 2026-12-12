@@ -3,6 +3,7 @@
   "description": "withsay checks what AI agents say they did against what actually happened, and strikes false claims.",
   "pages": [
     "index",
+    "tour",
     "install",
     "quick-start",
     "---Concepts---",
