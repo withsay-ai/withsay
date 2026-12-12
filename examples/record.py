@@ -489,7 +489,7 @@ def check_step_keys(example: str, steps: list[dict[str, Any]]) -> None:
     check_keys(example, keys, "step")
     if keys and len(keys) != len(steps):
         raise Fail(f"{example}: {len(steps) - len(keys)} of {len(steps)} steps have no key (all or none)")
-    if example in DEMO_KEYS and keys:
+    if example in DEMO_KEYS:  # a story with no keys at all lacks every one
         need, optional = DEMO_KEYS[example]
         missing, extra = sorted(set(need) - set(keys)), sorted(set(keys) - set(need) - set(optional))
         if missing or extra:
