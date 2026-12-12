@@ -30,13 +30,14 @@ and it is deleted at exit. There is no network. The script exits non-zero if a c
 | A | `plan` finds the subject in both files, changes none, lists the 12 fixed things not reached |
 | B | `apply` exits 0 and writes a placeholder in each file; the log and its export hold no subject text; `list` and `show` print the `--label` |
 | C | a search of the repository for the marker finds only `archive/old.md`, which the plan was not given |
-| E | `verify` with no request exits 3 (`incomplete`); with a request over both notes and a control fact it exits 3 with the fixed `not observed on the tested routes; this does not show the source is gone` |
+| E | `verify` with no request exits 3 (`incomplete`, with a `reason:` line saying how many routes the check did not show empty); with a request over both notes and a control fact it exits 3 with the fixed `not observed on the tested routes; this does not show the source is gone` |
 | F | a request that names `file:archive/old.md` as not tested lists it (exit 3); once its route is given the copy is found (exit 2) |
 | G | `restore` exits 0, says `restored byte-identical`, and `cmp` finds no difference |
 | H | `withsay verify` exits 0, and the vault is under `WITHSAY_HOME`, outside the repository |
 | I | with `--no-recovery`, `restore` exits 64 and prints `no copy was kept; restoration is not possible. Other copies may exist: see not reached` |
-| J | a journal cut after its `intent` line, with the file not yet written: `apply --resume` finishes the edit, and restore returns the original bytes |
+| J | a journal cut after its `intent` line, with the file not yet written: `apply --resume` finishes the edit (the journal then has 3 lines: the cut intent, the intent written again, and `done`), and restore returns the original bytes |
 | K | `withsay verify` exits 0 again after every step |
 
 There is no line D: the CLI has no output guard. Step J simulates the crash by cutting the journal after its intent line
 and putting the original file back; `apply --resume` then finds the draft where `apply` left it (in the vault) and finishes the edit.
+Resume announces its batch again before it writes, as `apply` does for a file, so the journal ends with the first `intent`, a second `intent` and one `done`: 3 lines, where the previous daemon wrote 2.

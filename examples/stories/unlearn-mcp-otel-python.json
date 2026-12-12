@@ -15,9 +15,9 @@
       "line": {"from": "^A plan", "to": "^   the plan lists it as a log"},
       "receipt": [
         {"rule": "declared"},
-        {"rule": "not_reached", "excerpt": "globex-renewal-credit withheld as W-0001: log otel.jsonl"},
-        {"rule": "not_reached", "excerpt": "globex-renewal-credit withheld as W-0001: ledger receipts"},
-        {"rule": "not_reached", "excerpt": "globex-renewal-credit withheld as W-0001: log .withsay/mcp/before.jsonl"}
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: log otel.jsonl"},
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: ledger receipts"},
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: log .withsay/mcp/before.jsonl"}
       ]
     },
     {
