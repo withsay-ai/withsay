@@ -190,7 +190,7 @@ async def scenario(d: Daemon, client: RecordingClient) -> None:
     want = ["file:notes/globex.md", "instructions:CLAUDE.md", "store:mem0:u1"]
     unreached = [n["channel"] for n in pl.not_reached]
     ok = (found == want and pl.never == U.NOT_REACHED and snapshot(root) == before and STORE.rows == rows_before
-          and unreached == ["file:logs/run-1.jsonl"])  # fmt: skip
+          and unreached == ["log:logs/run-1.jsonl"])  # fmt: skip
     line("A", "plan", ok, "would be withheld on: " + ", ".join(found),
          "found, not reached: " + ", ".join(f"{n['channel']} ({n['reason'].split(',')[0]})" for n in pl.not_reached),
          f"not reached by any withholding: {len(pl.never)} kinds, from '{pl.never[0]}' to '{pl.never[-1]}'",

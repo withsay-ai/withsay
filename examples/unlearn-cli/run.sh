@@ -80,6 +80,11 @@ for f in "$T/root/.withsay/log/entries.jsonl" "$T/export.jsonl"; do
   for s in "$MARKER" "Globex"; do if grep -qF -- "$s" "$f"; then found=$((found + 1)); fi; done
 done
 check B receipt-text "matches=$found" "matches=0"
+# --label names the withholding: list and show print it where the receipts' excerpts do.
+run unlearn list
+check B label-list "$(has "$out" "$W applied globex-pricing")" yes
+run unlearn show "$W"
+check B label-show "$(has "$out" "$W applied globex-pricing")" yes
 
 echo "== what the next reader of the repository finds"
 echo "grep -rlF '$MARKER' ."
@@ -163,16 +168,12 @@ cp notes/crash.md "$T/orig/crash.md"
 run unlearn plan --label holiday-surcharge --text "$CRASH" --marker "holiday surcharge of 7.5%" --paths notes/crash.md
 DRAFT3=$(printf '%s\n' "$out" | sed -n 's/^draft \(P-[0-9a-f]*\).*/\1/p')
 V=$(ls -d "$WITHSAY_HOME"/vault/*)
-# Workaround: `apply --resume` reads the draft file first, but apply moves it into the vault, so a real resume after
-# this crash point finds no draft. Keep a copy and put it back below.
-cp "$V/drafts/$DRAFT3.rec" "$T/draft.rec"
 run unlearn apply "$DRAFT3" --yes
 W3=$(printf '%s\n' "$out" | sed -n 's/.*nothing was verified; run: withsay unlearn verify \(W-[0-9]*\).*/\1/p')
 J=$V/$W3/journal.jsonl
 echo "journal lines before the crash: $(wc -l <"$J" | tr -d ' ')"
 head -n 1 "$J" >"$T/journal.cut" && cp "$T/journal.cut" "$J" # the intent line is durable, the done line is not
 cp "$T/orig/crash.md" notes/crash.md                         # and the file was not written yet
-cp "$T/draft.rec" "$V/drafts/$DRAFT3.rec"
 check J crashed "journal=$(wc -l <"$J" | tr -d ' ') line, file=$(grep -c 'holiday surcharge' notes/crash.md) copy" \
   "journal=1 line, file=1 copy"
 run unlearn apply "$DRAFT3" --resume

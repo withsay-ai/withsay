@@ -28,7 +28,7 @@ and it is deleted at exit. There is no network. The script exits non-zero if a c
 | | Check |
 | --- | --- |
 | A | `plan` finds the subject in both files, changes none, lists the 12 fixed things not reached |
-| B | `apply` exits 0 and writes a placeholder in each file; the log and its export hold no subject text |
+| B | `apply` exits 0 and writes a placeholder in each file; the log and its export hold no subject text; `list` and `show` print the `--label` |
 | C | a search of the repository for the marker finds only `archive/old.md`, which the plan was not given |
 | E | `verify` with no request exits 3 (`incomplete`); with a request over both notes and a control fact it exits 3 with the fixed `not observed on the tested routes; this does not show the source is gone` |
 | F | a request that names `file:archive/old.md` as not tested lists it (exit 3); once its route is given the copy is found (exit 2) |
@@ -38,5 +38,5 @@ and it is deleted at exit. There is no network. The script exits non-zero if a c
 | J | a journal cut after its `intent` line, with the file not yet written: `apply --resume` finishes the edit, and restore returns the original bytes |
 | K | `withsay verify` exits 0 again after every step |
 
-There is no line D: the CLI has no output guard. Step J simulates the crash by editing the journal, and puts back a copy
-of the draft file as a workaround: `apply --resume` reads the draft first, and `apply` has already moved it into the vault.
+There is no line D: the CLI has no output guard. Step J simulates the crash by cutting the journal after its intent line
+and putting the original file back; `apply --resume` then finds the draft where `apply` left it (in the vault) and finishes the edit.

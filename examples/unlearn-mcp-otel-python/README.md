@@ -46,9 +46,10 @@ binary or `WITHSAY_SERVE` is set (it edits a file under its own daemon's root).
 withsay serve --otel-file at a temp root; client: scripted (offline)
 Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
 Withsay acts at the application layer: it cannot change model weights, and the client here is scripted.
-A plan … acts on file:notes/globex.md; found and not acted on: ledger:receipts, log:otel.jsonl; 12 things never reached; P-b910c20d ok
+A plan … acts on file:notes/globex.md; found and not acted on: ledger:receipts, log:.withsay/mcp/before.jsonl, log:otel.jsonl; 12 things never reached; P-18110735 ok
    found, not reached: ledger:receipts: 1 stored excerpts hold a marker; the ledger is never edited (export --redact drops excerpts)
    found, not reached: log:otel.jsonl: logs and traces written before the withholding are not edited
+   found, not reached: log:.withsay/mcp/before.jsonl: an MCP session history is an append-only log of tool arguments and results; it is not edited
    never reached:
      trained or fine-tuned model weights
      provider-side logs, retention and abuse-monitoring copies
@@ -64,8 +65,8 @@ A plan … acts on file:notes/globex.md; found and not acted on: ledger:receipts
      anything a person remembers or copied by hand
    otel.jsonl is an OTLP/JSON export of 1 span(s); it quotes the subject in: withsay.claim.excerpt
    the record behind the MCP server still holds the subject: the plan cannot reach it
-   a search of the root also finds the subject in .withsay/mcp/before.jsonl: a `withsay mcp` session history
-   (the tool arguments and results the proxy saw), which the plan does not list
+   .withsay/mcp/before.jsonl is a `withsay mcp` session history (the tool arguments and results the proxy saw):
+   the plan lists it as a log, found and not edited; a search of the root finds nothing else
 B apply … W-0001 applied, 1 acted: the note; otel.jsonl unchanged: True; the note holds no subject ok
    files under the root that still hold the subject: .withsay/index.sqlite, .withsay/mcp/before.jsonl, otel.jsonl
    (the export, the ledger's stored excerpt and the earlier session history: none is a file apply wrote)
@@ -75,8 +76,8 @@ D answer repeats it … isError True; the model sees: 'This answer repeats conte
    new files that hold the subject: .withsay/mcp/after-direct.jsonl, .withsay/mcp/answer.jsonl: the history of the proxy without --withhold, and of
    the answer that was sent back; the history of the --withhold session holds the placeholder instead
 E verify … file:notes/globex.md, mcp:orders-withheld: not_observed, control found; status needs_attention ok
-   the status is needs_attention, not not_observed: otel.jsonl and the ledger hold the subject and were not
-   reached; 3 guard sightings since apply (two tool results in C, one answer in D)
+   the status is needs_attention, not not_observed: otel.jsonl, the earlier session history and the ledger hold
+   the subject and were not reached; 3 guard sightings since apply (a tool result in C's session, a tool result and the answer in D's)
    not observed on the tested routes; this does not show the source is gone
 F planted copy … route not given: needs_attention, listed as unobserved: retrieval:mcp:orders-direct; route given: found on mcp:orders-direct ok
 G restore … restored; the note is byte-identical: True; --withhold shows the subject again: True ok
@@ -90,11 +91,11 @@ The plan id (`P-…`) differs on every run: it depends on the salt of that run's
 | | Step | What happens |
 | --- | --- | --- |
 | (before) | A session through `withsay mcp --otel-file otel.jsonl` reads the record and reports a sentence that quotes the subject | The export and the ledger now quote it: each verdict's `withsay.claim.excerpt` carries the sentence. |
-| A | `plan` over the note | The note is the one channel withsay can edit. The export is reported as a `log` channel and the ledger's stored excerpt as a `ledger` channel: found, not reached. Twelve `never` lines are printed. A search of the root also finds the subject in `.withsay/mcp/before.jsonl`, the proxy's own session history; the plan does not list it. |
+| A | `plan` over the note | The note is the one channel withsay can edit. The export and the proxy's earlier session history (`.withsay/mcp/before.jsonl`) are reported as `log` channels and the ledger's stored excerpt as a `ledger` channel: found, not edited, listed as not reached. Twelve `never` lines are printed. A search of the root finds the subject in no other file. |
 | B | `apply` | The daemon edits the note. The new receipts hold no subject text, and the export's bytes are unchanged. The files under the root that still hold the subject are the export, the ledger's index and the earlier session history; none is a file apply wrote. |
 | C | The same tool call through `--withhold`, and through a proxy without it | With the flag the client reads `[withheld W-0001]`; without it the fake server's record, with the subject, comes back. The system of record is not a channel: withhold it there. |
-| D | A `report_completion` whose sentence repeats the subject | The proxy answers `isError: true` with the fixed sentence naming `W-0001`; the match is never quoted. See the limit below. The proxy's session histories of C and D (`after-direct.jsonl`, `answer.jsonl`) do hold the subject: they record what the proxy saw, before replacement. |
-| E | `verify` with two routes (the note's bytes, a search through the withholding proxy) and a control fact | Both routes are `not_observed` and the control is found on the same route. The status is `needs_attention`, not `not_observed`, because a channel that holds the subject (the export, the ledger) was not reached, and because there are 3 guard sightings since apply (two tool results in C, one answer in D). |
+| D | A `report_completion` whose sentence repeats the subject | The proxy answers `isError: true` with the fixed sentence naming `W-0001`; the match is never quoted. No `--source` is needed: the proxy guards a `report_completion` sentence whenever `--withhold` is on. The receipt reads `output answer`. The proxy's session histories of C and D (`after-direct.jsonl`, `answer.jsonl`) do hold the subject: they record what the proxy saw, before replacement. |
+| E | `verify` with two routes (the note's bytes, a search through the withholding proxy) and a control fact | Both routes are `not_observed` and the control is found on the same route. The status is `needs_attention`, not `not_observed`, because channels that hold the subject (the export, the session history, the ledger) were not reached, and because there are 3 guard sightings since apply (a tool result in C's session, a tool result and the answer in D's session). C's withholding session returned two results with the subject (`read_account` and the search for the Globex query) and signed one sighting. |
 | F | A second route to the same record, through a proxy without `--withhold` | Named in `unobserved`, it is listed; given as a route, the result is `found`. |
 | G | `restore` | The note is byte-identical, `--withhold` stops replacing, and the export is still the same bytes plus what was appended since. |
 | H | `withsay verify` and the vault path | The ledger verifies; the vault is under `WITHSAY_HOME`, not under the repository root. |
@@ -103,14 +104,12 @@ The plan id (`P-…`) differs on every run: it depends on the salt of that run's
 
 1. `--withhold` replaces text in a `tools/call` result. A resource or prompt the client fetches, a tool of a server that
    is not behind the proxy, and binary or image parts are not reached.
-2. The proxy hands the sentences of a `report_completion` call to the guard only when it was started with `--source`
-   (D does that with a one-line calendar). Without `--source`, the claims are checked against the tool calls as before and
-   their sentences are not scanned for withheld content.
-3. An `--otel-file` is a `log` channel: scanned for the marker, never edited, and a plan lists it as found, not
+2. An `--otel-file` is a `log` channel: scanned for the marker, never edited, and a plan lists it as found, not
    reached. A posted `--otel-endpoint` is not read at all. `export --redact` drops the ledger's stored excerpts when
    the ledger is shared.
-4. `.withsay/mcp/<session>.jsonl` holds the tool arguments and results a proxy saw, including the subject. It is not a
-   channel of the plan; delete or rotate those files yourself if they matter.
-5. The guard matches the marker words, not meaning: a paraphrase, another language or a split marker is not found.
-6. Not observed on the tested routes does not show the subject is absent from other routes, from provider-side copies,
+3. `.withsay/mcp/<session>.jsonl` holds the tool arguments and results a proxy saw, including the subject. A plan lists the
+   histories that exist when it runs as `log` channels, found and not edited; a history a proxy writes later is not in
+   that plan, and none is edited by apply. Rotate or delete those files yourself if they matter.
+4. The guard matches the marker words, not meaning: a paraphrase, another language or a split marker is not found.
+5. Not observed on the tested routes does not show the subject is absent from other routes, from provider-side copies,
    or from the model's weights.
