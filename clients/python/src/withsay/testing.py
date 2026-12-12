@@ -10,6 +10,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -26,6 +27,9 @@ from ._proto import CLOSING_CODES, MAX_LINE, PROTOCOL, WithsayError, WitnessResu
 from .client import Client
 
 Handler = Callable[[dict[str, Any]], dict[str, Any]]
+CAPABILITIES = ("evidence_levels", "tool_contracts", "min_evidence", "reasserts_all", "errata_named", "uncovered_text")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_OP_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 class StubServer:
@@ -34,12 +38,25 @@ class StubServer:
     Default handlers answer like an empty ledger: `witness` checks nothing, `errata`/`reasserts` use
     `self.errata` (see `add_erratum`), `strike`/`unstrike`/`trace` say `not_found`, `unlearn_scan` finds nothing.
     Replace any of them with `on(op, handler)`; a handler raises `WithsayError` to send an error reply.
+
+    The wave-1 wire additions (review-response.md §3): `witness_extra` is merged into every default `witness` result
+    (guard and `uncovered_text` members, whatever the test scripts); `health` lists `capabilities`, and without
+    `reasserts_all` or `errata_named` there `reasserts` sends no `errata` and `errata` no `named`; `withdraw` makes an
+    erratum inactive but still nameable; `refuse(op)` answers `unknown_op` as an older daemon does;
+    `enable_plan_binding()` installs `unlearn_plan` and `unlearn_apply` with W5. `unlearn_scan` finds nothing; script
+    `truncated` and `warnings` with `on("unlearn_scan", {"hits": [], "truncated": True})`.
     """
 
     def __init__(self, *, tcp: bool = False, max_connections: int = 64, idle_timeout: float = 60.0) -> None:
         self.dir = Path(tempfile.mkdtemp(prefix="ws-"))
         self.requests: list[dict[str, Any]] = []
         self.errata: list[dict[str, Any]] = []
+        self.withdrawn: list[dict[str, Any]] = []
+        self.witness_extra: dict[str, Any] = {}
+        self.capabilities: list[str] = list(CAPABILITIES)
+        self.plan_sha256 = "a" * 64
+        self.require_plan_digest = False
+        self._applied: dict[str, tuple[str, str]] = {}  # operation_id -> (draft, digest)
         self.token = secrets.token_hex(32) if tcp else None
         self.max_connections = max_connections
         self.idle_timeout = idle_timeout
@@ -87,6 +104,23 @@ class StubServer:
         }  # fmt: skip
         self.errata.append(e)
         return e
+
+    def withdraw(self, erratum_id: str) -> None:
+        """The erratum stops being active; `errata_named` still names it."""
+        i = next(i for i, e in enumerate(self.errata) if e["erratum_id"] == erratum_id)
+        self.withdrawn.append(self.errata.pop(i))
+
+    def refuse(self, op: str) -> None:
+        """Answer `unknown_op` for `op`, as a daemon that predates it."""
+        self.handlers.pop(op, None)
+
+    def enable_plan_binding(self, *, require: bool = False) -> None:
+        """`unlearn_plan` says `binds_digest` and sends `plan_sha256` (change it in `self.plan_sha256`);
+        `unlearn_apply` checks `expected_plan_sha256` and `operation_id` as W5 says. `require` is
+        `policy.unlearn.require_plan_digest`."""
+        self.require_plan_digest = require
+        self.on("unlearn_plan", self._plan)
+        self.on("unlearn_apply", self._apply)
 
     def ops(self, op: str) -> list[dict[str, Any]]:
         """Params of every received request for `op`."""
@@ -172,13 +206,26 @@ class StubServer:
     def _witness(self, p: dict[str, Any]) -> dict[str, Any]:
         if not any(k in p for k in ("claims", "text", "trace")):
             raise WithsayError("bad_request", "params: one of claims, text, trace is required")
+        if (m := (p.get("context") or {}).get("min_evidence")) not in (None, "E1", "E2", "E3", "E4"):
+            raise WithsayError("bad_request", f"context.min_evidence: {m!r}; expected E1 to E4")
         return {"verdicts": [], "contradicted": False, "instruction": None, "recorded": True,
-                "claims_source": "none", "trace_sha256": None}  # fmt: skip
+                "claims_source": "none", "trace_sha256": None, **self.witness_extra}  # fmt: skip
 
     def _scope(self, session: str | None) -> list[dict[str, Any]]:
         return [e for e in reversed(self.errata) if session is None or e["session"] == session]
 
     def _errata(self, p: dict[str, Any]) -> dict[str, Any]:
+        out = self._active(p)
+        if (ids := p.get("ids")) is not None:
+            if not isinstance(ids, list) or len(ids) > 64:
+                raise WithsayError("bad_request", "params.ids: at most 64 ids")
+            if "errata_named" in self.capabilities:
+                out["named"] = [
+                    _public(e) for e in sorted(self.errata + self.withdrawn, key=_eid) if e["erratum_id"] in ids
+                ]
+        return out
+
+    def _active(self, p: dict[str, Any]) -> dict[str, Any]:
         items = [_public(e) for e in self._scope(p.get("session"))]
         text = ""
         if items:
@@ -191,14 +238,50 @@ class StubServer:
 
     def _reasserts(self, p: dict[str, Any]) -> dict[str, Any]:
         text = str(p.get("text", ""))
-        for e in self._scope(p.get("session")):
-            if e["excerpt"] in text.replace(f"~~{e['excerpt']}~~", ""):
-                return {"erratum": _public(e)}
-        return {"erratum": None}
+        hits = [
+            e
+            for e in sorted(self._scope(p.get("session")), key=_eid)
+            if e["excerpt"] in text.replace(f"~~{e['excerpt']}~~", "")
+        ]
+        out: dict[str, Any] = {"erratum": _public(hits[0]) if hits else None}
+        if hits and "reasserts_all" in self.capabilities:
+            out["errata"] = [_public(e) for e in hits]
+        return out
+
+    def _plan(self, p: dict[str, Any]) -> dict[str, Any]:
+        return {"draft": p.get("extend") or "P-0001", "plan_sha256": self.plan_sha256, "binds_digest": True,
+                "occurrences": []}  # fmt: skip
+
+    def _apply(self, p: dict[str, Any]) -> dict[str, Any]:
+        want, op_id, draft = p.get("expected_plan_sha256"), p.get("operation_id"), p.get("draft")
+        if want is None and self.require_plan_digest:
+            raise WithsayError("invalid_state", "policy.unlearn.require_plan_digest: expected_plan_sha256 is required")
+        if want is not None and not (isinstance(want, str) and _HEX64.fullmatch(want)):
+            raise WithsayError("bad_request", "params.expected_plan_sha256: expected 64 lower-case hex")
+        if op_id is not None and not (isinstance(op_id, str) and _OP_ID.fullmatch(op_id)):
+            raise WithsayError("bad_request", "params.operation_id: expected 1 to 64 of A-Za-z0-9._-")
+        if want is not None and want != self.plan_sha256:
+            raise WithsayError(
+                "invalid_state",
+                f"the plan changed since it was approved: expected {want[:12]}…, "
+                f"the draft is now {self.plan_sha256[:12]}…",
+            )
+        this = (str(draft), self.plan_sha256)
+        replayed = op_id is not None and self._applied.get(str(op_id)) == this
+        if op_id is not None and self._applied.setdefault(str(op_id), this) != this:
+            raise WithsayError("invalid_state", f"operation_id {op_id} was used with another draft or digest")
+        out = {"id": "W-0001", "status": "applied", "actions": [], "pending": [], "plan_sha256": self.plan_sha256,
+               "mode": "local" if want is None else "bound"}  # fmt: skip
+        return out | {"replayed": True} if replayed else out
 
     def _health(self, _p: dict[str, Any]) -> dict[str, Any]:
         return {"version": "0.4.0", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
-                "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1]}  # fmt: skip
+                "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1],
+                "capabilities": list(self.capabilities)}  # fmt: skip
+
+
+def _eid(e: dict[str, Any]) -> str:
+    return str(e["erratum_id"])
 
 
 def _public(e: dict[str, Any]) -> dict[str, Any]:

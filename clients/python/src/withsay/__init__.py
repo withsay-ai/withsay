@@ -3,9 +3,11 @@
 from ._proto import (
     Errata,
     Erratum,
+    ScanResult,
     Verdict,
     WithsayContradicted,
     WithsayError,
+    WithsayIncomplete,
     WithsayUnavailable,
     WitnessResult,
 )
@@ -28,10 +30,12 @@ __all__ = [
     "Client",
     "Errata",
     "Erratum",
+    "ScanResult",
     "TraceRecorder",
     "Verdict",
     "WithsayContradicted",
     "WithsayError",
+    "WithsayIncomplete",
     "WithsayUnavailable",
     "WitnessResult",
 ]

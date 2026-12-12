@@ -43,6 +43,15 @@ class WithsayContradicted(WithsayError):
         self.result = result
 
 
+class WithsayIncomplete(WithsayError):
+    """A guarded write or an answer held because the check of it was cut or did not run in full
+    (`on_incomplete="stop"`). `why` says how."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__("incomplete_check", why)
+        self.why = why
+
+
 @dataclass(frozen=True)
 class Verdict:
     claim_id: str
@@ -58,6 +67,12 @@ class Verdict:
     display: str | None
     erratum_id: str | None
     repeat: bool
+    evidence: str | None = None  # "E0" to "E4"; None from a daemon that does not state it
+    identity: str | None = None  # "exact" | "bounded", on a match only
+    reason_code: str | None = None
+
+
+_OPTIONAL_VERDICT = ("evidence", "identity", "reason_code")
 
 
 @dataclass(frozen=True)
@@ -74,6 +89,22 @@ class Hit:
     def from_dict(cls, d: dict[str, Any]) -> Hit:
         r = d.get("range")
         return cls(int(d["text"]), str(d["id"]), int(d["marker"]), (int(r[0]), int(r[1])) if r else None)
+
+
+@dataclass(frozen=True)
+class ScanResult:
+    """`Client.scan_detailed`: the hits and whether the scan saw everything. `reply` is the result as received."""
+
+    hits: tuple[Hit, ...]
+    complete: bool  # `not truncated and not warnings`
+    truncated: bool
+    warnings: tuple[str, ...]
+    reply: dict[str, Any]
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> ScanResult:
+        truncated, warnings = d.get("truncated") is True, tuple(str(w) for w in d.get("warnings") or ())
+        return cls(tuple(Hit.from_dict(h) for h in d["hits"]), not truncated and not warnings, truncated, warnings, d)
 
 
 @dataclass(frozen=True)
@@ -99,13 +130,32 @@ class WitnessResult:
     otel: dict[str, Any] | None = None  # set only when the trace was an OTLP document (frameworks.md §14.2)
     withheld: tuple[Hit, ...] = ()  # withheld content the answer repeats; empty when none
     policy: str | None = None  # the daemon's guard policy ("block", "report", "off"), sent with `withheld`
+    guard_error: str | None = None  # the guard could not run
+    guard_truncated: bool = False  # the guard scan stopped at a bound (sent only as true)
+    guard_warnings: tuple[str, ...] = ()  # lines: the guard cannot match something
+    uncovered_text: tuple[dict[str, str], ...] = ()  # advisory, unsigned: `{type, excerpt, why}`
+
+    @property
+    def unresolved(self) -> tuple[str, ...]:
+        """Short reasons the guard did not run in full; empty when it did. `uncovered_text` adds none."""
+        why = [f"guard error: {self.guard_error}"] if self.guard_error is not None else []
+        if self.guard_truncated:
+            why.append("guard scan was cut")
+        return (*why, *(f"guard warning: {w}" for w in self.guard_warnings))
 
     def to_dict(self) -> dict[str, Any]:
         """The wire `result` object."""
         d = asdict(self)
-        d["verdicts"] = [asdict(v) for v in self.verdicts]
-        if d["otel"] is None:
-            del d["otel"]
+        d["verdicts"] = [{k: v for k, v in asdict(x).items() if k not in _OPTIONAL_VERDICT or v is not None}
+                         for x in self.verdicts]  # fmt: skip
+        for k in ("otel", "guard_error"):
+            if d[k] is None:
+                del d[k]
+        for k in ("guard_warnings", "uncovered_text"):
+            d[k] = list(d[k])
+        for k in ("guard_truncated", "guard_warnings", "uncovered_text"):
+            if not d[k]:
+                del d[k]
         d["withheld"] = [{k: v for k, v in h.items() if k != "range" or v is not None} for h in d["withheld"]]
         if not d["withheld"]:
             del d["withheld"]
@@ -125,6 +175,10 @@ class WitnessResult:
             otel=d.get("otel"),
             withheld=tuple(Hit.from_dict(h) for h in d.get("withheld") or ()),
             policy=d.get("policy"),
+            guard_error=d.get("guard_error"),
+            guard_truncated=d.get("guard_truncated") is True,
+            guard_warnings=tuple(d.get("guard_warnings") or ()),
+            uncovered_text=tuple(dict(u) for u in d.get("uncovered_text") or ()),
         )
 
 
