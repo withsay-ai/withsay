@@ -55,10 +55,56 @@ pub mod guard {
     }
 }
 
-/// The recovery vault (§7): `open(dir, key)`, `put_draft`, `take_draft`, `put_original`, `original`, `journal`,
-/// `seal_none` are the core package's to add.
+/// The recovery vault (§7). Layout, sealing and locking are the core package's; the members below are the seven §9
+/// names, with signatures chosen in phase 0 from §7 so the CLI can compile against them. The core package may add
+/// members (a manifest reader for `show`, a journal reader for `resume`) and may not change these.
 pub mod vault {
+    use crate::model::{Original, Plan, Subject};
+    use std::path::Path;
+
     pub struct Vault;
+
+    impl Vault {
+        /// `dir` is `<WITHSAY_HOME>/vault/<h16 of ledger origin>`. `key` is the 32 bytes of the 64 hex characters in
+        /// the environment variable `unlearn.vault_key_env` names; `None` writes records without sealing (U13).
+        pub fn open(dir: &Path, key: Option<[u8; 32]>) -> Result<Vault, String> {
+            todo!()
+        }
+
+        /// `drafts/P-ID.rec`. With a subject: recovery mode. With `None`: hashes and locators only (U12).
+        pub fn put_draft(&mut self, plan: &Plan, subject: Option<&Subject>) -> Result<(), String> {
+            todo!()
+        }
+
+        /// Moves the draft into the directory of withholding `w` and returns it.
+        pub fn take_draft(
+            &mut self,
+            draft: &str,
+            w: &str,
+        ) -> Result<(Plan, Option<Subject>), String> {
+            todo!()
+        }
+
+        /// `W-ID/originals.rec`, per action `n`. Durable before the matching `intent` journal line (§7.2).
+        pub fn put_original(&mut self, w: &str, n: u32, original: &Original) -> Result<(), String> {
+            todo!()
+        }
+
+        /// `None` when no original was kept for `n` (`--no-recovery`, or an action that was never applied).
+        pub fn original(&self, w: &str, n: u32) -> Result<Option<Original>, String> {
+            todo!()
+        }
+
+        /// Appends one `journal.jsonl` line of §7.2 (`intent`, `done`, `restore_intent`, `restored`, `not_restored`).
+        pub fn journal(&mut self, w: &str, line: &serde_json::Value) -> Result<(), String> {
+            todo!()
+        }
+
+        /// Marks `w` as made with no recovery: no `subject.rec` and no `originals.rec` are written (U12).
+        pub fn seal_none(&mut self, w: &str) -> Result<(), String> {
+            todo!()
+        }
+    }
 }
 
 pub fn apply_files(
