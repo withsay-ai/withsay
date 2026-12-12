@@ -20,6 +20,7 @@
  *   unless the spec is `mode: "fork"` or lists it; other sub-agent work shows up only as the `task` call.
  */
 import type { AgentMiddleware, ToolMessage as ToolMessageT } from 'langchain';
+import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, type Erratum, type WitnessResult } from './index.js';
 
 const need = (pkg: string) => (e: unknown): never => {
@@ -46,6 +47,10 @@ export interface Options {
   writeTools?: string[];
   /** Argument holding the written text: the first one present is used. */
   writeArgs?: string[];
+  /** `block` (also the default) sends an answer that repeats withheld content back; `report` and `off` do not (`off` also drops the notices). */
+  withheld?: WithheldMode | null;
+  /** Replace withheld spans in the messages of each model call. Default false. */
+  withholdContext?: boolean;
 }
 
 /** `report_completion`: only acknowledges; the gate reads the call's arguments from the trace. */
@@ -71,6 +76,7 @@ interface WState {
 }
 
 export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
+  checkMode(opts.withheld);
   const client = opts.client ?? new Client();
   const maxRetries = opts.maxRetries ?? 2;
   const strict = opts.strict ?? false;
@@ -126,9 +132,14 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
     // Every model call, including after a jump (JS skips beforeModel then): errata for this call only.
     wrapModelCall: async (request, handler) => {
       const errata = await call(() => client.errata(scope(request.state as WState)));
-      if (!errata?.text) return handler(request);
+      const text = errata ? injectedText(errata, opts.withheld) : '';
+      if (opts.withholdContext) {
+        const messages = await call(() => scrubMessages(client, request.messages, (request.state as WState)._withsay_session ?? null));
+        if (messages) request = { ...request, messages };
+      }
+      if (!text) return handler(request);
       const base = request.systemMessage.text;
-      return handler({ ...request, systemMessage: base ? request.systemMessage.concat(`\n\n${errata.text}`) : new lc.SystemMessage(errata.text) });
+      return handler({ ...request, systemMessage: base ? request.systemMessage.concat(`\n\n${text}`) : new lc.SystemMessage(text) });
     },
 
     // Every tool call: recorded; a write re-asserting a struck claim is refused before it runs.
@@ -182,7 +193,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
         const last = s.messages.at(-1);
         if (!lc.AIMessage.isInstance(last) || last.tool_calls?.length) return;
         const sid = s._withsay_session ?? '';
-        const r = await call(() =>
+        const raw = await call(() =>
           client.witness({
             text: last.text || undefined,
             trace: recorder(s).snapshot(),
@@ -193,7 +204,8 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
             tiers: opts.tiers ?? [0],
           }),
         );
-        if (r) results.set(sid, (latest = r));
+        const r = raw && gateResult(raw, opts.withheld);
+        if (raw) results.set(sid, (latest = raw));
         if (r?.instruction == null) return release(sid);
         const n = s._withsay_retries ?? 0;
         if (n < maxRetries) return { messages: [new lc.HumanMessage(r.instruction)], _withsay_retries: n + 1, jumpTo: 'model' as const };
@@ -202,4 +214,34 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       },
     },
   }) as unknown as AgentMiddleware;
+}
+
+/** `messages` with withheld spans replaced in their text (a string `content`, or the `text` parts of a list). Only a message whose text changed is copied. */
+async function scrubMessages(client: Client, messages: any[], session: string | null): Promise<any[]> {
+  const texts: string[] = [];
+  const slots: ((v: string) => void)[] = [];
+  const copies: any[] = messages.map((m) => m);
+  messages.forEach((m, at) => {
+    const copy = () => {
+      if (copies[at] === m) {
+        copies[at] = Object.assign(Object.create(Object.getPrototypeOf(m)), m);
+        if (Array.isArray(m.content)) copies[at].content = m.content.map((p: any) => (p !== null && typeof p === 'object' ? { ...p } : p));
+      }
+      return copies[at];
+    };
+    const sync = (c: any) => (c.lc_kwargs = { ...m.lc_kwargs, content: c.content });
+    if (typeof m.content === 'string') {
+      texts.push(m.content);
+      slots.push((v) => v !== m.content && sync(Object.assign(copy(), { content: v })));
+    } else if (Array.isArray(m.content)) {
+      m.content.forEach((p: any, k: number) => {
+        if (p !== null && typeof p === 'object' && p.type === 'text' && typeof p.text === 'string') {
+          texts.push(p.text);
+          slots.push((v) => v !== p.text && ((copy().content[k].text = v), sync(copies[at])));
+        }
+      });
+    }
+  });
+  (await scrub(client, texts, session)).forEach((v, i) => slots[i]!(v));
+  return copies;
 }

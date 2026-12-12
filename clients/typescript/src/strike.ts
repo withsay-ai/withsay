@@ -1,6 +1,10 @@
 // Shared strike core of the memory connectors (frameworks.md §15.2): marker text, flags, write-back refusal.
-// Imports only the client core. Byte-identical with Python's `withsay._strike` (spec/conformance/strike/marker.json).
+// Imports the client core, and re-exports the connector types of unlearn.ts. Byte-identical with Python's `withsay._strike` (spec/conformance/strike/marker.json).
 import { failOpen, WithsayError, type Client, type Erratum } from './index.js';
+
+// What the connectors share with the withholding client (unlearn.ts): its connector types and the retrieval route builder.
+export { retrievalRoute } from './revocation.js';
+export type { Connector, Item as StoreItem, Original, Outcome, Pending, Scan } from './unlearn.js';
 
 export const META = {
   struck: 'withsay_struck',
@@ -11,9 +15,21 @@ export const META = {
 
 /** Raised by a connector's guarded write when the text re-asserts an active erratum; nothing was written. */
 export class WithsayStruck extends WithsayError {
-  constructor(readonly erratum: Erratum) {
+  /** The id (`W-0042`) of the withholding the text repeats, or null for an erratum. */
+  readonly withheldId: string | null;
+  /** For a withholding, an erratum-shaped record holding only its fixed sentence; read `withheldId` first. */
+  constructor(readonly erratum: Erratum, withheldId: string | null = null) {
     super('struck', erratum.text);
+    this.withheldId = withheldId;
   }
+}
+
+/** The sentence of a refusal for withheld content; it never quotes the match. */
+export const withheldRefusal = (id: string): string => `This text repeats content the operator withheld (${id}); it was not written.`;
+
+function forWithheld(id: string): WithsayStruck {
+  const text = withheldRefusal(id);
+  return new WithsayStruck({ erratumId: id, claimId: '', excerpt: '', reason: text, date: '', receipt: '', display: text, text }, id);
 }
 
 export interface Change {
@@ -81,17 +97,28 @@ export function restoredMeta(meta: Record<string, unknown>): Record<string, unkn
 }
 
 /**
- * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum. A daemon failure fails open
- * (one warning per process) unless `strict`.
+ * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content
+ * (`withheldId` is then set). A daemon failure fails open (one warning per process) unless `strict`; a daemon that
+ * does not know `unlearn_scan` has nothing withheld, so the scan is skipped.
  */
 export async function refuse(client: Client, texts: Iterable<string>, session: string | null, strict: boolean): Promise<void> {
+  const all = [...texts]; // read once: callers pass generators
   let hit: Erratum | null = null;
+  let withheld: string | null = null;
   try {
-    for (const text of texts) {
+    for (const text of all) {
       if ((hit = await client.reasserts(text, session)) !== null) break;
+    }
+    if (hit === null && all.length > 0) {
+      try {
+        withheld = (await client.scan(all, { session }))[0]?.id ?? null;
+      } catch (e) {
+        if (!(e instanceof WithsayError && e.code === 'unknown_op')) throw e;
+      }
     }
   } catch (e) {
     failOpen(e, strict);
   }
   if (hit !== null) throw new WithsayStruck(hit);
+  if (withheld !== null) throw forWithheld(withheld);
 }

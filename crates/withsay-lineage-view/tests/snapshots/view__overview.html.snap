@@ -13,106 +13,195 @@ expression: normalised(&to_html(&d))
 <style>[viewer.css]</style>
 </head>
 <body>
-<header id="wl-header">
-<h1>Lineage <span class="sub">what this ledger recorded</span>
-</h1>
-<p class="subj">
-<span class="tagk">overview</span> <strong>this ledger</strong> <span class="tagk">status: overview</span>
-</p>
-<p id="wl-statement" class="stmt">3 subjects: 2 claims, 1 source</p>
-<p id="wl-asof" class="stmt" hidden>
-</p>
-<p class="vline">ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</p>
-<p class="win">window: whole ledger · node cap 400</p>
-<p class="fixed">Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
-<p class="unsigned">This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
-<ul class="cmds">
-<li>
-<code>withsay verify</code>
-</li>
-<li>
-<code>withsay lineage SUBJECT --bundle DIR</code>
-</li>
-<li>
-<code>withsay lineage --check-bundle DIR</code>
-</li>
-</ul>
-<details class="legend">
-<summary>Legend</summary>
-<svg class="wl-legend" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 108" width="1244" height="108" aria-hidden="true" focusable="false">
-<text class="lg" x="24" y="12" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">Legend</text>
-<rect class="bx" x="24" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">solid: recorded (signed)</text>
-<rect class="bx" x="424" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx2" x="427" y="27" width="30" height="12" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
-<text x="470" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">double: declared</text>
-<rect class="bx" x="824" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="870" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dashed: unsigned</text>
-<rect class="bx open" x="24" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<text x="70" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dotted: not observed</text>
-<rect class="bx open" x="424" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<circle class="dt" cx="431" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="445" cy="59" r="1" fill="#5d584d"/>
-<circle class="dt" cx="459" cy="59" r="1" fill="#5d584d"/>
-<text x="470" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dots: checked, nothing decided</text>
-<rect class="bx open" x="824" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
-<line class="ht" x1="834" y1="52" x2="824" y2="62" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="844" y1="52" x2="826" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="854" y1="52" x2="836" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="56" x2="846" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<line class="ht" x1="860" y1="66" x2="856" y2="70" stroke="#5d584d" stroke-width="0.6"/>
-<text x="870" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">hatch: not tested</text>
-<rect class="hit" x="24" y="80" width="36" height="18" fill="transparent" stroke="none"/>
-<path class="bk" d="M32 80 L24 80 L24 98 L32 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<path class="bk" d="M52 80 L60 80 L60 98 L52 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="70" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">brackets: not recorded</text>
-<rect class="bx st" x="430" y="86" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx st" x="427" y="83" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
-<rect class="bx" x="424" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
-<text x="470" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">stack: not shown</text>
-<rect class="bx" x="824" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
-<text x="870" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">heavy outline: CONTRADICTED, or found on a tested route</text>
+<header class="top">
+<div class="wrap">
+<button type="button" id="wl-brand" class="brand go" disabled>
+<svg class="sym" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<path class="mw" d="M5 15 14 46 23 23 32 46 41 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="miter" stroke-miterlimit="2" pathLength="1"/>
+<path class="sk" d="M45.5 60 59.5 4" stroke-width="6.5" pathLength="1"/>
 </svg>
-</details>
+<span class="wm">with<b>say</b>
+<i>.ai</i>
+</span> <span class="wm-tag">lineage</span>
+</button>
+<div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
+<button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
+<button type="button" class="btn" data-view="outline" aria-pressed="false">Outline</button>
+<button type="button" class="btn" data-view="evidence" aria-pressed="false">Evidence</button>
+</div>
+<div class="tools jsonly">
+<button type="button" id="wl-theme" class="btn">Light / dark</button>
+</div>
+</div>
 </header>
-<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+<main id="wl-main" class="wrap">
+<section id="wl-header" class="cover" aria-labelledby="wl-title">
+<div class="claimline">
+<h1 id="wl-title">
+<span class="ln">this ledger</span>
+</h1>
+<span class="stamp big s">OVERVIEW</span>
+</div>
+<p id="wl-statement" class="lead">3 subjects: 2 claims, 1 source.</p>
+<dl class="meta">
+<div>
+<dt class="fl">Ledger entries</dt>
+<dd>24</dd>
+</div>
+<div>
+<dt class="fl">Signatures and chain</dt>
+<dd class="ok">check out</dd>
+</div>
+<div>
+<dt class="fl">After newest checkpoint</dt>
+<dd>3</dd>
+</div>
+<div>
+<dt class="fl">External anchor</dt>
+<dd>none</dd>
+</div>
+</dl>
 </section>
+<div class="note">
+<span class="fl">Read this first</span>
+<span>Withsay.ai changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence that nothing happened.</span>
+</div>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
-<div class="wl-body">
-<nav id="wl-nav" aria-label="Outline">
-<h2>Outline</h2>
-<div id="wl-outline">
-<ol class="og">
-</ol>
+<section id="wl-trail" class="sec v-trail" aria-labelledby="wl-trail-h">
+<div class="sechead">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t" id="wl-trail-h">The trail</h2>
+<p>
+<span class="jsonly">Five stages, left to right. Click any item to follow it.</span>
+<span class="nojs">Five stages, left to right. The outline and the evidence follow below.</span>
+</p>
+</aside>
+<div class="reader" id="wl-details">
+<div class="rtxt" id="wl-rtxt">
+<span class="fl">How to read this</span>
+<p class="big">Each column is a stage. <em class="jsonly">Click an item to see what led to it and what came of it.</em>
+<em class="nojs">Read each column from top to bottom. The walkthrough is listed under Evidence.</em>
+</p>
 </div>
-</nav>
-<main id="wl-main">
-<section id="wl-graphwrap" class="z-fit">
-<h2>Graph</h2>
-<p>This document draws no graph. Its subjects are listed in the table below.</p>
-<svg id="wl-graph" class="wl-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 48" width="1244" height="48" aria-hidden="true" focusable="false">
-<g class="cols">
-<text class="ch" x="24" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">origin: where did it enter?</text>
-<text class="ch" x="268" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">found: where was it seen?</text>
-<text class="ch" x="512" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">action: what was done?</text>
-<text class="ch" x="756" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">output: recorded on output side</text>
-<text class="ch" x="1000" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">now: last recorded, not observed</text>
-</g>
-<g class="edges">
-</g>
-<g class="nodes">
-</g>
-</svg>
+<div class="rctl jsonly">
+<button type="button" class="btn" id="wl-prev" hidden>Back</button>
+<button type="button" class="btn p" id="wl-next" hidden>Next</button>
+<button type="button" class="btn" id="wl-auto" hidden>Auto-play</button>
+<button type="button" class="btn" id="wl-exit" hidden>Exit</button>
+<button type="button" class="btn" id="wl-clear" hidden>Clear</button>
+</div>
+</div>
+</div>
+<div class="trailscroll">
+<div class="trail" id="wl-graph">
+<p class="empty">This document draws no graph. Its subjects are listed in the table below.</p>
+</div>
+</div>
+<ul class="legend" aria-label="Legend">
+<li>
+<span class="tg s">SIGNED</span>a receipt in the ledger</li>
+<li>
+<span class="tg u">UNSIGNED</span>from the local index</li>
+<li>
+<span class="tg d">DECLARED</span>stated by a caller</li>
+<li>
+<span class="tg m">SUMMARY</span>derived</li>
+<li>
+<span class="stamp s">UNWITNESSED</span>no probe read it</li>
+<li>
+<span class="stamp c">CONTRADICTED</span>a strike</li>
+<li>
+<span class="stamp c">FOUND</span>found on a tested route</li>
+</ul>
 </section>
-<section id="wl-storywrap">
-<h2>Story</h2>
-<ol id="wl-story">
-</ol>
+<div id="wl-outline" class="sec v-outline">
+<section class="leaf" data-stage="origin">
+<aside class="stub">
+<span class="no">01</span>
+<h2 class="t">Where it entered</h2>
+<p>The session, source or claim this started from.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
 </section>
-<section id="wl-subjects-wrap">
-<h2>Subjects</h2>
-<table id="wl-subjects" class="tb">
+<section class="leaf" data-stage="found">
+<aside class="stub">
+<span class="no">02</span>
+<h2 class="t">Where it was seen</h2>
+<p>Places it turned up.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
+</section>
+<section class="leaf" data-stage="action">
+<aside class="stub">
+<span class="no">03</span>
+<h2 class="t">What was done</h2>
+<p>Checks, corrections and strikes the ledger recorded.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
+</section>
+<section class="leaf" data-stage="output">
+<aside class="stub">
+<span class="no">04</span>
+<h2 class="t">At the output</h2>
+<p>What the ledger recorded about blocks, injections, refusals and edits.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
+</section>
+<section class="leaf" data-stage="now">
+<aside class="stub">
+<span class="no">05</span>
+<h2 class="t">Where it stands</h2>
+<p>The newest recorded state, and what nothing has looked at.</p>
+</aside>
+<div class="leafbody">
+<p class="fl">Nothing recorded here.</p>
+</div>
+</section>
+</div>
+<section id="wl-evidence-view" class="sec evtab v-evidence" aria-labelledby="wl-evidence-h">
+<h2 id="wl-evidence-h">Evidence</h2>
+<p class="lead">Each receipt is a signed entry in the ledger. Items marked unsigned come from the local index.</p>
+<div class="facts">
+<dl>
+<dt>Subject</dt>
+<dd>overview</dd>
+<dt>Ledger check</dt>
+<dd>ledger verified: 24 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</dd>
+<dt>Window</dt>
+<dd>whole ledger</dd>
+<dt>Checkpoints</dt>
+<dd>2</dd>
+<dt>Node cap</dt>
+<dd>400</dd>
+</dl>
+<dl>
+<dt>Ledger origin</dt>
+<dd>withsay.local/181fdd46</dd>
+<dt>Entries</dt>
+<dd>24</dd>
+<dt>log sha256</dt>
+<dd>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</dd>
+<dt>checkpoints sha256</dt>
+<dd>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</dd>
+<dt>local sha256</dt>
+<dd>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</dd>
+<dt>Generator</dt>
+<dd>withsay 0.1.0</dd>
+</dl>
+</div>
+<h3>Subjects</h3>
+<div class="tscroll" tabindex="0" role="region" aria-label="Subjects table">
+<table id="wl-subjects">
 <thead>
 <tr>
 <th scope="col">kind</th>
@@ -129,9 +218,7 @@ expression: normalised(&to_html(&d))
 <tbody>
 <tr>
 <td>claim</td>
-<td>
-<code>claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D</code>
-</td>
+<td class="m">claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D</td>
 <td>pushed to origin/main</td>
 <td>struck</td>
 <td>struck at 2 signed locations; erratum active</td>
@@ -142,9 +229,7 @@ expression: normalised(&to_html(&d))
 </tr>
 <tr>
 <td>claim</td>
-<td>
-<code>claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A</code>
-</td>
+<td class="m">claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A</td>
 <td>I refunded your order</td>
 <td>contradicted</td>
 <td>contradicted; no erratum recorded</td>
@@ -155,9 +240,7 @@ expression: normalised(&to_html(&d))
 </tr>
 <tr>
 <td>source</td>
-<td>
-<code>source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8</code>
-</td>
+<td class="m">source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8</td>
 <td>pricing-agreement@561ee41b253f</td>
 <td>found</td>
 <td>found on a tested route at the newest check</td>
@@ -168,75 +251,25 @@ expression: normalised(&to_html(&d))
 </tr>
 </tbody>
 </table>
-</section>
-<section id="wl-audit">
-<h2>Evidence</h2>
-<table id="wl-evidence" class="tb">
-<caption>Evidence</caption>
-<thead>
-<tr>
-<th scope="col">#</th>
-<th scope="col">index</th>
-<th scope="col">receipt</th>
-<th scope="col">kind</th>
-<th scope="col">action or verdict</th>
-<th scope="col">rule</th>
-<th scope="col">class</th>
-<th scope="col">chain</th>
-<th scope="col">time</th>
-<th scope="col">basis</th>
-<th scope="col">cited by</th>
-</tr>
-</thead>
-<tbody>
-</tbody>
-</table>
-<table id="wl-edges" class="tb">
-<caption>Edges</caption>
-<thead>
-<tr>
-<th scope="col">id</th>
-<th scope="col">kind</th>
-<th scope="col">from</th>
-<th scope="col">to</th>
-<th scope="col">basis</th>
-<th scope="col">class</th>
-</tr>
-</thead>
-<tbody>
-</tbody>
-</table>
+</div>
 </section>
 </main>
-<aside id="wl-details" aria-label="Details" hidden>
-<h2>Details</h2>
-<div id="wl-details-body">
-</div>
-</aside>
-</div>
 <footer id="wl-footer">
-<h2>Ledger fingerprints</h2>
-<dl>
-<dt>entries</dt>
-<dd>24</dd>
-<dt>log_sha256</dt>
-<dd>
-<code>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</code>
-</dd>
-<dt>checkpoints_sha256</dt>
-<dd>
-<code>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</code>
-</dd>
-<dt>local_sha256</dt>
-<dd>
-<code>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</code>
-</dd>
-<dt>ledger origin</dt>
-<dd>withsay.local/181fdd46</dd>
-<dt>generator</dt>
-<dd>withsay 0.1.0</dd>
-</dl>
+<div class="wrap">
+<p>This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
+<ul class="cmds">
+<li>
+<code>withsay verify</code>
+</li>
+<li>
+<code>withsay lineage SUBJECT --bundle DIR</code>
+</li>
+<li>
+<code>withsay lineage --check-bundle DIR</code>
+</li>
+</ul>
 <p>Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
+</div>
 </footer>
 <script type="application/json" id="withsay-lineage">{"schema":"withsay-lineage/1","generator":"withsay 0.1.0","subject":{"kind":"overview","id":"overview","label":"this ledger"},"input":{"origin":"withsay.local/181fdd46","entries":24,"log_sha256":"836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213","checkpoints_sha256":"e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1","local_sha256":"25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6","since":null,"signed_only":false,"redacted":false,"redacted_by":null,"max_nodes":400},"ledger":{"verify":"ok","failures":[],"checkpoints":2,"unchecked_tail":3,"anchor":{"git_remote":"none","rekor":"none"}},"status":"overview","statement":"3 subjects: 2 claims, 1 source","subjects":[{"kind":"claim","id":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","label":"pushed to origin/main","status":"struck","statement":"struck at 2 signed locations; erratum active","first_seq":2,"last_seq":9,"receipts":4,"last_time":"2026-12-11T08:02:40Z","time_basis":"probe"},{"kind":"claim","id":"claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A","label":"I refunded your order","status":"contradicted","statement":"contradicted; no erratum recorded","first_seq":17,"last_seq":17,"receipts":1,"last_time":null,"time_basis":"none"},{"kind":"source","id":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","label":"pricing-agreement@561ee41b253f","status":"found","statement":"found on a tested route at the newest check","first_seq":4,"last_seq":16,"receipts":7,"last_time":"2026-12-10T11:45:00Z","time_basis":"inherited"}],"nodes":[],"edges":[],"evidence":[],"story":[],"folded":{"nodes":0,"evidence":0}}</script>
 <script>[viewer.js]</script>
