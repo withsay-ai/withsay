@@ -49,6 +49,13 @@ repeats withheld content does (`None` acts as "block"; "off" also drops the noti
 string values of function responses) to `unlearn_scan` and put the placeholder over matched spans, in deep copies:
 the events the session service holds keep their text. Hosted tools and what the model saw in earlier calls are not
 reached.
+
+`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a final answer whose
+`WitnessResult.unresolved` is not empty (the guard was cut or did not run in full) is replaced by the `withsay_check`
+call as a contradicted one is, with "the check of this answer was cut or unavailable: <why>; it is held until the
+check completes" as the function response. After `max_retries` the plugin raises `WithsayIncomplete` (ADK wraps it
+as above), whatever `on_exhausted` says. A streamed answer has already left when the check returns (see **Gate and
+send-back**).
 """
 
 from __future__ import annotations
@@ -74,7 +81,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.adk needs the adk extra (Python >= 3.11): pip install 'withsay[adk]'") from e
 
-from ._proto import WithsayContradicted, WithsayError, WitnessResult
+from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
 from ._strike import check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -174,8 +181,11 @@ class WithsayPlugin(BasePlugin):
         tools: dict[str, str] | None = None,
         withheld: str | None = None,
         withhold_context: bool = False,
+        on_incomplete: str = "proceed",
     ) -> None:
         check_policy(withheld)
+        if on_incomplete not in ("proceed", "stop"):
+            raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
         if errata_scope not in ("session", "all"):
@@ -185,7 +195,7 @@ class WithsayPlugin(BasePlugin):
         self.client = client or Client()
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.tools = strict, errata_scope, tools
-        self.withheld, self.withhold_context = withheld, withhold_context
+        self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
         self.recorders: dict[str, TraceRecorder] = {}
         self.retries: dict[tuple[str, str, str], int] = {}
         self._done: set[str] = set()  # call ids whose outcome is recorded (refused or raised)
@@ -292,18 +302,23 @@ class WithsayPlugin(BasePlugin):
             return None
         _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn, agent)
-        send = result.instruction is not None and self.retries.get(key, 0) < self.max_retries
+        why = "; ".join(result.unresolved) if self.on_incomplete == "stop" else ""
+        held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
+        instruction = result.instruction or (held if why else None)
+        send = instruction is not None and self.retries.get(key, 0) < self.max_retries
         callback_context.state[STATE_CONTRADICTED] = result.contradicted
-        callback_context.state[STATE_INSTRUCTION] = result.instruction if send else None
+        callback_context.state[STATE_INSTRUCTION] = instruction if send else None
         if not send:
-            if result.instruction is not None and self.on_exhausted == "raise":
+            if why and instruction is not None:
+                raise WithsayIncomplete(why)
+            if instruction is not None and self.on_exhausted == "raise":
                 raise WithsayContradicted(result)
             return None  # released; a contradiction left standing stays an active erratum
         self.retries[key] = self.retries.get(key, 0) + 1
         if agent in self._looped:
             return None  # WithsayGate does not escalate; the next pass gets the instruction
         call_id = "adk-withsay-" + uuid.uuid4().hex
-        self._pending[call_id] = str(result.instruction)
+        self._pending[call_id] = str(instruction)
         call = types.FunctionCall(id=call_id, name=SEND_BACK_TOOL, args={})
         part = types.Part(function_call=call, thought_signature=SKIP_THOUGHT_SIGNATURE_VALIDATOR)
         return LlmResponse(content=types.Content(role="model", parts=[part]))
