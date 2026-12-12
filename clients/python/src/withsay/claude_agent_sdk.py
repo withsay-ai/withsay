@@ -21,6 +21,12 @@ Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | Non
 whose message repeats withheld content does (`None` acts as "block"; "off" also drops the notices injected beside
 the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
 reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
+
+`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a Stop whose `WitnessResult.unresolved` is not
+empty (the guard was cut or did not run in full) is blocked as a contradicted one is, with "the check of this answer
+was cut or unavailable: <why>; it is held until the check completes", while retries remain. After them the hook raises
+`WithsayIncomplete`; the CLI decides what a hook error does, so this adapter cannot promise the answer is held. A
+streamed answer has already left when the check returns: the Stop hook runs after the final message.
 """
 
 from __future__ import annotations
@@ -39,7 +45,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from . import __version__
-from ._proto import WithsayError, WitnessResult
+from ._proto import WithsayError, WithsayIncomplete, WitnessResult
 from ._strike import check_policy, gated, injected_text
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -93,6 +99,7 @@ def withsay_hooks(
     write_args: tuple[str, ...] = ("content", "new_string"),
     withheld: str | None = None,
     withhold_context: bool = False,
+    on_incomplete: str = "proceed",
 ) -> dict[HookEvent, list[HookMatcher]]:
     """Value for `ClaudeAgentOptions(hooks=...)`. Options as in frameworks.md §7.3."""
     check_policy(withheld)
@@ -102,9 +109,11 @@ def withsay_hooks(
         raise ValueError('on_exhausted must be "allow": a Claude Agent SDK hook cannot raise into the caller')
     if errata_scope not in ("session", "all"):
         raise ValueError('errata_scope must be "session" or "all"')
+    if on_incomplete not in ("proceed", "stop"):
+        raise ValueError('on_incomplete must be "proceed" or "stop"')
     # 5 s: the default tiers include tier-1 probes (up to 1.5 s) before recording.
     h = _Hooks(client or Client(timeout=5.0), resumed, tiers, session, max_retries, strict, errata_scope,
-               tools, write_tools, write_args, withheld)  # fmt: skip
+               tools, write_tools, write_args, withheld, on_incomplete)  # fmt: skip
     return {
         "UserPromptSubmit": [HookMatcher(hooks=[h.user_prompt_submit])],
         "PreToolUse": [HookMatcher(hooks=[h.pre_tool_use])],
@@ -134,8 +143,9 @@ class _Hooks:
         write_tools: tuple[str, ...],
         write_args: tuple[str, ...],
         withheld: str | None,
+        on_incomplete: str,
     ) -> None:
-        self.withheld = withheld
+        self.withheld, self.on_incomplete = withheld, on_incomplete
         self.client, self.resumed, self.tiers, self.session = client, resumed, tiers, session
         self.max_retries, self.strict, self.errata_scope, self.tools = max_retries, strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
@@ -245,7 +255,14 @@ class _Hooks:
             return {}
         _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn or f"#{self.prompts.get(sid, 0)}", agent)
-        if result.instruction is None or self.retries.get(key, 0) >= self.max_retries:
+        why = "; ".join(result.unresolved) if self.on_incomplete == "stop" else ""
+        held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
+        instruction = result.instruction or (held if why else None)
+        if instruction is None:
+            return {}
+        if self.retries.get(key, 0) >= self.max_retries:
+            if why:
+                raise WithsayIncomplete(why)
             return {}  # released; a contradiction left standing stays an active erratum
         self.retries[key] = self.retries.get(key, 0) + 1
-        return {"decision": "block", "reason": result.instruction}
+        return {"decision": "block", "reason": instruction}

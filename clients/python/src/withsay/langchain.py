@@ -26,6 +26,12 @@ what it holds. It also scans the `ToolMessage` a tool returns (site `tool_result
 placeholder over matched spans, so the state and the next model call hold the placeholder; the trace records what the
 tool returned. A `Command` a tool returns is not scanned there: the request scan still covers its messages. A daemon
 failure leaves the text as it is (one warning), or raises under `strict`.
+
+`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a final answer whose
+`WitnessResult.unresolved` is not empty (the guard was cut or did not run in full) is sent back as a contradicted one
+is, with "the check of this answer was cut or unavailable: <why>; it is held until the check completes". After
+`max_retries` the middleware raises `WithsayIncomplete`, whatever `on_exhausted` says. A streamed answer has already
+left when the check returns: `after_model` runs once the model call is complete, and nothing here buffers chunks.
 """
 
 from __future__ import annotations
@@ -48,7 +54,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
-from ._proto import WithsayContradicted, WithsayError, WitnessResult
+from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
 from ._strike import check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -104,9 +110,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         write_args: tuple[str, ...] = ("content", "new_string"),
         withheld: str | None = None,
         withhold_context: bool = False,
+        on_incomplete: str = "proceed",
     ) -> None:
         super().__init__()
         check_policy(withheld)
+        if on_incomplete not in ("proceed", "stop"):
+            raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
         if errata_scope not in ("session", "all"):
@@ -115,7 +124,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.effects = strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
-        self.withheld, self.withhold_context = withheld, withhold_context
+        self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
         self.tools = [report_completion]
         self._recorders: dict[str, TraceRecorder] = {}
         self._generated: set[str] = set()  # sessions with no thread id: dropped once their run is released
@@ -355,16 +364,22 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         if result is not None:
             result = gated(result, self.withheld)
             self._last[sid] = self._latest = result
-        if result is None or result.instruction is None:
+        why = "; ".join(result.unresolved) if result is not None and self.on_incomplete == "stop" else ""
+        held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
+        instruction = None if result is None else result.instruction or (held if why else None)
+        if result is None or instruction is None:
             self._release(sid)
             return None
         n = state.get("withsay_retries", 0)
         if n < self.max_retries:
             return {
-                "messages": [HumanMessage(content=result.instruction)],
+                "messages": [HumanMessage(content=instruction)],
                 "withsay_retries": n + 1,
                 "jump_to": "model",
             }
+        if why:
+            self._release(sid)
+            raise WithsayIncomplete(why)
         if self.on_exhausted == "raise":
             raise WithsayContradicted(result)
         self._release(sid)  # the contradiction stays an active erratum
