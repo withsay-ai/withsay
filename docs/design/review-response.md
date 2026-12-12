@@ -20,10 +20,15 @@ Withsay.ai changes no model. Nothing below changes model weights and no text may
   in the client environment, and the only live script (`examples/mem0-python/real_mem0.py`) needs a network key.
 - The reviewer's Node script does not run on the Node installed here (26; it needs the `transform` mode of Node 24).
   Its three checks were repeated against the built `clients/typescript/dist` and miss in the same way.
-- The daemon does emit `truncated`, `warnings`, `guard_error`, `guard_truncated` and `guard_warnings`
-  (`crates/withsay-cli/src/unlearn.rs:3429-3482`; asserted by `crates/withsay-cli/tests/unlearn_guard.rs:124` and
-  `tests/unlearn.rs:392`). A truncated scan was not produced end to end here: it needs more than 1,024 active
-  markers or 12 million hashes. The loss on the client side was shown with the real converters.
+- A partial check was produced with the real daemon, not a simulated reply: apply a withholding, then replace the
+  salt file in the temp key directory. `unlearn_scan` of a text that holds the withheld marker answers
+  `{"hits": [], "warnings": ["salt mismatch: … the guard cannot match it …"]}`; `Client.scan` returns `()`;
+  `refuse(..., strict=True)` returns and the write goes on; `witness` sends `guard_warnings` and `WitnessResult`
+  holds none of it. The `truncated` flag itself (`crates/withsay-cli/src/unlearn.rs:3479`) was not produced end to
+  end; it travels the same converter.
+- The pinned corpora were replayed in a Python model of the three rule changes that apply to every caller (the id
+  rule, pending in a result body, distinct counts): 20 scenarios and 80 rows of `synthetic.jsonl`, 103 claims, zero
+  differences. This is a model of the Rust rule, not the Rust rule; WP1 repeats it in Rust before changing code.
 - Not run here: the full workspace test suite, the latency job, any tier-1 probe against a real remote, any live
   provider.
 
@@ -40,9 +45,9 @@ Status is one of CONFIRMED (reproduced here), PARTLY, NOT REPRODUCED (with what 
 | F2 | 3, 10 | Undo of one of two corrections leaves the other claim unmarked | CONFIRMED (doubles) | `reasserts` returns one erratum (`client.py:79`, daemon `reasserts` op); `mem0.py:129-146` stores one erratum id; `undo` (`mem0.py:148-175`) writes back the whole original without asking whether another erratum still applies. Item "Refund issued; Ticket closed", erratum A withdrawn, B active: after `undo()` the text is unmarked. |
 | F3 | 3, 11 | `source_version` is dropped on recheck | CONFIRMED | `mem0.py:240-244`, `langgraph_store.py:259-264`, `graphiti.py:240-242`, `pgvector.py:380-382` and `clients/typescript/src/mem0.ts:162-164` call the route builder without its `version` extractor. `locate()` returns the tag; `reprobe()` returns the same item without it. The generic builder keeps it when given (`revocation.py:116-139`, `revocation.ts:64-93`). |
 | F4 | 3, 10 | Restore overwrites metadata edited during the hold | CONFIRMED (doubles) | `mem0.py:229` writes `dict(original.metadata)`; `langgraph_store.py:253` puts the whole earlier value; `mem0.ts:150-151` sends the original metadata. Set `review: approved` during the hold, restore: it reads `draft` again. |
-| F5 | 3, 9 | `Client.scan` keeps only hits | CONFIRMED | `client.py:91-98` (`_hits`), used by sync and async `scan`; `clients/typescript/src/index.ts:101-105`. `{"hits": [], "truncated": true, "warnings": ["limit"]}` and `{"hits": []}` decode to the same value. |
-| F6 | 3, 9 | `WitnessResult` drops `guard_error`, `guard_truncated`, `guard_warnings` | CONFIRMED | `_proto.py:92-128`; no such field in `clients/typescript/src/proto.ts`. |
-| F7 | 3, 9 | `strict=True` only re-raises daemon errors; a write goes through after a truncated scan | CONFIRMED | `_strike.py:103-121`; `strike.ts:104-121`. |
+| F5 | 3, 9 | `Client.scan` keeps only hits | CONFIRMED (real daemon) | `client.py:91-98` (`_hits`), used by sync and async `scan`; `clients/typescript/src/index.ts:101-105`. `{"hits": [], "truncated": true, "warnings": ["limit"]}` and `{"hits": []}` decode to the same value. |
+| F6 | 3, 9 | `WitnessResult` drops `guard_error`, `guard_truncated`, `guard_warnings` | CONFIRMED (real daemon) | `_proto.py:92-128`; no such field in `clients/typescript/src/proto.ts`. |
+| F7 | 3, 9 | `strict=True` only re-raises daemon errors; a write goes through after a partial scan | CONFIRMED (real daemon, with a guard warning) | `_strike.py:103-121`; `strike.ts:104-121`. |
 | F7b | (new) | A daemon without `unlearn_scan` reads as "no hits", also under `strict` | CONFIRMED by reading | `_strike.py:124-130` returns `()` on `unknown_op`. Not in the review; same class as F7. |
 | F8 | 4 | The CLI unlearn module is one file of more than 4,700 lines | CONFIRMED | `crates/withsay-cli/src/unlearn.rs`: 4,709 lines. |
 | F9 | 4 | An interrupted store write cannot be told from a completed one by operation id | PARTLY | `resume` exists (`unlearn.rs:804`, `:1942-1955`, `:2107`) and signs only what is new (`:415`). There is no operation id on the wire. The "store write succeeds, then the client disconnects" sequence was not run here. |
@@ -57,14 +62,14 @@ Status is one of CONFIRMED (reproduced here), PARTLY, NOT REPRODUCED (with what 
 | F18 | 6 | A null write result counts as a match | CONFIRMED, by design | `lib.rs:698`; pinned by `spec/conformance/scenarios/10-write-null-result.json` (`VERIFIED`, `matched`) and by four `write_empty_result` rows of `spec/conformance/corpus/synthetic.jsonl`. |
 | F19 | 6 | `Matched` maps to VERIFIED | CONFIRMED | `crates/withsay-core/src/verdict.rs:200`. |
 | F20 | 7 | A verdict has tier, probe, reason and receipt, and no statement of how strong the evidence is | CONFIRMED | Wire verdict keys: `claim_id, display, erratum_id, excerpt, index, probe, reason, receipt, repeat, rule, tier, type, verdict`. |
-| F21 | 7 | Git, CI and PR cases (fork remote, test subset, closed PR) | NOT REPRODUCED | The tier-1 probes were not run here. WP1 starts with tests for these; nothing is asserted about them now. |
+| F21 | 7 | Git, CI and PR cases (fork remote, test subset, closed PR) | NOT REPRODUCED (not run) | The tier-1 probes were not run here. WP1 starts with tests for these; nothing is asserted about them now. |
 | F22 | 8 | The bundle check does not say in machine-readable form who was trusted and what was skipped | PARTLY | `crates/withsay-cli/src/bundle.rs:664-764` prints "keys taken from the bundle: not independently trusted", one line for a redacted bundle (signatures, citations and rebuild not checked) and what was carried. Missing: a JSON result per step, the key ids used, the checkpoint checked against, the verification time, the uncovered tail as data, and a mode that refuses to run without a supplied key. With the bundle's own keys and no failure the exit code is 0. |
 | F23 | 8 | No shipped fixtures for key rotation, a retired key, or an own-key-only bundle | PARTLY | Unit tests build rotation receipts (`bundle.rs:786`). No such fixtures were found under `spec/`; the search was not exhaustive. |
 | F24 | 8 | No second-language verifier | CONFIRMED | `spec/vectors/gen.py` generates and self-checks vectors in Python and says its ledgers have "not been compared with the Rust writer". Nothing else reads a ledger. |
 | F25 | 8 | Rekor submission is unconfirmed against the real log | CONFIRMED | `README.md:56` says so itself. |
 | F26 | 12 | Delivery, and some other events, are not recorded | PARTLY | Sightings with their reply, store actions with readback, and route checks are signed today. Whether the host acted on a decision is not: `docs/design/lineage.md` §4.3 draws it as "not recorded". Explicit parent ids for causal edges were not audited here. |
 | F27 | 13 | The live lineage test was paced by 25 ms | CONFIRMED | Commit `72371f1` adds `sleep(25 ms)` to the appender in `crates/withsay-cli/tests/lineage.rs` and changes nothing else. |
-| F28 | 13 | CI counts and latency figures | NOT REPRODUCED | Not run here; they are CI data. |
+| F28 | 13 | CI counts and latency figures | NOT REPRODUCED (not run) | Not run here; they are CI data. |
 | F29 | 14 | Install needs a Rust build and local client paths | CONFIRMED | `README.md:68` (`cargo install --path crates/withsay-cli`). |
 | F30 | 14 | The README contradicts itself on anchoring | CONFIRMED | `README.md:56` (anchoring built, off by default) against `README.md:186` ("not available yet (planned for v0.7+)"). |
 | F31 | 14 | Version labels refer to different things | CONFIRMED | Workspace `0.1.0` (`Cargo.toml:6`), Python and TypeScript clients `0.4.0`, roadmap rows up to `v0.11` (`README.md:58`), daemon `protocol: 1`. |
@@ -72,9 +77,10 @@ Status is one of CONFIRMED (reproduced here), PARTLY, NOT REPRODUCED (with what 
 | F33 | 14 | No uninstall | CONFIRMED | `README.md:75`, `docs/site/content/docs/install.mdx:69`, `docs/book/src/install.md:42`. |
 | F34 | 14 | Lineage command routing is unclear | PARTLY | `concepts/lineage.mdx:97` already shows `withsay lineage W-0042`. `README.md:58` still says `withsay unlearn lineage` "is not available yet"; the binary has it. |
 | F35 | 15 | `ApplyP` has no expected digest and the daemon checks no approval | CONFIRMED | `unlearn.rs:800-807`. Plan one channel (digest `e3ef…`, one occurrence), extend the same draft with a second channel (same draft id `P-f61efa9d`, digest `cc02…`, two occurrences), apply by draft id: both items are acted on. An unknown `expected_plan_sha256` in the request is ignored without a word. |
-| F36 | 15 | Tenant separation, key custody, managed roles | NOT REPRODUCED | Not tested. The daemon is a local, single-user tool; `README.md:186` states the same-user limit. |
+| F36 | 15 | Tenant separation, key custody, managed roles | NOT REPRODUCED (not run) | Not tested. The daemon is a local, single-user tool; `README.md:186` states the same-user limit. |
 
-Counts: 28 CONFIRMED (one of them new, F7b; one by design, F18), 5 PARTLY, 4 NOT REPRODUCED, 0 ALREADY FIXED.
+Counts, of the review's 36 findings: 27 CONFIRMED (one by design, F18), 5 PARTLY, 4 NOT REPRODUCED (F13 was run and
+did not reproduce; F21, F28 and F36 were not run), 0 ALREADY FIXED. One more was found here and confirmed (F7b).
 
 ## 2. Decisions
 
@@ -87,7 +93,7 @@ Counts: 28 CONFIRMED (one of them new, F7b; one by design, F18), 5 PARTLY, 4 NOT
 | P0.3 | Memory consistency: digest of the whole rendered correction, one correction record per erratum per item, restore that keeps metadata edited during the hold | WP1 (daemon `errata` list), WP6, WP7, WP8 |
 | P0.4 | Recheck versions: `source_version` carried through `reprobe` in every Python connector and the TypeScript one | WP6, WP7, WP8 |
 | P1.1 | Plan approval bound to a digest in the daemon; operation id; the old request kept as a labelled local mode | WP2, WP11 |
-| P1.2 | Bundle check that reports its trust root and every skipped step as data; a host-declared delivery event | WP3, WP12 |
+| P1.2 | Bundle check that reports its trust root and every skipped step as data; an audit of causal parent ids; the signed shape of a host delivery report, as a proposal | WP3, WP12 |
 | P1.3 | Scoped uninstall, install and first-receipt docs, a generated compatibility table | WP13, WP16 |
 | P1 | Extractor: cues apply per clause; quotations are not the agent's claim; text assertions outside a structured report are listed | WP1b, WP1 |
 | P1 | A second, small ledger verifier in another language | WP14 |
@@ -98,8 +104,8 @@ Counts: 28 CONFIRMED (one of them new, F7b; one by design, F18), 5 PARTLY, 4 NOT
 1. **Old corpora keep passing, so the fix is mostly additive.** `spec/conformance/scenarios/10` pins a null write
    result to `VERIFIED/matched`, and `synthetic.jsonl` pins `true_success` rows whose tool name does not contain the
    claim's verb (`submitted` with `return_delivered_order_items`). Therefore:
-   - The id match becomes stricter for everyone (F14). No pinned case depends on the loose match; WP1 proves this
-     before changing code.
+   - The id match becomes stricter for everyone (F14), and so do pending bodies and distinct counts. The replay of
+     §0 found no pinned case that depends on the old behaviour; WP1 repeats the replay in Rust before changing code.
    - Effect binding (F15) and "confirmed" (F16, F18) are **not** inferred from tool names. They come from a typed
      tool contract the caller declares, and from the evidence level every verdict now carries. A caller that needs
      more than "a call was made" sets `min_evidence`.
@@ -116,8 +122,10 @@ Counts: 28 CONFIRMED (one of them new, F7b; one by design, F18), 5 PARTLY, 4 NOT
    `expected_plan_sha256` and `operation_id`. An `approve(...)` record with approver identity, policy version and
    expiry is declined for now: the daemon runs as the same user as the caller and cannot establish who approved. A
    signed "approved by" field would read as authorisation it cannot back.
-5. **A host-declared event is labelled as declared.** `delivery_report` records what the host says it did with a
-   decision. The lineage page draws it with the existing *declared* label, never as observed by Withsay.ai.
+5. **The delivery event is designed, not built, in this round.** What the host did with a decision would be a new
+   signed statement. The sighting path already carries a delivery marker (`unlearn.rs`, `DELIVERED_KEY`), and a new
+   statement touches closed enums in `withsay-core` and the receipt spec. WP12 audits parent ids and writes the
+   proposed signed shape for the owner to accept; the op follows in a later round.
 6. **No version number changes.** WP16 generates a compatibility table from the manifests; which labels to bump,
    and whether to align them, is the owner's call.
 7. **No new dependency.** WP14 uses Node's built-in Ed25519. If a package finds it needs one, it stops and reports.
@@ -166,8 +174,8 @@ an install; adding the dev dependency is flagged for the owner. Every other prov
 | Tenant isolation inside the daemon | Declined for this round | The daemon is local and single-user. It is O12 for a managed deployment. |
 | Split `unlearn.rs` into a state machine now | Deferred | WP2 edits that file in this round, and there is no restart-injection suite to prove a move changed nothing. WP15 writes that suite first. The split follows in a later round, one module at a time, each a pure move guarded by WP15. |
 | Ledger-mutex wait instrumentation | Deferred | Measure when a workload shows contention; nothing here depends on it. |
-| Capability negotiation as a handshake | Reduced | `health` gains a `capabilities` list (WP1) and `unlearn_apply` echoes the digest it bound (WP2). An older daemon is detected by their absence and reported, not silently accepted. |
-| `source_used`, `decision_issued`, `mutation_observed`, `route_retested` as new receipt kinds | Declined as new kinds | Sightings, verdict receipts, store actions with readback and route checks already record these. WP12 adds only the one that is missing, the host's delivery report, and audits parent ids. |
+| Capability negotiation as a handshake | Reduced | `health` gains a `capabilities` list (WP1); `unlearn_plan` says `binds_digest` and `unlearn_apply` echoes the digest it bound (WP2). An older daemon is detected by their absence and reported, not silently accepted. |
+| `source_used`, `decision_issued`, `mutation_observed`, `route_retested` as new receipt kinds | Declined as new kinds | Sightings, verdict receipts, store actions with readback and route checks already record these. The one that is missing is the host's delivery report: WP12 proposes its signed shape and audits parent ids; it is not built in this round (2.2 item 5). |
 | Recurring rechecks after cache refresh, compaction, checkpoint resume | Deferred | Needs a scheduler and real hosts; it belongs to the pilot (O9). `unlearn verify` can be rerun by hand today. |
 | Quoting the review's scores | Declined | They are the reviewer's opinion of evidence, not a measurement, and the review says so. |
 
@@ -199,11 +207,18 @@ README or `wire.json` named beside it, by the package named.
 **W3. `reasserts` result** (WP1): `errata`: every active erratum the text re-asserts, ordered by `erratum_id`.
 `erratum` stays and equals the first.
 
-**W4. `health` result** (WP1, extended by WP12): `capabilities`: a list of strings. WP1 lists
-`evidence_levels`, `tool_contracts`, `min_evidence`, `reasserts_all`, `uncovered_text`. WP12 adds `delivery_report`.
+**W3b. `errata` request** (WP1): `ids: ["E-0001", …]` (at most 64). Result gains `named`: those errata as the ledger
+holds them, whether active or withdrawn (the reason of a withdrawn correction is still in its receipt). Without
+`ids` the reply is as today.
+
+**W4. `health` result** (WP1): `capabilities`: a list of strings: `evidence_levels`, `tool_contracts`,
+`min_evidence`, `reasserts_all`, `errata_named`, `uncovered_text`.
 
 **W5. `unlearn_apply`** (WP2; `spec/conformance/unlearn/wire.json` and its README)
 
+- `unlearn_plan` result gains `binds_digest: true`. A client sends a bound apply only to a daemon whose plan reply
+  said so: an older daemon ignores the unknown field and applies (shown in F35), so the check must come before the
+  request, not after it.
 - Request: `expected_plan_sha256` (64 hex), `operation_id` (1 to 64 of `[A-Za-z0-9._-]`).
 - Result: `plan_sha256` (the digest of the plan that was applied), `mode` (`"bound"` when a digest was given,
   `"local"` otherwise), `replayed` (`true` when the same `operation_id` had already completed and nothing was done
@@ -216,12 +231,7 @@ README or `wire.json` named beside it, by the package named.
 **W6. `unlearn_scan`**: unchanged on the wire. `truncated` and `warnings` are already sent. WP2 documents them in
 `wire.json` if they are not there.
 
-**W7. `delivery_report`** (WP12; `spec/lineage/README.md`)
-
-- Request: `{"session": "…", "turn": "…", "receipts": ["sha256:…"], "response_sha256": "…", "disposition": "delivered" | "withheld" | "retried" | "escalated"}`.
-  `receipts` are the verdict or sighting receipts the host is answering.
-- Result: `{"receipt": "sha256:…", "index": 42}`.
-- A daemon without the op answers `unknown_op`; clients surface that, they do not swallow it.
+**W7.** Reserved for the host delivery report (2.2 item 5). Not built in this round.
 
 **W8. `withsay lineage --check-bundle DIR [--key K]… [--require-key] --json`** (WP3; `spec/lineage/bundles/README.md`)
 
@@ -245,7 +255,7 @@ README or `wire.json` named beside it, by the package named.
 | `WitnessResult.guard_error`, `.guard_truncated`, `.guard_warnings`, `.uncovered_text`, and `.unresolved` (a tuple of short reasons, empty when the guard ran in full) | `guardError`, `guardTruncated`, `guardWarnings`, `uncoveredText`, `unresolved` | Round-trip through `to_dict` / the wire shape; absent fields stay absent. |
 | `Verdict.evidence`, `.identity`, `.reason_code` | `evidence`, `identity`, `reasonCode` | `None` / `undefined` from an older daemon. |
 | `Client.reasserts_all(text, session)` returning a tuple of `Erratum` | `reassertsAll` | Falls back to the single `erratum` when `errata` is absent. |
-| `Client.delivery_report(...)` | `deliveryReport(...)` | W7. |
+| `Client.errata_named(ids)` returning a tuple of `Erratum` | `errataNamed` | W3b. Empty when the daemon does not send `named`. |
 | `WithsayIncomplete(WithsayError)`, code `incomplete_check`, attribute `why` | `WithsayIncomplete` | Raised under `on_incomplete="stop"`. |
 | `on_incomplete: Literal["proceed", "stop"] = "proceed"` on every connector and adapter | `onIncomplete` | 2.2 item 3. |
 
@@ -271,8 +281,13 @@ These override `docs/design/agent-brief.md` where they differ. Read that brief f
    `Cargo.lock`; no new dependency (2.2 item 7).
 3. The shared target directory means `target/debug/withsay` belongs to whoever built last. Right after your own
    `cargo build --offline -p withsay-cli`, copy the binary to your scratch directory and point `WITHSAY_BIN` at the
-   copy. Packages that build no Rust use the snapshot the coordinator names for their wave (`target/withsay-wave0`
-   is the daemon of `72371f1`).
+   copy. Packages that build no Rust use the snapshot the coordinator names for their wave. Before wave 0 the
+   coordinator copies today's `target/debug/withsay` (the daemon of `72371f1`) to `target/withsay-wave0`.
+   The integration tests of `withsay-cli` start `target/debug/withsay` itself (`env!("CARGO_BIN_EXE_withsay")` in
+   `crates/withsay-cli/tests/common/mod.rs`), so two worktrees testing that crate at once would run each other's
+   daemon. Hold one lock across every build-and-test of `withsay-cli`:
+   `L=/Users/rushabhpatel/Desktop/projects/withsay.ai/target/.cli-test.lock; until mkdir "$L" 2>/dev/null; do sleep 10; done; trap 'rmdir "$L"' EXIT; cargo test --offline -p withsay-cli …`
+   in one shell command. Take your binary copy inside the same lock.
 4. Python tests run from your worktree with the shared environment and your sources:
    `cd clients/python && PYTHONPATH=$PWD/src WITHSAY_BIN=<abs> /Users/rushabhpatel/Desktop/projects/withsay.ai/clients/python/.venv/bin/python -m pytest -q -p no:cacheprovider <paths>`.
    Without `PYTHONPATH` the environment imports the main checkout, not your worktree.
@@ -302,7 +317,7 @@ WP0 ──► WP4 ──► WP6 ──► WP7
    └──► WP5 ──► WP8
            ├──► WP10
            └──► WP11
-WP1 ──► WP12          WP1b (independent)
+WP1                   WP1b, WP12 (independent)
 WP2 ──► WP11, WP15    WP3 ──► WP14        WP13 (independent)
 everything ──► WP16, WP17, WP18
 ```
@@ -311,19 +326,21 @@ everything ──► WP16, WP17, WP18
 |---|---|---|
 | 0 | | WP0 |
 | 1 | WP1, WP1b, WP2 | WP4, WP5 |
-| 2 | WP3, WP12, WP13 | WP6, WP8, WP9, WP10, WP11 |
+| 2 | WP3, WP12 (tests only), WP13 | WP6, WP8, WP9, WP10, WP11 |
 | 3 | WP15 | WP7, WP14 |
 | 4 | | WP16, WP17, WP18 |
 
 Between waves the coordinator merges the wave, runs the full workspace tests once, builds the daemon and snapshots it
 as `target/withsay-wave<N>` for the next wave's client packages. WP6 and WP8 code the `errata` list against the stub
-servers of WP4 and WP5 and confirm against the wave-1 daemon.
+servers of WP4 and WP5 and confirm against the wave-1 daemon. WP1 adds an optional signed field to trace receipts,
+so `python3 examples/record.py --check` is expected to differ from wave 1 until WP17 records again in wave 4; the
+coordinator does not treat that as a failure of an earlier wave.
 
 File ownership is disjoint across all packages. The shared index files have one owner each:
 `.github/workflows/ci.yml`, `examples/README.md`, `docs/site/data/recordings/index.json` (WP17);
 `clients/python/src/withsay/testing.py` (WP4); `clients/typescript/src/testing.ts` (WP5);
-`spec/conformance/unlearn/**` (WP2); `spec/lineage/**` except `spec/lineage/bundles/` (WP12);
-`crates/withsay-cli/src/engine.rs` (WP1 in wave 1, then WP12 in wave 2); `README.md` and `website/**` (WP18).
+`spec/conformance/unlearn/**` (WP2); `spec/lineage/cases.json` and `spec/lineage/README.md` (WP12);
+`crates/withsay-cli/src/engine.rs` (WP1); `README.md` and `website/**` (WP18).
 
 ---
 
@@ -388,7 +405,7 @@ report it and keep those rows as they are.
    among them, it is not a match: `weak`, `reason_code: effect_mismatch`. Without a contract, behaviour is as today
    and the evidence level is capped at E2.
 4. *Pending in body (F16).* A matched call whose parsed result has a top-level `status` or `state` of `pending`,
-   `processing`, `queued`, `in_progress`, `scheduled` or `accepted`, or that meets a contract's `pending` condition,
+   `processing`, `queued` or `in_progress`, or that meets a contract's `pending` condition,
    is treated as the `pending` flag is today: not a confirmation. `weak`, `reason_code: pending_in_body`.
 5. *Distinct counts (F17).* When the claim's object or text contains "distinct", "unique" or "different", items are
    counted once per identity across calls: the item's `id`, `path`, `url`, `key` or `name` member, else the scalar
@@ -406,9 +423,14 @@ report it and keep those rows as they are.
 9. *`reasserts` (F2).* Return `errata` (W3). `withsay_trace::reasserts` gains a sibling that returns every index;
    the existing function keeps its signature. Add a test that text rendered with several `ERRATUM` lines (§3) is
    ignored by the matcher.
-10. *`health`*: `capabilities` (W4).
+10. *`health`*: `capabilities` (W4). *`errata`*: `ids` and `named` (W3b).
 11. Keep `withsay_tier0::observe`'s signature; add a sibling that takes contracts and have the old one delegate, so
     no other crate changes.
+
+**Scenario files.** Each new scenario has `"requires": ["evidence_levels"]`, a capability no adapter declares, so
+the Python and TypeScript adapter runners skip it and the daemon-level runner in `tests/serve.rs` runs it. Extend
+that runner (yours) for object-valued `tools`, `context.min_evidence`, and optional expectations beside the verdict
+triple: `evidence`, `identity`, `reason_code`, `uncovered_text`. Describe them in `scenarios/README.md`.
 
 **Tests first** (unit tests in `tier0/src/tests.rs`, scenarios as new files; each fails today):
 `21-id-prefix` (A-17 against A-170: UNVERIFIABLE, `weak`, `target_mismatch`); `22-id-across-fields`;
@@ -512,6 +534,7 @@ steps 1, 3, 4 `skipped`. Changed byte: `failed`, exit 4.
 `withsay-cli`; `python3 spec/lineage/lint.py`.
 
 **Must not touch.** `crates/withsay-lineage/**`, `crates/withsay-lineage-view/**`, `tests/lineage.rs`, `engine.rs`.
+Run the `--test lineage` acceptance read-only.
 
 ## WP4. Python client core (P0.2)
 
@@ -523,9 +546,9 @@ steps 1, 3, 4 `skipped`. Changed byte: `failed`, exit 4.
 
 **Behaviour.** The Client API table of §3, sync and async from the same request builders. `scan` is unchanged.
 `to_dict` leaves out every new field that is absent, so existing round-trip tests hold. The stub server in
-`testing.py` implements every wire addition of §3 (W2 to W7) so later packages can test against it: scripted
-`truncated` and `warnings`, guard fields, `errata`, `capabilities`, the W5 fields and errors, `delivery_report`,
-and a switch that makes it answer `unknown_op` for a named op.
+`testing.py` implements every wire addition of §3 (W2 to W6) so later packages can test against it: scripted
+`truncated` and `warnings`, guard fields, `errata`, `named`, `capabilities`, `binds_digest`, the W5 fields and
+errors, and a switch that makes it answer `unknown_op` for a named op.
 
 **Tests first.** `tests/test_shared_fixtures.py` runs `spec/conformance/clients/scan.json` and `witness.json` (decode
 and round trip; the `write` column belongs to WP6). The three "RouteControls" misses of the reviewer's script,
@@ -555,9 +578,12 @@ recheck carries the version tag; a write waits when its check was cut and the ca
 
 **Behaviour.**
 1. *Whole-text digest (F1).* `struck_meta` adds `withsay_digest` and `withsay_corrections`. `intact` compares the
-   digest when present. For an item without a digest (written by an older client), recompute the full rendered text
-   from the stored original and the erratum's reason as the daemon gives it now; if that cannot be done or differs,
-   the item is `changed` and is left as it is. Never rebuild a baseline from text that may have been edited.
+   digest when present. For an item without a digest (written by an older client), ask `errata_named` for its
+   correction, recompute the full rendered text from the stored original and that reason, and compare: equal, undo
+   proceeds; different, the item is `changed` and is left as it is. When the daemon cannot name the correction (an
+   older daemon), the earlier check applies, unchanged, and the report line for that item says "correction line not
+   checked: this daemon cannot return a withdrawn correction". Never rebuild a baseline from text that may have
+   been edited.
 2. *Independent corrections (F2).* `strike` asks `reasserts_all` and records every applicable correction. `undo`
    withdraws the named correction (or every one no longer active), then asks `reasserts_all` on the stored original:
    if a correction still applies, it re-renders the item with the remaining ones and the item stays marked;
@@ -614,15 +640,14 @@ The rendered text, digest and metadata must equal the Python client's byte for b
 **Behaviour.** Each adapter takes `on_incomplete`. Under `"stop"`, a `WitnessResult` with a non-empty `unresolved`
 is handled as a contradicted answer is today (sent back or raised, per adapter), with the instruction "the check of
 this answer was cut or unavailable: <why>; it is held until the check completes". After the retries the adapter
-already has, it raises `WithsayIncomplete`. Under `"proceed"`: as today. Each adapter that can, calls
-`delivery_report` with the disposition it took (`delivered`, `withheld`, `retried`, `escalated`); a daemon that
-answers `unknown_op` is logged once and the run continues. Streaming is not buffered by the adapters: the docstring
+already has, it raises `WithsayIncomplete`. Under `"proceed"`: as today. Streaming is not buffered by the adapters: the docstring
 of each says that a streamed answer has already left when the check returns.
 
 **Tests first.** Per adapter, with the stub scripting `guard_truncated`: default delivers; `"stop"` does not; the
 existing conformance tests (`tests/claude_agent_sdk/test_conformance.py`) hold unchanged.
 
-**Acceptance.** Rule 4 over the four directories (Python 3.10 skips `langchain` and `adk` as CI does); `ruff`, `mypy`.
+**Acceptance.** Rule 4 over the four directories with `-rs` (Python 3.10 skips `langchain` and `adk` as CI does);
+`ruff`, `mypy`. Report the count of skipped tests per directory: a directory that only skips was not tested.
 
 ## WP10. TypeScript adapters: the same (P0.2)
 
@@ -637,43 +662,43 @@ directories, including the three `*.conformance.ts` runners, which must hold unc
 
 **Behaviour.** `apply(client, plan, connectors, *, operation_id=None, bound=True)`: given a `Plan`, send its
 `plan_sha256` as `expected_plan_sha256` and a generated `operation_id` when none is given. Given a bare draft id,
-there is no digest to send: the call is local mode, and the returned `Applied` says `mode="local"`. After the reply,
-if a digest was sent and the reply has no `plan_sha256` echo, raise `WithsayError("unsupported", "this daemon does
-not bind an apply to a plan digest")` **before** any connector is called: an older daemon ignores the field, and the
-caller must not believe it was checked. `bound=False` keeps today's request. `Applied` gains `mode`, `plan_sha256`,
+there is no digest to send: the call is local mode, and the returned `Applied` says `mode="local"`. Before the request: if the
+plan's reply did not carry `binds_digest`, raise `WithsayError("unsupported", "this daemon does not bind an apply to
+a plan digest")` and send nothing. An older daemon would ignore the field and apply, so the check cannot wait for
+the reply. After the reply, a missing `plan_sha256` echo raises the same error before any connector is called. `bound=False` keeps today's request. `Applied` gains `mode`, `plan_sha256`,
 `replayed`. TypeScript the same.
 
-**Tests first.** Against the stub: the digest is sent; a missing echo raises before `remove` is called; a changed
+**Tests first.** Against the stub: the digest is sent; a plan reply without `binds_digest` raises and no apply is sent; a missing echo raises before `remove` is called; a changed
 plan surfaces the daemon's `invalid_state`. Against the wave-1 daemon: the F35 sequence is refused; a retry with the
 same `operation_id` returns `replayed`.
 
 **Acceptance.** Rule 4 over `tests/unlearn`; rule 5.
 
-## WP12. A host-declared delivery event, and parent ids (P1.2, F26)
+## WP12. Causal parent ids, and the proposed delivery report (P1.2, F26)
 
-**Goal.** The lineage page can say what the host reported doing with a decision, labelled as the host's word.
+**Goal.** No causal edge on the lineage page rests on equal text alone; and the owner has a concrete signed shape for
+a host delivery report to accept or change.
 
-**Owns.** `crates/withsay-cli/src/engine.rs` (after WP1 is merged); `crates/withsay-lineage/**`;
-`crates/withsay-lineage-view/**`; `crates/withsay-cli/tests/lineage.rs`; `spec/lineage/**` except `bundles/`.
+**Owns.** `crates/withsay-lineage/tests/**`, `crates/withsay-cli/tests/lineage.rs` (tests only);
+`spec/lineage/cases.json` (appended rows), `spec/lineage/README.md`; new `docs/design/delivery-report.md`.
 
-**Behaviour.** W7. Sign the report the way a withheld sighting is signed today (read that code path first and reuse
-its statement shape; add no predicate kind). In the graph, a `delivery_report` that cites a CONTRADICTED verdict or
-a sighting replaces that node's "not recorded" gap with a node "the host reported: <disposition>", evidence label
-*declared*. No report: the gap text stays exactly as it is. A report that cites an unknown receipt is refused. Add
-the fixed strings to `spec/lineage/wording.json`. Then audit causal edges: every edge kind in `lineage.md` §4.4 must
-join on an explicit id; add a test that equal text in two unrelated sessions, a capped view, and a missing event
-each create no causal edge. Report any edge that joins on text alone; do not change it without a failing test.
-Reader compatibility: `spec/vectors/ledger/**` verifies unchanged, and a ledger holding the new receipt is read by
-`withsay verify`.
+**Behaviour.**
+1. *Audit, tests only.* For every edge kind of `docs/design/lineage.md` §4.4, a test that the join is on an explicit
+   id. Three negative cases: equal text in two unrelated sessions, a capped view, a missing event; none may create a
+   causal edge. A test that fails is kept, marked `#[ignore]` with the reason, and reported: this package changes no
+   product code.
+2. *Proposal, a document.* `docs/design/delivery-report.md`: read how a withheld sighting is signed
+   (`crates/withsay-cli/src/unlearn.rs` near `DELIVERED_KEY`, and `spec/receipt-v1.0-rc1.md` §6.6) and what the
+   existing delivery marker already records. Then write: the request and result of a `delivery_report` op; the exact
+   signed statement, reusing an existing claim type and predicate if one fits and naming every closed enum that
+   would otherwise grow; what an older reader does with it; how the page draws it (the host's word, label
+   *declared*, never as observed by Withsay.ai; with no report the "not recorded" gap text stays as it is); the
+   corpus rows it needs. One page. No code.
 
-**Tests first.** `spec/lineage/cases.json` appended: report present (node drawn, labelled declared), report absent
-(gap unchanged), unknown receipt (refused), two sessions with equal text (no edge). `python3 spec/lineage/lint.py`.
+**Acceptance.** `cargo test --offline -p withsay-lineage`; `cargo test --offline -p withsay-cli --test lineage`
+(rule 3 lock); `python3 spec/lineage/lint.py`.
 
-**Acceptance.** `cargo test --offline -p withsay-lineage -p withsay-lineage-view`;
-`cargo test --offline -p withsay-cli --test lineage --test serve`;
-`node --test crates/withsay-lineage-view/viewer-tests/logic.test.mjs`; clippy, fmt.
-
-**Must not touch.** `bundle.rs`, `cli/src/lineage.rs`, `unlearn.rs`, tier0.
+**Must not touch.** Any `src/` file. `spec/lineage/bundles/`.
 
 ## WP13. Scoped uninstall and a previewed setup (P1.3, F33)
 
@@ -727,7 +752,7 @@ as a named test, mark it `#[ignore]` with the reason, and report it: this packag
 ## WP16. Documentation (i)
 
 **Owns.** `docs/site/content/**` except `docs/site/content/docs/index.mdx`; `docs/book/src/**`; `docs/design/**`
-except this file; `docs/site/scripts/**`, `docs/site/data/compat.json`.
+except this file and `delivery-report.md` (WP12); `docs/site/scripts/**`, `docs/site/data/compat.json`.
 
 **Changes.**
 - `concepts/verdicts.mdx`, `concepts/coverage.mdx`, `concepts/claims.mdx`, book `concepts.md`: the id rule; the
@@ -741,7 +766,8 @@ except this file; `docs/site/scripts/**`, `docs/site/data/compat.json`.
 - `concepts/unlearn.mdx`, `cli.mdx`, `docs/design/unlearn.md` §5: W5, local mode, `require_plan_digest`, and "the
   daemon checks the digest; it does not check who approved".
 - `concepts/lineage.mdx`, `concepts/receipts.mdx`, `ledger.mdx`, `docs/design/lineage.md`: W8, `--require-key`, the
-  `signer_unconfirmed` result, the delivery report as host-declared, the second verifier and what it skips.
+  `signer_unconfirmed` result, the second verifier and what it skips; whether a host acted on a decision stays "not
+  recorded", with a link to the proposal.
 - `install.mdx`, book `install.md`, `quick-start.mdx`: `init --dry-run`, `uninstall`, what stays on disk. A
   first-receipt path in five steps (install, try, inspect, connect, take out) using only commands that exist.
   Mark every scripted example as scripted.
@@ -789,6 +815,9 @@ everything and record again whatever differs; list each one in the report with t
 This package may be given to two agents split by directory; only the first edits `ci.yml`, `examples/README.md` and
 `recordings/index.json`, from lines the second reports.
 
+**CI.** Besides the matrix entries, add three small steps to `ci.yml`: `python3 spec/conformance/clients/lint.py`;
+`node --test spec/verifier/verify.test.mjs`; `python3 docs/site/scripts/compat.py --check`.
+
 **Acceptance.** Every example in the matrix exits 0 with `WITHSAY_BIN` set; `python3 examples/record.py --check`;
 `python3 examples/record.py --manifest`.
 
@@ -822,8 +851,9 @@ a button.
   who approved."
 - "`--check-bundle` reports whose key it trusted. With keys taken from the bundle, the signer is unconfirmed."
 - A status-table row labelled "next (unreleased)" listing the above as built, each with its limit. No version label.
-- A section "Reviewed 12 December 2026": "An external engineering review read revision `72371f1`. We reproduced 28
-  of its findings against the code, 5 in part, and could not reproduce 4. What changed is listed above. What the
+- A section "Reviewed 12 December 2026": "An external engineering review read revision `72371f1`. We reproduced 27
+  of its 36 findings against the code and 5 in part; one did not reproduce and three we did not run. We found one
+  more of the same kind. What changed is listed above. What the
   review did not run, and we have not either: live providers, an independent cryptographic audit, customer traffic,
   a real Rekor submission. The memory-connector fixes are shown on in-memory doubles."
 - Three runnable paths on the homepage, each marked "scripted, offline": check a Git claim (`examples/cli`),
