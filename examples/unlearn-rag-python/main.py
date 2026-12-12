@@ -38,7 +38,6 @@ import json
 import os
 import sqlite3
 import sys
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +45,7 @@ from withsay import Client
 from withsay.pgvector import PgvectorConnector
 from withsay.revocation import Control, Source, resume_route, retrieval_route
 from withsay.testing import Daemon
-from withsay.unlearn import HEADER, Scan, Subject, apply, plan, restore, scan, verify
+from withsay.unlearn import HEADER, Subject, apply, plan, restore, scan, verify
 
 DEFAULT_BIN = Path(__file__).resolve().parents[2] / "target" / "debug" / "withsay"
 SESSION = "support-7"
@@ -111,15 +110,6 @@ class FakePg:
         return list(self.db.execute("SELECT id, document FROM chunks WHERE collection_id = 'docs' ORDER BY id"))
 
 
-class TaggedPgvector(PgvectorConnector):
-    """The connector, with each row's `source_version` metadata handed to the plan as the item's tag. The shipped
-    connector reads no tag: a pipeline that tags its chunks says where the tag is kept, as this does."""
-
-    def locate(self) -> Scan:
-        s = super().locate()
-        return Scan(tuple(replace(i, source_version=i.metadata.get("source_version")) for i in s.items), s.complete)
-
-
 class ScriptedModel:
     """Answers a script, not the context: the first reply is what a model that saw the memo in training would say."""
 
@@ -166,10 +156,11 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
     print(HEADER)
 
     # region withsay-snippet
-    # The connector is one channel: `vector_column` says which column to save, set to NULL and put back.
-    chunks = TaggedPgvector(pg, table="chunks", id_column="id", text_column="document", metadata_column="cmetadata",
-                            where={"collection_id": "docs"}, session=None, client=c, vector_column="embedding",
-                            name="pgvector:chunks")  # fmt: skip
+    # The connector is one channel: `vector_column` says which column to save, set to NULL and put back, and a
+    # string `source_version` in a row's metadata is the tag the plan finds that row by.
+    chunks = PgvectorConnector(pg, table="chunks", id_column="id", text_column="document", metadata_column="cmetadata",
+                              where={"collection_id": "docs"}, session=None, client=c, vector_column="embedding",
+                              name="pgvector:chunks")  # fmt: skip
     # The subject is the memo: its text, a marker the caller chose, its version tag, and the summary the caller
     # knows was made from it. scope_file="whole" withholds the memo file whole rather than only the marker.
     subject = Subject("pricing-memo", text=MEMO, markers=[MARKER], tags=[TAG], scope="t-001",
@@ -182,6 +173,7 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
                        + ", ".join(f"{k} {v}" for k, v in sorted(by.items())),
                        by == want and all((root / n).read_bytes() == files_before[n] for n in FILES)
                        and pg.rows() == rows_before))  # fmt: skip
+    print(f"   the connector lists as not reached: {', '.join(sorted({n['channel'] for n in p.not_reached}))}")
     print("   not reached, by name:")
     for item in p.never:
         print(f"     - {item}")

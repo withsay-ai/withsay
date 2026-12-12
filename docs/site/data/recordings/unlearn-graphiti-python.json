@@ -24,7 +24,7 @@
   {
    "n": 3,
    "stream": "stdout",
-   "text": "A plan … 1 edge would be withheld (e3), 12 listed as not reached, nothing written ok"
+   "text": "A plan … 1 edge would be withheld (e3), 12 listed as not reached, 2 history items listed under history:graphiti:support:history, nothing written ok"
   },
   {
    "n": 4,
@@ -49,7 +49,7 @@
   {
    "n": 8,
    "stream": "stdout",
-   "text": "E verify … not_observed, route rules: not_observed, control control_found; sightings since: 0 ok"
+   "text": "E verify … needs_attention, route rules: not_observed, control control_found; sightings since: 0; the plan listed history:graphiti:support:history as not reached ok"
   },
   {
    "n": 9,
@@ -59,7 +59,7 @@
   {
    "n": 10,
    "stream": "stdout",
-   "text": "E verify through the connector's top-k search … incomplete: a top-k result list is not vouched complete ok"
+   "text": "E verify through the connector's top-k search … needs_attention: a top-k result list is not vouched complete ok"
   },
   {
    "n": 11,
@@ -74,7 +74,7 @@
   {
    "n": 13,
    "stream": "stdout",
-   "text": "F episode not tested … listed under unobserved, status incomplete ok"
+   "text": "F episode not tested … listed under unobserved, status needs_attention: the history items are still listed as not reached, so the episode being untested changes the list, not the status ok"
   },
   {
    "n": 14,
@@ -103,66 +103,83 @@
    "tampered_later": false,
    "verify": {
     "exit": 0,
-    "entries": 16,
+    "entries": 17,
     "checkpoints": 9
    },
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:0f66ccca45836f58c837a37a49d0f704978ce7dcc030bccd214fab5c3f479610",
+     "receipt": "sha256:134e23bc6de95e48137281c173d4dacfea572e33c3b3d3c2200c59008fe99e4c",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
-     "reason": "declared for local: 1 actions planned on 1 channels; 0 channels found and not reached",
+     "reason": "declared for local: 1 action planned on 1 channel; 2 channels found and not reached",
      "excerpt": "globex-discount withheld as W-0000: *",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 05:17Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-discount withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 05:53Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-discount withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:dd525e573926354eb3855ac286a1e042763999fa8541eea1c320848aecbbdd73",
+     "receipt": "sha256:9e2dac737ade864a9b2fff0fae4c1e9a8a5031510ed96163e1ec28ae9c898813",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "graphiti:support:history holds the subject and is not edited: episodes and entity summaries that state the fact",
+     "excerpt": "globex-discount withheld as W-0000: history graphiti:support:history",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 05:53Z  subject.withholding ... graphiti:support:history h… UNVERIFIABLE  globex-discount withheld as W-0000: history graphiti:suppor…"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:2798997c23c2ee878559d3beb9af924585e75e15489d7665d081cad7045548b3",
+     "kind": "verdict",
+     "time": "2026-12-12T05:53:25Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
-     "reason": "the caller reported a placeholder in graphiti:support (1 items, readback match)",
+     "reason": "the caller reported a placeholder in graphiti:support (1 item, readback match)",
      "excerpt": "globex-discount withheld as W-0000: store graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 05:17Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-discount withheld as W-0000: store graphiti:support"
+     "check_line": "r_0002 2026-12-12 05:53Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-discount withheld as W-0000: store graphiti:support"
     },
     {
-     "index": 2,
-     "receipt": "sha256:b339486ab03fbb356d3b7ba07cd4a862344bdff586ad2ec7af2df588612f431d",
+     "index": 3,
+     "receipt": "sha256:13ccbed25bb383f757ccc7708523f029322f510d8224b9c64512b3b446667e64",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
-     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti:support",
+     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 05:17Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0003 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
     },
     {
-     "index": 3,
-     "receipt": "sha256:51279292cd033508769b26ed8b34e37682fa0918c41f63f157883f5b3be1106a",
+     "index": 4,
+     "receipt": "sha256:2bc0d1759bcd207dbe1697f89930c4aa671f1c5faee06cc24961713df992b6bf",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -173,30 +190,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0004 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
-     "index": 4,
-     "receipt": "sha256:65183a8812c9e0a70f37e8a1b24c7dcae48d484069d3ec84c77b7e19fc0202ef",
+     "index": 5,
+     "receipt": "sha256:551982d2ccf37e2aef2b135b8ffcbe50101d4d5c1ed2e6d77211f5daeec32c7d",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "truncated",
      "reason": "the results for store:graphiti:support are not vouched complete, so absence shows nothing",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti:support",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 05:17Z  source.revocation ..... the results for store:grap… UNVERIFIABLE  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0005 2026-12-12 05:53Z  source.revocation ..... the results for store:grap… UNVERIFIABLE  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
     },
     {
-     "index": 5,
-     "receipt": "sha256:0e2e6d05c105141a73a7ac3f62efe8b367603d42f3008270322e8290897f486f",
+     "index": 6,
+     "receipt": "sha256:7bc2749a6f4b252b2d90a5a3a7cc107b19f3e60ef20a47ff3d3b7c6896655bc5",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -207,115 +224,81 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0006 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
-     "index": 6,
-     "receipt": "sha256:07ded51646b7662b2a2a03611ded2e92a89e2b2cd28e9e5ebf40882b570319a0",
+     "index": 7,
+     "receipt": "sha256:a5faf3ff2b6fd1d5c45bd62dfdd172960829bb5bbb06d3bbc5355d77189c74d1",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
-     "reason": "the answer in session unknown repeated withheld content; reply: block",
-     "excerpt": "globex-discount withheld as W-0000: output answer",
+     "reason": "a write in session unknown repeated withheld content; reply: refused",
+     "excerpt": "globex-discount withheld as W-0000: output write_back",
      "session": null,
      "harness": "sdk",
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 05:17Z  subject.withholding ... the answer in session unkn… CONTRADICTED  globex-discount withheld as W-0000: output answer"
-    },
-    {
-     "index": 7,
-     "receipt": "sha256:84847a2b0ee7503276e72284bc365348c0f527dccf605dfc297d2ac2560d1450",
-     "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
-     "type": "source.withdrawn",
-     "verdict": "UNVERIFIABLE",
-     "rule": "not_observed",
-     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti:support",
-     "session": null,
-     "harness": "sdk",
-     "probe": "source.revocation",
-     "erratum_id": null,
-     "action": null,
-     "check_line": "r_0007 2026-12-12 05:17Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0007 2026-12-12 05:53Z  subject.withholding ... a write in session unknown… CONTRADICTED  globex-discount withheld as W-0000: output write_back"
     },
     {
      "index": 8,
-     "receipt": "sha256:a6e9f66df79fa7dd1a040b32288310fb10dd40266598b19f2a3eaa549bb2d8fe",
+     "receipt": "sha256:84a5e4cb76338573fc2dbe055c2c4f1632cb9c46555d504a5d9edd4600885095",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
-     "type": "source.control",
-     "verdict": "VERIFIED",
-     "rule": "control_found",
-     "reason": "the control source shipping-terms was found on the tested route store:graphiti:support",
-     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:graphiti:support",
+     "time": "2026-12-12T05:53:25Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0008 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
     },
     {
      "index": 9,
-     "receipt": "sha256:562338da411fa4a32af11707b82246fb5245537e42aa09eb90749683d1a4fc17",
+     "receipt": "sha256:a23735c0916a548e46db4c4092dbe8a65122fcbc41696b75bf2f7f96dd56f18f",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
-     "type": "source.withdrawn",
-     "verdict": "UNVERIFIABLE",
-     "rule": "not_observed",
-     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 1 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti:support",
+     "time": "2026-12-12T05:53:25Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:graphiti:support",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 05:17Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0009 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 10,
-     "receipt": "sha256:6bc9704d7c79a283c35b39e0dfa67a1b00e2e0da273a55d172826628d37afe61",
+     "receipt": "sha256:f7924e6dda27c5b4e4b24c9d361fcca3dfc9ad82e895cbce923e94590ca347b9",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
-     "type": "source.control",
-     "verdict": "VERIFIED",
-     "rule": "control_found",
-     "reason": "the control source shipping-terms was found on the tested route store:graphiti:support",
-     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:graphiti:support",
-     "session": null,
-     "harness": "sdk",
-     "probe": "source.revocation",
-     "erratum_id": null,
-     "action": null,
-     "check_line": "r_0010 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
-    },
-    {
-     "index": 11,
-     "receipt": "sha256:3c1e371a20473e9b4642220d1b99bb2b1cc21094066c20f3a62ded94de35ee3b",
-     "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
-     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti:support",
+     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 1 route not observed",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 05:17Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0010 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
     },
     {
-     "index": 12,
-     "receipt": "sha256:5b9993f6cac234b9d020c76120bf42f41d56f2b4ba3e935ed767262546fbef13",
+     "index": 11,
+     "receipt": "sha256:73b53c93b849bc6f3931549fe7e479e408919e67fa0e9fda6f21a971b92b00f6",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -326,30 +309,64 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0011 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
-     "index": 13,
-     "receipt": "sha256:af319343a4ece104296bc63ad8ff651d053a8bcbd13c49ae50ad478e18aa6301",
+     "index": 12,
+     "receipt": "sha256:b8fe3fd3f95a0b80d9445face14f144cd9559121726a5a56c493b0326c1d4d56",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.withdrawn",
-     "verdict": "CONTRADICTED",
-     "rule": "leak_marker",
-     "reason": "marker found on the tested route store:graphiti-episodes:support: 1 of 2 items; markers not checked against the source text",
-     "excerpt": "globex-discount@928088d5e122 withdrawn for local: retrieval route store:graphiti-episodes:support",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:graphiti:support (3 items, control found); 0 routes not observed",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti:support",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 05:17Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-discount@928088d5e122 withdrawn for local: retrieval…"
+     "check_line": "r_0012 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:03c9d47cde2bfaf323e59ed01b1829d4a3456148d3da0703c6177508ac10deaf",
+     "kind": "verdict",
+     "time": "2026-12-12T05:53:25Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route store:graphiti:support",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route store:graphiti:support",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 14,
-     "receipt": "sha256:1809f813ec28fed1c3528454fc39908b4eda3cb25e5baacccb378f897a7d5914",
+     "receipt": "sha256:97dea805401f2920f70b3e84eec55c093345023e58bb03407ec51209e30f2a5f",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route store:graphiti-episodes:support: 1 of 2 items",
+     "excerpt": "globex-discount@a75ba88d7572 withdrawn for local: retrieval route store:graphiti-episodes:support",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 05:53Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-discount@a75ba88d7572 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:69a69fad9039450da26f8601b730ff31b72ffd9df524a6430ae14d721eed6bd8",
+     "kind": "verdict",
+     "time": "2026-12-12T05:53:25Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -360,13 +377,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 05:17Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0015 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
-     "index": 15,
-     "receipt": "sha256:6d8eb674e396cf1cc2fefa0ebced8d0abd934aa25fa25a291173090c9fafc6e7",
+     "index": 16,
+     "receipt": "sha256:ac6b876abb3cd3161dc64380d26eb09a9acd464fb8a3c3998cd03003fa238ff3",
      "kind": "verdict",
-     "time": "2026-12-12T05:17:01Z",
+     "time": "2026-12-12T05:53:25Z",
      "type": "subject.restored",
      "verdict": "UNVERIFIABLE",
      "rule": "restored_reported",
@@ -377,7 +394,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 05:17Z  subject.withholding ... the caller reported graphi… UNVERIFIABLE  globex-discount withheld as W-0000: store graphiti:support"
+     "check_line": "r_0016 2026-12-12 05:53Z  subject.withholding ... the caller reported graphi… UNVERIFIABLE  globex-discount withheld as W-0000: store graphiti:support"
     }
    ]
   }
@@ -385,7 +402,7 @@
  "steps": [
   {
    "n": 1,
-   "caption": "A: plan finds the one edge that states the fact, writes nothing, and lists 12 things no withholding reaches, the model's weights first.",
+   "caption": "A: plan finds the one edge that states the fact, writes nothing, lists 12 things no withholding reaches (the model's weights first) and the graph's history items as not reached.",
    "lines": [
     3,
     4
@@ -402,7 +419,7 @@
    "receipts": [
     {
      "ledger": 0,
-     "index": 1
+     "index": 2
     }
    ]
   },
@@ -416,7 +433,7 @@
   },
   {
    "n": 4,
-   "caption": "E: the whole scope searched with a control fact found on the same route: not observed on the tested routes, with the fixed sentence. The connector's own top-k search is not vouched complete, so it says `incomplete`.",
+   "caption": "E: the whole scope searched with a control fact found on the same route: not observed on the tested routes, with the fixed sentence, yet the status is `needs_attention` because the plan listed the graph's history as not reached and no route reads it. The connector's own top-k search is not vouched complete and says `needs_attention` too.",
    "lines": [
     8,
     9,
@@ -425,7 +442,7 @@
    "receipts": [
     {
      "ledger": 0,
-     "index": 2
+     "index": 3
     }
    ]
   },
@@ -439,7 +456,7 @@
   },
   {
    "n": 6,
-   "caption": "S: the refusal is a sighting of the subject, so verify now says `needs_attention` instead of not observed.",
+   "caption": "S: the refusal is a sighting of the subject, so verify counts one sighting since the declaration.",
    "lines": [
     12
    ],
@@ -447,7 +464,7 @@
   },
   {
    "n": 7,
-   "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and found once its route is given.",
+   "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and the status stays `needs_attention` because the history items are still listed as not reached; once its route is given, verify finds the fact.",
    "lines": [
     13,
     14
@@ -455,7 +472,7 @@
    "receipts": [
     {
      "ledger": 0,
-     "index": 13
+     "index": 14
     }
    ]
   },
@@ -468,7 +485,7 @@
    "receipts": [
     {
      "ledger": 0,
-     "index": 15
+     "index": 16
     }
    ]
   },

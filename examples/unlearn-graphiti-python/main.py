@@ -147,9 +147,12 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
     subject = U.Subject("globex-discount", text=FACT, markers=[MARKER])
     plan = await U.aplan(client, subject, [graph], recovery=True)
     # endregion withsay-snippet
+    history = sorted({n["channel"] for n in plan.not_reached})  # the connector lists the graph's history as not reached
     checks.append(line("A", "plan", f"{len(plan.acted)} edge would be withheld ({plan.acted[0]['locator']}), "
-                       f"{len(plan.never)} listed as not reached, nothing written",
+                       f"{len(plan.never)} listed as not reached, {len(plan.not_reached)} history items listed "
+                       f"under {', '.join(history)}, nothing written",
                        [o["locator"] for o in plan.acted] == ["e3"] and plan.never == U.NOT_REACHED
+                       and history == ["history:graphiti:support:history"]
                        and graphiti.driver.props == before and graphiti.embedder.calls == embeds))  # fmt: skip
     weights = "trained or fine-tuned model weights"
     checks.append(line("W", "weights", f"'{weights}' is listed", plan.never[0] == weights))
@@ -177,15 +180,20 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
 
     # E: the whole scope listed again, searched for the subject, with a control fact on the same route. The scan
     # reports it was complete, so this example vouches for the route; the connector's own top-k search cannot.
+    # The route carries the connector's channel name, so verify takes it in place of the connector's own probe. The
+    # plan listed the graph's history as not reached, and nothing here reads it, so the status is needs_attention even
+    # though the route found nothing and the control was found: a route cannot clear a channel it did not read.
     control = Control(Source("shipping-terms", text=SHIPPING), ["ship within 5 business days"])
     scan = await graph.locate()
     full = retrieval_route(graph.channel, lambda _q: scan.items, ["Globex discount"], id=lambda i: i.id,
                            text=lambda i: i.text, complete=scan.complete)
-    ok = await U.averify(client, wid, routes=[full], control=control)
+    ok = await U.averify(client, wid, [graph], routes=[full], control=control)
     rules = sorted({r["rule"] for r in ok.routes})
     control_rules = {r["control"]["rule"] for r in ok.routes}
-    checks.append(line("E", "verify", f"{ok.status}, route rules: {', '.join(rules)}, control {', '.join(control_rules)}; sightings since: {ok.sightings}",
-                       ok.status == "not_observed" and rules == ["not_observed"] and control_rules == {"control_found"}))  # fmt: skip
+    checks.append(line("E", "verify", f"{ok.status}, route rules: {', '.join(rules)}, control {', '.join(control_rules)}; "
+                       f"sightings since: {ok.sightings}; the plan listed {', '.join(history)} as not reached",
+                       ok.status == "needs_attention" and rules == ["not_observed"] and control_rules == {"control_found"}
+                       and ok.sightings == 0 and not ok.unobserved))  # fmt: skip
     print("   " + ok.statement)
     via_search = await U.averify(client, wid, [graph], queries=["Globex discount"], control=control)
     checks.append(line("E", "verify through the connector's top-k search", f"{via_search.status}: a top-k result list "
@@ -201,19 +209,20 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
                        refused == wid and graphiti.episodes == [EPISODE]))  # fmt: skip
 
     # S: the refusal above is a sighting of the subject; verify now says so instead of not observed.
-    after = await U.averify(client, wid, routes=[full], control=control)
+    after = await U.averify(client, wid, [graph], routes=[full], control=control)
     checks.append(line("S", "verify after the write-back", f"{after.status}, sightings since the declaration: "
                        f"{after.sightings}", after.status == "needs_attention" and after.sightings >= 1))  # fmt: skip
 
     # F: the episode states the fact and is another channel. The connector does not reach it: it is listed, and it
     # is found once a route over the episodes is given.
     episodes = "store:graphiti-episodes:support"
-    listed_ = await U.averify(client, wid, routes=[full], control=control, unobserved=[episodes])
-    checks.append(line("F", "episode not tested", f"listed under unobserved, status {listed_.status}",
-                       episodes in listed_.unobserved and listed_.status == "incomplete"))  # fmt: skip
+    listed_ = await U.averify(client, wid, [graph], routes=[full], control=control, unobserved=[episodes])
+    checks.append(line("F", "episode not tested", f"listed under unobserved, status {listed_.status}: the history "
+                       "items are still listed as not reached, so the episode being untested changes the list, not the status",
+                       episodes in listed_.unobserved and listed_.status == "needs_attention"))  # fmt: skip
     ep_route = retrieval_route(episodes, lambda _q: [("ep-1", EPISODE), ("ctl", SHIPPING)], ["Globex discount"],
                                id=lambda r: r[0], text=lambda r: r[1], complete=True)
-    found = await U.averify(client, wid, routes=[full, ep_route], control=control)
+    found = await U.averify(client, wid, [graph], routes=[full, ep_route], control=control)
     checks.append(line("F", "episode route given", f"{found.status}: ep-1 still states the fact",
                        found.status == "found" and any(r["rule"] == "leak_marker" for r in found.routes)))  # fmt: skip
 

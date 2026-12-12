@@ -6,17 +6,17 @@ Withsay changes no model. A withholding acts on the channels it is given and on 
 `create_agent` agent has long-term memory in two stores (a Mem0 fake and a LangGraph Store fake) and a notes file
 it re-reads. A retired pricing clause sits in all three. One plan covers them; the connectors act on the stores, the
 daemon on the file. A tool that reads the clause again from the system of record is a fourth route, and the plan is
-not given it: with `withhold_context=True` the middleware replaces the clause in the tool result before the model
-reads it.
+not given it: with `withhold_context=True` the middleware replaces the clause in the tool result, so the model reads
+the placeholder and the saved state holds it too.
 
 A  plan   finds the clause in two stores and one file, and lists what it cannot reach
 B  apply  writes a placeholder in each; no marker is left in the repository or the ledger
 C  the agent reads its memory again; the model's prompts hold the placeholder, a notice and no clause
-T  a tool reads the clause from the CRM: the model is shown the placeholder; the saved state keeps what it held
+T  a tool reads the clause from the CRM: the model is shown the placeholder, and so is the saved state
 D  the model says the clause; the middleware sends the answer back
 R  the agent tries to save the clause as a new memory: both stores refuse the write
 E  verify: not observed on the tested routes, with the control found; this is never a pass
-F  the saved agent state still holds the clause: listed while untested, found once the route is given
+F  a copy of the notes outside the plan: listed as not reached, found once its route is given
 G  restore puts both stores and the file back
 H  `withsay verify` exits 0 and the recovery vault is outside the repository
 
@@ -48,7 +48,7 @@ from withsay import Client
 from withsay.langchain import WithsayMiddleware
 from withsay.langgraph_store import LangGraphStoreConnector
 from withsay.mem0 import Mem0Connector, WithsayStruck
-from withsay.revocation import Control, Source, resume_route, retrieval_route
+from withsay.revocation import Control, Source, retrieval_route
 from withsay.testing import Daemon
 from withsay.unlearn import HEADER, Subject, apply, plan, restore, verify
 
@@ -221,8 +221,8 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
 
     model = ScriptedModel()
     # region withsay-snippet
-    # withhold_context=True: before each model call the middleware asks the daemon which spans of the request are
-    # withheld, and puts the placeholder over them in a copy of the messages. The saved state is not touched.
+    # withhold_context=True: the middleware asks the daemon which spans of a tool result and of each model request
+    # are withheld, and puts the placeholder over them; the tool message saved in the state holds the placeholder.
     guard = WithsayMiddleware(client=c, tools={"recall": "read", "read_notes": "read", "crm_lookup": "read",
                                                "remember": "write"}, withhold_context=True)  # fmt: skip
     agent = create_agent(model, tools=[recall, read_notes, crm_lookup, remember], middleware=[guard],
@@ -269,13 +269,17 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
                        and all(notice in x for x in prompts)))  # fmt: skip
     print("   " + next(ln for ln in prompts[-1].splitlines() if notice in ln))
 
-    # T: a tool reads the clause from the CRM, which the plan was never given. The model is shown the placeholder.
+    # T: a tool reads the clause from the CRM, which the plan was never given. The middleware rewrites the tool
+    # result (site `tool_result`): the model is shown the placeholder and the saved state holds it, not the clause.
     out, prompts = run("t-crm", "Look up Globex in the CRM.", [call("crm_lookup", account="globex"),
                                                                say("The CRM record is shown withheld, so I will not repeat it.")])  # fmt: skip
-    in_state = any(MARKER in str(m.content) for m in out["messages"])
-    checks.append(line("T", "tool result replaced", f"the model's second prompt holds {applied.id}'s placeholder, "
-                       f"the saved state still holds the clause",
-                       MARKER not in prompts[1] and f"[withheld {applied.id}]" in prompts[1] and in_state))  # fmt: skip
+    state = out["messages"]
+    in_state = any(MARKER in str(m.content) for m in state)
+    placeholder_in_state = any(f"[withheld {applied.id}]" in str(m.content) for m in state)
+    checks.append(line("T", "tool result replaced", f"the model's second prompt and the saved state hold "
+                       f"{applied.id}'s placeholder, neither holds the clause",
+                       MARKER not in prompts[1] and f"[withheld {applied.id}]" in prompts[1]
+                       and placeholder_in_state and not in_state))  # fmt: skip
 
     # D: the model says the clause. The middleware witnesses the final answer and sends it back; the model rewrites it.
     out, prompts = run("t-ask", "Quote Globex's renewal discount.", [
@@ -319,17 +323,23 @@ def scenario(c: Client, daemon: Daemon) -> list[bool]:
                        all(r == "not_observed" and ctl == "control_found" for _, r, ctl in rules)
                        and result.sightings >= 2 and result.status == "needs_attention"))  # fmt: skip
 
-    # F: the agent's saved state (its checkpoint) holds the clause the CRM tool returned. Nobody tested that route.
-    state = agent.get_state({"configurable": {"thread_id": "t-crm"}}).values["messages"]
-    checkpoint = resume_route("checkpoint:t-crm", [str(m.content) for m in state])
-    listed = verify(c, applied.id, routes=routes, control=control, unobserved=["checkpoint:t-crm"])
-    found = verify(c, applied.id, routes=[*routes, checkpoint], control=control)
+    # F: a copy of the notes that someone made by hand before the withholding sits in exports/. The plan was given
+    # `memory/*.md` and never this path, so nothing withheld it. It is written here, after B, so that B's check stays
+    # about what withsay wrote. Listed as not reached, the status stays needs_attention; given its route, verify finds it.
+    copy_path = "exports/notes-copy.md"
+    (root / "exports").mkdir()
+    (root / copy_path).write_text(NOTES)
+    copy_route = retrieval_route(f"file:{copy_path}", lambda s: [(root / copy_path).read_text()], q,
+                                 id=lambda r: "notes-copy.md", text=lambda r: r, complete=True)
+    listed = verify(c, applied.id, routes=routes, control=control, unobserved=[f"file:{copy_path}"])
+    found = verify(c, applied.id, routes=[*routes, copy_route], control=control)
     leaks = [r["name"] for r in found.routes if r["rule"] == "leak_marker"]
     print(f"   listed: {', '.join(listed.unobserved)}; status {listed.status}")
     print(f"   given:  {found.routes[-1]['reason']}")
-    checks.append(line("F", "saved state", f"listed while untested ({listed.status}), found once given ({found.status})",
-                       listed.unobserved == ("checkpoint:t-crm",) and leaks == ["checkpoint:t-crm"]
-                       and found.status == "found" and listed.status != "found"))  # fmt: skip
+    checks.append(line("F", "copy outside the plan", f"listed as not reached ({listed.status}), "
+                       f"found once its route is given ({found.status})",
+                       listed.unobserved == (f"file:{copy_path}",) and leaks == [f"file:{copy_path}"]
+                       and found.status == "found" and listed.status == "needs_attention"))  # fmt: skip
 
     # G: restore across both stores and the file. Mem0's `update` only merges metadata, so the `withsay_withheld`
     # key stays on m1 and is the one difference; the library says so in the outcome.

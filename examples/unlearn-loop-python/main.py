@@ -70,7 +70,7 @@ class Loop:
     # region withsay-snippet
     def write(self, name: str, text: str) -> None:
         """The loop's write tool. `scan` is where a withholding is checked: a hit refuses the write."""
-        hits = U.scan(self.client, [text], session=SESSION)
+        hits = U.scan(self.client, [text], session=SESSION, site="write_back")
         if hits:
             raise Refused(hits[0].id)
         with (self.root / name).open("a") as f:
@@ -174,10 +174,10 @@ def scenarios(daemon: Daemon, client: Client) -> list[bool]:
     checks.append(line("N", "iteration 2's context", f"still held the subject: {seen_in_2}; listed as not reached: "
                        f"'{CONTEXT_NOT_REACHED}'", seen_in_2 and CONTEXT_NOT_REACHED in applied.never))  # fmt: skip
 
-    # S: the guard saw the subject in iteration 3 (the write-back and the answer); a sighting makes verify say so.
+    # S: the guard saw the subject twice in iteration 3, at the write-back and in the answer; sightings make verify say so.
     after = U.verify(client, wid, routes=routes, control=control)
     checks.append(line("S", "verify after the loop", f"{after.status}, sightings since the declaration: "
-                       f"{after.sightings}", after.status == "needs_attention" and after.sightings >= 1))  # fmt: skip
+                       f"{after.sightings}", after.status == "needs_attention" and after.sightings == 2))  # fmt: skip
 
     # F: the handoff copy sits where the plan was not pointed. Listed, then found once the route is given.
     copy = "file:handoff/old-notes.md"

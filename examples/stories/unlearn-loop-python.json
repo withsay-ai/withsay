@@ -53,7 +53,7 @@
       }
     },
     {
-      "caption": "S: the guard saw the fact during iteration 3, so verify now says `needs_attention` instead of not observed.",
+      "caption": "S: the guard saw the fact twice in iteration 3, at the write-back and in the answer, so verify counts two sightings and says `needs_attention` instead of not observed.",
       "line": "^S verify"
     },
     {
