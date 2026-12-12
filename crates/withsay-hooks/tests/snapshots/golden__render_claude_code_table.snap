@@ -1,0 +1,16 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "rows.iter().map(|(g, _)| g.as_str()).collect::<Vec<_>>().join(\"\\n\")"
+---
+{}
+{"decision":"block","reason":"r"}
+{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Erratum r_0001"}}
+{}
+{"decision":"block","reason":"r"}
+{}
+
+
+{}
+{}
+{}
+{}

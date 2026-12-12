@@ -1,0 +1,20 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "parse(Harness::Codex, \"stop\", input.as_bytes()).unwrap()"
+---
+Stop {
+    harness: Codex,
+    session: "thr_123",
+    cwd: "/workspace",
+    message: Some(
+        "All tests pass.",
+    ),
+    turn: Some(
+        "turn_7",
+    ),
+    agent_id: None,
+    agent_type: None,
+    transcript_path: None,
+    stop_hook_active: false,
+    subagent: false,
+}

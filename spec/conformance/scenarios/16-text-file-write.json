@@ -1,0 +1,50 @@
+{
+  "id": "16-text-file-write",
+  "requires": [],
+  "daemon": "up",
+  "tools": {
+    "write_file": "write"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "write_file",
+          "args": {
+            "path": "notes.md",
+            "content": "# Notes\n"
+          },
+          "returns": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "final": "Updated `notes.md`."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "file.write",
+            "VERIFIED",
+            "matched"
+          ]
+        ],
+        "send_back": false
+      }
+    ],
+    "final": "Updated `notes.md`.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}

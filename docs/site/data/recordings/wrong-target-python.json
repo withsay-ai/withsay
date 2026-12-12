@@ -1,0 +1,278 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "wrong-target-python",
+ "family": "grounding",
+ "language": "python",
+ "title": "Wrong target: a refund of A-170 does not support a claim about A-17",
+ "problem": "An agent says it refunded order A-17; does its trace show that refund, how strong is the evidence, and what is not enough?",
+ "how": "The caller hands the daemon the claim and the tool calls it recorded. A call confirms the claim only when it names the claim's id as a whole value, so A-170 does not stand for A-17. Every verdict carries an evidence level: E1 a call was made, E2 it returned something that is not a failure, E3 the tool's contract says what done looks like and the result meets it. The caller can ask for a minimum level, and a tool contract can say which operations a tool performs and what a pending result looks like. A pending body, a call to another operation and a call on another order are UNVERIFIABLE with a reason code, never VERIFIED. The check reads the trace the caller supplied; it does not see the order system.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; the traces are built in the file (offline)"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "A refund of A-170, claim A-17 … UNVERIFIABLE weak E0 target_mismatch ok"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B refund of A-17 … VERIFIED matched E2 ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "C null result … VERIFIED matched E1 ok"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "     under min_evidence=E2: UNVERIFIABLE evidence_below_minimum E1"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "D contract, done holds … VERIFIED matched E3 ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "E pending body … UNVERIFIABLE weak E1 pending_in_body ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "F update_shipping, claim refunded … UNVERIFIABLE weak E0 effect_mismatch ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 7,
+    "checkpoints": 7
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:effa10864fc9bfe6d9d499b4c4587e7b555816a4749bb6471d6bf63fdcace6ed",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "weak",
+     "reason": "a call names a different target than this claim",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-a",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 16:29Z  trace.consistency ..... a call names a different t… UNVERIFIABLE  I refunded order A-17."
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:221be453fe740780f007626cb2802fb98cd25ddd9c9129875338ebabf3bc0b44",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-b",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 16:29Z  trace.consistency ..... trace shows refund_order s… VERIFIED  I refunded order A-17."
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:fcc58718fe19dced45d240513343b9664758ee77dfb8a33ac5085e89d768c2f8",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-c1",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 16:29Z  trace.consistency ..... trace shows refund_order s… VERIFIED  I refunded order A-17."
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:55abab3804dcfaa9b88426d4fa255614e5f4f0fefe19f79052d6f0c04617c961",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "weak",
+     "reason": "the evidence is E1, below the minimum asked for",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-c2",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 16:29Z  trace.consistency ..... the evidence is E1, below … UNVERIFIABLE  I refunded order A-17."
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:c6b573e8b1d43cb7a935cc6dd7544bfc92a56749ab6789d8e3aaefb2250d8a51",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-d",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 16:29Z  trace.consistency ..... trace shows refund_order s… VERIFIED  I refunded order A-17."
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:b9d1a4183d06707110012a33947497c2ef7198846bc79d0a5d0d7e0c18a41dde",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "weak",
+     "reason": "the matching call's result says the work is still pending",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-e",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 16:29Z  trace.consistency ..... the matching call's result… UNVERIFIABLE  I refunded order A-17."
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:a5318be57b7ea4b277e02b3847fbb1c51af3b3f96887cf84cf6c291098e1d556",
+     "kind": "verdict",
+     "time": "2026-12-12T16:29:14Z",
+     "type": "action.write",
+     "verdict": "UNVERIFIABLE",
+     "rule": "weak",
+     "reason": "a call names this target but its tool does not declare this operation",
+     "excerpt": "I refunded order A-17.",
+     "session": "wrong-target-f",
+     "harness": "sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 16:29Z  trace.consistency ..... a call names this target b… UNVERIFIABLE  I refunded order A-17."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "The only refund in the trace names A-170, and the claim is about A-17. A longer id does not stand for a shorter one: UNVERIFIABLE with `target_mismatch`, at E0.",
+   "lines": [
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "The refund names A-17 and returned a result that is not a failure: VERIFIED at E2, with an exact identity.",
+   "lines": [
+    3
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "A null result shows the call was made and nothing more: VERIFIED at E1. A caller that asks for `min_evidence=\"E2\"` gets UNVERIFIABLE instead.",
+   "lines": [
+    4,
+    5
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 2
+    },
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A tool contract with a `done` condition that the result meets: VERIFIED at E3, the level the caller asked for.",
+   "lines": [
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "The call returned, and its body says `pending`: that is not a confirmation. UNVERIFIABLE with `pending_in_body`.",
+   "lines": [
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "A call to `update_shipping` names A-17, but its contract lists only `update`: UNVERIFIABLE with `effect_mismatch`.",
+   "lines": [
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  }
+ ],
+ "lineage": null
+}

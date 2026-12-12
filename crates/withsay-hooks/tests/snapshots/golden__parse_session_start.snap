@@ -1,0 +1,10 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"session-start\")"
+---
+SessionStart {
+    harness: ClaudeCode,
+    session: "abc123",
+    cwd: "/Users/...",
+    source: "resume",
+}

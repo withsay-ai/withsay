@@ -1,0 +1,61 @@
+{
+  "example": "unlearn-mcp-otel-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "MCP and OpenTelemetry: a placeholder in a tool result, an export that quotes the subject",
+  "problem": "An MCP server still returns a retired offer and an OpenTelemetry export quotes it; what can `withsay mcp --withhold` replace, and what does the plan only report?",
+  "how": "`withsay unlearn` plans a withholding over a note file, which the daemon edits. The daemon's own `--otel-file`, the ledger and the proxy's earlier session history under `.withsay/mcp/` all hold the subject: the plan lists them as `log` and `ledger` channels, found and not edited, and apply leaves the export's bytes as they were. `withsay mcp --withhold` then puts the placeholder over the subject in a text result of `tools/call` before the client reads it; the same call through a proxy without the flag still returns it, because the system of record is not a channel. A `report_completion` sentence that repeats the subject is sent back, with no `--source` needed. Session histories written after the apply (`.withsay/mcp/after-direct.jsonl`, `answer.jsonl`) also hold the subject, because the proxy records what it saw before replacing it. Verify tests only the routes it is given, with a control fact on each, and says needs_attention while a channel that holds the subject was not reached; a second route to the same record, given later, is found. Restore returns the note byte for byte, and `--withhold` stops replacing. Withsay changes no model weights.",
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "Plan: the note is the one channel withsay can edit; the OTel export, the proxy's earlier session history and the ledger hold the subject and are listed as found, not reached. Twelve things the plan cannot reach are listed too.",
+      "line": {"from": "^A plan", "to": "^   the plan lists it as a log"},
+      "receipt": [
+        {"rule": "declared"},
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: log otel.jsonl"},
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: ledger receipts"},
+        {"rule": "not_reached", "excerpt": "globex-renewal-credit not withheld as W-0001: log .withsay/mcp/before.jsonl"}
+      ]
+    },
+    {
+      "caption": "Apply: the note holds a placeholder; the OTel export's bytes are exactly as they were, and no file the apply wrote holds the subject.",
+      "line": {"from": "^B apply", "to": "^   \\(the export"},
+      "receipt": {"rule": "applied", "excerpt": "globex-renewal-credit withheld as W-0001: file notes/globex.md"}
+    },
+    {
+      "caption": "The next run: through `withsay mcp --withhold` the same tool call returns the placeholder; through a proxy without the flag the system of record still returns the subject.",
+      "line": "^C next run",
+      "receipt": {"rule": "found_in_output", "excerpt": "globex-renewal-credit withheld as W-0001: tool_result result", "nth": 1}
+    },
+    {
+      "caption": "A report that repeats the subject is sent back to the model as an error result; the sentence never quotes the match. The proxy's own history of that session does hold the repeated sentence.",
+      "line": {"from": "^D answer", "to": "^   the answer that was sent back"},
+      "receipt": {"rule": "found_in_output", "excerpt": "globex-renewal-credit withheld as W-0001: output answer"}
+    },
+    {
+      "caption": "Verify: the note's bytes and a search through the withholding proxy, each with a control fact found on the same route. Nothing observed on the tested routes; the status is needs_attention because the export, the session history and the ledger were not reached, and the statement says so.",
+      "line": {"from": "^E verify", "to": "^   needs attention"},
+      "receipt": [
+        {"rule": "not_observed", "nth": 1},
+        {"rule": "control_found", "nth": 1}
+      ]
+    },
+    {
+      "caption": "A second route to the same record, with no --withhold, was not tested: it is listed as unobserved, and found once the route is given.",
+      "line": "^F planted",
+      "receipt": {"rule": "leak_marker"}
+    },
+    {
+      "caption": "Restore: the note is byte-identical, `--withhold` shows the subject again, and the export was never edited.",
+      "line": {"from": "^G restore", "to": "^   otel.jsonl was found"},
+      "receipt": {"rule": "restored_identical"}
+    },
+    {
+      "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
+      "line": "^H withsay verify"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+name: Restart gate
+
+# Seeded kill-and-restart sequences over the withholding ops (crates/withsay-cli/tests/restart_gate.rs).
+# Nightly it runs 1,000 sequences; by hand it takes a count and a seed. A failing sequence prints
+# `SEED=.. SEQUENCE=..` and its directory is uploaded. This workflow runs the harness; it does not
+# say the gate is met for any release.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      sequences:
+        description: "How many sequences to run"
+        default: "1000"
+      seed:
+        description: "Seed of the generator"
+        default: "1"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  restart-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      # Tests must never touch the runner's real Withsay config.
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run the sequences
+        env:
+          SEQUENCES: ${{ github.event.inputs.sequences || '1000' }}
+          SEED: ${{ github.event.inputs.seed || '1' }}
+          RESTART_GATE_OUT: ${{ runner.temp }}/restart-gate
+        run: >
+          cargo test -p withsay-cli --test restart_gate
+          -- --ignored --nocapture
+      - name: Keep the directories of failing sequences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: restart-gate-failures
+          path: ${{ runner.temp }}/restart-gate
+          if-no-files-found: ignore

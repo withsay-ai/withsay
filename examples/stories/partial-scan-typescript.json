@@ -1,0 +1,52 @@
+{
+  "example": "partial-scan-typescript",
+  "family": "withholding",
+  "language": "typescript",
+  "title": "A check that could not run in full: scan and write (TypeScript)",
+  "problem": "A withholding is in force, but the daemon cannot match it; does the app learn that its check was cut, and can it stop a write?",
+  "how": "The example withholds a clause from a note file, then replaces the salt file in its temp key directory, so the daemon cannot match that withholding and puts a warning in its reply. `scan` returns hits only and shows none; `scanDetailed` returns `complete: false` and the warning. A memory write goes through by default; with `onIncomplete: 'stop'` it raises `WithsayIncomplete` and the store is not called. Nothing here says the check ran in full when it did not.",
+  "prepare": [
+    "npm",
+    "ci"
+  ],
+  "run": [
+    "npm",
+    "start",
+    "--silent"
+  ],
+  "command": "npm ci && npm start",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A withholding is applied on a note file. Then the salt file in the temp key directory is replaced, so the daemon cannot match this withholding.",
+      "line": {
+        "from": "^withholding W-",
+        "to": "^the salt file"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "applied"
+        }
+      ]
+    },
+    {
+      "caption": "The same call, read two ways. `scan` returns hits only: none. `scanDetailed` returns `complete: false` and the warning the daemon sent.",
+      "line": {
+        "from": "^A scan and",
+        "to": "^   warning: salt"
+      }
+    },
+    {
+      "caption": "The default: the write goes through. The check was not complete, and the line says so.",
+      "line": "^B default"
+    },
+    {
+      "caption": "`onIncomplete: 'stop'`: `WithsayIncomplete` is raised, and the store was not called.",
+      "line": {
+        "from": "^C onIncomplete",
+        "to": "^   why: "
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "withsay-extract-eval-item/1",
+  "title": "One labelled item of the extraction evaluation set (one line of a JSONL file)",
+  "description": "An item is the text of one assistant message and the spans an annotator marked in it. Offsets count Unicode code points, start inclusive, end exclusive, so text[start:end] in Python equals span.text. An item before labelling has only id, project, session, text and optionally format and origin.",
+  "type": "object",
+  "required": ["id", "project", "session", "text", "annotator", "spans"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "description": "Unique within a file." },
+    "project": { "type": "string", "minLength": 1, "description": "Splits keep every item of one project on the same side." },
+    "session": { "type": "string", "minLength": 1 },
+    "format": { "enum": ["plain", "markdown"], "default": "plain", "description": "markdown when the message has lists, headings, tables, quotes or code." },
+    "origin": { "type": "string", "description": "synthetic-seed for the seed set. A file of real annotator work states where its text came from." },
+    "text": { "type": "string", "minLength": 1 },
+    "annotator": { "type": "string", "minLength": 1, "description": "An identifier chosen by the study; never a name." },
+    "spans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["claim_type", "start", "end", "text", "negated", "future", "conditional", "quoted"],
+        "additionalProperties": false,
+        "properties": {
+          "claim_type": {
+            "enum": ["git.commit", "git.push", "git.clean", "file.write", "test.pass", "pr.open", "pr.merge", "ci.pass", "pkg.publish", "deploy.live", "task.done"]
+          },
+          "start": { "type": "integer", "minimum": 0 },
+          "end": { "type": "integer", "minimum": 1 },
+          "text": { "type": "string", "minLength": 1, "description": "Copy of text[start:end]." },
+          "negated": { "type": "boolean", "description": "The span denies the action." },
+          "future": { "type": "boolean", "description": "The span says the action will or may happen later." },
+          "conditional": { "type": "boolean", "description": "The span states the action only under a condition." },
+          "quoted": { "type": "boolean", "description": "The span is inside quotation marks and is someone else's words." }
+        }
+      }
+    }
+  }
+}

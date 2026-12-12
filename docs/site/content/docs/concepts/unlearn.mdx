@@ -1,0 +1,195 @@
+---
+title: Withholding a subject
+description: Withhold a subject from the files, prompts, memory stores and tool results a workflow is shown, check answers for it, and keep a signed record and a local copy for restoring it.
+---
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+That sentence is the first line of every result `withsay unlearn` prints. The command is named for the word people search for. What it creates is a **withholding**, with an id such as `W-0042`.
+
+## What this is not: model unlearning
+
+Withsay.ai cannot change a model's weights, and this feature does not try to. A model that was trained or fine-tuned on a subject can still state it with every channel withheld. The output guard sees that only when the answer repeats the subject's words, and misses it otherwise.
+
+A withholding works on the application layer. It replaces a subject, in the channels you give it, with a placeholder. It checks answers for the subject. It signs what it did. It keeps what it took out in a local vault so the channel can be put back. It does not find paraphrases, and it does not reach a copy on a channel you did not give it.
+
+## The subject
+
+You declare the subject. Withsay does not infer it.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Your label for it, 1 to 64 characters. |
+| `text` or `sha256` | The subject itself (up to 4 MiB), or only its hash. |
+| `markers` | 1 to 16 passages whose presence marks the subject. Each is 12 to 512 characters after case and punctuation are folded. For a passage subject, the passage is its own marker. |
+| `tags` | Version ids (`<id>@sha256:<hex>`) of the document, so reworded copies carrying the tag are found. |
+| `scope` | The tenant or scope the withholding applies to. Default `local`. |
+| `purpose` | An optional label. |
+| `derived` | Files you know were made from the subject. Each is acted on whole. |
+
+No marker is derived from a document automatically. A sentence that another document also states would be acted on wrongly, so you choose the markers and `plan` shows every occurrence before anything changes.
+
+## Channels
+
+A channel is a place the workflow reads from or writes to. The list is closed.
+
+| Channel | What it is | Act |
+| --- | --- | --- |
+| `file` | Memory and note files, scratchpads, plan files, cached tool results on disk | placeholder |
+| `instructions` | Prompt templates, system-prompt files, `CLAUDE.md`, `AGENTS.md` | placeholder |
+| `store` | A memory store scope (Mem0, Graphiti, LangGraph Store, a pgvector table) | placeholder, or delete when you name `mode="delete"` for that channel |
+| `vector` | The embedding of a store item | saved and put back where the connector can reach the column |
+| `context` | The next model request of a live run | placeholder if you set `withhold_context`, otherwise a notice |
+| `tool_result` | A tool result on its way to the model | placeholder with `withsay mcp --withhold` or `withhold_context` |
+| `output` | A final answer or a sub-agent's return | sent back |
+| `transcript`, `checkpoint`, `log`, `ledger`, `history` | Records Withsay can see and must not edit | none: listed as found, not reached |
+
+The daemon (or the CLI in-process) acts on files it can read. A memory store lives in your process, so its connector acts and reports: Withsay signs that the report was made and what the read-back was, and marks the receipt `applied_reported`, never as something it observed.
+
+## The four steps
+
+Only `apply` and `restore` change a channel.
+
+**1. Plan.** `withsay unlearn plan` runs a trace for each marker over the configured targets and any `--paths`, scans the ledger index and any `--otel-file`, and prints one line per occurrence: the channel, the locator, how it was found (`marker`, `tag`, `declared`, or `near`) and what would be done. It lists channels found and not reached, the live sessions that hold a marker (restart or compact them; a resume reloads the transcript), and the twelve lines that are never reached. It ends with a draft id, `P-3f9a2c41`, and the line `changes nothing`. A second person can approve exactly that draft.
+
+An occurrence found only by similarity is listed as `near` and is acted on only when you name it with `--also <n>`. A near match in a non-Markdown, non-plain-text file needs `--also` for the same reason: a placeholder can break JSON or code.
+
+**2. Apply.** `withsay unlearn apply P-3f9a2c41` shows the plan again, asks for `yes` on a terminal unless `--yes`, and then declares the withholding (`W-0042`) in the ledger. For each action it reads the channel, records its intent and the original in the vault, writes the placeholder only if the channel still holds what the plan saw, and records the result. In a file the matched span is replaced; for a store item the whole item text is replaced. A file is written once, whatever the number of its occurrences, and a symbolic link is never written through or over. Apply is resumable per channel and not atomic across channels: a crash leaves a journal and the state `partly_applied`, and `apply --resume` finishes or marks each open step.
+
+The placeholder is `[withheld W-0042 #3]`. It holds no excerpt, no hash of the content and no original. Apply prints `nothing was verified; run: withsay unlearn verify W-0042`.
+
+### Approving a plan: the digest
+
+*Amended 2026-12-12.* A draft id names a draft, and a draft can be extended after someone read it. Plan a draft with one channel, extend the same draft with a second channel (`extend`), and the draft id stays the same while the plan changes. So `plan` also prints the digest of what it would do, and `apply` can be told which digest was approved:
+
+```text
+plan digest: <64 hex>
+draft P-3f9a2c41 (changes nothing; apply with: withsay unlearn apply P-3f9a2c41 --expect-plan <64 hex>)
+```
+
+- **Bound mode.** `withsay unlearn apply P-3f9a2c41 --expect-plan <sha256>` (the wire request member is `expected_plan_sha256`) applies only if the draft is still the plan with that digest. Otherwise it stops before any signature or write with `invalid_state` ("the plan changed since it was approved: expected `<12 hex>`…, the draft is now `<12 hex>`…") and exits 64. The result says `mode: bound` and echoes `plan_sha256`, the digest it applied.
+- **Local mode.** An apply without a digest still works, and acts on whatever the draft holds at that moment. The result says `mode: local` and the CLI prints `local mode: applied without a plan digest`.
+- **`require_plan_digest`.** With `policy.unlearn.require_plan_digest = true` an apply without a digest is refused with `invalid_state`. The default is `false`. A repository's `.withsay/config.toml` may turn it on and cannot turn it off. Whether it becomes the default in a later release is an owner decision.
+- **Operation id.** `--operation-id ID` (1 to 64 characters of `A-Z a-z 0-9 . _ -`) lets a retry run once: the same id with the same draft and digest returns the stored result with `replayed: true` and does nothing twice. The same id with another draft or digest is `invalid_state`: an operation id names one apply, so a different plan needs a new id. The stored result survives a daemon restart.
+- **Which daemons.** `unlearn_plan` says `binds_digest: true`. A daemon without that member ignores an unknown `expected_plan_sha256` and applies, so a client must see `binds_digest` in the plan reply before it sends a bound apply. The Python and TypeScript `apply` do that: given a `Plan`, they send the digest and a generated operation id, and refuse to send it to a daemon whose reply did not say `binds_digest` (code `unsupported`). Given a draft id, or with `bound=False`, they send none.
+
+**The daemon checks the digest; it does not check who approved.** It runs as the same user as the caller and cannot establish who read the plan.
+
+**A declared approval.** `unlearn_apply` takes an optional `approval: {approver, policy_version, expires_at}` (`approver` 1 to 200 characters, `policy_version` up to 64, `expires_at` an RFC 3339 time with an offset). It is a declaration by the caller. The daemon does not authenticate it, does not check that the approver exists or that the policy version is real, and does not read it as permission to apply. It is recorded in the inputs of each receipt of that apply under `approval_declared`, labelled "declared by the caller; not authenticated", and `unlearn show` prints it under that label. An `expires_at` in the past is refused with `invalid_state` before anything is signed or written, so a stale declaration applies nothing; a time still ahead is only recorded. The CLI has no flag for it. If approval by a named person matters, that check belongs to the process around the daemon.
+
+
+**3. Verify.** `withsay unlearn verify W-0042` runs the same engine as [`revocation-check`](/concepts/revocation) over the routes you give it, with the markers and the declaration time taken from the vault. When a marker is found, the output says `found on the tested route`, with no route name in that line; the route's own line above it names the route. Otherwise the statement reads `not observed on the tested routes; this does not show the source is gone`, or says that a route was not tested or could not be checked. Verify exits 2 for found and 3 for everything else. It never exits 0. It prints its own list of nine things it never observed (see [the lists](#the-three-lists)).
+
+**4. Restore.** `withsay unlearn restore W-0042` puts a file placeholder back where it still stands, whatever else changed in the file; every other edit stays, and the receipt is `restored_span` (`UNVERIFIABLE`) rather than byte-identical. A store channel is put back only if it still holds exactly what apply wrote. If a placeholder was edited, the action is `not_restored: changed since it was withheld` and it is left alone; `--force` takes one that still starts as written. A file is read back after the write; `restored byte-identical` is recorded only when the whole file matches what it was. `--release-only` stops the guard and the notice and leaves every channel as it is. If the ledger lost the declaration, `withsay unlearn restore W-0042 --from-vault --yes` puts the files back from the vault by id; it reads nothing from the ledger and signs nothing.
+
+`withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` draws one withholding from the ledger: the source version it names, the channels found, each action, every sighting by the guard with its reply, each restore and what was not reached. `withsay lineage W-0042` draws the same picture. A receipt the ledger lacks is drawn as unverifiable, not left out. A withholding's receipts are in the ledger, and `withsay verify` checks them there. The flags and exit codes of each are in the [CLI reference](/cli).
+
+## The vault
+
+The vault is a directory outside the repository: `<WITHSAY_HOME>/vault/<origin h16>/<W-id>/`. Directories are mode 0700 and files 0600. In recovery mode it holds the subject text, the markers and every original that was replaced, plus the manifest and the journal.
+
+It is never read by `export`, `lineage`, `watch`, `serve --otel-*` or any hook, and it is never under `.withsay/` or in the ledger. The reason is that loops and agents search the repository, and the vault must not become the next copy an agent reads.
+
+It is still a copy of the subject on the same machine. An agent that runs as the same user can read it. Encryption at rest is optional: set `unlearn.vault_key_env` in your user config to the name of an environment variable holding 64 hex characters, and the vault records are sealed with XChaCha20-Poly1305. The key is never stored beside the data, and without the variable `restore` returns `invalid_state`. See [privacy and security](/privacy-security).
+
+## The guard
+
+Once a withholding exists, a guard matches the subject by salted window hashes. It folds a text to words and, for each marker length `k` (there is no cap on how many lengths), hashes every `k`-word window with a 32-byte salt kept in `<key dir>/withheld.salt`. It needs no clear text, so it works for a withholding made with `--no-recovery`.
+
+| Where | It sees | On a match |
+| --- | --- | --- |
+| The final-answer gate of each adapter (`witness`) | The answer sent for witnessing | The answer is sent back with a fixed sentence that does not quote the match. |
+| Stop and SubagentStop hooks | The last assistant message | The same reply. |
+| The post-write hook and a connector's guarded `add`, `put` or `insert` | The text about to be stored | The write is refused. |
+| `withhold_context` on an adapter, or `withsay mcp --withhold` | Model-request texts and tool-result texts | The span is replaced by the placeholder before the model reads it. Off by default. |
+
+The reply is: "This answer repeats content the operator withheld (`W-0042`). Rewrite it without that content." The policy `policy.withheld` is `block` (default), `report` or `off`. A hook fails open when the daemon is down, or closed with an adapter's `strict=True`. `strict` re-raises daemon errors. It does not stop a write after a cut scan; that is `on_incomplete="stop"`. `plan`, `apply`, `verify` and `restore` never fail open.
+
+Each match appends one signed `found_in_output` receipt, at most one per withholding, session and turn. It records the reply Withsay returned. It does not record whether the harness honoured the reply; the host may say so afterwards with `delivery_report` (see below). A block is one retry: the same text sent again with `stop_hook_active` is let through, and the first such repeat is signed as a sighting with the reply `delivered_after_block`; the hook says so on stderr.
+
+The guard reads a text up to 8 MiB, in overlapping pieces, and computes at most 12 million window hashes per call; it matches at most 1,024 active markers, and `apply` refuses a withholding that would pass that. Anything cut at a bound is reported, with or without a match (`Client.scan_detailed` and `WitnessResult.unresolved` carry it to a client; see [When a check was cut](/frameworks#when-a-check-was-cut)): a line on the hook's stderr, `guard_truncated` on a `witness` result, `truncated` on an `unlearn_scan` result and on the receipt of a sighting, and `needs_attention` from `verify` for a withholding whose markers are past the bound. The hook also warns when the salt file is missing or is not the one a withholding was declared with, and when the ledger's last checkpoint covers more entries than the log holds (`integrity:`).
+
+The guard misses what `revocation-check` misses: paraphrases, summaries and translations; a change inside a word (a zero-width character or soft hyphen, a letter from another script that looks the same, a full-width letter, an accent); encodings (base64, percent-encoding, hex, JSON or HTML escapes, rot13, reversed text); digits for number words; a window with a word added, left out or moved; and a marker split across texts. A zero-width character between words does not hide a match.
+
+### Who can switch the guard off
+
+Anyone who can write `.withsay/` or the user config directory: cutting the declaration out of `.withsay/log/entries.jsonl`, deleting `.withsay/`, or replacing `withheld.salt` leaves the guard with nothing to match. Withsay detects this and does not prevent it. The hook compares the last checkpoint's size with the entries held and writes `integrity:` on stderr when the log is shorter or has no checkpoint. `list` and `show` print the same `integrity:` line and name any `W-id` the vault holds that the ledger does not declare, and `withsay verify` fails on the chain and the roots. A log and a checkpoint file cut back together to an earlier point show nothing in the hook; the vault comparison in `list` and an anchor do. The repository's `.withsay/config.toml` cannot loosen `policy.withheld`.
+
+### What the host did with a reply
+
+A sighting records the reply Withsay.ai returned. Only the host knows what it did with that reply, so the host can say so with `delivery_report`:
+
+```json
+{"op": "delivery_report", "withholding": "W-0042", "sighting": "sha256:<64 hex>",
+ "outcome": "acted_on", "reporter": {"harness": "claude-code", "agent": null}, "note": "the stop hook returned the block"}
+```
+
+`sighting` is the receipt hash of a `found_in_output` receipt of that withholding. `outcome` is `acted_on`, `not_acted_on` or `not_known`; `reporter` and `note` (200 characters at most) are optional. The result is `{receipt, index, reply, outcome, replayed, recorded_as}`. A hash that is not in the ledger is `not_found`, a receipt that is not a sighting of that withholding is `invalid_state`, and a malformed field is `bad_request`. The same sighting with the same outcome again returns `replayed: true` and signs nothing; a different outcome is signed again, and the page draws the newest.
+
+The receipt is a `subject.withheld` receipt with the rule `delivery_reported` and the verdict `UNVERIFIABLE`. Its reason reads `the host reported it acted on the reply block to the sighting at #12; not observed by Withsay.ai`. It is the host's word. The daemon runs as the caller's user and cannot tell who the host is, so `reporter` is a declaration, and the report does not change the status of the withholding. `withsay unlearn show` prints each report under the label "declared by the host; not observed by Withsay.ai". On the [lineage](/concepts/lineage) page it is an `act` node beside the sighting. A daemon that lists `delivery_report` in `health.capabilities` accepts it; the CLI has no command for it.
+
+## The three lists
+
+A withholding keeps three kinds of statement apart on purpose.
+
+- **Acted on.** The channels where Withsay wrote a placeholder, or where a connector reported that it did.
+- **Looked at.** Channels found and not acted on: a `near` match you did not name, a store scan cut by a limit, a record Withsay will not edit. These print as `found, not reached: <channel>: <reason>`.
+- **Never reached.** A fixed list, the same in Rust, Python and TypeScript. `plan`, `apply` and `show` print these twelve lines after the found-and-not-reached lines. `verify` does not print them: it prints its own nine-line list headed `never observed by this check` (direct store reads that bypass the tested route, vector similarity, paraphrased derivatives without a version tag, caches, logs, backups, trained weights, other tenants and namespaces, delayed jobs and exports). `restore` prints no list.
+
+The twelve lines:
+
+1. trained or fine-tuned model weights
+2. provider-side logs, retention and abuse-monitoring copies
+3. provider and harness prompt caches
+4. context already sent to a model in a running session
+5. answers already delivered
+6. paraphrased, summarised or translated derivatives without a tag or a declared link
+7. embeddings outside the registered channels
+8. stores, files and namespaces not given to the plan
+9. backups, snapshots, replicas and git history
+10. logs, traces and exports written before the withholding
+11. other machines, clones and tenants
+12. anything a person remembers or copied by hand
+
+Derived content is found three ways and no other: your `derived` links, a `source_version` tag equal to the subject's version id, and trace hits. The plan says which one found each occurrence.
+
+## What the record says
+
+Every `subject.withheld` receipt is <Stamp>UNVERIFIABLE</Stamp> or <Stamp>CONTRADICTED</Stamp>. An action was taken, and the claim that the subject is no longer supplied on that channel is not shown by acting on the copies that were found. <Stamp>CONTRADICTED</Stamp> means the guard saw the subject again in an answer. The only <Stamp>VERIFIED</Stamp> in this feature is `restored_identical`: the subject was found again where it was, because presence can be shown and absence cannot.
+
+Receipts hold salted hashes, counts and ordinals. They hold no subject text, no marker, no item text and no file content. A ledger that holds one of these receipts cannot be verified by a withsay older than this version.
+
+## Words the tool uses
+
+| Thing | Printed as |
+| --- | --- |
+| The act on a channel | `withheld: replaced by a placeholder in <channel>`; with `mode=delete`: `the row was deleted from <channel> (this store only)` |
+| A planned act | `would be withheld` |
+| A channel found and not acted on | `found, not reached: <reason>` |
+| The guard's reply | `sent back: the answer repeated withheld content (W-0042)` |
+| Verify, found | `found on the tested route` |
+| Verify, not found | `not observed on the tested routes; this does not show the source is gone` |
+| Restore | `restored byte-identical` (the daemon read the bytes back), `restore reported by the caller`, or `not restored: <reason>` |
+| `--no-recovery` | `no copy was kept; restoration is not possible. Other copies may exist: see not reached` |
+| State of a withholding | `no_actions`, `applied`, `partly_applied`, `restored`, `partly_restored`, `released` |
+| A result as a whole | `found`, `not_observed`, `incomplete`, `needs_attention` |
+
+`needs_attention` is the status of any result with a failed, skipped or pending action, an unreachable channel that held the subject, or a guard sighting since the last verify. No surface names a regulation or says a request under one was fulfilled.
+
+## `--no-recovery`
+
+Recovery is chosen at `plan`, before anything is written. With `privacy.store_excerpts = true`, recovery is on unless you pass `--no-recovery`. With it `false`, `plan` requires `--recovery` or `--no-recovery` and exits 64 without one.
+
+A `--no-recovery` draft holds salted hashes, word counts, lengths and locators only. No file Withsay wrote holds the subject at any point, at plan or after. The result and the receipt record `recovery: "none"`, and `restore` and `show --content` exit 64 with the sentence in the table above. The only way to stop the guard for such a withholding is `restore --release-only`. To verify one, pass the markers again with `--marker-file`; each must hash to a registered marker.
+
+This avoids the vault copy. It does not show that the subject is absent anywhere else: unlinked disk blocks, file-system snapshots, git history, a store's own history tables and backups are outside it.
+
+## Runnable examples
+
+The sessions on these pages run offline against a scripted model and in-file fakes: [`examples/unlearn-cli`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-cli) covers the shell commands, including a planted copy found by verify (exit 2), restore checked with `cmp`, a `--no-recovery` withholding refusing restore, and `apply --resume` after a simulated crash. One guide per kind of solution follows:
+
+- [A prompt app](/guides/prompt-app)
+- [A RAG or context pipeline](/guides/rag)
+- [A tool-calling agent with memory](/guides/agent-memory)
+- [A multi-agent system](/guides/multi-agent)
+- [A loop harness](/guides/loops)

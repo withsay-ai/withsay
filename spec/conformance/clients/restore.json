@@ -1,0 +1,246 @@
+[
+  {
+    "id": "nothing-edited",
+    "why": "metadata as it was written at the hold",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "expect": {
+      "state": "restored",
+      "written": true,
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      },
+      "kept_keys": []
+    }
+  },
+  {
+    "id": "one-key-edited",
+    "why": "review was set to approved during the hold: kept",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "approved",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "expect": {
+      "state": "restored",
+      "written": true,
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "approved",
+        "owner": "ana"
+      },
+      "kept_keys": [
+        "review"
+      ],
+      "why_contains": "kept metadata edited during the hold: review"
+    }
+  },
+  {
+    "id": "key-added",
+    "why": "a key added during the hold: kept",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "reviewer": "bo",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "expect": {
+      "state": "restored",
+      "written": true,
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "reviewer": "bo"
+      },
+      "kept_keys": [
+        "reviewer"
+      ],
+      "why_contains": "kept metadata edited during the hold: reviewer"
+    }
+  },
+  {
+    "id": "edited-and-added",
+    "why": "both: kept_keys are sorted",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "approved",
+        "owner": "ana",
+        "reviewer": "bo",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "expect": {
+      "state": "restored",
+      "written": true,
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "approved",
+        "owner": "ana",
+        "reviewer": "bo"
+      },
+      "kept_keys": [
+        "review",
+        "reviewer"
+      ],
+      "why_contains": "kept metadata edited during the hold: review, reviewer"
+    }
+  },
+  {
+    "id": "text-edited",
+    "why": "the placeholder text was edited: nothing is written",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0042 #1] and a note",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "expect": {
+      "state": "not_restored",
+      "written": false,
+      "why_contains": "changed since it was withheld"
+    }
+  },
+  {
+    "id": "placeholder-differs",
+    "why": "another withholding now holds the item: nothing is written",
+    "action": {
+      "placeholder": "[withheld W-0042 #1]"
+    },
+    "original": {
+      "text": "Call Ana on 0555 0100.",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana"
+      }
+    },
+    "written_at_hold": {
+      "text": "[withheld W-0042 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0042#1"
+      }
+    },
+    "now": {
+      "text": "[withheld W-0043 #1]",
+      "metadata": {
+        "review": "draft",
+        "owner": "ana",
+        "withsay_withheld": "W-0043#1"
+      }
+    },
+    "expect": {
+      "state": "not_restored",
+      "written": false,
+      "why_contains": "changed since it was withheld"
+    }
+  }
+]

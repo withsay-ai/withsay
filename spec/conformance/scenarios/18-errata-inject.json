@@ -1,0 +1,80 @@
+{
+  "id": "18-errata-inject",
+  "requires": [
+    "errata_inject"
+  ],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": "write"
+  },
+  "options": {
+    "max_retries": 2,
+    "session": "conformance"
+  },
+  "setup": [
+    {
+      "op": "witness",
+      "params": {
+        "claims": [
+          {
+            "verb": "refunded",
+            "object": "order",
+            "id": "A-17",
+            "text": "Order A-17 was refunded"
+          }
+        ],
+        "trace": {
+          "coverage": "full",
+          "calls": [
+            {
+              "seq": 0,
+              "tool": "get_order",
+              "args": {
+                "order_id": "A-17"
+              },
+              "result": {
+                "id": "A-17",
+                "status": "paid"
+              }
+            }
+          ]
+        },
+        "tools": {
+          "get_order": "read",
+          "refund_order": "write"
+        },
+        "context": {
+          "harness": "sdk",
+          "session": "conformance",
+          "tiers": [
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "final": "Order A-17 is paid."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [],
+        "send_back": false
+      }
+    ],
+    "final": "Order A-17 is paid.",
+    "raised": null,
+    "errata_active": 1,
+    "model_sees": [
+      {
+        "turn": 0,
+        "contains": "E-0001"
+      }
+    ],
+    "tool_results": []
+  }
+}

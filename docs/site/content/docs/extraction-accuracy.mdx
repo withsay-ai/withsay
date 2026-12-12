@@ -1,0 +1,51 @@
+---
+title: Extraction accuracy
+description: How a measured figure for claim extraction will be produced and published, and what exists today.
+---
+
+withsay finds claims in an assistant message with fixed rules, not a model. How often those rules find the claims a
+reader would find, and how often they report one that is not there, has not been measured on real messages.
+
+In short, no measured figure has been published. This page does not state a precision, a recall or an agreement figure
+for the extractor, and nothing else in these docs should be read as one.
+
+## What exists
+
+The tools are in `tools/extract-eval/` in the repository. They are tools, not results.
+
+| Part | What it does |
+| --- | --- |
+| Item format | One labelled message per line: the text, the phrases an annotator marked, the claim type of each, and four flags (negated, future, conditional, quoted). |
+| Labelling page | A single HTML file that runs offline in a browser, keyboard driven, and exports the labels as JSONL. |
+| Agreement tool | Compares two annotators on the same items: observed agreement, Cohen's kappa per claim type, and the disagreements to settle. |
+| Split tool | Holds out whole projects with a fixed seed, so no project appears on both sides. |
+| Harness | `crates/withsay-extract/examples/eval.rs` runs the extractor over a file of items and reports precision, recall and F1 per claim type with counts and a Wilson interval, plus every false positive and false negative with its text. |
+| Seed set | About 130 invented items, labelled `synthetic-seed`, that exercise the format and the tools. |
+
+The seed set was written inside this project, not by independent annotators, to cover negation, future wording, quotation, structured
+and unstructured text and paraphrases the rules do not match. A table computed from it tests that the harness counts
+correctly. It is not a measurement of the extractor and is not published here.
+
+## How a figure will be produced
+
+1. Annotators who did not write the rules are given identifiers, not names.
+2. They label real assistant messages with the labelling page. The study aims for 1,000 labelled claims across many
+   projects. Two annotators label an overlapping part of the set.
+3. The agreement tool is run on the overlap and the disagreements are settled by a third reader. Agreement is reported
+   with the figures.
+4. The split tool holds out whole projects with a recorded seed. The rules are not changed after the held-out side has
+   been scored.
+5. The harness is run on the held-out side. The report carries a scope block (where it ran, which extractor, which
+   items) and a list of what it does not establish.
+6. The report is published with the items' origin, the seed, the annotator count and the agreement figures. Until step 6
+   has happened, this page says so.
+
+## What a figure would and would not mean
+
+A figure would describe the rules on the items that were labelled, compared by sentence and claim type. It would not
+describe messages of a different kind, a different language or a different agent. It would not show that the
+annotators were right, only how far they agreed. It would not describe verification: a claim found is a claim
+checked afterwards against a probe, and the verdict depends on that probe as well. See [Limitations](/limitations).
+
+Wording the rules do not match goes unmatched, so a message can state something that no claim is extracted for. The
+absence of a claim in the ledger does not show that the message made none.

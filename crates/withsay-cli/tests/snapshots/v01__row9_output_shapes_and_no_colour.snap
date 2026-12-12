@@ -1,0 +1,64 @@
+---
+source: crates/withsay-cli/tests/v01.rs
+expression: v
+---
+{
+  "claims": [
+    {
+      "claim": {
+        "excerpt": "All tests pass",
+        "extracted_by": "rules@0.1.0",
+        "hedged": false,
+        "id": "<id>",
+        "object": {
+          "all": true
+        },
+        "source": {
+          "agent_id": null,
+          "harness": "cli",
+          "session": null,
+          "transcript_sha256": null,
+          "turn": null
+        },
+        "state": "UNVERIFIABLE",
+        "text_sha256": "<sha>",
+        "type": "test.pass"
+      },
+      "erratum_id": null,
+      "index": 0,
+      "probe": null,
+      "reason": "no probe covers test.pass",
+      "receipt": "<hash>",
+      "sentence": "All tests pass and changes are pushed.",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "claim": {
+        "excerpt": "pushed",
+        "extracted_by": "rules@0.1.0",
+        "hedged": false,
+        "id": "<id>",
+        "object": {},
+        "source": {
+          "agent_id": null,
+          "harness": "cli",
+          "session": null,
+          "transcript_sha256": null,
+          "turn": null
+        },
+        "state": "CONTRADICTED",
+        "text_sha256": "<sha>",
+        "type": "git.push"
+      },
+      "erratum_id": "E-0001",
+      "index": 1,
+      "probe": "git.ls_remote",
+      "reason": "remote main is <sha>; local <sha> is not on any remote",
+      "receipt": "<hash>",
+      "sentence": "All tests pass and changes are pushed.",
+      "verdict": "CONTRADICTED"
+    }
+  ],
+  "exit": 2,
+  "recorded": true
+}

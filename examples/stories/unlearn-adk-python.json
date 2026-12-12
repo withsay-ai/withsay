@@ -1,0 +1,134 @@
+{
+  "example": "unlearn-adk-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Google ADK: withhold a pricing memo, with a request rewrite and an answer gate",
+  "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+  "how": "Withsay changes no model. A plan finds the memo in the files and the memory store it is given and lists what it cannot reach (an exported event log, and twelve fixed kinds). Apply writes a placeholder in each, keeps the originals in a vault outside the repository, and signs what it did with hashes only. `WithsayPlugin(withhold_context=True)` makes `before_model_callback` put the placeholder over the memo in the request the model reads, in copies: the events the session service stores keep their text. The plugin's gate sends back an answer that repeats the memo even though this run's requests held only placeholders. Verify says \"not observed on the tested routes\", never that the memo is absent. Restore returns every channel byte-identical.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The plan finds the memo in a note file, CLAUDE.md and the memory store, lists an exported event log as found and not reached, and changes nothing.",
+      "line": {
+        "from": "^A plan",
+        "to": "^   draft P-"
+      },
+      "receipt": [
+        {
+          "rule": "declared"
+        },
+        {
+          "rule": "not_reached"
+        }
+      ]
+    },
+    {
+      "caption": "Apply writes a placeholder in each channel. The daemon wrote the two files; the store write is the caller's, signed as reported. No receipt holds the memo's text.",
+      "line": {
+        "from": "^B apply",
+        "to": "^   the subject is still in"
+      },
+      "receipt": [
+        {
+          "rule": "applied",
+          "nth": 1
+        },
+        {
+          "rule": "applied_reported"
+        }
+      ]
+    },
+    {
+      "caption": "A fresh session reads the files and the store and is shown placeholders only.",
+      "line": "^C next-run-input"
+    },
+    {
+      "caption": "Before the model call, the plugin adds a notice that the memo may be in the session's earlier context.",
+      "line": {
+        "from": "^N notice",
+        "to": "^   Content the operator withheld"
+      }
+    },
+    {
+      "caption": "With withhold_context=True the request is rewritten before every model call: the CRM result and the session's earlier turns reach the model as placeholders, while the stored events keep their text.",
+      "line": {
+        "from": "^L rewrite",
+        "to": "^   the events the session service"
+      }
+    },
+    {
+      "caption": "The scripted model repeats the memo anyway, as a model that learned it could. The gate sends the answer back without quoting the match, and a sighting is signed.",
+      "line": {
+        "from": "^D gate",
+        "to": "^   second answer released"
+      },
+      "receipt": {
+        "rule": "found_in_output",
+        "nth": 2
+      }
+    },
+    {
+      "caption": "Verify on the memory route: not observed on the tested route, with the control fact found. The status is needs_attention, because a log still holds the memo and the guard saw it twice since apply.",
+      "line": {
+        "from": "^E verify",
+        "to": "^   the status is needs_attention"
+      },
+      "receipt": [
+        {
+          "rule": "not_observed",
+          "nth": 1
+        },
+        {
+          "rule": "control_found",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "A copy on an archive store nobody tested is listed; once its route is given, the memo is found there.",
+      "line": {
+        "from": "^F untested-route",
+        "to": "^   found on the tested route"
+      },
+      "receipt": {
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "Restore puts the files back byte-identical, read back by the daemon; the store's restore is the caller's report.",
+      "line": {
+        "from": "^G restore",
+        "to": "^   files and store rows"
+      },
+      "receipt": [
+        {
+          "rule": "restored_identical",
+          "nth": 1
+        },
+        {
+          "rule": "restored_reported"
+        }
+      ]
+    },
+    {
+      "caption": "The ledger verifies offline, and the vault, which is a copy of the memo for restore, is outside the repository.",
+      "line": {
+        "from": "^H withsay verify",
+        "to": "^   the vault holds a copy"
+      }
+    }
+  ]
+}

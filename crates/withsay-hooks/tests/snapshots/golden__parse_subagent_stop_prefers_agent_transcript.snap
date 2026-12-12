@@ -1,0 +1,24 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"subagent-stop\")"
+---
+Stop {
+    harness: ClaudeCode,
+    session: "abc123",
+    cwd: "/Users/...",
+    message: Some(
+        "Analysis complete. Found 3 potential issues...",
+    ),
+    turn: None,
+    agent_id: Some(
+        "def456",
+    ),
+    agent_type: Some(
+        "Explore",
+    ),
+    transcript_path: Some(
+        "~/.claude/projects/.../abc123/subagents/agent-def456.jsonl",
+    ),
+    stop_hook_active: false,
+    subagent: true,
+}

@@ -1,0 +1,245 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      # Tests must never touch the runner's real Withsay config. (runner.temp is not available in job-level env.)
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      # Windows is build-and-test only (TSD decision 6).
+      - name: Format
+        if: runner.os != 'Windows'
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: runner.os != 'Windows'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      # The test re-run probe sandboxes with bubblewrap. Ubuntu 24.04's AppArmor blocks the unprivileged user
+      # namespaces it needs; allow them, install it if missing, and prove it runs before the tests rely on it.
+      - name: Bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          command -v bwrap || (sudo apt-get update -q && sudo apt-get install -y -q bubblewrap)
+          bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all true
+      - name: Tests
+        run: cargo nextest run --workspace --no-fail-fast -E 'not test(=serve_p95)'
+      - name: Doc tests
+        run: cargo test --doc --workspace
+
+  # The latency budget (frameworks.md §5.6), on a runner of its own: the workspace build and test run leave the
+  # disk busy, and every fsync of a measured request queues behind that writeback.
+  latency:
+    name: latency (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest] # the test drives the daemon over a Unix socket
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo test -p withsay-cli --test serve_p95 --no-run
+      # Flush the build's own writes before measuring (ubuntu p95 80-180 ms without, 23-37 ms with).
+      - name: Latency
+        run: |
+          sync
+          cargo test -p withsay-cli --test serve_p95 -- --nocapture
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo deny
+        run: cargo deny check
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95"
+      - uses: Swatinem/rust-cache@v2
+      - name: Check
+        run: cargo check --workspace
+
+  clients-python:
+    name: clients-python (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build withsay
+        run: |
+          cargo build -p withsay-cli
+          echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v5
+      # Type-check once, where every extra installs (mypy needs the framework stubs).
+      - name: Lint and type-check
+        if: matrix.python == '3.13'
+        working-directory: clients/python
+        run: |
+          uv run --python ${{ matrix.python }} --all-extras ruff check .
+          uv run --python ${{ matrix.python }} --all-extras mypy
+      - name: Revocation corpus lint
+        run: python3 spec/conformance/revocation/lint.py
+      - name: Unlearn corpus lint
+        run: python3 spec/conformance/unlearn/lint.py
+      - name: Lineage corpus lint
+        run: python3 spec/lineage/lint_cases.py
+      - name: Client fixtures lint
+        run: python3 spec/conformance/clients/lint.py
+      - name: Compatibility table check
+        run: python3 docs/site/scripts/compat.py --check
+      # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
+      - name: Tests
+        working-directory: clients/python
+        shell: bash
+        run: |
+          skip=""
+          if [ "${{ matrix.python }}" = "3.10" ]; then skip="--ignore=tests/langchain --ignore=tests/adk"; fi
+          uv run --python ${{ matrix.python }} --all-extras pytest -q $skip
+
+  clients-typescript:
+    name: clients-typescript (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22"]
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build withsay
+        run: |
+          cargo build -p withsay-cli
+          echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install
+        working-directory: clients/typescript
+        run: npm ci
+      - name: Tests
+        working-directory: clients/typescript
+        run: npm test
+      - name: Conformance
+        working-directory: clients/typescript
+        run: npm run test:conformance
+      - name: Ledger verifier tests
+        run: node --test spec/verifier/verify.test.mjs spec/verifier/anchor.test.mjs
+
+  examples:
+    name: examples (${{ matrix.example }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example:
+          - cli
+          - mcp
+          - claude-agent-sdk-python
+          - claude-agent-sdk-typescript
+          - langchain-python
+          - langchain-typescript
+          - deepagents-python
+          - openai-agents-python
+          - openai-agents-typescript
+          - adk-python
+          - otel-python
+          - mem0-python
+          - mem0-typescript
+          - graphiti-python
+          - langgraph-store-python
+          - pgvector-python
+          - summarizer-python
+          - summarizer-typescript
+          - revocation-python
+          - revocation-cli
+          - revocation-typescript
+          - lineage-python
+          - support-rag-python
+          - unlearn-prompt-python
+          - unlearn-agent-python
+          - unlearn-rag-python
+          - unlearn-loop-python
+          - unlearn-cli
+          - unlearn-claude-agent-sdk-python
+          - unlearn-openai-agents-python
+          - unlearn-adk-python
+          - unlearn-graphiti-python
+          - unlearn-mem0-typescript
+          - unlearn-multiagent-python
+          - unlearn-mcp-otel-python
+          - source-withdrawal-python
+          - wrong-target-python
+          - partial-scan-python
+          - multi-correction-python
+          - version-recheck-python
+          - approved-plan-python
+          - partial-scan-typescript
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build withsay
+        run: |
+          cargo build -p withsay-cli
+          echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # TypeScript examples install the client from clients/typescript, which ships dist/.
+      - name: Build the TypeScript client
+        if: endsWith(matrix.example, '-typescript')
+        working-directory: clients/typescript
+        run: npm ci && npm run build
+      # Each example is offline and self-checking: a non-zero exit is a failed scenario.
+      - name: Run
+        working-directory: examples/${{ matrix.example }}
+        shell: bash
+        run: |
+          if [ -f run.sh ]; then sh run.sh
+          elif [ -f package.json ]; then npm ci && npm start
+          else uv run --locked main.py; fi

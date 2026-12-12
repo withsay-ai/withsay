@@ -1,0 +1,20 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"stop\")"
+---
+Stop {
+    harness: ClaudeCode,
+    session: "abc123",
+    cwd: "/Users/...",
+    message: Some(
+        "I've completed the refactoring. Here's a summary...",
+    ),
+    turn: None,
+    agent_id: None,
+    agent_type: None,
+    transcript_path: Some(
+        "~/.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+    ),
+    stop_hook_active: true,
+    subagent: false,
+}

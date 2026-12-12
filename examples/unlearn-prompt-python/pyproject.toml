@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-unlearn-prompt"
+version = "0.0.0"
+description = "withsay withholding on a prompt app: a retired pricing clause replaced by a placeholder in a template and a few-shot file"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

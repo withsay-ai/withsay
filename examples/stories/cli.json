@@ -1,0 +1,88 @@
+{
+  "example": "cli",
+  "family": "cli",
+  "language": "shell",
+  "title": "The CLI: a contradicted claim, the Stop hook, errata, and verify failing after one flipped byte",
+  "problem": "An agent says it pushed a commit; did the remote ever get it?",
+  "how": "`withsay check` asks the remote with `ls-remote` and signs the answer: a commit that was never pushed is CONTRADICTED and exits 2. The Claude Code Stop hook runs the same check on the last message and answers `{\"decision\":\"block\",...}`; each contradiction creates an erratum. `withsay verify` rechecks the ledger offline, and after one byte of `entries.jsonl` is changed it exits 4 and lists what no longer holds. The example restores the file afterwards.",
+  "prepare": null,
+  "run": [
+    "sh",
+    "run.sh"
+  ],
+  "command": "sh run.sh",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "`withsay init --dry-run` shows the settings it would write for a harness and writes nothing: no key, no ledger and no settings file exist afterwards. Only its first line is shown here.",
+      "line": {
+        "from": "^== withsay init --harness claude-code --dry-run",
+        "to": "^0 init-dry-run"
+      }
+    },
+    {
+      "caption": "`withsay check \"pushed to origin/main\"` looks at the remote: the commit was never pushed, so the claim is CONTRADICTED and the exit code is 2.",
+      "line": {
+        "from": "^== withsay init --harness none",
+        "to": "^1 check-unpushed"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "excerpt": "pushed to origin/main"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "The Claude Code Stop hook runs the same check on the last message and blocks the stop.",
+      "line": {
+        "from": "^== withsay hook",
+        "to": "^2 stop-hook"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "excerpt": "Pushed to origin/main"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "Both contradictions are active errata.",
+      "line": {
+        "from": "^== withsay errata",
+        "to": "^3 errata-active"
+      }
+    },
+    {
+      "caption": "`withsay verify` checks the signatures, the chain and the checkpoints: exit 0.",
+      "line": {
+        "from": "^== withsay verify",
+        "to": "^4 verify-intact"
+      }
+    },
+    {
+      "caption": "After one byte of the log is changed, `withsay verify` fails with exit 4. The example then restores the file.",
+      "line": {
+        "from": "^== flip one byte",
+        "to": "^5 verify-tampered"
+      }
+    },
+    {
+      "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. `--dry-run` lists what would be taken out and writes nothing; the real run takes out the same seven handlers, and the output lists the ledger, key and vault it left in place.",
+      "line": {
+        "from": "^== withsay init --harness claude-code; ",
+        "to": "^6 uninstall"
+      }
+    }
+  ]
+}

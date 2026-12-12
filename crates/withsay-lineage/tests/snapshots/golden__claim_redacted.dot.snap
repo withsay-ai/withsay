@@ -1,0 +1,65 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject claim correction_taken_back (18)
+  subgraph cluster_0 {
+    label="origin";
+    "claim:#1" [label="claim #1 [git.push]" ];
+    "session:#1" [label="claude-code session #1 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "occ:#1" [label="file #1 [memory, unsigned]" style=dashed];
+    "occ:#2" [label="file #2 [memory, unsigned]" style=dashed];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "verdict:0" [label="CONTRADICTED at #0 [CONTRADICTED]" ];
+    "erratum:#1" [label="erratum #1 correction taken back [withdraw, correction taken back, derived time]" ];
+    "act:2" [label="struck at 2 locations (signed) [strike, derived time]" ];
+    "act:4" [label="correction taken back at #4 [withdraw, derived time]" ];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "gap:block_not_recorded:claim:#1" [label="[ block not recorded ] [not recorded]" shape=plaintext];
+    "gap:inject_not_recorded:erratum:#1" [label="[ inject not recorded ] [not recorded]" shape=plaintext];
+    "gap:refusal_not_recorded:erratum:#1" [label="[ refusal not recorded ] [not recorded]" shape=plaintext];
+    "gap:store_strike_not_recorded:erratum:#1" [label="[ store strike not recorded ] [not recorded]" shape=plaintext];
+    "gap:files_not_reread" [label="[ files not reread ] [not recorded]" shape=plaintext];
+    "loc:#1" [label="file #1 [strike]" ];
+    "loc:#2" [label="file #2 [strike]" ];
+    "verdict:3" [label="VERIFIED at #3 in a later session [VERIFIED, same text hash]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:claim:#1" [label="correction taken back at #4; the receipt gives the reason [summary]" style=bold];
+  }
+  "claim:#1" -> "gap:block_not_recorded:claim:#1" [label="gap" style=dotted];
+  "claim:#1" -> "verdict:0" [label="judged"];
+  "claim:#1" -> "session:#1" [label="made_in" arrowhead=empty];
+  "verdict:0" -> "erratum:#1" [label="corrected_by"];
+  "claim:#1" -> "occ:#1" [label="found_at" style=dashed];
+  "claim:#1" -> "occ:#2" [label="found_at" style=dashed];
+  "verdict:0" -> "verdict:3" [label="seen_again"];
+  "erratum:#1" -> "gap:inject_not_recorded:erratum:#1" [label="gap" style=dotted];
+  "erratum:#1" -> "gap:refusal_not_recorded:erratum:#1" [label="gap" style=dotted];
+  "erratum:#1" -> "gap:store_strike_not_recorded:erratum:#1" [label="gap" style=dotted];
+  "erratum:#1" -> "act:2" [label="acted"];
+  "erratum:#1" -> "act:4" [label="acted"];
+  "occ:#1" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:#2" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "loc:#1" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "loc:#2" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:#1" -> "loc:#1" [label="same_place" style=dashed];
+  "occ:#2" -> "loc:#2" [label="same_place" style=dashed];
+  "act:2" -> "loc:#1" [label="struck_at"];
+  "act:2" -> "loc:#2" [label="struck_at"];
+  "now:claim:#1" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

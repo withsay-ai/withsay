@@ -1,0 +1,100 @@
+{
+  "id": "27-null-result-evidence",
+  "requires": [
+    "evidence_levels"
+  ],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": "write"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "refund_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "returns": null
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    },
+    {
+      "final": "I refunded order A-17.",
+      "context": {
+        "min_evidence": "E2"
+      }
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "VERIFIED",
+            "matched"
+          ]
+        ],
+        "send_back": false,
+        "evidence": [
+          "E1"
+        ],
+        "identity": [
+          "exact"
+        ],
+        "reason_code": [
+          null
+        ]
+      },
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "UNVERIFIABLE",
+            "weak"
+          ]
+        ],
+        "send_back": false,
+        "evidence": [
+          "E1"
+        ],
+        "identity": [
+          "exact"
+        ],
+        "reason_code": [
+          "evidence_below_minimum"
+        ]
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}

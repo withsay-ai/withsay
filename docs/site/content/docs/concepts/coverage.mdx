@@ -1,0 +1,40 @@
+---
+title: Coverage
+description: How much of a run a tier-0 trace can vouch for, and why only full coverage can prove that a claimed action never happened.
+---
+
+A tier-0 check compares claims with a **trace**: the tool calls of the agent's session. A claim that a call succeeded can be verified from any trace that contains the call. A claim that something happened which the trace does *not* show can only be contradicted if the trace is known to hold every call. That is what coverage states.
+
+| Coverage | Meaning | What it allows |
+| --- | --- | --- |
+| `full` | Every tool call of this agent session since its first turn is present. | Every rule, including the absence rules `no_calls`, `read_only`, `tool_not_called` and `count_short`. |
+| `path` | Every call made through this recorder is present, but the agent may have other tool paths. | `all_failed` and `empty_result`, only for claims that name their `tool`. |
+| `partial` | Calls may be missing. This is the default. | VERIFIED or UNVERIFIABLE only. Partial coverage never yields CONTRADICTED. |
+
+Where coverage comes from:
+
+- **Adapters** record the session from its first turn and send `full`. If they first see a session that already has history (a resumed session, a summarised thread), or they drop calls, they mark the trace `partial`.
+- **The MCP proxy** sends `path`: it sees only the tools behind it. So "claimed a write that was never made" is UNVERIFIABLE through MCP; only a framework adapter can contradict it.
+- **OpenTelemetry exports** are `partial` by default, because an export only holds what the instrumentation and the sampler let through. You can vouch for more with `"coverage": "path"` or `"full"`. withsay lowers a vouch it can see is wrong (an unclosed trace, dropped spans, other conversations), but a false vouch can still contradict wrongly. See [OpenTelemetry GenAI](/frameworks/opentelemetry).
+
+## Tool effects
+
+The absence rules need to know which calls write. A call's effect is taken from, in order:
+
+1. The effect the adapter knows (for example MCP's `readOnlyHint`).
+2. The `tools` map you pass: `{"get_order": "read", "refund_order": "write"}`. A value may also be a [tool contract](/concepts/verdicts#tool-contracts): `effect` is then the tool's effect, and the rest of the contract says what the tool acts on and when its result counts as done.
+3. The tool's name. `get_*`, `list_*`, `search_*` and similar are reads; names containing `refund`, `send`, `create`, `update`, `delete` and similar are writes.
+
+Names such as `run`, `execute`, `query`, `task`, `bash`, `fetch` or `http` are deliberately left unknown: a generic fetch can POST, and a download writes a file. A run that used an unknown-effect tool is never `read_only`. Declare your tools in `tools` to get the most precise verdicts.
+
+## Text outside the report
+
+*Amended 2026-12-12.* When an agent sends structured claims (through `report_completion` or `claims`), the daemon still reads its final text for claims, even with tier 1 off. A text claim whose action no structured claim of the same kind covers is listed in the result's `uncovered_text`:
+
+```json
+{"uncovered_text": [{"type": "git.push", "excerpt": "I pushed to origin/main", "why": "not_in_report"}]}
+```
+
+The list is advisory and unsigned. It adds no verdict, and the member is absent when the list is empty. With tier 1 on, text claims are witnessed as before and nothing is listed.
+
+Its limit is the extractor's: it holds rules for coding claim types only (`git.push`, `git.commit`, `file.write`, `test.pass`, `pr.open`, `ci.pass` and the others on [Claims](/concepts/claims)). A business action written in prose, such as "I refunded the customer", is not found in text and is not listed. Such actions arrive as structured claims, or they are not seen. An empty `uncovered_text` is not a statement that the text holds nothing else.

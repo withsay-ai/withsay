@@ -1,0 +1,105 @@
+[
+  {
+    "id": "tag-carried",
+    "why": "a string tag travels with the item",
+    "queries": [
+      "refund"
+    ],
+    "rows": [
+      {
+        "id": "m1",
+        "text": "Refund issued for A-17.",
+        "metadata": {
+          "source_version": "v3",
+          "review": "draft"
+        }
+      }
+    ],
+    "expect": {
+      "items": [
+        {
+          "id": "m1",
+          "text": "Refund issued for A-17.",
+          "source_version": "v3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "no-tag",
+    "why": "a row with no tag carries none",
+    "queries": [
+      "refund"
+    ],
+    "rows": [
+      {
+        "id": "m1",
+        "text": "Refund issued for A-17.",
+        "metadata": {
+          "review": "draft"
+        }
+      }
+    ],
+    "expect": {
+      "items": [
+        {
+          "id": "m1",
+          "text": "Refund issued for A-17."
+        }
+      ]
+    }
+  },
+  {
+    "id": "tag-not-a-string",
+    "why": "a tag that is present and not a string is an error, not a silent omission",
+    "queries": [
+      "refund"
+    ],
+    "rows": [
+      {
+        "id": "m1",
+        "text": "Refund issued for A-17.",
+        "metadata": {
+          "source_version": 3
+        }
+      }
+    ],
+    "expect": {
+      "raises": "TypeError"
+    }
+  },
+  {
+    "id": "mixed-rows",
+    "why": "order and per-row tags are kept",
+    "queries": [
+      "refund"
+    ],
+    "rows": [
+      {
+        "id": "m1",
+        "text": "Refund issued for A-17.",
+        "metadata": {
+          "source_version": "v3"
+        }
+      },
+      {
+        "id": "m2",
+        "text": "Ticket 88 is closed.",
+        "metadata": {}
+      }
+    ],
+    "expect": {
+      "items": [
+        {
+          "id": "m1",
+          "text": "Refund issued for A-17.",
+          "source_version": "v3"
+        },
+        {
+          "id": "m2",
+          "text": "Ticket 88 is closed."
+        }
+      ]
+    }
+  }
+]

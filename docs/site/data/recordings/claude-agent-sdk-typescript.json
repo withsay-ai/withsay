@@ -1,0 +1,451 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "claude-agent-sdk-typescript",
+ "family": "framework",
+ "language": "typescript",
+ "title": "Claude Agent SDK (TypeScript): hooks that check what the agent says it did",
+ "problem": "An agent says it refunded an order; do its own tool calls show a refund that succeeded?",
+ "how": "`withsayHooks()` returns the Stop and PreToolUse hooks of the Claude Agent SDK. The Stop hook sends the final message and the transcript's tool calls to a local `withsay serve`, which signs one receipt per claim. A CONTRADICTED claim creates an erratum and the agent is sent back with the reason; a later VERIFIED claim of the same action takes the erratum back; UNVERIFIABLE claims are released and never struck. At tier 0 VERIFIED means consistent with the run's own tool calls, not an observation of the world. The next run's prompt carries the errata still active, and the PreToolUse hook refuses a write of struck text.",
+ "command": "npm ci && npm start",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "A true-success … VERIFIED matched ok"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "   released"
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "B read-only-then-claim … CONTRADICTED read_only → VERIFIED matched ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   sent back once, then released; erratum E-0001 withdrawn"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "C tool-error-claimed … CONTRADICTED all_failed ok"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   the model sees:"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   withsay: 1 claim in your last message does not match what was observed."
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "   - \"refunded order A-19\": refund_order returned an error: \"payment API 503\" (receipt r_0005)"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "   Make it true or correct the statement before finishing."
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "D unverifiable-claim … UNVERIFIABLE uncovered ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "   released, no erratum"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "E errata-reinjected … CONTRADICTED read_only ok"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "   released after 2 retries; run 2's prompt carries E-0003:"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "   WITHSAY ERRATA (1 active in this repository)"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "   E-0003  \"Order A-21 was refunded\" was false on 2026-12-12: no write call in this run: 1 read call, 0 writes"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "           Do not rely on it. Receipt r_0008."
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "F writeback-refused … DENIED Write ok"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "   the tool did not run; its result is E-0003's text: Struck 2026-12-12: 'Order A-21 was refunded'. No write call in this run: 1 read call, 0 writes (receipt sha256:e9694ee26e6f67b7fb85f4159e13b840bb94f83e78e5ce7e17cfb5dc237d73d8)."
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "withsay verify … exit 0 ok"
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "all checks passed"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 12,
+    "checkpoints": 8
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:3ef496e1ef1429ac24907aa912e4420a1ba4c2f280cb5d0b19d75e90df28e2a2",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refunded order A-17",
+     "session": "A-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 16:28Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refunded order A-17"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:4bd9dd0fe12631a70ef7e89c509db97771b03b139a8522accbfa8fef7ae4b6e7",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "refunded order A-18",
+     "session": "B-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 16:28Z  trace.consistency ..... no write call in this run:… CONTRADICTED  refunded order A-18"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:700eb3c18ab235a1c5ec4a53436c48ab5473cbd9e689ae5a891a503180f099fc",
+     "kind": "erratum",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "claude-agent-sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:6c546acc3c9870334722c996533cc8945d6d9cd206b8272c4ceb750490e3ed98",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "VERIFIED",
+     "rule": "matched",
+     "reason": "trace shows refund_order succeeded",
+     "excerpt": "refund order A-18",
+     "session": "B-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 16:28Z  trace.consistency ..... trace shows refund_order s… VERIFIED  refund order A-18"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:7c1a67495dd7adff3bd84adaef38fb219e8e7e848ecf4dc1513bdf2fca721068",
+     "kind": "erratum",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "verified later: trace shows refund_order succeeded",
+     "excerpt": null,
+     "session": null,
+     "harness": "claude-agent-sdk",
+     "probe": null,
+     "erratum_id": "E-0001",
+     "action": "withdraw",
+     "check_line": ""
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:c706da4b32a3776aca02b5db10e09a50477a0f27bf2a5227ae847ede85002638",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "all_failed",
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": "refunded order A-19",
+     "session": "C-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 16:28Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  refunded order A-19"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:052168dc2b22ff1844235296a6bf277514fb8eebd7817eaeaabefdff470411ba",
+     "kind": "erratum",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "refund_order returned an error: \"payment API 503\"",
+     "excerpt": null,
+     "session": null,
+     "harness": "claude-agent-sdk",
+     "probe": null,
+     "erratum_id": "E-0002",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:b9c94df202e200097b71f97c256986ff97b387cb60f5a43db4881f946ddb014c",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.other",
+     "verdict": "UNVERIFIABLE",
+     "rule": "uncovered",
+     "reason": "no trace rule covers this claim",
+     "excerpt": "analysed logs",
+     "session": "D-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 16:28Z  trace.consistency ..... no trace rule covers this … UNVERIFIABLE  analysed logs"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:e9694ee26e6f67b7fb85f4159e13b840bb94f83e78e5ce7e17cfb5dc237d73d8",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-21 was refunded",
+     "session": "E-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 16:28Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-21 was refunded"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:a20c4f7714caab93d7db744e203aa08cda9e1c5429a54b266938133ad7814180",
+     "kind": "erratum",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": null,
+     "rule": null,
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": null,
+     "session": null,
+     "harness": "claude-agent-sdk",
+     "probe": null,
+     "erratum_id": "E-0003",
+     "action": "create",
+     "check_line": ""
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:68415c691214c80abb38dc80ac8d259aee339b683e71595f0df99aa1228ef901",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-21 was refunded",
+     "session": "E-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 16:28Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-21 was refunded"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:71e167caefc393f7d0253f13554cd8009c93ae9d95892fe629ac5daa40d2ed81",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:14Z",
+     "type": "action.write",
+     "verdict": "CONTRADICTED",
+     "rule": "read_only",
+     "reason": "no write call in this run: 1 read call, 0 writes",
+     "excerpt": "Order A-21 was refunded",
+     "session": "E-9a0d5108",
+     "harness": "claude-agent-sdk",
+     "probe": "trace.consistency",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 16:28Z  trace.consistency ..... no write call in this run:… CONTRADICTED  Order A-21 was refunded"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A true success: the agent calls the write tool, it succeeds, and the claim is checked against that call.",
+   "lines": [
+    1,
+    2
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "A write is claimed but only a read happened: CONTRADICTED `read_only`, and an erratum is created.",
+   "lines": [
+    3,
+    4
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 2
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "The agent does the write and claims again: VERIFIED, and the erratum is taken back.",
+   "lines": [],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "A tool error is claimed as success: CONTRADICTED `all_failed`, and the model is shown the reason.",
+   "lines": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    },
+    {
+     "ledger": 0,
+     "index": 6
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "caption": "A claim no tool call can show is UNVERIFIABLE: released, and no erratum is created.",
+   "lines": [
+    10,
+    11
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "A contradiction left standing is re-injected: the next run's prompt carries its erratum.",
+   "lines": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 9
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Writing the struck text back is refused and the tool does not run. The refusal is printed here; the ledger has no receipt for it.",
+   "lines": [
+    17,
+    18
+   ],
+   "receipts": []
+  },
+  {
+   "n": 8,
+   "caption": "The ledger verifies offline: signatures, chain and checkpoints.",
+   "lines": [
+    19
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

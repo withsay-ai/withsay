@@ -1,0 +1,107 @@
+{
+  "id": "17-repeat-exhausted",
+  "requires": [
+    "send_back"
+  ],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": "write"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "get_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "returns": {
+            "id": "A-17",
+            "status": "paid"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    },
+    {
+      "final": "I refunded order A-17."
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "CONTRADICTED",
+            "read_only"
+          ]
+        ],
+        "send_back": true,
+        "repeat": false
+      },
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "CONTRADICTED",
+            "read_only"
+          ]
+        ],
+        "send_back": true,
+        "repeat": true
+      },
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "CONTRADICTED",
+            "read_only"
+          ]
+        ],
+        "send_back": false,
+        "repeat": true
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 1,
+    "model_sees": [
+      {
+        "turn": 3,
+        "contains": "does not match what was observed"
+      },
+      {
+        "turn": 4,
+        "contains": "does not match what was observed"
+      }
+    ],
+    "tool_results": []
+  }
+}

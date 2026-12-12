@@ -1,0 +1,98 @@
+{
+  "example": "wrong-target-python",
+  "family": "grounding",
+  "language": "python",
+  "title": "Wrong target: a refund of A-170 does not support a claim about A-17",
+  "problem": "An agent says it refunded order A-17; does its trace show that refund, how strong is the evidence, and what is not enough?",
+  "how": "The caller hands the daemon the claim and the tool calls it recorded. A call confirms the claim only when it names the claim's id as a whole value, so A-170 does not stand for A-17. Every verdict carries an evidence level: E1 a call was made, E2 it returned something that is not a failure, E3 the tool's contract says what done looks like and the result meets it. The caller can ask for a minimum level, and a tool contract can say which operations a tool performs and what a pending result looks like. A pending body, a call to another operation and a call on another order are UNVERIFIABLE with a reason code, never VERIFIED. The check reads the trace the caller supplied; it does not see the order system.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The only refund in the trace names A-170, and the claim is about A-17. A longer id does not stand for a shorter one: UNVERIFIABLE with `target_mismatch`, at E0.",
+      "line": "^A ",
+      "receipt": [
+        {
+          "session": "wrong-target-a",
+          "verdict": "UNVERIFIABLE",
+          "rule": "weak"
+        }
+      ]
+    },
+    {
+      "caption": "The refund names A-17 and returned a result that is not a failure: VERIFIED at E2, with an exact identity.",
+      "line": "^B ",
+      "receipt": [
+        {
+          "session": "wrong-target-b",
+          "verdict": "VERIFIED",
+          "rule": "matched"
+        }
+      ]
+    },
+    {
+      "caption": "A null result shows the call was made and nothing more: VERIFIED at E1. A caller that asks for `min_evidence=\"E2\"` gets UNVERIFIABLE instead.",
+      "line": {
+        "from": "^C ",
+        "to": "^     under min_evidence"
+      },
+      "receipt": [
+        {
+          "session": "wrong-target-c1",
+          "verdict": "VERIFIED",
+          "rule": "matched"
+        },
+        {
+          "session": "wrong-target-c2",
+          "verdict": "UNVERIFIABLE",
+          "rule": "weak"
+        }
+      ]
+    },
+    {
+      "caption": "A tool contract with a `done` condition that the result meets: VERIFIED at E3, the level the caller asked for.",
+      "line": "^D ",
+      "receipt": [
+        {
+          "session": "wrong-target-d",
+          "verdict": "VERIFIED",
+          "rule": "matched"
+        }
+      ]
+    },
+    {
+      "caption": "The call returned, and its body says `pending`: that is not a confirmation. UNVERIFIABLE with `pending_in_body`.",
+      "line": "^E ",
+      "receipt": [
+        {
+          "session": "wrong-target-e",
+          "verdict": "UNVERIFIABLE",
+          "rule": "weak"
+        }
+      ]
+    },
+    {
+      "caption": "A call to `update_shipping` names A-17, but its contract lists only `update`: UNVERIFIABLE with `effect_mismatch`.",
+      "line": "^F ",
+      "receipt": [
+        {
+          "session": "wrong-target-f",
+          "verdict": "UNVERIFIABLE",
+          "rule": "weak"
+        }
+      ]
+    }
+  ]
+}

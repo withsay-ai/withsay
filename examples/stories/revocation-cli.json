@@ -1,0 +1,81 @@
+{
+  "example": "revocation-cli",
+  "family": "revocation",
+  "language": "shell",
+  "title": "Revocation checks from the shell: no client library, and no exit 0",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "how": "`withsay revocation-check --request FILE` reads one JSON request: the declared withdrawal, an optional control, the items each tested route returned and the routes the caller did not test. It signs one receipt per route and exits 2 when the source was found on a tested route and 3 for everything else that ran, because not finding a source shows nothing about routes nobody tested. A request over a limit exits 64 and appends nothing. The receipts hold labels and hashes, not the source text.",
+  "prepare": null,
+  "run": [
+    "sh",
+    "run.sh"
+  ],
+  "command": "sh run.sh",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A: the route returns the withdrawn text: the check exits 2 and prints a CONTRADICTED `leak_marker` line.",
+      "line": {
+        "from": "^== withsay revocation-check --request leak",
+        "to": "^A leak-line"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "B: the same route without it, and a control found: exit 3 and the fixed statement, which does not say the source is gone.",
+      "line": {
+        "from": "^== withsay revocation-check --request clear",
+        "to": "^B statement"
+      },
+      "receipt": [
+        {
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed"
+        },
+        {
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "caption": "C: a marker under 12 characters is refused with exit 64, and nothing is appended to the ledger.",
+      "line": {
+        "from": "^== withsay revocation-check --request bad",
+        "to": "^C nothing-appended"
+      }
+    },
+    {
+      "caption": "D: `withsay watch --no-follow` prints the four receipts that the first two requests signed.",
+      "line": {
+        "from": "^== withsay watch",
+        "to": "^D receipts-printed"
+      }
+    },
+    {
+      "caption": "E: `withsay verify` exits 0.",
+      "line": {
+        "from": "^== withsay verify",
+        "to": "^E verify"
+      }
+    },
+    {
+      "caption": "F: no marker text is in the log, nor in the decoded export.",
+      "line": {
+        "from": "^== grep for",
+        "to": "^F no-source-text"
+      }
+    }
+  ]
+}

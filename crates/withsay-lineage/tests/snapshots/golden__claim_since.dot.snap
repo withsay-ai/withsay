@@ -1,0 +1,25 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject claim correction_taken_back (4)
+  subgraph cluster_0 {
+    label="origin";
+    "boundary:since" [label="3 earlier receipts of this subject are outside the window [not shown]" style="rounded"];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "verdict:4" [label="VERIFIED at #4 in a later session [VERIFIED, same text hash]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="correction taken back at #5; the receipt gives the reason [summary]" style=bold];
+  }
+  "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

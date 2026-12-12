@@ -1,0 +1,11 @@
+/target/
+.withsay/
+/docs/source/
+.claude/settings.local.json
+.impeccable/
+/docs/book/book/
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.egg-info/

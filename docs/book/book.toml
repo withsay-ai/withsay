@@ -1,0 +1,8 @@
+[book]
+title = "Withsay.ai user guide"
+authors = ["Withsay.ai contributors"]
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://github.com/rushabh31/withsay.ai"

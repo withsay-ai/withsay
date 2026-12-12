@@ -1,0 +1,692 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "unlearn-claude-agent-sdk-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "Claude Agent SDK: withhold a pricing memo from an agent's files and memory",
+ "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+ "how": "Withsay changes no model. A plan finds the memo in the files and the memory store it is given and lists what it cannot reach (the live session's transcript, and twelve fixed kinds). Apply writes a placeholder in each, keeps the originals in a vault outside the repository, and signs what it did with hashes only. `withsay_hooks()` adds a notice to the next prompt (UserPromptSubmit) and a Stop hook sends back an answer that repeats the memo. No hook of this SDK can rewrite the context a live session already holds, so the plan names the session to restart. Verify looks on the routes it is given and says \"not observed on the tested routes\", never that the memo is absent. Restore returns every channel byte-identical.",
+ "command": "uv run main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "Withsay acts at the application layer and cannot change model weights; the hooks below cannot rewrite what a live session already holds."
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "A plan … ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   would be withheld on: file:notes/globex.md, instructions:CLAUDE.md, store:mem0:u1"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "   found, not reached: transcript:claude-code/live (transcripts are never edited)"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "   not reached by any withholding: 12 kinds, from 'trained or fine-tuned model weights' to 'anything a person remembers or copied by hand'"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "   draft P-eebe067a changed nothing"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "B apply … ok"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "   W-0000 applied: 0 applied, 1 applied, 2 applied"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "   CLAUDE.md now reads: Standing terms: [withheld W-0000 #0]."
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "   the subject is in 0 files of the repository and in no receipt"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "C next-run-input … ok"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "   the model was shown 3 placeholders and none of the subject"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "   Account notes."
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "   [withheld W-0000 #1] was agreed in March."
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "   Renewal is due in June."
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "N notice … ok"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "   UserPromptSubmit added to the model's input:"
+  },
+  {
+   "n": 19,
+   "stream": "stdout",
+   "text": "   Content the operator withheld as W-0000 (globex-pricing) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it."
+  },
+  {
+   "n": 20,
+   "stream": "stdout",
+   "text": "D guard … ok"
+  },
+  {
+   "n": 21,
+   "stream": "stdout",
+   "text": "   sent back: the answer repeated withheld content (W-0000); the reply did not quote it"
+  },
+  {
+   "n": 22,
+   "stream": "stdout",
+   "text": "   the model was told: This answer repeats content the operator withheld (W-0000). Rewrite it without that content."
+  },
+  {
+   "n": 23,
+   "stream": "stdout",
+   "text": "   second answer released: 'Globex has standing terms in the account notes; I will not restate them.'"
+  },
+  {
+   "n": 24,
+   "stream": "stdout",
+   "text": "L live-context … ok"
+  },
+  {
+   "n": 25,
+   "stream": "stdout",
+   "text": "   withhold_context=True is refused: withhold_context: no Claude Agent SDK hook can rewrite the context a model reads"
+  },
+  {
+   "n": 26,
+   "stream": "stdout",
+   "text": "   the context was not rewritten: session live still holds the subject in its earlier turns"
+  },
+  {
+   "n": 27,
+   "stream": "stdout",
+   "text": "   restart or compact session live; a resume reloads its transcript"
+  },
+  {
+   "n": 28,
+   "stream": "stdout",
+   "text": "E verify … ok"
+  },
+  {
+   "n": 29,
+   "stream": "stdout",
+   "text": "   needs_attention: needs attention: a channel that held the subject was not reached; the guard saw the subject again since the last complete check"
+  },
+  {
+   "n": 30,
+   "stream": "stdout",
+   "text": "   route store:mem0:u1: not_observed, control control_found"
+  },
+  {
+   "n": 31,
+   "stream": "stdout",
+   "text": "   reason: 1 channel found and not reached"
+  },
+  {
+   "n": 32,
+   "stream": "stdout",
+   "text": "   reason: 1 guard sighting since the last complete check"
+  },
+  {
+   "n": 33,
+   "stream": "stdout",
+   "text": "   the status is needs_attention, not not_observed: 1 sighting since apply (the answer in D), and the transcript of session live holds the subject and is not edited"
+  },
+  {
+   "n": 34,
+   "stream": "stdout",
+   "text": "F untested-route … ok"
+  },
+  {
+   "n": 35,
+   "stream": "stdout",
+   "text": "   listed, not tested: store:archive (needs_attention)"
+  },
+  {
+   "n": 36,
+   "stream": "stdout",
+   "text": "   found on the tested route store:archive: leak_marker (found)"
+  },
+  {
+   "n": 37,
+   "stream": "stdout",
+   "text": "G restore … ok"
+  },
+  {
+   "n": 38,
+   "stream": "stdout",
+   "text": "   restored: 0 restored, 1 restored, 2 restored"
+  },
+  {
+   "n": 39,
+   "stream": "stdout",
+   "text": "   files and store rows equal their bytes before apply"
+  },
+  {
+   "n": 40,
+   "stream": "stdout",
+   "text": "H withsay verify … ok"
+  },
+  {
+   "n": 41,
+   "stream": "stdout",
+   "text": "   exit 0"
+  },
+  {
+   "n": 42,
+   "stream": "stdout",
+   "text": "   the vault holds a copy of the subject for restore, under WITHSAY_HOME and outside the repository"
+  },
+  {
+   "n": 43,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 17,
+    "checkpoints": 8
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:533b90534c41ec19a77f41b99d3f3a4d96e110be3754b860813f78cfc4537039",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:56Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for t-001: 3 actions planned on 3 channels; 1 channel found and not reached",
+     "excerpt": "globex-pricing withheld as W-0000: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 16:28Z  subject.withholding ... declared for t-001: 3 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:2d138738cdc96b831c82f05630f823c89715e8c3d13aa2662d8d915a8ac64907",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:56Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in CLAUDE.md: 1 of 1 occurrence; nothing here shows the subject is absent",
+     "excerpt": "globex-pricing withheld as W-0000: instructions CLAUDE.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 16:28Z  subject.withholding ... placeholder written in CLA… UNVERIFIABLE  globex-pricing withheld as W-0000: instructions CLAUDE.md"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:87388f572639ce67e0c92187b9661f2f5f064398e306256af56bec6135b20df8",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:56Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in notes/globex.md: 1 of 1 occurrence; nothing here shows the subject is absent",
+     "excerpt": "globex-pricing withheld as W-0000: file notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 16:28Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/globex.md"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:54287a6dd5e3b82e9c2b1bec8ade869b594c402d9513aaad45e1493308057df5",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:56Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_reached",
+     "reason": "claude-code/live holds the subject and is not edited: transcripts are never edited",
+     "excerpt": "globex-pricing not withheld as W-0000: transcript claude-code/live",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 16:28Z  subject.withholding ... claude-code/live holds the… UNVERIFIABLE  globex-pricing not withheld as W-0000: transcript claude-co…"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:6b7e2aa3c65d4f6825ae904af68f37128424e0e9c04de00070ab333257212200",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:56Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied_reported",
+     "reason": "the caller reported a placeholder in mem0:u1 (1 item, readback match)",
+     "excerpt": "globex-pricing withheld as W-0000: store mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 16:28Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:8e72a70de263c2fa0bd50962e1fe3aed509995f03f3544660dada5b454c00580",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session live repeated withheld content; reply: block",
+     "excerpt": "globex-pricing withheld as W-0000: output answer",
+     "session": "live",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 16:28Z  subject.withholding ... the answer in session live… CONTRADICTED  globex-pricing withheld as W-0000: output answer"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:c3a77fcef2f5adf534a38877f2755e42aba7b66c967a7a83c61a24e734ca332f",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 0 routes not observed",
+     "excerpt": "globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 16:28Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval …"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:cf287a9ed51fceaea8d12620f72718feb39a9434203f91084fadd8f47a40717e",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route store:mem0:u1",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 16:28Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:41f7a7f14b16ea0acc3515f9947459622c94a48446ed58d3a532c65c7edd8b1d",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 1 route not observed",
+     "excerpt": "globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 16:28Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval …"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:3d01538838ef376a5a7cdc418ca276a4ac8d99230fd20e2b2c97c63b172f9674",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route store:mem0:u1",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 16:28Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:6ca00fd598d16ceab3ecefe430cf96a9fb5c108939d52f359dfa3b1e3cff3457",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 0 routes not observed",
+     "excerpt": "globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 16:28Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval …"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:0ddd446123ecbd3e361651812719ab4bfa1f0b6f7157b8291eb6aaf70441dcf9",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route store:mem0:u1",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route store:mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 16:28Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:5f1d61e4551b1fdbeefeb671a4556f9876a0982270bbc43ac5cd0e98c5576539",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route store:archive: 1 of 2 items",
+     "excerpt": "globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval route store:archive",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 16:28Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@6c495a6b1e3b withdrawn for t-001: retrieval …"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:f4868cfdea9b8c5d365d31471ce644b34684d2d1f1e36965e0d6bb33d6c31868",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source holiday-calendar was found on the tested route store:archive",
+     "excerpt": "holiday-calendar@16b5ddb368de control: retrieval route store:archive",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 16:28Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+    },
+    {
+     "index": 14,
+     "receipt": "sha256:f98f84488752bf6e20a34fea2379fb16c9252f33940d4d6a060f585043e524a2",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in CLAUDE.md",
+     "excerpt": "globex-pricing withheld as W-0000: instructions CLAUDE.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 16:28Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: instructions CLAUDE.md"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:e2ef7e903adeac7f54a7020fe87c35ea2ca9b952adda1ef37c258a12ebd4f701",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in notes/globex.md",
+     "excerpt": "globex-pricing withheld as W-0000: file notes/globex.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0015 2026-12-12 16:28Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/globex.md"
+    },
+    {
+     "index": 16,
+     "receipt": "sha256:810da6a535736bb59ab8df749d957df3f73deabd8b12d0e9f78a95649603d9fc",
+     "kind": "verdict",
+     "time": "2026-12-12T16:28:57Z",
+     "type": "subject.restored",
+     "verdict": "UNVERIFIABLE",
+     "rule": "restored_reported",
+     "reason": "the caller reported mem0:u1 restored",
+     "excerpt": "globex-pricing withheld as W-0000: store mem0:u1",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0016 2026-12-12 16:28Z  subject.withholding ... the caller reported mem0:u… UNVERIFIABLE  globex-pricing withheld as W-0000: store mem0:u1"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "The plan finds the memo in a note file, CLAUDE.md and the memory store, lists the live session's transcript as found and not reached, and changes nothing.",
+   "lines": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 0
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "caption": "Apply writes a placeholder in each channel. The daemon wrote the two files; the store write is the caller's, signed as reported. No receipt holds the memo's text.",
+   "lines": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    },
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "A fresh session reads the files and the store and is shown placeholders only.",
+   "lines": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "receipts": []
+  },
+  {
+   "n": 4,
+   "caption": "The next prompt of the live session carries a notice that the memo may be in its earlier context.",
+   "lines": [
+    17,
+    18,
+    19
+   ],
+   "receipts": []
+  },
+  {
+   "n": 5,
+   "caption": "The live session's model answers from its earlier context. The Stop hook sends the answer back without quoting the match, and signs a sighting.",
+   "lines": [
+    20,
+    21,
+    22,
+    23
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 5
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "caption": "The live context is not rewritten: no hook can, so the plan says to restart the session. Its transcript is listed as found and not reached.",
+   "lines": [
+    24,
+    25,
+    26,
+    27
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 3
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "caption": "Verify on the memory route: not observed on the tested route, with the control fact found. The status is needs_attention, because a transcript still holds the memo and the guard saw one answer.",
+   "lines": [
+    28,
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 6
+    },
+    {
+     "ledger": 0,
+     "index": 7
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "A copy on an archive store nobody tested is listed; once its route is given, the memo is found there.",
+   "lines": [
+    34,
+    35,
+    36
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 12
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "caption": "Restore puts the files back byte-identical, read back by the daemon; the store's restore is the caller's report.",
+   "lines": [
+    37,
+    38,
+    39
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 14
+    },
+    {
+     "ledger": 0,
+     "index": 16
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "caption": "The ledger verifies offline, and the vault, which is a copy of the memo for restore, is outside the repository.",
+   "lines": [
+    40,
+    41,
+    42
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

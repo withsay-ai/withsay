@@ -1,0 +1,21 @@
+{
+  "name": "withsay-example-langchain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "withsay + LangChain createAgent and Deep Agents: an order-support agent whose final answers are checked against its own tool calls",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "@langchain/core": "~1.5.4",
+    "@langchain/langgraph": "~1.7.8",
+    "deepagents": "~1.17.3",
+    "langchain": "~1.6.11",
+    "withsay": "file:../../clients/typescript",
+    "zod": "~4.6.7"
+  }
+}

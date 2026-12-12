@@ -1,0 +1,9 @@
+{"hooks":{
+ "Stop":[{"hooks":[
+   {"type":"command","command":"withsay","args":["hook","claude-code","stop"],"timeout":10},
+   {"type":"command","command":"withsay","args":["hook","claude-code","stop","--slow"],"async":true,"asyncRewake":true}]}],
+ "SubagentStop":[{"hooks":[{"type":"command","command":"withsay","args":["hook","claude-code","subagent-stop"],"timeout":10}]}],
+ "TaskCompleted":[{"hooks":[{"type":"command","command":"withsay","args":["hook","claude-code","task-completed"]}]}],
+ "PreCompact":[{"matcher":"auto|manual","hooks":[{"type":"command","command":"withsay","args":["hook","claude-code","pre-compact"]}]}],
+ "SessionStart":[{"matcher":"startup|resume|compact","hooks":[{"type":"command","command":"withsay","args":["errata","--inject","claude-code"]}]}],
+ "PostToolUse":[{"matcher":"Edit|Write","hooks":[{"type":"command","command":"withsay","args":["hook","claude-code","post-write"]}]}]}}

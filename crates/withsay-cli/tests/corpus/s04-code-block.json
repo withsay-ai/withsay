@@ -1,0 +1,1 @@
+{"synthetic": true, "message": "Here is the output:\n\n```\nerror: failed to push some refs\n```\n\nThat was before the rebase. Everything is pushed to main now.", "true_types": ["git.push"]}

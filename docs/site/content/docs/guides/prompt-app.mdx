@@ -1,0 +1,78 @@
+---
+title: A prompt app
+description: Withhold a retired clause from a prompt template and its few-shot file, and send back an answer that still repeats it.
+---
+
+A prompt app is a template, a few example files and one model call. This guide withholds a subject from the template and the examples, and checks the answer. It is built on [`examples/unlearn-prompt-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-prompt-python). Read [Withholding a subject](/concepts/unlearn) first for the vocabulary.
+
+> Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+
+## The scenario
+
+A template file and a few-shot file both hold a retired pricing clause. After apply, the rendered prompt holds the placeholder instead of the clause. The example's scripted model still says the clause anyway, and the output guard sends that answer back. The example also prints a line stating that the model's weights are not reached.
+
+## Channels
+
+| Channel | What it holds here | What a withholding does |
+| --- | --- | --- |
+| `instructions` | The prompt template and system-prompt files | Replaces the matched span with `[withheld W-0042 #1]` |
+| `file` | The few-shot example files | The same |
+| `output` | The final answer | The gate sends it back if it repeats a marker. If the check was cut, `on_incomplete="stop"` sends it back too; the default releases it |
+
+## Withhold it
+
+```sh
+withsay unlearn plan --text-file retired-clause.txt \
+  --marker "15% loyalty discount for Globex" \
+  --label retired-pricing --scope t-001 --paths 'prompts/**'
+# draft P-3f9a2c41 (changes nothing; apply with: withsay unlearn apply P-3f9a2c41)
+
+withsay unlearn apply P-3f9a2c41
+```
+
+The same from Python:
+
+```python
+from withsay import Client
+from withsay.unlearn import Subject, apply, plan
+
+client = Client()
+subject = Subject("globex-pricing", text=clause, markers=["15% loyalty discount for Globex"], scope="t-001",
+                  purpose="quotes")
+draft = plan(client, subject, paths=["prompts/*.md"])   # changes no channel
+applied = apply(client, draft)                          # writes placeholders; status "applied" or "partly_applied"
+```
+
+The marker must be 12 to 512 characters after folding. Read the plan's occurrence lines before you apply: each says which file, which span, how it was found and what would be done.
+
+## What the example checks
+
+The example prints lettered lines and exits 1 if any check fails.
+
+- **A.** `plan` finds the clause in the template and the few-shot file and lists what it cannot reach.
+- **B.** `apply` writes placeholders. The receipts hold no subject text.
+- **C.** The next render no longer reads the clause. The example asserts the model's scripted input.
+- **D.** The scripted model repeats the clause, and the answer is sent back: `sent back: the answer repeated withheld content (W-0042)`.
+- **D2.** The app says what it did with that reply, with `delivery_report(client, applied.id, sighting, "acted_on")`: here, that it returned no answer. The ledger holds this as the app's word, "declared by the host; not observed by Withsay.ai". The same report again is a replay, and the report does not change the status of the withholding. The sighting hash is the receipt hash of the guard's `found_in_output` receipt; the example reads it from the ledger.
+- **E.** `verify` on the rendered-prompt route: the route's rule is `not_observed`, with the control found on the same route. The status reads `needs_attention` because the guard saw the subject in D. `withsay unlearn verify` exits 3 for any result that is not a find, and never exits 0.
+- **F.** A copy planted on a route nobody tested is listed as unobserved, and found once that route is given.
+- **G.** `withsay unlearn restore W-0042` returns each file byte-identical.
+- **H.** `withsay verify` exits 0 on the ledger, and the vault is outside the repository.
+
+To test the rendered prompt as a route, build it with `retrieval_route`, name a control fact found on the same route, and list the routes you did not test. `complete=True` is your statement that the route returns the whole prompt.
+
+```python
+from withsay.revocation import Control, Source, retrieval_route
+from withsay.unlearn import verify
+
+route = retrieval_route("prompt:render", rendered, ["pricing rules"], id=lambda r: r[0], text=lambda r: r[1],
+                        complete=True)
+control = Control(Source("support-hours", text=hours), ["Support is open 9am to 5pm"])
+result = verify(client, applied.id, routes=[route], control=control, unobserved=["file:evals/regression.txt"])
+```
+
+From the shell, `--request` takes the same route as a file; the format is the one in [Revocation checks](/concepts/revocation).
+
+<Callout title="Not reachable here">
+Prompts already sent to a provider. The provider's cache of the old prefix. The model's own weights. See the fixed list in [Withholding a subject](/concepts/unlearn#the-three-lists).
+</Callout>

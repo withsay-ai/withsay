@@ -1,0 +1,75 @@
+{
+  "example": "unlearn-graphiti-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "A Graphiti edge fact is withheld and re-embedded; the episode that states it is listed as not reached",
+  "problem": "A knowledge graph keeps a fact on an edge, and the episode it came from keeps the same words. What does withholding the edge change, and what does withsay say it left alone?",
+  "how": "`GraphitiConnector` implements the connector interface on an in-file fake of a Graphiti graph. `plan` locates the edges and names the one that states the subject; `apply` rewrites that edge's fact to a placeholder on the same edge, re-embeds it with the caller's embedder and keeps the original in a vault outside the repository. Retrieval then returns the placeholder, and a write of the fact back through `add_episode` is refused. `verify` tests only the routes it is given: the connector's own top-k search cannot be vouched complete, a route over the whole scope can, and the episode is another channel that nobody tested until its route is given, when it is found. `restore` writes the original fact, attributes and embedding back. withsay acts on the edge facts it is given and cannot change model weights.",
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A: plan finds the one edge that states the fact, writes nothing, lists 12 things no withholding reaches (the model's weights first) and the graph's history items as not reached.",
+      "line": {
+        "from": "^A plan",
+        "to": "^W weights"
+      }
+    },
+    {
+      "caption": "B: apply rewrites the fact of e3 to a placeholder on the same edge and re-embeds it once; the other edges and the receipts hold no subject text.",
+      "line": {
+        "from": "^B apply",
+        "to": "^B receipts"
+      },
+      "receipt": {
+        "rule": "applied_reported"
+      }
+    },
+    {
+      "caption": "C: what the next run retrieves from the graph holds the placeholder, not the fact.",
+      "line": "^C next retrieval"
+    },
+    {
+      "caption": "E: the whole scope searched with a control fact found on the same route: not observed on the tested routes, with the fixed sentence, yet the status is `needs_attention` because the plan listed the graph's history as not reached and no route reads it. The connector's own top-k search is not vouched complete and says `needs_attention` too.",
+      "line": {
+        "from": "^E verify …",
+        "to": "^E verify through"
+      },
+      "receipt": {
+        "rule": "not_observed",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "L: the fact written back through add_episode is refused before it reaches the graph.",
+      "line": "^L write-back"
+    },
+    {
+      "caption": "S: the refusal is a sighting of the subject, so verify counts one sighting since the declaration.",
+      "line": "^S verify"
+    },
+    {
+      "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and the status stays `needs_attention` because the history items are still listed as not reached; once its route is given, verify finds the fact.",
+      "line": {
+        "from": "^F episode not tested",
+        "to": "^F episode route given"
+      },
+      "receipt": {
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "G: restore writes back the original fact, attributes and embedding; the stored property map equals the one before.",
+      "line": "^G restore",
+      "receipt": {
+        "rule": "restored_reported"
+      }
+    },
+    {
+      "caption": "H: `withsay verify` exits 0 on the ledger, and the vault is outside the repository.",
+      "line": "^H ledger verify"
+    }
+  ]
+}

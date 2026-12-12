@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-otel"
+version = "0.0.0"
+description = "withsay + OpenTelemetry GenAI: claims checked against OTLP/JSON execute_tool spans, verdicts emitted as spans"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

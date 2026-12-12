@@ -1,0 +1,16 @@
+{
+  "name": "withsay-example-summarizer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "withsay source grounding: a document summary checked against the document, then traced and struck",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "withsay": "file:../../clients/typescript"
+  }
+}

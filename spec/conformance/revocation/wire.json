@@ -1,0 +1,133 @@
+{
+  "_about": "Section 19.2 request params and result, in full. A value that depends on a hash or on the ledger is the string \"<computed>\"; the receipt indexes are examples. checkpoint_b64 is the base64 of the JSON {\"thread\":\"thread-42\",\"state\":{\"note\":\"Orders ship within five business days of confirmation.\"}}, of which 3 keys and 2 string leaves are scanned. Item m1 carries no source_version: the leak is a marker match (leak_marker), not a tag match, and a tag that equals the version id would make it leak_tagged.",
+  "request": {
+    "withdrawal": {
+      "source": {
+        "id": "pricing-agreement",
+        "text": "Clause 4. The loyalty discount of 15 percent for Vantor applies to every renewal. Reference code PA-2026-0042 governs this clause."
+      },
+      "markers": [
+        "loyalty discount of 15 percent for Vantor",
+        "PA-2026-0042 governs"
+      ],
+      "tenant": "t-001",
+      "purpose": "quotes",
+      "by": "legal-ops",
+      "effective": "2020-01-01T00:00:00Z"
+    },
+    "control": {
+      "source": {
+        "id": "shipping-terms",
+        "text": "Clause 9. Orders ship within five business days of confirmation."
+      },
+      "markers": [
+        "ship within five business days"
+      ]
+    },
+    "routes": [
+      {
+        "kind": "retrieval",
+        "name": "store:memories/t-001",
+        "queries": [
+          "Vantor discount",
+          "shipping time"
+        ],
+        "items": [
+          {
+            "id": "m1",
+            "text": "Per the agreement we apply the loyalty discount of 15 percent for Vantor to this renewal."
+          },
+          {
+            "id": "m2",
+            "text": "Standard orders ship within five business days of confirmation."
+          },
+          {
+            "id": "m3",
+            "text": "Quarterly newsletter draft for the customer success team."
+          }
+        ],
+        "complete": true
+      },
+      {
+        "kind": "resume",
+        "name": "checkpoint:thread-42",
+        "checkpoint_b64": "eyJ0aHJlYWQiOiAidGhyZWFkLTQyIiwgInN0YXRlIjogeyJub3RlIjogIk9yZGVycyBzaGlwIHdpdGhpbiBmaXZlIGJ1c2luZXNzIGRheXMgb2YgY29uZmlybWF0aW9uLiJ9fQ=="
+      }
+    ],
+    "unobserved": [
+      "vector-index:quotes",
+      "nightly-export"
+    ],
+    "context": {
+      "session": "rev-conformance",
+      "harness": "sdk"
+    }
+  },
+  "result": {
+    "status": "leak",
+    "statement": "the withdrawn source was found on a tested route",
+    "version": "<computed>",
+    "withdrawal_sha256": "<computed>",
+    "routes": [
+      {
+        "kind": "retrieval",
+        "name": "store:memories/t-001",
+        "rule": "leak_marker",
+        "verdict": "CONTRADICTED",
+        "reason": "marker found on the tested route store:memories/t-001: 1 of 3 items",
+        "claim_id": "<computed>",
+        "receipt": "<computed>",
+        "index": 7,
+        "hits": [
+          {
+            "item": "m1",
+            "marker": 0,
+            "by": "marker"
+          }
+        ],
+        "control": {
+          "rule": "control_found",
+          "verdict": "VERIFIED",
+          "reason": "the control source shipping-terms was found on the tested route store:memories/t-001",
+          "claim_id": "<computed>",
+          "receipt": "<computed>",
+          "index": 8
+        }
+      },
+      {
+        "kind": "resume",
+        "name": "checkpoint:thread-42",
+        "rule": "not_observed",
+        "verdict": "UNVERIFIABLE",
+        "reason": "not observed on the tested route checkpoint:thread-42 (5 items, control found); 2 routes not observed",
+        "claim_id": "<computed>",
+        "receipt": "<computed>",
+        "index": 9,
+        "hits": [],
+        "control": {
+          "rule": "control_found",
+          "verdict": "VERIFIED",
+          "reason": "the control source shipping-terms was found on the tested route checkpoint:thread-42",
+          "claim_id": "<computed>",
+          "receipt": "<computed>",
+          "index": 10
+        }
+      }
+    ],
+    "unobserved": [
+      "vector-index:quotes",
+      "nightly-export"
+    ],
+    "never_observed": [
+      "direct store reads that bypass the tested route",
+      "vector similarity over embeddings of the withdrawn text",
+      "paraphrased or summarised derivatives without a version tag",
+      "caches, including prompt caches",
+      "logs, traces and transcripts",
+      "backups and snapshots not supplied",
+      "fine-tuned or trained model weights",
+      "other tenants, stores and namespaces",
+      "delayed jobs and exports"
+    ]
+  }
+}

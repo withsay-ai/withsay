@@ -1,0 +1,27 @@
+[package]
+name = "withsay-ledger"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Reserved (contract D9): OS-keychain key store. Not implemented.
+keychain = []
+
+[dependencies]
+withsay-core = { workspace = true }
+ed25519-dalek = { workspace = true, features = ["digest"] }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+rusqlite = { workspace = true, features = ["fallible_uint"] }
+fs4 = { workspace = true }
+getrandom = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+proptest = { workspace = true }

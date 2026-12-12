@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:withsay:receipt-v0.1:erratum",
+  "title": "withsay receipt v0.1: erratum record (predicate.erratum)",
+  "description": "Open: readers must ignore unknown fields.",
+  "type": "object",
+  "required": ["erratum_id", "claim_id", "receipt", "status", "locations", "text"],
+  "properties": {
+    "erratum_id": { "type": "string", "pattern": "^E-[0-9]{4,}$" },
+    "claim_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "receipt": {
+      "description": "Receipt hash of the CONTRADICTED verdict entry this erratum is about.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "status": { "enum": ["active", "withdrawn"] },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string" },
+          "byte_range": {
+            "anyOf": [
+              { "type": "array", "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }], "minItems": 2, "maxItems": 2 },
+              { "type": "null" }
+            ]
+          },
+          "pre_sha256": { "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }] },
+          "post_sha256": { "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }] }
+        }
+      }
+    },
+    "text": { "type": "string" }
+  }
+}

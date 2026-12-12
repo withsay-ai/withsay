@@ -1,0 +1,134 @@
+{
+  "example": "unlearn-claude-agent-sdk-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Claude Agent SDK: withhold a pricing memo from an agent's files and memory",
+  "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+  "how": "Withsay changes no model. A plan finds the memo in the files and the memory store it is given and lists what it cannot reach (the live session's transcript, and twelve fixed kinds). Apply writes a placeholder in each, keeps the originals in a vault outside the repository, and signs what it did with hashes only. `withsay_hooks()` adds a notice to the next prompt (UserPromptSubmit) and a Stop hook sends back an answer that repeats the memo. No hook of this SDK can rewrite the context a live session already holds, so the plan names the session to restart. Verify looks on the routes it is given and says \"not observed on the tested routes\", never that the memo is absent. Restore returns every channel byte-identical.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The plan finds the memo in a note file, CLAUDE.md and the memory store, lists the live session's transcript as found and not reached, and changes nothing.",
+      "line": {
+        "from": "^A plan",
+        "to": "^   draft P-"
+      },
+      "receipt": {
+        "rule": "declared"
+      }
+    },
+    {
+      "caption": "Apply writes a placeholder in each channel. The daemon wrote the two files; the store write is the caller's, signed as reported. No receipt holds the memo's text.",
+      "line": {
+        "from": "^B apply",
+        "to": "^   the subject is in"
+      },
+      "receipt": [
+        {
+          "rule": "applied",
+          "nth": 1
+        },
+        {
+          "rule": "applied_reported"
+        }
+      ]
+    },
+    {
+      "caption": "A fresh session reads the files and the store and is shown placeholders only.",
+      "line": {
+        "from": "^C next-run-input",
+        "to": "^   Renewal is due in June"
+      }
+    },
+    {
+      "caption": "The next prompt of the live session carries a notice that the memo may be in its earlier context.",
+      "line": {
+        "from": "^N notice",
+        "to": "^   Content the operator withheld"
+      }
+    },
+    {
+      "caption": "The live session's model answers from its earlier context. The Stop hook sends the answer back without quoting the match, and signs a sighting.",
+      "line": {
+        "from": "^D guard",
+        "to": "^   second answer released"
+      },
+      "receipt": {
+        "rule": "found_in_output"
+      }
+    },
+    {
+      "caption": "The live context is not rewritten: no hook can, so the plan says to restart the session. Its transcript is listed as found and not reached.",
+      "line": {
+        "from": "^L live-context",
+        "to": "^   restart or compact"
+      },
+      "receipt": {
+        "rule": "not_reached"
+      }
+    },
+    {
+      "caption": "Verify on the memory route: not observed on the tested route, with the control fact found. The status is needs_attention, because a transcript still holds the memo and the guard saw one answer.",
+      "line": {
+        "from": "^E verify",
+        "to": "^   the status is needs_attention"
+      },
+      "receipt": [
+        {
+          "rule": "not_observed",
+          "nth": 1
+        },
+        {
+          "rule": "control_found",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "A copy on an archive store nobody tested is listed; once its route is given, the memo is found there.",
+      "line": {
+        "from": "^F untested-route",
+        "to": "^   found on the tested route"
+      },
+      "receipt": {
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "Restore puts the files back byte-identical, read back by the daemon; the store's restore is the caller's report.",
+      "line": {
+        "from": "^G restore",
+        "to": "^   files and store rows"
+      },
+      "receipt": [
+        {
+          "rule": "restored_identical",
+          "nth": 1
+        },
+        {
+          "rule": "restored_reported"
+        }
+      ]
+    },
+    {
+      "caption": "The ledger verifies offline, and the vault, which is a copy of the memo for restore, is outside the repository.",
+      "line": {
+        "from": "^H withsay verify",
+        "to": "^   the vault holds a copy"
+      }
+    }
+  ]
+}

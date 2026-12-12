@@ -1,0 +1,97 @@
+{
+  "example": "multi-correction-python",
+  "family": "memory",
+  "language": "python",
+  "title": "Mem0: one memory, two corrections, taken back one at a time",
+  "problem": "One memory states two claims that were both corrected; can they be taken back one by one without losing a reviewer's note or an edit?",
+  "how": "The strike renders every correction a memory still re-asserts: the original lines marked `STRUCK`, then one `ERRATUM` line per correction in id order, with a digest of the whole rendered text and the list of corrections in the metadata. Taking one correction back renders the memory again with the rest and leaves it marked; when none is left the original text goes back byte-identical. A memory changed since the strike, a reviewer's note included, is left as it is and reported `changed`. A withheld memory whose metadata was edited during the hold keeps that edit on restore. The store is an in-memory fake, and the ledger holds the verdicts and the erratum receipts, not these actions.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "Two claims that the trace contradicts, both repeated by one memory: `strike(apply=True)` rewrites the memory once, with one correction line for each and a digest of the whole text.",
+      "line": {
+        "from": "^A strike",
+        "to": "^   ERRATUM E-0002"
+      },
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "excerpt": "Order A-17 was refunded"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "The agent does the first write and says so again: VERIFIED, and that correction is withdrawn. `undo()` renders the memory again with the correction that still applies, and it stays marked.",
+      "line": {
+        "from": "^B first claim",
+        "to": "^   now: ERRATUM E-0002"
+      },
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "excerpt": "Order A-17 was refunded"
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A second memory is corrected and taken back in the other order. Either way, once no correction applies, the original text goes back byte-identical.",
+      "line": "^C either order",
+      "receipt": [
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0004"
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0003"
+        }
+      ]
+    },
+    {
+      "caption": "Someone wrote a note on a correction line. The text is no longer what the strike wrote, so `undo()` leaves the memory as it is and reports `changed`.",
+      "line": "^D reviewer"
+    },
+    {
+      "caption": "A withheld memory has its metadata edited while the placeholder is in place. Restore puts the original text back and keeps the edit, and says which key it kept.",
+      "line": {
+        "from": "^E restore",
+        "to": "^   kept metadata"
+      },
+      "receipt": [
+        {
+          "rule": "restored_reported"
+        }
+      ]
+    }
+  ]
+}

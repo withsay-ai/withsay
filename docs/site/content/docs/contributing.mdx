@@ -1,0 +1,41 @@
+---
+title: Contributing
+description: Where the code lives, how to build and test it, and where the contribution guide is.
+---
+
+withsay is developed in the open at [github.com/rushabh31/withsay.ai](https://github.com/rushabh31/withsay.ai). Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](https://github.com/rushabh31/withsay.ai/blob/main/CONTRIBUTING.md) before you open a pull request, and see [`LICENSE`](https://github.com/rushabh31/withsay.ai/blob/main/LICENSE) for the licence.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `crates/` | The Rust workspace: `withsay-cli` (the binary), `withsay-core`, `withsay-extract`, `withsay-probe`, `withsay-tier0`, `withsay-ledger`, `withsay-trace`, `withsay-strike`, `withsay-hooks`, `withsay-mcp`, `withsay-sandbox` |
+| `clients/python`, `clients/typescript` | The clients and framework adapters |
+| `spec/` | The receipt format and the adapter conformance suite |
+| `plugins/` | The Claude Code hooks file and the OpenCode shim |
+| `examples/` | One offline example per framework and memory store |
+| `website/` | The withsay.ai website |
+| `docs/site/` | This documentation site |
+
+## Build and test
+
+```sh
+cargo build -p withsay-cli
+cargo test
+```
+
+The clients have their own tests (`clients/python`: pytest; `clients/typescript`: `npm test`), and every example checks itself (see [Examples](/examples)). When you run the binary by hand while developing, set `HOME`, `WITHSAY_HOME` and `WITHSAY_ROOT` to a temporary directory so nothing touches your real keys or settings.
+
+## This documentation
+
+The site is a [Fumadocs](https://fumadocs.dev) app in `docs/site`. Pages are MDX files in `docs/site/content/docs`, one `meta.json` per section sets the order.
+
+```sh
+cd docs/site
+pnpm install --frozen-lockfile
+pnpm dev               # http://localhost:3000
+pnpm build             # static export into out/
+pnpm types:check
+```
+
+The `pages` workflow builds it with `DOCS_BASE_PATH` set to the site's base path plus `/docs` and publishes it beside the website.

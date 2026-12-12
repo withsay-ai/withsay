@@ -1,0 +1,63 @@
+{
+  "id": "09-unknown-effect-tool",
+  "requires": [],
+  "daemon": "up",
+  "tools": {},
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "run_workflow",
+          "args": {
+            "workflow": "nightly-refunds"
+          },
+          "returns": {
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "UNVERIFIABLE",
+            "weak"
+          ]
+        ],
+        "send_back": false
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}

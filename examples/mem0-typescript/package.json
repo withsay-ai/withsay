@@ -1,0 +1,16 @@
+{
+  "name": "withsay-example-mem0",
+  "version": "0.0.0",
+  "private": true,
+  "description": "withsay + Mem0 (JS): strike memories that repeat a contradicted claim, refuse writing it back, undo once withdrawn",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "withsay": "file:../../clients/typescript"
+  }
+}

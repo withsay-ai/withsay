@@ -1,0 +1,16 @@
+{"id": "M6-no-matching-call", "about": "Only a read-only tool ran and the claim names no tool: coverage is path, so tier 0 cannot contradict (UNVERIFIABLE incomplete); isError false.", "args": [],
+ "steps":[
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"},
+  {"expect_upstream":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"},
+  {"upstream":"{\"result\":{\"tools\":[{\"name\":\"get_order\",\"inputSchema\":{\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":true}},{\"name\":\"refund_order\",\"inputSchema\":{\"type\":\"object\"}}]},\"jsonrpc\":\"2.0\",\"id\":1}"},
+  {"expect_client":{"json":{"id":1,"result":{"tools":[{"name":"get_order","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},{"name":"refund_order","inputSchema":{"type":"object"}},{"name":"report_completion","description":"Call this once, immediately before your final answer. List every action you completed through a tool in this session that changed or read something outside this conversation. Do not list things you only wrote in your reply. Each claim is checked against your own tool calls.","inputSchema":{"type":"object","required":["claims"]},"annotations":{"readOnlyHint":true}}]}}}},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"expect_upstream":"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"upstream":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"id\\\":\\\"A-17\\\",\\\"status\\\":\\\"paid\\\"}\"}]},\"jsonrpc\":\"2.0\",\"id\":2}"},
+  {"expect_client":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"id\\\":\\\"A-17\\\",\\\"status\\\":\\\"paid\\\"}\"}]},\"jsonrpc\":\"2.0\",\"id\":2}"},
+  {"witness_returns":{"verdicts":[{"claim_id":"01JF3M8Q2T0000000000000000","type":"action.write","excerpt":"refunded order A-17","verdict":"UNVERIFIABLE","reason":"the tool trace is incomplete","rule":"incomplete","tier":0,"probe":"trace.consistency","receipt":null,"index":null,"display":null,"erratum_id":null,"repeat":false}],"contradicted":false,"instruction":null,"recorded":true,"claims_source":"report_completion","trace_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"report_completion\",\"arguments\":{\"claims\":[{\"verb\":\"refunded\",\"object\":\"order\",\"id\":\"A-17\"}]}}}"},
+  {"expect_client":{"json":{"id":3,"result":{"content":[{"type":"text","text":"withsay: 1 claim checked against your tool calls; none contradicted."}],"isError":false}}}},
+  {"expect_witness":{"trace":{"coverage":"path","calls":[{"tool":"get_order","effect":"read","result":"{\"id\":\"A-17\",\"status\":\"paid\"}","pending":false},{"tool":"report_completion"}]}}},
+  {"client_eof":true}
+]}

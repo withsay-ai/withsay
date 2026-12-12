@@ -1,0 +1,59 @@
+{
+  "example": "approved-plan-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "An approved plan: the apply is bound to its digest",
+  "problem": "A reviewer approved a plan; what happens when the draft changes before anyone applies it, when the apply is retried, and when there is no digest to check?",
+  "how": "The plan reply carries `plan_sha256`. A bound apply sends that digest and an `operation_id`, and the daemon acts only if the draft still has the digest, before any store call. A retry with the same `operation_id` is answered as `replayed` and does nothing again. An apply with only a draft id is local mode, and the result says so. The daemon binds a digest; it does not know who approved it, and no approver is signed. The store is an in-memory fake of Mem0, not a real Mem0 store.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A reviewer approves the digest of a plan over one store. Then the same draft is extended with a second store, so its digest changes. The bound apply carries the approved digest, and the daemon refuses it before any store call.",
+      "line": {
+        "from": "^   reviewed:",
+        "to": "^A bound apply"
+      }
+    },
+    {
+      "caption": "The plan as it stands has its own digest. That one is reviewed and applied; the result says `bound`, and the digest applied is the one reviewed.",
+      "line": "^B new digest",
+      "receipt": [
+        {
+          "rule": "applied_reported",
+          "nth": 1
+        },
+        {
+          "rule": "applied_reported",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "caption": "The caller did not see the reply and sends the same request again with the same `operation_id`: the daemon says `replayed`, and no store is written a second time.",
+      "line": "^C retry"
+    },
+    {
+      "caption": "An apply with only a draft id has no digest to compare. The result says `local`: the daemon acted on whatever the draft held when it was applied.",
+      "line": "^D apply with only",
+      "receipt": [
+        {
+          "rule": "applied_reported",
+          "nth": 3
+        }
+      ]
+    }
+  ]
+}

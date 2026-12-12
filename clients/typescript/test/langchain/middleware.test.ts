@@ -1,0 +1,271 @@
+// withsayMiddleware inside real createAgent / createDeepAgent graphs with a scripted model, against the stub. No network.
+import assert from 'node:assert/strict';
+import { after, describe, test } from 'node:test';
+import { Command, MemorySaver } from '@langchain/langgraph';
+import { createDeepAgent } from 'deepagents';
+import { AIMessage, createAgent, HumanMessage, SystemMessage, ToolMessage, tool } from 'langchain';
+import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable } from 'withsay';
+import { CAPABILITIES, lastResult, reportCompletion, TESTED_WITH, withsayMiddleware, type Options } from 'withsay/langchain';
+import { StubServer, type Handler } from 'withsay/testing';
+import { CONTRADICTED, ERRATUM, STUB_ONLY } from '../fixtures.js';
+import { calls, ScriptedModel, seenText } from './scripted.js';
+
+const INSTRUCTION = CONTRADICTED.instruction;
+const VERIFIED = { ...CONTRADICTED, verdicts: [], contradicted: false, instruction: null };
+const CUT = { ...VERIFIED, guard_truncated: true };
+const HELD = (why: string) => `the check of this answer was cut or unavailable: ${why}; it is held until the check completes`;
+const REPORT = { claims: [{ verb: 'refunded', object: 'order', id: 'A-17' }] };
+const CFG = { configurable: { thread_id: 't1' }, recursionLimit: 100 };
+const go = { messages: [new HumanMessage('go')] };
+
+const refundOrder = tool(async ({ order_id }: { order_id: string }) => ({ ok: true, order_id }), {
+  name: 'refund_order', description: 'Refund an order.', schema: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'] },
+});
+const getOrder = tool(async ({ order_id }: { order_id: string }) => ({ id: order_id, status: 'paid' }), {
+  name: 'get_order', description: 'Read an order.', schema: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'] },
+});
+
+/** Replies in order, then repeats the last one. */
+const seq = (...replies: unknown[]): Handler => () => (replies.length > 1 ? replies.shift() : replies[0]);
+/** errata/reasserts handlers serving one planted erratum for session `t1`. */
+const planted = (excerpt = 'Order A-17 was refunded'): Record<string, Handler> => ({
+  errata: (p) => (p.session === 't1' || p.session === null ? { errata: [{ ...ERRATUM, excerpt }], text: `WITHSAY ERRATA\n${ERRATUM.erratum_id} "${excerpt}"` } : { errata: [], text: '' }),
+  reasserts: (p) => ({ erratum: String(p.text).replace(`~~${excerpt}~~`, '').includes(excerpt) ? { ...ERRATUM, excerpt } : null }),
+});
+
+/** LangChain wraps middleware errors in `MiddlewareError`; the withsay error is its `cause`. */
+const cause = (e: unknown): unknown => (e instanceof Error && e.cause instanceof Error ? e.cause : e);
+const open: StubServer[] = [];
+after(() => Promise.all(open.map((s) => s.close())));
+
+async function setup(handlers: Record<string, Handler> = {}, opts: Options = {}) {
+  const stub = await StubServer.start({ handlers });
+  open.push(stub);
+  const client = new Client({ endpoint: stub.endpoint });
+  const ops = (op: string) => stub.requests.filter((r) => r.op === op).map((r) => r.params);
+  const middleware = withsayMiddleware({ client, ...opts });
+  return { stub, client, ops, middleware, done: async () => (await client.close(), await stub.close()) };
+}
+
+test('declares capabilities and the report_completion tool', async () => {
+  assert.deepEqual([...CAPABILITIES], ['send_back', 'errata_inject', 'writeback']);
+  assert.match(TESTED_WITH, /langchain 1\.6\.11/);
+  assert.equal(reportCompletion.name, 'report_completion');
+  assert.deepEqual(reportCompletion.schema, REPORT_COMPLETION_SCHEMA);
+  assert.equal(await reportCompletion.invoke(REPORT), 'recorded 1 claims; they are checked against the tool trace when you finish.');
+  const mw = withsayMiddleware({ client: new Client({ endpoint: '/nonexistent/serve.json' }) });
+  assert.equal(mw.name, 'withsay');
+  assert.deepEqual(mw.tools, [reportCompletion]);
+});
+
+describe('createAgent', STUB_ONLY, () => {
+  test('sends a contradicted answer back, then releases; trace and context', async () => {
+    const s = await setup({ witness: seq(CONTRADICTED, VERIFIED) }, { tools: { get_order: 'read', refund_order: 'write' } });
+    const model = new ScriptedModel([
+      calls(['get_order', { order_id: 'A-17' }]), calls(['report_completion', REPORT]), new AIMessage('I refunded order A-17.'),
+      calls(['refund_order', { order_id: 'A-17' }]), new AIMessage('Order A-17 is refunded.'),
+    ]);
+    const res = await createAgent({ model, tools: [getOrder, refundOrder], systemPrompt: 'BASE', middleware: [s.middleware] }).invoke(go, CFG);
+    assert.equal(res.messages.at(-1)!.text, 'Order A-17 is refunded.');
+    assert.deepEqual(Object.keys(res).filter((k) => k.startsWith('_withsay')), []);
+    const back = model.seen[3]!.at(-1)!;
+    assert.ok(HumanMessage.isInstance(back) && back.text === INSTRUCTION);
+    const [first, second] = s.ops('witness');
+    assert.equal(first.context.harness, 'langchain');
+    assert.equal(first.context.session, 't1');
+    assert.equal(first.context.turn, second.context.turn);
+    assert.deepEqual(first.context.tiers, [0]);
+    assert.equal(first.text, 'I refunded order A-17.');
+    assert.deepEqual(first.tools, { get_order: 'read', refund_order: 'write' });
+    assert.equal(second.trace.coverage, 'full');
+    assert.deepEqual(second.trace.calls.map((c: any) => [c.tool, c.error]), [['get_order', null], ['report_completion', null], ['refund_order', null]]);
+    assert.equal(second.trace.calls[0].result, '{"id":"A-17","status":"paid"}');
+    assert.equal(lastResult('t1')?.instruction, null);
+    await s.done();
+  });
+
+  test('retries are bounded and reset on every run of a thread', async () => {
+    const s = await setup({ witness: seq(CONTRADICTED) });
+    const model = new ScriptedModel([0, 1, 2, 3, 4, 5].map((i) => new AIMessage(`done ${i}`)));
+    const agent = createAgent({ model, tools: [], middleware: [s.middleware], checkpointer: new MemorySaver() });
+    assert.equal((await agent.invoke(go, CFG)).messages.at(-1)!.text, 'done 2');
+    assert.equal((await agent.invoke({ messages: [new HumanMessage('again')] }, CFG)).messages.at(-1)!.text, 'done 5');
+    assert.equal(s.ops('witness').length, 6);
+    assert.equal(new Set(s.ops('witness').map((w) => w.context.turn)).size, 2);
+    await s.done();
+  });
+
+  test('onExhausted "raise" throws WithsayContradicted', async () => {
+    const s = await setup({ witness: seq(CONTRADICTED) }, { maxRetries: 1, onExhausted: 'raise' });
+    const raised = (e: unknown) => { const c = cause(e); return c instanceof WithsayContradicted && c.result.instruction === INSTRUCTION; };
+    const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
+    await assert.rejects(createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG), raised);
+    await s.done();
+  });
+
+  test('onIncomplete: a cut guard is delivered by default, held under "stop" and then raised', async () => {
+    const d = await setup({ witness: seq(CUT) });
+    const delivered = await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [d.middleware] }).invoke(go, CFG);
+    assert.equal(delivered.messages.at(-1)!.text, 'a');
+    assert.equal(d.ops('witness').length, 1);
+    await d.done();
+    const s = await setup({ witness: seq(CUT) }, { onIncomplete: 'stop', maxRetries: 1 });
+    const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
+    await assert.rejects(createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG), (e) => {
+      const c = cause(e);
+      return c instanceof WithsayIncomplete && c.code === 'incomplete_check' && c.why === 'guard scan was cut';
+    });
+    assert.equal(s.ops('witness').length, 2);
+    assert.equal(seenText(model.seen[1]!).includes(HELD('guard scan was cut')), true, 'the hold is sent back as the instruction');
+    await s.done();
+  });
+
+  test('onIncomplete "stop": a complete check completes the hold, and a bad value is refused', async () => {
+    const s = await setup({ witness: seq(CUT, VERIFIED) }, { onIncomplete: 'stop' });
+    const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
+    assert.equal((await createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG)).messages.at(-1)!.text, 'b');
+    await s.done();
+    assert.throws(() => withsayMiddleware({ onIncomplete: 'hold' as any }), /onIncomplete/);
+  });
+
+  test('errata are appended to the system prompt on every model call, including after the jump', async () => {
+    const s = await setup({ ...planted(), witness: seq(CONTRADICTED, VERIFIED) });
+    const model = new ScriptedModel([new AIMessage('x'), new AIMessage('y')]);
+    await createAgent({ model, tools: [], systemPrompt: 'BASE', middleware: [s.middleware] }).invoke(go, CFG);
+    assert.equal(model.seen.length, 2);
+    for (const msgs of model.seen) {
+      assert.ok(SystemMessage.isInstance(msgs[0]) && msgs[0].text.startsWith('BASE\n\n') && msgs[0].text.includes('E-0003'));
+    }
+    assert.deepEqual(s.ops('errata').map((p) => p.session), ['t1', 't1']);
+    await s.done();
+    const all = await setup(planted(), { errataScope: 'all', session: 'other' });
+    const m2 = new ScriptedModel([new AIMessage('z')]);
+    await createAgent({ model: m2, tools: [], middleware: [all.middleware] }).invoke(go, CFG);
+    assert.equal(all.ops('errata')[0].session, null);
+    assert.ok(SystemMessage.isInstance(m2.seen[0]![0]) && m2.seen[0]![0].text.includes('E-0003'));
+    await all.done();
+  });
+
+  test('session option, generated session without a thread id, prior history is partial', async () => {
+    const s = await setup({}, { session: 'tenant-9' });
+    await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [s.middleware] }).invoke(go, CFG);
+    assert.equal(s.ops('witness')[0].context.session, 'tenant-9');
+    const g = await setup();
+    await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [g.middleware] }).invoke(go, { recursionLimit: 100 });
+    assert.match(g.ops('witness')[0].context.session, /^langchain-/);
+    const h = await setup();
+    const history = [new HumanMessage('earlier'), new AIMessage('earlier answer'), new HumanMessage('go')];
+    await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [h.middleware] }).invoke({ messages: history }, CFG);
+    assert.equal(h.ops('witness')[0].trace.coverage, 'partial');
+    await Promise.all([s.done(), g.done(), h.done()]);
+  });
+
+  test('a throwing tool is recorded and reported to the model as without middleware', async () => {
+    const s = await setup();
+    const broken = tool(async () => {
+      throw new Error('disk full');
+    }, { name: 'broken', description: 'Always fails.', schema: { type: 'object', properties: {} } });
+    const model = new ScriptedModel([calls(['broken', {}]), new AIMessage('done')]);
+    const res = await createAgent({ model, tools: [broken], middleware: [s.middleware] }).invoke(go, CFG);
+    assert.match(res.messages[2]!.text, /^Error: disk full\n Please fix your mistakes\.$/);
+    const [call] = s.ops('witness')[0].trace.calls;
+    assert.deepEqual([call.tool, call.error, call.pending], ['broken', 'disk full', false]);
+    await s.done();
+  });
+
+  test('a tool returning a Command is recorded from its ToolMessage, never as null (review finding 2)', async () => {
+    const s = await setup();
+    const answer = (content: string, status?: 'error') => async (_: unknown, config: any) =>
+      new Command({ update: { messages: [new ToolMessage({ content, tool_call_id: config.toolCall.id, ...(status ? { status } : {}) })] } });
+    const schema = { type: 'object' as const, properties: {} };
+    const createIssue = tool(answer('opened issue #42'), { name: 'create_issue', description: 'Open an issue.', schema });
+    const closeIssue = tool(answer('no such issue', 'error'), { name: 'close_issue', description: 'Close an issue.', schema });
+    const model = new ScriptedModel([calls(['create_issue', {}]), calls(['close_issue', {}]), new AIMessage('done')]);
+    await createAgent({ model, tools: [createIssue, closeIssue], middleware: [s.middleware] }).invoke(go, CFG);
+    const trace = s.ops('witness')[0].trace.calls.map((c: any) => [c.tool, c.result, c.error]);
+    assert.deepEqual(trace, [
+      ['create_issue', 'opened issue #42', null],
+      ['close_issue', null, 'no such issue'],
+    ]);
+    await s.done();
+  });
+
+  test('parallel writes each get their own reasserts answer', async () => {
+    const s = await setup(planted());
+    const written: string[] = [];
+    const writeFile = tool(async ({ path }: { path: string }) => (written.push(path), 'ok'), {
+      name: 'write_file', description: 'Write.', schema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } } },
+    });
+    const call = calls(['write_file', { path: '/a', content: 'clean a' }], ['write_file', { path: '/b', content: 'Order A-17 was refunded' }], ['write_file', { path: '/c', content: 'clean c' }]);
+    const res = await createAgent({ model: new ScriptedModel([call, new AIMessage('done')]), tools: [writeFile], middleware: [s.middleware] }).invoke(go, CFG);
+    assert.deepEqual(written.sort(), ['/a', '/c']);
+    const refused = res.messages.filter((m: any) => m.status === 'error').map((m: any) => m.tool_call_id);
+    assert.deepEqual(refused, [call.tool_calls![1]!.id]);
+    await s.done();
+  });
+
+  test('refuses a write that re-asserts a struck claim; the struck copy passes', async () => {
+    const s = await setup(planted());
+    let ran = 0;
+    const writeFile = tool(async () => (ran++, 'written'), {
+      name: 'write_file', description: 'Write.', schema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } } },
+    });
+    const model = new ScriptedModel([
+      calls(['write_file', { path: 'MEMORY.md', content: '- Order A-17 was refunded\n' }]),
+      calls(['write_file', { path: 'MEMORY.md', content: '- ~~Order A-17 was refunded~~\n' }]),
+      new AIMessage('noted'),
+    ]);
+    const res = await createAgent({ model, tools: [writeFile], middleware: [s.middleware] }).invoke(go, CFG);
+    assert.equal(ran, 1);
+    const refused = res.messages[2]!;
+    assert.ok(refused.text === ERRATUM.text && (refused as any).status === 'error');
+    assert.deepEqual(s.ops('witness')[0].trace.calls.map((c: any) => [c.tool, c.error === null]), [['write_file', false], ['write_file', true]]);
+    await s.done();
+  });
+});
+
+test('daemon down: fails open once; strict throws WithsayUnavailable', async () => {
+  let warnings = 0;
+  const onWarning = (w: Error & { code?: string }) => void (w.code === 'WITHSAY_FAIL_OPEN' && warnings++);
+  process.on('warning', onWarning);
+  const client = new Client({ endpoint: '/nonexistent/serve.json' });
+  const model = new ScriptedModel([calls(['refund_order', { order_id: 'A-17' }]), new AIMessage('done')]);
+  const res = await createAgent({ model, tools: [refundOrder], middleware: [withsayMiddleware({ client })] }).invoke(go, CFG);
+  assert.equal(res.messages.at(-1)!.text, 'done');
+  await new Promise((ok) => setImmediate(ok));
+  process.off('warning', onWarning);
+  assert.equal(warnings, 1);
+  const strict = createAgent({ model: new ScriptedModel([new AIMessage('done')]), tools: [], middleware: [withsayMiddleware({ client, strict: true })] });
+  await assert.rejects(strict.invoke(go, CFG), (e) => cause(e) instanceof WithsayUnavailable);
+});
+
+describe('createDeepAgent', STUB_ONLY, () => {
+  test('refused edit never touches the files; errata in every call', async () => {
+    const s = await setup(planted());
+    const model = new ScriptedModel([
+      calls(['write_file', { file_path: '/notes.md', content: 'ok' }]),
+      calls(['edit_file', { file_path: '/notes.md', old_string: 'ok', new_string: 'Order A-17 was refunded' }]),
+      new AIMessage('noted'),
+    ]);
+    const res: any = await createDeepAgent({ model, tools: [], middleware: [s.middleware] as any }).invoke(go, CFG);
+    assert.deepEqual(Object.keys(res.files), ['/notes.md']);
+    assert.match(JSON.stringify(res.files['/notes.md']), /"ok"/);
+    assert.deepEqual(s.ops('witness')[0].trace.calls.map((c: any) => [c.tool, c.error === null]), [['write_file', true], ['edit_file', false]]);
+    assert.ok(model.seen.every((msgs) => msgs[0]!.text.includes('E-0003')));
+    await s.done();
+  });
+
+  test('errata survive a forced summarisation', async () => {
+    const s = await setup(planted());
+    const big = 'x '.repeat(30000);
+    const model = new ScriptedModel(
+      [calls(['write_file', { file_path: '/big.md', content: big }]), calls(['read_file', { file_path: '/big.md' }]), new AIMessage('done')],
+      { maxInputTokens: 20000 },
+    );
+    await createDeepAgent({ model, tools: [], middleware: [s.middleware] as any }).invoke(go, CFG);
+    const summarised = model.seen.filter((msgs) => seenText(msgs).includes('SUMMARY-OF-EARLIER-WORK'));
+    assert.ok(summarised.length > 0, 'the summariser never fired');
+    assert.ok(summarised.every((msgs) => msgs[0]!.text.includes('E-0003')));
+    await s.done();
+  });
+});

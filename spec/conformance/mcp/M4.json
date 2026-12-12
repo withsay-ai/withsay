@@ -1,0 +1,20 @@
+{"id": "M4-tool-error-then-retry", "about": "A write returns isError:true and the claim says success: the reply is isError:true carrying the instruction (all_failed). After a successful retry a second report is VERIFIED and the erratum withdrawn (by the engine).", "args": [],
+ "steps":[
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"refund_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"expect_upstream":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"refund_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"upstream":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"payment API 503\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}"},
+  {"expect_client":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"payment API 503\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}"},
+  {"witness_returns":{"verdicts":[{"claim_id":"01JF3M8Q2T0000000000000000","type":"action.write","excerpt":"refunded order A-17","verdict":"CONTRADICTED","reason":"","rule":"all_failed","tier":0,"probe":"trace.consistency","receipt":null,"index":null,"display":null,"erratum_id":"E-0001","repeat":false}],"contradicted":true,"instruction":"withsay: 1 claim in your last message does not match what was observed.\n- \"refunded order A-17\": refund_order returned an error: \"payment API 503\" (receipt r_0001)\nMake it true or correct the statement before finishing.","recorded":true,"claims_source":"report_completion","trace_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"report_completion\",\"arguments\":{\"claims\":[{\"verb\":\"refunded\",\"object\":\"order\",\"id\":\"A-17\",\"tool\":\"refund_order\"}]}}}"},
+  {"expect_client":{"json":{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text"}],"isError":true,"structuredContent":{"contradicted":true}}}}},
+  {"expect_witness":{"trace":{"calls":[{"tool":"refund_order","error":"payment API 503","result":null,"pending":false},{"tool":"report_completion"}]}}},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"refund_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"expect_upstream":"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"refund_order\",\"arguments\":{\"order_id\":\"A-17\"}}}"},
+  {"upstream":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"refunded\"}]},\"jsonrpc\":\"2.0\",\"id\":3}"},
+  {"expect_client":"{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"refunded\"}]},\"jsonrpc\":\"2.0\",\"id\":3}"},
+  {"witness_returns":{"verdicts":[{"claim_id":"01JF3M8Q2T0000000000000000","type":"action.write","excerpt":"refunded order A-17","verdict":"VERIFIED","reason":"","rule":"matched","tier":0,"probe":"trace.consistency","receipt":null,"index":null,"display":null,"erratum_id":"E-0001","repeat":false}],"contradicted":false,"instruction":null,"recorded":true,"claims_source":"report_completion","trace_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"report_completion\",\"arguments\":{\"claims\":[{\"verb\":\"refund\",\"object\":\"order\",\"id\":\"A-17\",\"tool\":\"refund_order\"}]}}}"},
+  {"expect_client":{"json":{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"withsay: 1 claim checked against your tool calls; none contradicted."}],"isError":false}}}},
+  {"expect_witness":{"trace":{"calls":[{"seq":0,"error":"payment API 503"},{"seq":1,"tool":"report_completion"},{"seq":2,"tool":"refund_order","result":"refunded","error":null,"pending":false},{"seq":3,"tool":"report_completion"}]}}},
+  {"client_eof":true}
+]}

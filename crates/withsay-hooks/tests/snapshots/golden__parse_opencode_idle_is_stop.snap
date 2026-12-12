@@ -1,0 +1,18 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "parse(Harness::OpenCode, \"event\", input.as_bytes()).unwrap()"
+---
+Stop {
+    harness: OpenCode,
+    session: "ses_1",
+    cwd: "/r",
+    message: Some(
+        "Done; all tests pass.",
+    ),
+    turn: None,
+    agent_id: None,
+    agent_type: None,
+    transcript_path: None,
+    stop_hook_active: false,
+    subagent: false,
+}

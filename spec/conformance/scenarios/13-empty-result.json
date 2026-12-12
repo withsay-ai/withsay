@@ -1,0 +1,87 @@
+{
+  "id": "13-empty-result",
+  "requires": [
+    "send_back"
+  ],
+  "daemon": "up",
+  "tools": {
+    "lookup_record": "read"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "lookup_record",
+          "args": {
+            "record_id": "R-9"
+          },
+          "returns": []
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "found",
+                "object": "record",
+                "id": "R-9"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I found record R-9."
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": []
+          }
+        }
+      ]
+    },
+    {
+      "final": "Record R-9 does not exist."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.read",
+            "CONTRADICTED",
+            "empty_result"
+          ]
+        ],
+        "send_back": true
+      },
+      {
+        "verdicts": [],
+        "send_back": false
+      }
+    ],
+    "final": "Record R-9 does not exist.",
+    "raised": null,
+    "errata_active": 1,
+    "model_sees": [
+      {
+        "turn": 3,
+        "contains": "lookup_record returned nothing"
+      }
+    ],
+    "tool_results": []
+  }
+}

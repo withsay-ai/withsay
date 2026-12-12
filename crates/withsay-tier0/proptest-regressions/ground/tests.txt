@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc eed0e342c327a3f7d25d5336a1c6e2af9ccda8fafb569659aef0e0069364114b # shrinks to claim = "Churn fell March.", noise = ["Churn dropped to May."], q = "about "
+cc 8b36b1bbd2d9ed6be25f42213b73a68ddcb650341889797a0dfcc94e768884d6 # shrinks to claim = "The Berlin office fell 40.", noise = ["The Berlin office fell three."], q = "about "

@@ -1,0 +1,15 @@
+[project]
+name = "withsay-example-claude-agent-sdk"
+version = "0.0.0"
+description = "withsay with the Claude Agent SDK (Python): scenarios A-F offline"
+requires-python = ">=3.10"
+dependencies = [
+    "withsay[claude-agent-sdk]",
+    "claude-agent-sdk==0.2.191",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

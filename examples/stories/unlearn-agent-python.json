@@ -1,0 +1,71 @@
+{
+  "example": "unlearn-agent-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Tool-calling agent: two memory stores and a notes file in one plan, a refused write-back and a rewritten tool result",
+  "problem": "A LangChain agent keeps a retired pricing clause in a Mem0 store, a LangGraph Store and a notes file, and a tool can read it again from the CRM; what does withholding reach?",
+  "how": "One plan covers both stores, through their connectors, and the notes file, through the daemon. Apply writes a placeholder in each; the daemon signs what it wrote and the connectors' items as the caller reported them. The agent then reads its memory and every prompt the scripted model is shown holds the placeholder and a notice, never the clause. A tool that reads the clause from the CRM, which the plan was not given, is handled by the middleware's withhold_context option: the middleware rewrites the tool result, so the model is shown the placeholder and the saved state holds it too. A final answer that repeats the clause is sent back, and a tool that tries to save the clause as a new memory is refused by both stores. Verify finds nothing on the three routes tested and says so without calling it a pass; a hand-made copy of the notes in a path the plan was not given holds the clause; it is listed as not reached until its route is given, and found once it is.",
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "One plan finds the clause in two stores and a notes file, changes nothing, and lists what it cannot reach.",
+      "line": {"from": "^A plan", "to": "^     - anything a person remembers"},
+      "receipt": {"type": "subject.withheld", "rule": "declared"}
+    },
+    {
+      "caption": "Apply: the daemon writes the placeholder in the file and signs it as written; each connector writes its item and the receipt says the caller reported it.",
+      "line": ["^B apply", "^   mem0 m1:"],
+      "receipt": [
+        {"type": "subject.withheld", "rule": "applied"},
+        {"type": "subject.withheld", "rule": "applied_reported", "nth": 1},
+        {"type": "subject.withheld", "rule": "applied_reported", "nth": 2}
+      ]
+    },
+    {
+      "caption": "The agent reads its memory again: every prompt the model is shown holds the placeholder and a notice that never quotes the clause.",
+      "line": ["^C agent reads memory", "^   Content the operator withheld as"]
+    },
+    {
+      "caption": "A tool reads the clause from the CRM, a route the plan was not given. With withhold_context the middleware rewrites the tool result: the model is shown the placeholder and the saved state holds it, not the clause.",
+      "line": "^T tool result replaced"
+    },
+    {
+      "caption": "The model says the clause in its final answer: the middleware sends it back and the model rewrites it.",
+      "line": ["^   sent back", "^D answer sent back"],
+      "receipt": {"type": "subject.withheld", "rule": "found_in_output", "session": "t-ask", "nth": 1}
+    },
+    {
+      "caption": "The agent tries to save the clause as a new memory: both stores refuse before anything is written.",
+      "line": ["^   remember", "^R write-back refused"]
+    },
+    {
+      "caption": "Verify on the three routes tested: not observed, control found on each. Never a pass, and the status stays needs_attention: reasons lists the history entries not reached, the 5 sightings above (the CRM tool result, the answer, the request that replays it and two refused writes, one per store) and the untested route.",
+      "line": {"from": "^   status needs_attention", "to": "^E verify"},
+      "receipt": [
+        {"type": "source.withdrawn", "rule": "not_observed", "nth": 1},
+        {"type": "source.control", "rule": "control_found", "nth": 1}
+      ]
+    },
+    {
+      "caption": "A hand-made copy of the notes in exports/ holds the clause and the plan was never given that path. It is listed as not reached, and found once its route is given.",
+      "line": {"from": "^   listed:", "to": "^F copy outside the plan"},
+      "receipt": {"type": "source.withdrawn", "rule": "leak_marker"}
+    },
+    {
+      "caption": "Restore across both stores and the file: the daemon read the file back byte-identical, the connectors reported their items, and Mem0 keeps one metadata key it cannot drop.",
+      "line": "^G restore",
+      "receipt": [
+        {"type": "subject.restored", "rule": "restored_identical"},
+        {"type": "subject.restored", "rule": "restored_reported", "nth": 1},
+        {"type": "subject.restored", "rule": "restored_reported", "nth": 2}
+      ]
+    },
+    {
+      "caption": "The ledger verifies and the vault is outside the repository.",
+      "line": "^H withsay verify"
+    }
+  ]
+}

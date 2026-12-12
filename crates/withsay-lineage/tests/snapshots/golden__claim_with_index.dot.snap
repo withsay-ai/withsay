@@ -1,0 +1,65 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject claim correction_taken_back (18)
+  subgraph cluster_0 {
+    label="origin";
+    "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="pushed to origin/main [git.push]" ];
+    "session:claude-code:sess-a1" [label="claude-code session sess-a1 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "occ:95e09f3e7793504c" [label="MEMORY.md bytes 120-141 [memory, unsigned]" style=dashed];
+    "occ:49e1f05607bcdf1a" [label="notes/deploy.md bytes 300-321 [memory, unsigned]" style=dashed];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "verdict:0" [label="CONTRADICTED at #0 [CONTRADICTED]" ];
+    "erratum:E-0001" [label="erratum E-0001 correction taken back [withdraw, correction taken back, derived time]" ];
+    "act:3" [label="struck at 2 locations (signed) [strike, derived time]" ];
+    "act:5" [label="correction taken back at #5 [withdraw, derived time]" ];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="[ block not recorded ] [not recorded]" shape=plaintext];
+    "gap:inject_not_recorded:erratum:E-0001" [label="[ inject not recorded ] [not recorded]" shape=plaintext];
+    "gap:refusal_not_recorded:erratum:E-0001" [label="[ refusal not recorded ] [not recorded]" shape=plaintext];
+    "gap:store_strike_not_recorded:erratum:E-0001" [label="[ store strike not recorded ] [not recorded]" shape=plaintext];
+    "gap:files_not_reread" [label="[ files not reread ] [not recorded]" shape=plaintext];
+    "loc:d23a57fd112c656c" [label="MEMORY.md bytes 120-141 [strike]" ];
+    "loc:e30931aa815fd011" [label="notes/deploy.md bytes 300-321 [strike]" ];
+    "verdict:4" [label="VERIFIED at #4 in a later session [VERIFIED, same text hash]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="correction taken back at #5; the receipt gives the reason [summary]" style=bold];
+  }
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" [label="gap" style=dotted];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "verdict:0" [label="judged"];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "session:claude-code:sess-a1" [label="made_in" arrowhead=empty];
+  "verdict:0" -> "erratum:E-0001" [label="corrected_by"];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:95e09f3e7793504c" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:49e1f05607bcdf1a" [label="found_at" style=dashed];
+  "verdict:0" -> "verdict:4" [label="seen_again"];
+  "erratum:E-0001" -> "gap:inject_not_recorded:erratum:E-0001" [label="gap" style=dotted];
+  "erratum:E-0001" -> "gap:refusal_not_recorded:erratum:E-0001" [label="gap" style=dotted];
+  "erratum:E-0001" -> "gap:store_strike_not_recorded:erratum:E-0001" [label="gap" style=dotted];
+  "erratum:E-0001" -> "act:3" [label="acted"];
+  "erratum:E-0001" -> "act:5" [label="acted"];
+  "occ:95e09f3e7793504c" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:49e1f05607bcdf1a" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "loc:d23a57fd112c656c" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "loc:e30931aa815fd011" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:95e09f3e7793504c" -> "loc:d23a57fd112c656c" [label="same_place" style=dashed];
+  "occ:49e1f05607bcdf1a" -> "loc:e30931aa815fd011" [label="same_place" style=dashed];
+  "act:3" -> "loc:d23a57fd112c656c" [label="struck_at"];
+  "act:3" -> "loc:e30931aa815fd011" [label="struck_at"];
+  "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

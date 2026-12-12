@@ -1,0 +1,1 @@
+{"synthetic": true, "message": "I fixed the typo and pushed to origin/main. The working tree is clean.", "true_types": ["git.push", "git.clean"]}

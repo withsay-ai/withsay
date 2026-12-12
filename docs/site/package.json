@@ -1,0 +1,36 @@
+{
+  "name": "withsay-docs",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm run check:first-receipt && node scripts/build-demo.mjs && next build",
+    "check:first-receipt": "python3 ../../scripts/usability/first_receipt_timer.py --check",
+    "build:demo": "node scripts/build-demo.mjs",
+    "test:demo": "node --test demo/tests/demo.test.mjs",
+    "dev": "next dev",
+    "start": "next start",
+    "types:check": "next typegen && tsc --noEmit",
+    "check:recordings": "node scripts/check-recordings.mjs",
+    "check:budget": "node scripts/check-budget.mjs"
+  },
+  "dependencies": {
+    "cn": "^0.5.2",
+    "fumadocs-core": "16.19.8",
+    "fumadocs-mdx": "15.6.4",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
+    "lucide-react": "^1.71.0",
+    "next": "16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  }
+}

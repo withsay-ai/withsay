@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-adk"
+version = "0.0.0"
+description = "withsay + Google ADK: an order-support agent whose final answers are checked against its own tool calls"
+requires-python = ">=3.11"
+dependencies = ["withsay[adk]", "google-adk>=2.16.1,<2.17"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

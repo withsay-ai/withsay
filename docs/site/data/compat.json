@@ -1,0 +1,91 @@
+{
+  "labels": [
+    {
+      "id": "workspace",
+      "label": "Workspace and binary",
+      "source": "Cargo.toml",
+      "value": "0.1.0",
+      "versions": "the Rust workspace: the withsay binary, the daemon it runs, and every crate in crates/."
+    },
+    {
+      "id": "python-client",
+      "label": "Python client",
+      "source": "clients/python/pyproject.toml",
+      "value": "0.4.0",
+      "versions": "the withsay package for Python: the client, the framework adapters and the memory connectors."
+    },
+    {
+      "id": "typescript-client",
+      "label": "TypeScript client",
+      "source": "clients/typescript/package.json",
+      "value": "0.4.0",
+      "versions": "the withsay package for TypeScript: the client, its adapters and the Mem0 connector."
+    },
+    {
+      "id": "daemon-protocol",
+      "label": "Daemon protocol",
+      "source": "crates/withsay-cli/src/engine.rs",
+      "value": "1",
+      "versions": "the newline-JSON protocol that withsay serve speaks, as health reports it. Additions are optional members; the number has not changed with them."
+    },
+    {
+      "id": "receipt-predicate",
+      "label": "Receipt predicate",
+      "source": "crates/withsay-core/src/lib.rs",
+      "value": "https://withsay.ai/receipt/v0.1",
+      "versions": "the predicateType written into every signed receipt. It is an identifier; nothing is served at it."
+    },
+    {
+      "id": "receipt-spec",
+      "label": "Receipt specification",
+      "source": "spec/receipt-v1.0-rc1.md",
+      "value": "v1.0 release candidate 1",
+      "versions": "the written format of receipts, the Merkle log and checkpoints, for a verifier written without the Rust code."
+    },
+    {
+      "id": "lineage-schema",
+      "label": "Lineage document",
+      "source": "crates/withsay-lineage/src/model.rs",
+      "value": "withsay-lineage/1",
+      "versions": "the JSON document that withsay lineage --format json writes, and the one an evidence bundle carries."
+    }
+  ],
+  "live": [
+    {
+      "id": "mem0-oss",
+      "label": "Mem0 OSS",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/mem0.py"
+    },
+    {
+      "id": "mem0-platform",
+      "label": "Mem0 platform",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/mem0.py"
+    },
+    {
+      "id": "langgraph-inmemory",
+      "label": "LangGraph store, in memory",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/langgraph_store.py"
+    },
+    {
+      "id": "langgraph-sqlite",
+      "label": "LangGraph store, SQLite",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/langgraph_store.py"
+    },
+    {
+      "id": "graphiti",
+      "label": "Graphiti",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/graphiti.py"
+    },
+    {
+      "id": "pgvector",
+      "label": "pgvector",
+      "live_run": "not run",
+      "source": "clients/python/src/withsay/pgvector.py"
+    }
+  ]
+}

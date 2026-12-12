@@ -1,0 +1,74 @@
+---
+title: pgvector
+description: Strike false claims in the text column of a pgvector table with three fixed, parameterised statements, and refuse inserting them again.
+---
+
+`PgvectorConnector` finds the rows of a table whose text repeats an active erratum and strikes them in place. It takes any PEP 249 connection with `%s` placeholders and sequence rows (psycopg 3 or psycopg2).
+
+```python
+from withsay import Client
+from withsay.pgvector import PgvectorConnector, WithsayStruck
+
+guard = PgvectorConnector(conn, table="langchain_pg_embedding", id_column="id", text_column="document",
+                          metadata_column="cmetadata", where={"collection_id": collection_uuid},
+                          session="thread-1", client=Client())
+report = guard.strike(apply=False)   # dry run: what would be struck
+guard.strike(apply=True)             # UPDATE of the text and metadata columns only; never DELETE, never the vector
+guard.insert({...})                  # INSERT, or WithsayStruck if the text repeats an erratum
+guard.check(text)                    # the same refusal, for write paths the connector does not own
+guard.undo()                         # restore rows whose erratum has since been withdrawn
+```
+
+**The connector owns the connection's transaction state** and commits on it: give it a dedicated connection with nothing uncommitted.
+
+`where` is required. A dict means equality on those columns; `None` means the whole table. No SQL fragment can be given. The only SQL sent, built from allow-listed (`[A-Za-z_][A-Za-z0-9_]{0,62}`), always double-quoted identifiers and `%s` parameters:
+
+```sql
+SELECT "id", "text", "meta" FROM T [WHERE "k" = %s AND … AND "id" > %s] ORDER BY "id" LIMIT %s
+UPDATE T SET "text" = %s, "meta" = %s WHERE "id" = %s AND "text" = %s [AND "k" = %s …]
+INSERT INTO T ("c1", …) VALUES (%s, …)
+```
+
+The `UPDATE` is a compare-and-set on the text. `to_json` (default `json.dumps` with `allow_nan=False`) builds the metadata parameter; pass `psycopg.types.json.Jsonb` or `psycopg2.extras.Json` if your driver refuses a string for a `jsonb` column.
+
+## Limits
+
+It follows the same rules as the Mem0 and LangGraph Store connectors on [Memory connectors](/memory): a strike records every correction the daemon names, `undo` takes back one correction and re-renders the item under the rest, `restore` keeps the item's current metadata, and `on_incomplete` guards the write calls. `strict` re-raises daemon errors; it does not stop a write after a cut scan, which is `on_incomplete="stop"`. Its recheck route carries a string `source_version` read from the metadata a search returns (the metadata column, a `meta` key, or a third element of the row); when the search returns none, the route carries no tag. Shown on in-memory doubles (`sqlite3` stands in for the database); not run against the live provider (PostgreSQL).
+
+1. **Nothing here was run against PostgreSQL.** The tests and the example run the SQL on `sqlite3`, which proves the statement shapes and parameter binding, not PostgreSQL typing (`jsonb` coercion of a string, a `uuid` id, `rowcount` under a given driver).
+2. **The id column must be unique and NOT NULL**, such as a primary key. The scan pages by `"id" > <last id>`. A NULL id, or two equal ids within one page, raise `ValueError` before anything is written; a repeat split exactly at a page boundary cannot be seen.
+3. The vector column is never read or written. Similarity search still finds a struck row, and the model then reads the marker. Re-embed struck rows yourself if search should follow the new text.
+4. The metadata column is written whole: a concurrent change to other metadata keys between scan and write is overwritten.
+5. Rows written by any other path, or without `check`, are not guarded.
+6. `asyncpg` and other non-`%s` drivers, dict row factories, composite keys, non-orderable id types and tables without a JSON metadata column are not supported. To add a metadata column: `ALTER TABLE … ADD COLUMN withsay jsonb`.
+7. Metadata is round-tripped through Python's `json`: floats beyond double precision lose digits, and a row with `NaN`, `Infinity` or an out-of-range number is skipped, never written.
+
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`PgvectorConnector` becomes a channel `store:pgvector:<table>:<where values>`. `remove` is one compare-and-set `UPDATE` that writes the placeholder and the metadata key `withsay_withheld`. When you name `vector_column`, the vector is first saved as text, then set to NULL (zeros of the same length when NULL is refused), and `restore` writes it back exactly. Without `vector_column` the old vector stays in place and the plan lists it. With `act="delete"` it runs a `DELETE`, and a restore `INSERT`s the row again under the same id (without `vector_column` the row comes back with no vector). `reprobe` needs a `search=` function you supply, because the connector has no similarity search, and never sets `complete`.
+
+```python
+chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="document",
+                           metadata_column="cmetadata", where={"collection_id": "docs"}, session=None,
+                           vector_column="embedding")
+draft = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
+applied = apply(client, draft, [chunks])
+```
+
+The shipped connector reads a string `source_version` in a row's metadata as the item's tag, so a chunk tagged with the subject's version id is found by tag as well as by marker. The example's table is `sqlite3` behind a PEP 249 shim: nothing here ran against PostgreSQL. A chunk that restates the memo in other words has no marker, no tag and no link, so it is not found, and the example prints that line as expected.
+
+<Callout title="Not reachable here">
+
+- Without `vector_column`, the old vector.
+- Dead tuples until `VACUUM`, WAL, replicas and backups.
+- Rows of other tables that embed the same text, and neighbouring rows' embeddings.
+- A table with other NOT NULL columns the connector does not know cannot be re-inserted after a delete: `restore` reports the driver's error.
+- A chunk with no marker, tag or declared link.
+
+</Callout>
+
+## Example
+
+[`examples/pgvector-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/pgvector-python) runs on an in-file PEP 249 fake backed by `sqlite3`, on a table shaped like LangChain's `langchain_pg_embedding`.

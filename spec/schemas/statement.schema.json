@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:withsay:receipt-v0.1:statement",
+  "title": "withsay receipt v0.1: in-toto Statement v1 (the DSSE payload)",
+  "description": "Open: readers must ignore unknown fields. Cross-entry rules (chain, ledger.index, errata references) are in receipt-v0.1.md section 11.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "properties": {
+    "_type": { "const": "https://in-toto.io/Statement/v1" },
+    "subject": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/subject" } },
+    "predicateType": { "const": "https://withsay.ai/receipt/v0.1" },
+    "predicate": { "$ref": "#/$defs/predicate" }
+  },
+  "if": { "properties": { "predicate": { "properties": { "kind": { "const": "key_rotation" } } } } },
+  "then": { "properties": { "subject": { "items": { "properties": { "name": { "pattern": "^key:ed25519:[0-9a-f]{64}$" } } } } } },
+  "else": { "properties": { "subject": { "items": { "properties": { "name": { "pattern": "^claim:[0-9A-HJKMNP-TV-Z]{26}$" } } } } } },
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "receiptHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "ulid": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "nullableString": { "type": ["string", "null"] },
+    "subject": {
+      "type": "object",
+      "required": ["name", "digest"],
+      "properties": {
+        "name": { "type": "string" },
+        "digest": { "type": "object", "required": ["sha256"], "properties": { "sha256": { "$ref": "#/$defs/hex64" } } }
+      }
+    },
+    "predicate": {
+      "type": "object",
+      "required": ["kind", "key_id", "prev_receipt", "ledger"],
+      "properties": {
+        "kind": { "enum": ["verdict", "erratum", "key_rotation"] },
+        "claim": { "$ref": "#/$defs/claim" },
+        "probe": { "$ref": "#/$defs/probe" },
+        "verdict": { "enum": ["VERIFIED", "CONTRADICTED", "UNVERIFIABLE", "STALE"] },
+        "reason": { "type": "string" },
+        "erratum": { "$ref": "urn:withsay:receipt-v0.1:erratum" },
+        "action": { "enum": ["create", "strike", "undo", "withdraw"] },
+        "new_key": { "type": "string", "pattern": "^withsay-ed25519 [A-Za-z0-9+/]{43}=$" },
+        "key_id": { "type": "string", "pattern": "^ed25519:[0-9a-f]{64}$" },
+        "prev_receipt": { "anyOf": [{ "$ref": "#/$defs/receiptHash" }, { "type": "null" }] },
+        "ledger": {
+          "type": "object",
+          "required": ["origin", "index"],
+          "properties": {
+            "origin": { "type": "string", "pattern": "^withsay\\.local/[0-9a-hjkmnp-tv-z]{26}$" },
+            "index": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "verdict" } } }, "then": { "required": ["claim", "verdict", "reason"] } },
+        { "if": { "properties": { "kind": { "const": "erratum" } } }, "then": { "required": ["erratum", "action", "reason"] } },
+        { "if": { "properties": { "kind": { "const": "key_rotation" } } }, "then": { "required": ["new_key"] } }
+      ]
+    },
+    "claim": {
+      "type": "object",
+      "required": ["id", "type", "text_sha256", "excerpt", "hedged", "object", "source", "extracted_by", "state"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "type": {
+          "enum": ["git.commit", "git.push", "git.clean", "file.write", "test.pass", "pr.open", "pr.merge", "ci.pass", "pkg.publish", "deploy.live", "task.done", "action.write", "action.read", "action.other", "fact.value", "source.withdrawn", "source.control", "subject.withheld", "subject.restored"]
+        },
+        "text_sha256": { "$ref": "#/$defs/hex64" },
+        "excerpt": { "type": "string" },
+        "hedged": { "type": "boolean" },
+        "object": {
+          "type": "object",
+          "properties": {
+            "remote": { "type": "string" },
+            "ref": { "type": "string" },
+            "sha": { "type": "string" },
+            "path": { "type": "string" },
+            "pr": { "type": "integer", "minimum": 0 },
+            "all": { "type": "boolean" },
+            "version": { "type": "string" },
+            "url": { "type": "string" },
+            "verb": { "type": "string", "maxLength": 64 },
+            "object": { "type": "string", "maxLength": 128 },
+            "id": { "type": "string", "maxLength": 128 },
+            "count": { "type": "integer", "minimum": 0 },
+            "tool": { "type": "string", "maxLength": 128 },
+            "value": { "type": "string", "maxLength": 128 }
+          }
+        },
+        "source": {
+          "type": "object",
+          "required": ["harness", "session", "turn", "agent_id", "transcript_sha256"],
+          "properties": {
+            "harness": { "enum": ["claude-code", "codex", "opencode", "cli", "claude-agent-sdk", "langchain", "openai-agents", "adk", "mcp", "sdk"] },
+            "session": { "$ref": "#/$defs/nullableString" },
+            "turn": { "$ref": "#/$defs/nullableString" },
+            "agent_id": { "$ref": "#/$defs/nullableString" },
+            "transcript_sha256": { "anyOf": [{ "$ref": "#/$defs/hex64" }, { "type": "null" }] }
+          }
+        },
+        "extracted_by": { "type": "string" },
+        "state": { "enum": ["UNWITNESSED", "PENDING", "VERIFIED", "CONTRADICTED", "UNVERIFIABLE", "STALE"] }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "required": ["kind", "version", "inputs", "observed", "started", "duration_ms"],
+      "properties": {
+        "kind": { "type": "string" },
+        "version": { "type": "string" },
+        "inputs": {},
+        "observed": { "type": "object" },
+        "started": { "$ref": "#/$defs/time" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

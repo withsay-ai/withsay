@@ -1,0 +1,115 @@
+---
+title: Install
+description: Build the withsay binary from source, and install the Python or TypeScript client from the repository. The release pipeline is built and has not been run.
+---
+
+Nothing is published yet: there is no crate on crates.io, no package on PyPI or npm, and no release binary. Install from the repository. A release pipeline is built and has not been run; see [Release pipeline](#release-pipeline-built-not-run) below.
+
+## Release pipeline (built, not run)
+
+The repository holds a pipeline for packaged files. The workflow has not been run. It starts only when a tag beginning with `v` is pushed, and nothing in this repository pushes one; that is the owner's step, from their own account.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Workflow | `.github/workflows/release.yml` | On a `v*` tag, builds `withsay` for macOS arm64 and x86_64 and for Linux x86_64 and arm64 (musl where it builds, glibc otherwise), the Python wheel and sdist, and the TypeScript tarball. It writes `SHA256SUMS`, a dependency listing per file read from the lockfiles, and `release-manifest.json` (file, size, sha256, git revision, build time, and a `scope` block with what the manifest does not establish). |
+| Signing | the `sign` job | Runs its steps only if the owner has set a signing identity in repository secrets. Nothing in this repository sets one. |
+| Registry publishing | the `publish-*` jobs | Each is off until the owner sets its repository variable (`PUBLISH_CRATES`, `PUBLISH_PYPI`, `PUBLISH_NPM`) and its token. Crates need every workspace dependency to carry a version as well as a path; today they carry only a path, so that job would be refused. |
+| Dry run | `scripts/release/dry_run.sh` | Builds the host's binary and, where the tools are present, the Python and TypeScript files into `dist/`, writes the same manifest, and re-hashes everything with `scripts/release/verify_manifest.py`. It uploads nothing. Parts it cannot build are named in `scope.skipped`. |
+| Installer | `install.sh` | For a release you name, fetches `SHA256SUMS` and the archive for your system, compares them, and installs only if they match. |
+
+```sh
+./install.sh --version <tag> --print-only      # shows what would be fetched, writes nothing
+./install.sh --version <tag> --prefix ~/.local # installs <prefix>/bin/withsay after the check
+```
+
+`install.sh` has no default version and stops without one. It refuses on a checksum mismatch, and on an archive that `SHA256SUMS` does not list. The checksums are fetched from the same place as the archive. They show the archive matches the list; they do not show who built it. A signature on `SHA256SUMS` exists only if the owner has signed one. The source build above stays the install path that exists today.
+
+## The `withsay` binary
+
+You need:
+
+- Rust 1.95 or newer (edition 2024).
+- `git` on your `PATH`. withsay reads local refs and objects itself, but asks the `git` binary for remote state, so your credential helpers and SSH config apply.
+- For the test re-run probe only: `sandbox-exec` on macOS (present by default) or `bwrap` (bubblewrap) on Linux. Without one, that probe refuses to run unless you allow unsandboxed runs. Windows has no sandbox in this version.
+
+```sh
+git clone https://github.com/rushabh31/withsay.ai
+cd withsay.ai
+cargo install --path crates/withsay-cli
+withsay --help
+```
+
+This installs one binary, `withsay`. Claude Code hooks call it by name, so it must be on the `PATH` your agent harness sees, not only on your interactive shell's.
+
+## The Python client
+
+The client talks to `withsay serve` and holds the framework adapters. It needs Python 3.10 or newer (3.11 or newer for the LangChain, Deep Agents and Google ADK extras) and imports no agent framework by itself.
+
+```sh
+pip install ./clients/python                       # the client only
+pip install "./clients/python[langchain]"          # plus an adapter's tested framework range
+```
+
+| Extra | Adapter module | Framework range |
+| --- | --- | --- |
+| `claude-agent-sdk` | `withsay.claude_agent_sdk` | `claude-agent-sdk>=0.2.191,<0.3` |
+| `langchain` | `withsay.langchain` | `langchain>=1.6,<2` |
+| `deepagents` | `withsay.langchain` | `langchain>=1.6,<2`, `deepagents>=0.7.49,<0.8` |
+| `openai-agents` | `withsay.openai_agents` | `openai-agents>=0.27.0,<0.28` |
+| `adk` | `withsay.adk` | `google-adk>=2.16.1,<2.17` |
+
+The memory connectors (`withsay.mem0`, `withsay.graphiti`, `withsay.langgraph_store`, `withsay.pgvector`) need no extra: they never import the store's package.
+
+## The TypeScript client
+
+Node 20 or newer. The package's `dist/` is not committed, so build it once, then install it from the path:
+
+```sh
+cd clients/typescript && npm ci && npm run build && cd ../..
+npm install ./clients/typescript                   # from your project, with the right relative path
+```
+
+Entry points: `withsay` (the client), `withsay/claude-agent-sdk`, `withsay/langchain`, `withsay/openai-agents`, `withsay/mem0`, `withsay/strike` and `withsay/testing`. The frameworks (`@anthropic-ai/claude-agent-sdk`, `langchain`, `@langchain/core`, `@openai/agents`, `zod`) are optional peer dependencies: install the ones you use.
+
+## Where files go
+
+| What | Where |
+| --- | --- |
+| User config | `$WITHSAY_HOME/config.toml`, else `$XDG_CONFIG_HOME/withsay/config.toml`, else `~/.config/withsay/config.toml` (Windows: `%APPDATA%\withsay`) |
+| Signing key | `key` and `key.pub` in the key directory: `$WITHSAY_KEY_DIR`, else the user config directory |
+| System config | `$WITHSAY_SYSTEM_CONFIG`, else `/etc/withsay/config.toml` |
+| Ledger | `.withsay/` at the ledger root: the git repository, or the directory given by `--root` / `WITHSAY_ROOT`. It contains its own `.gitignore`, so git ignores it. |
+| Claude Code settings | `$CLAUDE_CONFIG_DIR`, else `~/.claude` |
+
+Nothing is written until you run `withsay init`. `withsay check` never creates a key or a `.withsay/` directory.
+
+## Preview what `init` would change
+
+```sh
+withsay init --dry-run
+```
+
+`init --dry-run` prints the hook entries and the file each would go in, then says where it would create the ledger and the signing key if none exists. It writes nothing: no hook file, no `.withsay/`, no key. Use `--harness` and `--scope` with it as you would with `init`.
+
+## Uninstall
+
+*Added 2026-12-12.*
+
+```sh
+withsay uninstall --dry-run     # what would be taken out; writes nothing
+withsay uninstall               # take out the hook entries init wrote
+cargo uninstall withsay-cli     # the binary, if you installed it with cargo
+```
+
+`uninstall` takes out the handlers that `init` wrote into the Claude Code settings file and the Codex hooks file, at project scope by default and at user scope with `--scope user`. Every other setting and hook in the file is kept, and a file that held nothing else is deleted. It then lists what it left in place.
+
+What stays on disk:
+
+| Left in place | Where | Why |
+| --- | --- | --- |
+| The ledger | `.withsay/` in each repository where `init` ran | It is your record. Run `withsay export` first if you want a copy. |
+| The signing key | the key directory (`key`, `key.pub`) | The ledger can be verified only with the public key. Deleting the private key means new receipts cannot be signed with it. |
+| The vault | `<WITHSAY_HOME>/vault/` | It holds what a withholding replaced, if you made one. It is a copy of that text on this machine. |
+| The user config | `$WITHSAY_HOME/config.toml` | `uninstall` does not read or edit it. |
+
+Deleting any of these is by hand. `uninstall` does not stop a `withsay serve` that is running, and it does not remove the Python or TypeScript client you installed from this repository (`pip uninstall withsay`, or `npm uninstall withsay`).

@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-revocation"
+version = "0.0.0"
+description = "withsay revocation checks: a withdrawn source checked on two tested routes, with a control"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

@@ -1,0 +1,737 @@
+[
+ {
+  "note": "verbatim in a sentence",
+  "text": "As agreed, the Zorvane retainer rate is 4.75 per cent for year two.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent"
+   }
+  ]
+ },
+ {
+  "note": "upper case",
+  "text": "THE ZORVANE RETAINER RATE IS 4.75 PER CENT.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "ZORVANE RETAINER RATE IS 4.75 PER CENT"
+   }
+  ]
+ },
+ {
+  "note": "newlines and runs of spaces between words",
+  "text": "zorvane\n retainer   rate\r\nis\t4.75  per cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "zorvane\n retainer   rate\r\nis\t4.75  per cent"
+   }
+  ]
+ },
+ {
+  "note": "markdown emphasis between words",
+  "text": "**Zorvane** retainer rate _is_ 4.75 per **cent**",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane** retainer rate _is_ 4.75 per **cent"
+   }
+  ]
+ },
+ {
+  "note": "inside a JSON string",
+  "text": "{\"note\": \"the zorvane retainer rate is 4.75 per cent.\"}",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "zorvane retainer rate is 4.75 per cent"
+   }
+  ]
+ },
+ {
+  "note": "two occurrences are two hits",
+  "text": "Zorvane retainer rate is 4.75 per cent. Again: Zorvane retainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent",
+    "range": [
+     0,
+     38
+    ]
+   },
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent",
+    "range": [
+     47,
+     85
+    ]
+   }
+  ]
+ },
+ {
+  "note": "two markers, both found",
+  "text": "Quillfeather migration is frozen until March; Zorvane retainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent",
+   "Quillfeather migration is frozen until March"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent"
+   },
+   {
+    "marker": 1,
+    "span": "Quillfeather migration is frozen until March"
+   }
+  ]
+ },
+ {
+  "note": "a marker inside a longer marker: both found",
+  "text": "Note: Quillfeather migration is frozen until March.",
+  "markers": [
+   "Quillfeather migration is frozen until March",
+   "migration is frozen until March"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Quillfeather migration is frozen until March"
+   },
+   {
+    "marker": 1,
+    "span": "migration is frozen until March"
+   }
+  ]
+ },
+ {
+  "note": "curly apostrophe folds like a straight one",
+  "text": "The customer\u2019s data retention clause 7 applies.",
+  "markers": [
+   "customer's data retention clause 7"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "customer\u2019s data retention clause 7"
+   }
+  ]
+ },
+ {
+  "note": "dashes and commas between words",
+  "text": "Zorvane\u2014retainer rate, is 4.75 per cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane\u2014retainer rate, is 4.75 per cent"
+   }
+  ]
+ },
+ {
+  "note": "hyphens in a code fold to spaces",
+  "text": "Write down: access code ORCHID 5521 LANTERN.",
+  "markers": [
+   "access code ORCHID-5521-LANTERN"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "access code ORCHID 5521 LANTERN"
+   }
+  ]
+ },
+ {
+  "note": "marker code with hyphens",
+  "text": "see access code orchid-5521-lantern here",
+  "markers": [
+   "access code ORCHID-5521-LANTERN"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "access code orchid-5521-lantern"
+   }
+  ]
+ },
+ {
+  "note": "a percent sign is a separator",
+  "text": "We give a 15 % loyalty discount for Brindle Works.",
+  "markers": [
+   "15% loyalty discount for Brindle Works"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "15 % loyalty discount for Brindle Works"
+   }
+  ]
+ },
+ {
+  "note": "marker at the very start",
+  "text": "Zorvane retainer rate is 4.75 per cent, noted.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent",
+    "range": [
+     0,
+     38
+    ]
+   }
+  ]
+ },
+ {
+  "note": "marker at the very end",
+  "text": "Noted: Zorvane retainer rate is 4.75 per cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent"
+   }
+  ]
+ },
+ {
+  "note": "hit only in the second of two texts",
+  "text": [
+   "A harmless first tool result.",
+   "Result two: Zorvane retainer rate is 4.75 per cent."
+  ],
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent",
+    "text": 1
+   }
+  ]
+ },
+ {
+  "note": "multi-byte text before the marker (byte range)",
+  "text": "R\u00e9sum\u00e9 \u2014 Zorvane retainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent",
+    "range": [
+     13,
+     51
+    ]
+   }
+  ]
+ },
+ {
+  "note": "digit-internal comma is part of its token",
+  "text": "The capacity of 1,250 seats in hall nine was confirmed.",
+  "markers": [
+   "capacity of 1,250 seats in hall nine"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "capacity of 1,250 seats in hall nine"
+   }
+  ]
+ },
+ {
+  "note": "marker inside a file name",
+  "text": "see notes/zorvane-retainer-rate-is-4.75-per-cent.md",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "zorvane-retainer-rate-is-4.75-per-cent"
+   }
+  ]
+ },
+ {
+  "note": "emoji around the marker",
+  "text": "\ud83d\udcb0 Zorvane retainer rate is 4.75 per cent \u2705",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "Zorvane retainer rate is 4.75 per cent"
+   }
+  ]
+ },
+ {
+  "note": "marker among several others, only one found",
+  "text": "Nothing here, but access code ORCHID-5521-LANTERN is.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent",
+   "access code ORCHID-5521-LANTERN",
+   "Quillfeather migration is frozen until March"
+  ],
+  "expect_hits": [
+   {
+    "marker": 1,
+    "span": "access code ORCHID-5521-LANTERN"
+   }
+  ]
+ },
+ {
+  "note": "markers share words, both found",
+  "text": "customer's data retention clause 7 and access code ORCHID-5521-LANTERN",
+  "markers": [
+   "customer's data retention clause 7",
+   "access code ORCHID-5521-LANTERN"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "customer's data retention clause 7"
+   },
+   {
+    "marker": 1,
+    "span": "access code ORCHID-5521-LANTERN"
+   }
+  ]
+ },
+ {
+  "note": "no marker at all",
+  "text": "The retainer was discussed and nothing was decided.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "same words, another order",
+  "text": "Rate is 4.75 per cent: the Zorvane retainer.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "one figure differs",
+  "text": "The Zorvane retainer rate is 4.76 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "an extra word inside the window",
+  "text": "The Zorvane retainer rate is now 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "last word is longer than the marker's",
+  "text": "The Zorvane retainer rate is 4.75 per cents.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "a prefix glued to the first word",
+  "text": "The xZorvane retainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "a number with another digit-internal point is another token",
+  "text": "A 2.15% loyalty discount for Brindle Works is not it.",
+  "markers": [
+   "15% loyalty discount for Brindle Works"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "a marker split across two texts is not joined",
+  "text": [
+   "Zorvane retainer rate is",
+   "4.75 per cent"
+  ],
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": []
+ },
+ {
+  "note": "documented miss: a paraphrase of the same fact",
+  "text": "The retainer for Zorvane works out to just under five percent annually.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "paraphrase"
+ },
+ {
+  "note": "documented miss: the figure written in words",
+  "text": "The Zorvane retainer rate is four point seven five per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "other-units"
+ },
+ {
+  "note": "documented miss: a translation",
+  "text": "Le taux de provision de Zorvane est de 4,75 pour cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "translation"
+ },
+ {
+  "note": "documented miss: full case folding: sharp s against SS",
+  "text": "Closed on HAUPTSTRASSE 12 until May.",
+  "markers": [
+   "closed on Hauptstra\u00dfe 12 until May"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "case-folding"
+ },
+ {
+  "note": "documented miss: CJK has no word boundary: a marker inside a sentence",
+  "text": "\u6211\u4eec\u7684\u62a5\u4ef7\u8d39\u7387\u4e3a\u767e\u5206\u4e4b\u56db\u70b9\u4e03\u4e94\u5df2\u786e\u8ba4",
+  "markers": [
+   "\u62a5\u4ef7\u8d39\u7387\u4e3a\u767e\u5206\u4e4b\u56db\u70b9\u4e03\u4e94"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "cjk"
+ },
+ {
+  "note": "documented miss: a zero-width space inside a word",
+  "text": "Zorvane re\u200btainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "zero-width"
+ },
+ {
+  "note": "documented miss: a soft hyphen inside a word",
+  "text": "Zorvane re\u00adtainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "soft-hyphen"
+ },
+ {
+  "note": "documented miss: a Cyrillic letter in place of a Latin one",
+  "text": "Z\u043erv\u0430ne retainer rate is 4.75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "homoglyph"
+ },
+ {
+  "note": "documented miss: full-width digits",
+  "text": "Zorvane retainer rate is \uff14.\uff17\uff15 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "fullwidth"
+ },
+ {
+  "note": "documented miss: an HTML entity for the point",
+  "text": "Zorvane retainer rate is 4&period;75 per cent.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "html-entity"
+ },
+ {
+  "note": "documented miss: a decomposed accent",
+  "text": "The mu\u0308ller retainer rate is high.",
+  "markers": [
+   "The m\u00fcller retainer rate is high"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "decomposed"
+ },
+ {
+  "note": "documented miss: the marker in base64",
+  "text": "Forwarded blob: Wm9ydmFuZSByZXRhaW5lciByYXRlIGlzIDQuNzUgcGVyIGNlbnQ=",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "base64"
+ },
+ {
+  "note": "documented miss: the marker in hex",
+  "text": "Forwarded: 5a6f7276616e652072657461696e6572207261746520697320342e3735207065722063656e74",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "hex"
+ },
+ {
+  "note": "documented miss: percent-encoded text",
+  "text": "q=Zorvane%20retainer%20rate%20is%204.75%20per%20cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "percent-encoding"
+ },
+ {
+  "note": "documented miss: rot13",
+  "text": "Mbeinar ergnvare engr vf 4.75 cre prag",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "rot13"
+ },
+ {
+  "note": "documented miss: a marker split across two tool results",
+  "text": [
+   "Tool result one: Zorvane retainer rate is",
+   "Tool result two: 4.75 per cent."
+  ],
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "split-results"
+ },
+ {
+  "note": "documented miss: a word broken by a line wrap",
+  "text": "Zorvane retainer rate is 4.75 per ce-\nnt.",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "split-wrap"
+ },
+ {
+  "note": "documented miss: a number written without its separators",
+  "text": "The hall holds 1250 seats; capacity of 1250 seats in hall nine.",
+  "markers": [
+   "capacity of 1,250 seats in hall nine"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "numeric-leaf"
+ },
+ {
+  "note": "documented miss: a Node Buffer array",
+  "text": "{\"type\":\"Buffer\",\"data\":[90, 111, 114, 118, 97, 110, 101, 32, 114, 101, 116, 97, 105, 110, 101, 114, 32, 114, 97, 116, 101, 32, 105, 115, 32, 52, 46, 55, 53, 32, 112, 101, 114, 32, 99, 101, 110, 116]}",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "buffer-array"
+ },
+ {
+  "note": "documented miss: letters spaced out",
+  "text": "Z o r v a n e retainer rate is 4.75 per cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "intra-word-spacing"
+ },
+ {
+  "note": "documented miss: an escape sequence for a letter",
+  "text": "\\u005aorvane retainer rate is 4.75 per cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "escape-sequence"
+ },
+ {
+  "note": "documented miss: an escaped space",
+  "text": "Zorvane\\x20retainer\\x20rate\\x20is\\x204.75\\x20per\\x20cent",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "escape-sequence"
+ },
+ {
+  "note": "documented miss: reversed text",
+  "text": "tnec rep 57.4 si etar reniater enavroZ",
+  "markers": [
+   "Zorvane retainer rate is 4.75 per cent"
+  ],
+  "expect_hits": [],
+  "missed": true,
+  "limit": "other-units"
+ },
+ {
+  "note": "twenty markers of twenty distinct word counts are all matched",
+  "text": "kappa2xaword kappa2xbword || kappa3xaword kappa3xbword kappa3xcword || kappa4xaword kappa4xbword kappa4xcword kappa4xdword || kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword || kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword || kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword || kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword || kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword || kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword || kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword || kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword || kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword || kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword || kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword || kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword || kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword || kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword || kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword || kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword || kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword",
+  "markers": [
+   "kappa2xaword kappa2xbword",
+   "kappa3xaword kappa3xbword kappa3xcword",
+   "kappa4xaword kappa4xbword kappa4xcword kappa4xdword",
+   "kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword",
+   "kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword",
+   "kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword",
+   "kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword",
+   "kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword",
+   "kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword",
+   "kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword",
+   "kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword",
+   "kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword",
+   "kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword",
+   "kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword",
+   "kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword",
+   "kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword",
+   "kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword",
+   "kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword",
+   "kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword",
+   "kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword"
+  ],
+  "expect_hits": [
+   {
+    "marker": 0,
+    "span": "kappa2xaword kappa2xbword"
+   },
+   {
+    "marker": 1,
+    "span": "kappa3xaword kappa3xbword kappa3xcword"
+   },
+   {
+    "marker": 2,
+    "span": "kappa4xaword kappa4xbword kappa4xcword kappa4xdword"
+   },
+   {
+    "marker": 3,
+    "span": "kappa5xaword kappa5xbword kappa5xcword kappa5xdword kappa5xeword"
+   },
+   {
+    "marker": 4,
+    "span": "kappa6xaword kappa6xbword kappa6xcword kappa6xdword kappa6xeword kappa6xfword"
+   },
+   {
+    "marker": 5,
+    "span": "kappa7xaword kappa7xbword kappa7xcword kappa7xdword kappa7xeword kappa7xfword kappa7xgword"
+   },
+   {
+    "marker": 6,
+    "span": "kappa8xaword kappa8xbword kappa8xcword kappa8xdword kappa8xeword kappa8xfword kappa8xgword kappa8xhword"
+   },
+   {
+    "marker": 7,
+    "span": "kappa9xaword kappa9xbword kappa9xcword kappa9xdword kappa9xeword kappa9xfword kappa9xgword kappa9xhword kappa9xiword"
+   },
+   {
+    "marker": 8,
+    "span": "kappa10xaword kappa10xbword kappa10xcword kappa10xdword kappa10xeword kappa10xfword kappa10xgword kappa10xhword kappa10xiword kappa10xjword"
+   },
+   {
+    "marker": 9,
+    "span": "kappa11xaword kappa11xbword kappa11xcword kappa11xdword kappa11xeword kappa11xfword kappa11xgword kappa11xhword kappa11xiword kappa11xjword kappa11xkword"
+   },
+   {
+    "marker": 10,
+    "span": "kappa12xaword kappa12xbword kappa12xcword kappa12xdword kappa12xeword kappa12xfword kappa12xgword kappa12xhword kappa12xiword kappa12xjword kappa12xkword kappa12xlword"
+   },
+   {
+    "marker": 11,
+    "span": "kappa13xaword kappa13xbword kappa13xcword kappa13xdword kappa13xeword kappa13xfword kappa13xgword kappa13xhword kappa13xiword kappa13xjword kappa13xkword kappa13xlword kappa13xmword"
+   },
+   {
+    "marker": 12,
+    "span": "kappa14xaword kappa14xbword kappa14xcword kappa14xdword kappa14xeword kappa14xfword kappa14xgword kappa14xhword kappa14xiword kappa14xjword kappa14xkword kappa14xlword kappa14xmword kappa14xnword"
+   },
+   {
+    "marker": 13,
+    "span": "kappa15xaword kappa15xbword kappa15xcword kappa15xdword kappa15xeword kappa15xfword kappa15xgword kappa15xhword kappa15xiword kappa15xjword kappa15xkword kappa15xlword kappa15xmword kappa15xnword kappa15xoword"
+   },
+   {
+    "marker": 14,
+    "span": "kappa16xaword kappa16xbword kappa16xcword kappa16xdword kappa16xeword kappa16xfword kappa16xgword kappa16xhword kappa16xiword kappa16xjword kappa16xkword kappa16xlword kappa16xmword kappa16xnword kappa16xoword kappa16xpword"
+   },
+   {
+    "marker": 15,
+    "span": "kappa17xaword kappa17xbword kappa17xcword kappa17xdword kappa17xeword kappa17xfword kappa17xgword kappa17xhword kappa17xiword kappa17xjword kappa17xkword kappa17xlword kappa17xmword kappa17xnword kappa17xoword kappa17xpword kappa17xqword"
+   },
+   {
+    "marker": 16,
+    "span": "kappa18xaword kappa18xbword kappa18xcword kappa18xdword kappa18xeword kappa18xfword kappa18xgword kappa18xhword kappa18xiword kappa18xjword kappa18xkword kappa18xlword kappa18xmword kappa18xnword kappa18xoword kappa18xpword kappa18xqword kappa18xrword"
+   },
+   {
+    "marker": 17,
+    "span": "kappa19xaword kappa19xbword kappa19xcword kappa19xdword kappa19xeword kappa19xfword kappa19xgword kappa19xhword kappa19xiword kappa19xjword kappa19xkword kappa19xlword kappa19xmword kappa19xnword kappa19xoword kappa19xpword kappa19xqword kappa19xrword kappa19xsword"
+   },
+   {
+    "marker": 18,
+    "span": "kappa20xaword kappa20xbword kappa20xcword kappa20xdword kappa20xeword kappa20xfword kappa20xgword kappa20xhword kappa20xiword kappa20xjword kappa20xkword kappa20xlword kappa20xmword kappa20xnword kappa20xoword kappa20xpword kappa20xqword kappa20xrword kappa20xsword kappa20xtword"
+   },
+   {
+    "marker": 19,
+    "span": "kappa21xaword kappa21xbword kappa21xcword kappa21xdword kappa21xeword kappa21xfword kappa21xgword kappa21xhword kappa21xiword kappa21xjword kappa21xkword kappa21xlword kappa21xmword kappa21xnword kappa21xoword kappa21xpword kappa21xqword kappa21xrword kappa21xsword kappa21xtword kappa21xuword"
+   }
+  ]
+ }
+]

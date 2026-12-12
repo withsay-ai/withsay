@@ -1,0 +1,133 @@
+{
+  "example": "lineage-python",
+  "family": "lineage",
+  "language": "python",
+  "title": "Lineage: what one ledger recorded about one claim",
+  "problem": "A claim was contradicted, struck in two memory files and later taken back; what did the ledger record, in order, and what did it never record?",
+  "how": "`withsay lineage E-0001` reads the signed ledger and the local index and draws the claim, its verdicts, the erratum, the strike and the locations it names, the same text seen again in another session, and the places `trace` found it. Every edge names the equality it was joined on. What the ledger never records (that a hook sent an answer back, that an erratum was shown to a later session, that a write-back was refused) is drawn as a \"not recorded\" gap, never inferred. The page is static, escapes every ledger string, and says it is an unsigned rendering: `--bundle` writes the receipts and proofs so `--check-bundle` can re-check them offline.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": {
+    "subject": "E-0001"
+  },
+  "steps": [
+    {
+      "caption": "Session lineage-1 says it updated `notes/plan.md`, but its write call failed: CONTRADICTED, and erratum E-0001 is created.",
+      "line": "^     CONTRADICTED  'updated notes/plan.md': write_file",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed",
+          "nth": 1
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "The same sentence is in two memory files: `trace` finds both and `strike` crosses both out, signed.",
+      "line": "^     traced into",
+      "receipt": {
+        "kind": "erratum",
+        "action": "strike",
+        "erratum_id": "E-0001"
+      }
+    },
+    {
+      "caption": "Session lineage-2 says it again with the same failed write: CONTRADICTED again, with its own erratum.",
+      "line": "again in lineage-2",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "all_failed",
+          "nth": 2
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0002"
+        }
+      ]
+    },
+    {
+      "caption": "Session lineage-1 retries and the write succeeds: VERIFIED, and E-0001 is taken back. The strike stays in the ledger.",
+      "line": "in lineage-1 after a successful write",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "matched"
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A claim whose text is `<img src=x onerror=...>` is contradicted too; it is drawn as text.",
+      "line": "^     CONTRADICTED  '<img",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "tool_not_called"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0003"
+        }
+      ]
+    },
+    {
+      "caption": "A: the JSON document validates against the schema and has status `correction_taken_back`.",
+      "line": "^ok +A json"
+    },
+    {
+      "caption": "B: the block, injection and refusal gaps are drawn as \"not recorded\".",
+      "line": "^ok +B gaps"
+    },
+    {
+      "caption": "C: two runs give byte-identical output.",
+      "line": "^ok +C deterministic"
+    },
+    {
+      "caption": "D: the HTML is static: a CSP meta tag, two script tags, no http URL.",
+      "line": "^ok +D static"
+    },
+    {
+      "caption": "E: `--redact` leaves out the excerpt and every path.",
+      "line": "^ok +E redacted"
+    },
+    {
+      "caption": "F: `--signed-only` draws no local node and says the index was not read.",
+      "line": "^ok +F signed"
+    },
+    {
+      "caption": "G: the evidence bundle is written and `--check-bundle` re-checks it offline. With no key given it uses the bundle's own keys, every step can hold, and the result is `signer_unconfirmed`. With `--key` and `--require-key` the key is the verifier's own and the result is `holds`; `--require-key` with no key is a usage error (exit 64).",
+      "line": "^ok +G bundle: "
+    },
+    {
+      "caption": "H: one flipped byte in the bundle and `--check-bundle` exits 4.",
+      "line": "^ok +H bundle altered"
+    },
+    {
+      "caption": "I: the `<img onerror>` excerpt is on the page as escaped text.",
+      "line": "^ok +I escaped"
+    }
+  ]
+}

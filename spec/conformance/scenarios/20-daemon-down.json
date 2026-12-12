@@ -1,0 +1,57 @@
+{
+  "id": "20-daemon-down",
+  "requires": [],
+  "daemon": "down",
+  "tools": {
+    "get_order": "read",
+    "refund_order": "write"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "refund_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "returns": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": null,
+    "model_sees": [],
+    "tool_results": [],
+    "warnings": 1,
+    "strict_raised": "WithsayUnavailable"
+  }
+}

@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/rushabh31/withsay.ai/security/advisories/new
+    about: Report security problems privately, not in a public issue.

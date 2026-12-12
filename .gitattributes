@@ -1,0 +1,5 @@
+# Byte-exact formats (signed envelopes, checkpoints, hashes, test vectors) must reach every platform
+# unchanged: LF everywhere, and the fixtures and vectors are never converted at all.
+* text=auto eol=lf
+crates/withsay-ledger/tests/fixtures/** -text
+spec/vectors/** -text

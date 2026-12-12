@@ -1,0 +1,111 @@
+{
+  "policy_format": "withsay-versions-policy/1",
+  "status": "descriptive",
+  "note": "These are the labels as they stand. The file records them and chooses none. It holds today and stops holding the day a label moves without this file moving with it. The owner decides whether any scheme in docs/design/versioning.md is adopted.",
+  "labels": {
+    "workspace.version": "0.1.0",
+    "crate.withsay-cli": "0.1.0",
+    "crate.withsay-core": "0.1.0",
+    "crate.withsay-extract": "0.1.0",
+    "crate.withsay-hooks": "0.1.0",
+    "crate.withsay-ledger": "0.1.0",
+    "crate.withsay-lineage": "0.1.0",
+    "crate.withsay-lineage-view": "0.1.0",
+    "crate.withsay-mcp": "0.1.0",
+    "crate.withsay-probe": "0.1.0",
+    "crate.withsay-sandbox": "0.1.0",
+    "crate.withsay-strike": "0.1.0",
+    "crate.withsay-tier0": "0.1.0",
+    "crate.withsay-trace": "0.1.0",
+    "crate.withsay-unlearn": "0.1.0",
+    "crate.xtask": "0.0.0",
+    "python.package": "0.4.0",
+    "python.module": "0.4.0",
+    "typescript.package": "0.4.0",
+    "typescript.module": "0.4.0",
+    "protocol.daemon": "1",
+    "protocol.daemon_refusal": "1",
+    "protocol.python": "1",
+    "protocol.typescript": "1",
+    "receipt.predicate_type": "https://withsay.ai/receipt/v0.1",
+    "receipt.statement_schema": "https://withsay.ai/receipt/v0.1",
+    "spec.schema_id.envelope": "urn:withsay:receipt-v0.1:envelope",
+    "spec.schema_id.erratum": "urn:withsay:receipt-v0.1:erratum",
+    "spec.schema_id.statement": "urn:withsay:receipt-v0.1:statement",
+    "spec.doc.receipt-v0.1": "Withsay receipt format, v0.1",
+    "spec.doc.receipt-v1.0-rc1": "Withsay receipt format, v1.0 release candidate 1",
+    "lineage.schema_rust": "withsay-lineage/1",
+    "lineage.schema_title": "withsay-lineage/1",
+    "lineage.schema_enum": "withsay-lineage/1",
+    "roadmap.rows": "v0.1,v0.2,v0.3,v0.4,v0.5,v0.6,v0.7,v0.8,v0.9,v0.11",
+    "roadmap.first": "v0.1",
+    "roadmap.last": "v0.11",
+    "readme.workspace": "0.1.0",
+    "readme.python": "0.4.0",
+    "readme.typescript": "0.4.0",
+    "readme.protocol": "1",
+    "readme.receipt_format": "https://withsay.ai/receipt/v0.1",
+    "readme.lineage": "withsay-lineage/1",
+    "readme.roadmap_first": "v0.1",
+    "readme.roadmap_last": "v0.11"
+  },
+  "agree": [
+    [
+      "workspace.version",
+      "crate.withsay-cli",
+      "crate.withsay-core",
+      "crate.withsay-extract",
+      "crate.withsay-hooks",
+      "crate.withsay-ledger",
+      "crate.withsay-lineage",
+      "crate.withsay-lineage-view",
+      "crate.withsay-mcp",
+      "crate.withsay-probe",
+      "crate.withsay-sandbox",
+      "crate.withsay-strike",
+      "crate.withsay-tier0",
+      "crate.withsay-trace",
+      "crate.withsay-unlearn",
+      "readme.workspace",
+      "binary.version",
+      "health.version"
+    ],
+    [
+      "python.package",
+      "python.module",
+      "readme.python"
+    ],
+    [
+      "typescript.package",
+      "typescript.module",
+      "readme.typescript"
+    ],
+    [
+      "protocol.daemon",
+      "protocol.daemon_refusal",
+      "protocol.python",
+      "protocol.typescript",
+      "readme.protocol",
+      "health.protocol"
+    ],
+    [
+      "receipt.predicate_type",
+      "receipt.statement_schema",
+      "readme.receipt_format"
+    ],
+    [
+      "lineage.schema_rust",
+      "lineage.schema_title",
+      "lineage.schema_enum",
+      "readme.lineage"
+    ],
+    [
+      "roadmap.first",
+      "readme.roadmap_first"
+    ],
+    [
+      "roadmap.last",
+      "readme.roadmap_last"
+    ]
+  ]
+}

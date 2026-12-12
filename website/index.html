@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>withsay: check what your AI agent says it did</title>
+<meta name="description" content="withsay is free, open-source (Apache-2.0) software that checks what AI agents say they did against what they actually did. When an agent says a refund went through, a table is booked or a fix is pushed, withsay checks the claim against the real tool calls, flags a false one before anyone relies on it, keeps a signed record, sends the agent back to fix it, and stops the false claim from being remembered.">
+<meta name="claude:search" content="The withsay.ai site, for an open-source (Apache-2.0) tool that checks what AI agents say they did against their real tool calls and the real world, and strikes false claims on the record. Pages: home with everyday stories (a refund that failed, a push that was rejected, a booking that errored, a false memory) and a live receipt, a step-by-step walkthrough of one claim being witnessed, traced and struck, an examples page with a claim reader, a policy switchboard and framework snippets, how it works, the laundered completions study, and a public receipt page with an in-browser hash check. Styled as a duplicate receipt book with tear-off stubs, heavy gothic type, carbon blue and a vermilion strike, light and dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@300;400;500;700;800&family=Sometype+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("withsay-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+/* Plan: the receipt book as a site. Stub and leaf joined by a perforation. Ink is what was said, carbon blue is what the world shows, vermilion is a strike, yellow is "cannot tell". Motion moves things into place; text is never faded or hidden. */
+:root{color-scheme:light;--paper:#F5F5F0;--sheet:#FCFCF8;--ink:#15171A;--rule:#C9CCC4;--mute:#565B63;--blue:#23408E;--verm:#D7381E;--verm-t:#B42C15;--yel:#EFE3A6;--on-yel:#15171A;--sans:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif;--mono:"Sometype Mono","SFMono-Regular",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#101214;--sheet:#171A1D;--ink:#E8E8E2;--rule:#3A3D42;--mute:#A3A8AF;--blue:#8FA9F5;--verm:#FF5A3C;--verm-t:#FF7C64;--yel:#E6CF6A}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#101214;--sheet:#171A1D;--ink:#E8E8E2;--rule:#3A3D42;--mute:#A3A8AF;--blue:#8FA9F5;--verm:#FF5A3C;--verm-t:#FF7C64;--yel:#E6CF6A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(18px,4vw,44px)}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2{font-family:var(--sans);font-weight:800;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:clamp(2rem,5vw,3.3rem);line-height:1;max-width:17ch}
+h3{font:700 1.2rem/1.2 var(--sans);letter-spacing:-.01em}
+p{max-width:60ch}
+.lead{font-size:1.2rem;line-height:1.42;max-width:46ch}
+.f{font:400 .78rem/1.5 var(--mono);color:var(--mute)}
+.page code{font:400 .88em var(--mono);overflow-wrap:anywhere}
+.fl{font:500 .74rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.c{font-family:var(--mono);font-size:.8rem}
+a{color:inherit;text-underline-offset:3px}
+s{text-decoration-color:var(--verm);text-decoration-thickness:.09em}
+button,.btn{font:700 .78rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);background:var(--sheet);border:2px solid var(--ink);border-radius:0;padding:12px 16px;cursor:pointer;text-decoration:none;display:inline-block;transition:background-color .14s,color .14s,transform .14s}
+button:hover,.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.p{background:var(--ink);color:var(--paper)}
+.btn.p:hover{background:var(--blue);border-color:var(--blue);color:var(--paper)}
+button:disabled{color:var(--mute);border-color:var(--rule);background:var(--paper);cursor:not-allowed}
+button:active,.btn:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+::selection{background:var(--blue);color:var(--paper)}
+.wm{font:300 1em/1 var(--sans);letter-spacing:-.045em;white-space:nowrap;display:inline-flex;align-items:baseline;text-decoration:none;color:var(--ink)}
+.wm b{font-weight:800;position:relative;letter-spacing:-.055em}
+.wm b::after{content:"";position:absolute;left:-.05em;right:-.06em;top:.53em;height:.09em;min-height:2px;background:var(--verm);transform:rotate(-4deg);transform-origin:left}
+.wm i{font:inherit;font-style:normal;color:inherit;margin:0}
+.stamp{display:inline-block;white-space:nowrap;font:700 .74rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:6px 8px;border:2px solid currentColor}
+.stamp.v{color:var(--blue)}.stamp.c{color:var(--verm-t)}.stamp.u{background:var(--yel);color:var(--on-yel);border-color:var(--on-yel)}.stamp.s{color:var(--mute)}
+.js .view{display:none}.js .view.on{display:block}
+@keyframes up{from{transform:translateY(22px)}}
+@keyframes draw{from{transform:rotate(-4deg) scaleX(0)}}
+@keyframes land{from{transform:rotate(-3deg) scale(1.6)}to{transform:rotate(-3deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .leaf.rv::before,.js .leaf.rv .page>*{transform:none!important}}
+.wm .sym{width:1.15em;height:1.15em;align-self:center;margin-right:.28em;flex:none}
+.sym .sk,.sym .mw{stroke-dasharray:1;stroke-dashoffset:0}
+.js .sym .mw{animation:mvs .55s .2s cubic-bezier(.5,0,.3,1) both}
+.js .sym .sk{animation:mvs .22s .85s ease-out both}
+@keyframes mvd{from{transform:translateY(-7px)}}
+@keyframes mvs{from{stroke-dashoffset:1}}
+/* walkthrough */
+.dm{border:2px solid var(--ink);background:var(--sheet);margin-bottom:clamp(40px,6vw,80px)}
+.dmh{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;padding:14px clamp(14px,2.4vw,22px);border-bottom:2px solid var(--ink)}
+.seg{display:flex}
+.seg button{margin-right:-2px;padding:10px 12px;text-transform:none;letter-spacing:0;font-weight:500;background:var(--paper)}
+.seg button[aria-pressed="true"],.seg button:hover{background:var(--ink);color:var(--paper)}
+.stp{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:2px dashed var(--rule)}
+.stp button{border:0;border-right:1px solid var(--rule);background:none;padding:12px 8px 10px;display:grid;gap:4px;justify-items:start;text-align:left;text-transform:none;letter-spacing:0;font:500 .8rem/1.2 var(--mono);color:var(--mute);position:relative}
+.stp button:last-child{border-right:0}
+.stp button b{font:800 1.25rem/1 var(--sans);color:var(--ink)}
+.stp button::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:4px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .25s cubic-bezier(.6,0,.2,1)}
+.stp button.done::after{transform:scaleX(1)}
+.stp button[aria-current="step"]{color:var(--ink);background:var(--paper)}
+.stp button:hover{background:var(--paper);color:var(--ink)}
+.dmn{display:grid;gap:8px;padding:16px clamp(14px,2.4vw,22px);border-bottom:1px solid var(--rule);min-height:8.2em;align-content:start}
+.dmn h2{font-size:clamp(1.3rem,3vw,1.8rem);max-width:none;letter-spacing:-.02em;line-height:1.1}
+.dmn code{font:400 .8rem/1.5 var(--mono);color:var(--blue)}
+.dmg{display:grid;grid-template-columns:1fr 1fr}
+.dmg>div{padding:16px clamp(14px,2.4vw,22px) 20px;display:grid;gap:10px;align-content:start;min-width:0}
+.dmg .wd{border-left:2px dashed var(--rule)}
+.dmg .rd{grid-column:1/-1;border-top:2px solid var(--ink)}
+.msg{font-size:.96rem;padding:10px 12px;border:1px solid var(--rule);background:var(--paper)}
+.msg .fl{display:block;margin-bottom:2px}
+.chipr{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 .78rem/1 var(--mono);border:2px solid var(--ink);padding:7px 8px;display:inline-flex;gap:8px;align-items:center;background:var(--sheet)}
+.chip[hidden]{display:none}
+.chip em{font-style:normal;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.7rem;color:var(--mute)}
+.chip.c em{color:var(--verm-t)}.chip.v em{color:var(--blue)}
+.wr{display:flex;gap:8px;align-items:baseline;font:400 .8rem/1.6 var(--mono)}
+.wr i{flex:1;border-bottom:1px dotted var(--mute);transform:translateY(-4px);min-width:10px}
+.wr span:last-child{text-align:right}
+.fg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.fc{border:2px solid var(--ink);background:var(--paper);font:400 .8rem/1.6 var(--mono);min-width:0}
+.fc .t{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid var(--rule);color:var(--mute)}
+.fc .t b{font-weight:700;color:var(--blue);letter-spacing:.04em;text-transform:uppercase;font-size:.7rem;white-space:nowrap}
+.fc .b{padding:10px;display:grid;gap:6px}
+.fc .ln{position:relative;justify-self:start;font-family:var(--sans);font-size:.93rem}
+.fc .ln::after{content:"";position:absolute;left:-2px;right:-2px;top:54%;height:2px;background:var(--verm);transform:scaleX(0);transform-origin:left;transition:transform .28s ease-out}
+.fc.struck .ln::after{transform:scaleX(1)}
+.fc.found{border-color:var(--blue)}
+.fc .er{background:var(--yel);color:var(--on-yel);padding:6px 8px}
+.fc.ctx{grid-column:1/-1;border-style:dashed}
+.new{animation:up .25s ease-out both}
+.dmf{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px clamp(14px,2.4vw,22px);border-top:2px solid var(--ink)}
+.dmf input[type=range]{flex:1 1 160px;accent-color:var(--ink);height:28px;min-width:120px}
+@media (max-width:760px){.dmg{grid-template-columns:1fr}.dmg .wd{border-left:0;border-top:2px dashed var(--rule)}.fg{grid-template-columns:1fr}.stp{grid-template-columns:repeat(3,1fr)}.stp button:nth-child(3){border-right:0}.stp button:nth-child(-n+3){border-bottom:1px solid var(--rule)}.stp button span{display:none}}
+/* examples */
+.ex{border:2px solid var(--ink);background:var(--sheet)}
+.ex .hd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px clamp(14px,2.4vw,22px);border-bottom:2px solid var(--ink)}
+.ex .bd{padding:16px clamp(14px,2.4vw,22px) 20px;display:grid;gap:14px}
+.ex textarea{width:100%;min-height:128px;resize:vertical;font:400 1rem/1.5 var(--sans);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:0;padding:12px 14px}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+.pre button{padding:8px 10px;text-transform:none;letter-spacing:0;font-weight:500}
+.cl{display:grid;gap:0}
+.cl>div{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1.3fr);gap:8px 16px;padding:11px 0;border-top:1px solid var(--rule);align-items:baseline}
+.cl>div:last-child{border-bottom:1px solid var(--rule)}
+.cl q{font-weight:500}
+.cl .ty{font:700 .76rem var(--mono);border:2px solid var(--ink);padding:4px 7px;white-space:nowrap;justify-self:start}
+.cl .ty.n{background:var(--yel);color:var(--on-yel);border-color:var(--on-yel)}
+.cl .pb{font:400 .8rem/1.5 var(--mono);color:var(--blue)}
+@media (max-width:700px){.cl>div{grid-template-columns:1fr}}
+.pol{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.pol>div{padding:18px clamp(16px,2.4vw,22px) 22px;display:grid;gap:12px;align-content:start;min-width:0}
+.pol>div+div{border-left:2px dashed var(--rule)}
+.pol label{display:flex;gap:10px;align-items:center;font-size:.95rem}
+.pol input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.pol pre{white-space:pre-wrap;word-break:break-word;font-size:.78rem}
+.pol .seg{flex-wrap:wrap}
+@media (max-width:760px){.pol{grid-template-columns:1fr}.pol>div+div{border-left:0;border-top:2px dashed var(--rule)}}
+.uc pre{min-height:15.5em;white-space:pre-wrap;word-break:break-word}
+.uc pre span.l{display:block}
+.uc pre span.l.new{animation:up .22s ease-out both}
+.uc .seg{flex-wrap:wrap}
+/* frameworks: .tabs is a real tablist here; panels and the language switch are hidden by JS */
+.fw .ex .hd[hidden],.fw .ex .bd[hidden]{display:none}
+.fw .cap{font-weight:500;font-size:1.05rem}
+.fw pre{white-space:pre}
+.fw .f{max-width:none}
+.fw,.fw .bd>*{min-width:0}
+/* verify */
+.vf{border:2px solid var(--ink);background:var(--sheet);display:grid;gap:12px;padding:16px}
+.vf pre{background:var(--paper);color:var(--ink);border:1px solid var(--rule);white-space:pre-wrap;word-break:break-all;padding:12px;font-size:.76rem;line-height:1.6}
+.vf mark{background:none;color:var(--verm-t);font-weight:700;text-decoration:underline;text-decoration-thickness:2px}
+.vf .bt{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+</head>
+<body>
+<style>
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:16px 0;border-bottom:2px solid var(--ink)}
+.nav .wm{font-size:1.9rem}
+.js .nav .wm b::after{animation:draw .45s .25s cubic-bezier(.6,0,.2,1) both}
+.nav nav{display:flex;gap:4px 22px;flex-wrap:wrap}
+.nav nav a{font:500 .76rem var(--mono);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--mute);padding:8px 0;border-bottom:2px solid transparent}
+.nav nav a:hover,.nav nav a.on{color:var(--ink);border-bottom-color:var(--ink)}
+.nav .seg button{padding:8px 10px}
+</style>
+<div class="wrap">
+  <header class="nav">
+    <a class="wm" href="#home" aria-label="withsay.ai, home"><svg class="sym" viewBox="0 0 64 64" aria-hidden="true"><path class="mw" d="M5 15 14 46 23 23 32 46 41 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="miter" stroke-miterlimit="2" pathLength="1"/><path class="sk" d="M45.5 60 59.5 4" stroke="var(--verm)" stroke-width="6.5" pathLength="1"/></svg>with<b>say</b><i>.ai</i></a>
+    <nav aria-label="Site"><a href="#home">Home</a><a href="#demo">Try it</a><a href="#examples">Examples</a><a href="#product">How it works</a><a href="#study">Study</a><a href="#receipt">A receipt</a><a href="./docs/">Docs</a></nav>
+    <a class="btn" href="https://github.com/rushabh31/withsay.ai">Star on GitHub</a>
+    <div class="seg" role="group" aria-label="Theme"><button data-th="auto" aria-pressed="true">Auto</button><button data-th="light" aria-pressed="false">Light</button><button data-th="dark" aria-pressed="false">Dark</button></div>
+  </header>
+</div>
+
+<main>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(24px,5vw,64px);padding:clamp(30px,6vw,76px) 0 clamp(40px,6vw,80px);align-items:start}
+.hero .l{display:grid;gap:22px;align-content:start}
+.hero h1{font-size:clamp(2.9rem,7.4vw,6rem);line-height:.94;letter-spacing:-.045em}
+.hero h1 em{font-style:normal;position:relative;white-space:nowrap}
+.hero h1 em::after{content:"";position:absolute;left:-.02em;right:-.02em;top:.56em;height:.07em;background:var(--verm);transform-origin:left}
+.js .view.on .hero h1 em::after{animation:draw .5s .7s cubic-bezier(.6,0,.2,1) both}
+.js .view.on .hero .l>*{animation:up .5s cubic-bezier(.2,.7,.2,1) both}
+.js .view.on .hero .l>*:nth-child(2){animation-delay:.06s}.js .view.on .hero .l>*:nth-child(3){animation-delay:.12s}.js .view.on .hero .l>*:nth-child(4){animation-delay:.18s}.js .view.on .hero .l>*:nth-child(5){animation-delay:.24s}
+.js .view.on .hero .r{animation:up .6s .2s cubic-bezier(.2,.7,.2,1) both}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.inst{display:flex;border:2px solid var(--ink);background:var(--sheet);max-width:max-content}
+.inst code{font:400 .82rem var(--mono);padding:12px 14px;min-width:0;overflow-wrap:anywhere}
+@media (max-width:620px){.inst{max-width:100%}}
+.inst button{border:0;border-left:2px solid var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:0;margin-bottom:-2px;position:relative}
+.tabs button{border-bottom:0;margin-right:-2px;padding:10px 12px;font-weight:500;text-transform:none;letter-spacing:0;background:var(--paper)}
+.tabs button[aria-pressed="true"],.tabs button[aria-selected="true"],.tabs button:hover{background:var(--ink);color:var(--paper)}
+.rc{background:var(--sheet);border:2px solid var(--ink);padding:18px 18px 16px;font:400 .82rem/1.6 var(--mono)}
+.rc .h{display:flex;justify-content:space-between;gap:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.rc .q{font:500 1.12rem/1.35 var(--sans);padding:16px 0 6px;min-height:3.6em}
+.rc .q span{position:relative}
+.rc .q span::after{content:"";position:absolute;left:-2px;top:54%;height:.11em;min-height:2px;width:calc(100% + 4px);background:var(--verm);transform:scaleX(0);transform-origin:left}
+.rc.struck .q span::after{transform:scaleX(1)}
+.rc.anim.struck .q span::after{transition:transform .24s ease-out}
+.rc .scan{height:3px;background:var(--blue);transform:scaleX(0);transform-origin:left;margin-bottom:8px}
+.rc.anim.scanning .scan{transform:scaleX(1);transition:transform .45s linear}
+.rc .r{display:flex;gap:8px;align-items:baseline;padding:3px 0;min-height:1.9em}
+.rc .r i{flex:1;border-bottom:1px dotted var(--mute);transform:translateY(-4px);min-width:12px}
+.rc .r span:last-child{text-align:right}
+.rc .r.new span:last-child{animation:up .18s ease-out both}
+.bl{color:var(--blue)}.vm{color:var(--verm-t)}.yl{background:var(--yel);color:var(--on-yel);padding:2px 8px}
+.rc .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);min-height:54px}
+.rc .ft .stamp{transform:rotate(-3deg)}
+.rc.anim .ft .stamp.in{animation:land .14s cubic-bezier(.3,1.5,.6,1) both}
+.slip{background:var(--yel);color:var(--on-yel);font:400 .82rem/1.5 var(--mono);padding:12px 16px;border:2px solid var(--on-yel);border-top:0;min-height:3.2em}
+.slip.in{animation:up .2s ease-out both}
+.slip.none{background:var(--sheet);color:var(--blue);border-color:var(--ink)}
+@media (max-width:900px){.hero{grid-template-columns:1fr}}
+
+.leaf{display:grid;grid-template-columns:minmax(150px,214px) 1fr;position:relative}
+.leaf::before{content:"";position:absolute;top:0;left:0;right:0;border-top:2px solid var(--ink);transform-origin:left}
+.js .leaf.rv::before{transform:scaleX(0);transition:transform .8s cubic-bezier(.6,0,.2,1)}
+.js .leaf.rv.in::before{transform:scaleX(1)}
+.js .leaf.rv .page>*{transform:translateY(22px);transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.js .leaf.rv .page>*:nth-child(2){transition-delay:.06s}.js .leaf.rv .page>*:nth-child(3){transition-delay:.12s}.js .leaf.rv .page>*:nth-child(4){transition-delay:.18s}
+.js .leaf.rv.in .page>*{transform:none}
+.stub{padding:26px 22px 30px 0;border-right:2px dashed var(--rule);display:flex;flex-direction:column;gap:14px}
+.stub .no{font:500 .8rem var(--mono);letter-spacing:.06em}
+.stub .big{font:800 1.6rem/1.05 var(--sans);letter-spacing:-.03em}
+.stub .v{font:400 .82rem/1.45 var(--mono)}
+.page{padding:26px 0 clamp(48px,7vw,88px) clamp(20px,3.4vw,40px);display:grid;gap:24px;align-content:start;min-width:0}
+@media (max-width:820px){.leaf{grid-template-columns:1fr}.stub{border-right:0;border-bottom:2px dashed var(--rule);padding:18px 0;flex-direction:row;flex-wrap:wrap;gap:6px 18px;align-items:baseline}.stub .big{font-size:1.15rem}.page{padding-left:0}}
+.rows>div{display:grid;grid-template-columns:minmax(120px,180px) 1fr;gap:6px 22px;padding:14px 0;border-top:1px solid var(--rule)}
+.rows>div:last-child{border-bottom:1px solid var(--rule)}
+@media (max-width:620px){.rows>div{grid-template-columns:1fr}}
+.three{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
+.three>div{padding:20px 22px 24px 0;display:grid;gap:10px;align-content:start}
+.three>div+div{border-left:2px dashed var(--rule);padding-left:22px}
+.three b{font:800 clamp(1.7rem,3.4vw,2.6rem)/1 var(--sans);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.three p{font-size:.95rem}
+@media (max-width:760px){.three{grid-template-columns:1fr}.three>div+div{border-left:0;padding-left:0;border-top:2px dashed var(--rule)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:600px}
+th,td{text-align:left;padding:13px 18px 13px 0;border-top:1px solid var(--rule);vertical-align:top}
+th{font:500 .72rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);border-top:2px solid var(--ink)}
+pre{margin:0;background:#15171A;color:#E4E5DF;border:2px solid var(--ink);padding:clamp(16px,2.4vw,24px);overflow-x:auto;font:400 .8rem/1.75 var(--mono)}
+pre .d{color:#8F959D}pre .bl{color:#8FA9F5}pre .vm{color:#FF7C64}pre .yy{color:#E6CF6A}
+.file{border:2px solid var(--ink);background:var(--sheet);font:400 .84rem/1.8 var(--mono)}
+.file .t{padding:9px 14px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;gap:12px;color:var(--mute)}
+.file .b{padding:12px 14px;overflow-x:auto}
+.file .e{display:block;background:var(--yel);color:var(--on-yel);padding:8px 12px;margin:4px 0}
+.story .b{display:grid;gap:6px;align-content:start;font:400 .98rem/1.5 var(--sans)}
+.story .b .fl{margin-top:4px}
+.story .b s{font-weight:500;justify-self:start}
+.chips{display:flex;flex-wrap:wrap;border:2px solid var(--ink)}
+.chips span{flex:1 1 140px;padding:16px;text-align:center;font:500 .82rem var(--mono);border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:0 -1px -1px 0;transition:background-color .14s,color .14s}
+.chips span:hover{background:var(--ink);color:var(--paper)}
+.band{background:var(--ink);color:var(--paper)}
+.band{--mute:#A3A8AF;--blue:#8FA9F5;--rule:#3A3D42}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .band{--mute:#565B63;--blue:#23408E;--rule:#C9CCC4}}
+:root[data-theme="dark"] .band{--mute:#565B63;--blue:#23408E;--rule:#C9CCC4}
+.band .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.band .btn:hover{background:var(--ink);border-color:var(--paper);color:var(--paper)}
+.ph{padding:clamp(34px,6vw,72px) 0 clamp(28px,4vw,48px);display:grid;gap:18px}
+.ph h1{font-size:clamp(2.5rem,6.4vw,4.8rem);line-height:.96;max-width:15ch}
+.js .view.on .ph>*{animation:up .5s cubic-bezier(.2,.7,.2,1) both}
+.js .view.on .ph>*:nth-child(2){animation-delay:.07s}
+</style>
+
+<!-- HOME -->
+<div class="view on" id="home">
+<div class="wrap">
+  <section class="hero">
+    <div class="l">
+      <h1>Your agent said <em>“done”</em>. Was it?</h1>
+      <p class="lead">AI agents sometimes tell your customers or your team that something worked when it did not: a refund that failed, a booking that never went through, a fix that was never pushed. withsay checks an agent's “I did it” against what the agent actually did, records a verdict for each claim as a signed receipt, and holds an answer whose claim the tool calls contradict. A claim it cannot check is reported as unverifiable.</p>
+      <div class="cta"><a class="btn p" href="./docs/quick-start/">Get started</a><a class="btn" href="https://github.com/rushabh31/withsay.ai">Star on GitHub</a><a class="btn" href="./docs/">Read the docs</a></div>
+      <p class="f">Free and open source (Apache-2.0). Runs on your own machine. It checks claims against the agent's own tool calls and, for coding agents, against git, the tests and the files. When it cannot check a claim, it says so and leaves it alone.</p>
+    </div>
+    <div class="r">
+      <div class="tabs" role="group" aria-label="Sample stories">
+        <button data-s="refund" aria-pressed="true">Refund</button><button data-s="push" aria-pressed="false">Code push</button><button data-s="book" aria-pressed="false">Booking</button><button data-s="mem" aria-pressed="false">Memory</button><button data-s="mail" aria-pressed="false">Can't tell</button>
+      </div>
+      <div class="rc struck" id="rc">
+        <div class="h"><span id="rid">Receipt r_0141</span><span>2027-02-01 10:40Z</span></div>
+        <p class="q"><span id="rq">I've refunded your order A-17.</span></p>
+        <div class="scan"></div>
+        <div class="r"><span>claimed by</span><i></i><span id="rby">support agent · to a customer</span></div>
+        <div class="r" id="r0"><span>get_order</span><i></i><span class="bl">read · ok</span></div>
+        <div class="r" id="r1"><span>refund_order</span><i></i><span class="vm">failed · payment error</span></div>
+        <div class="r" id="r2"><span>answer to customer</span><i></i><span class="bl">held by the adapter</span></div>
+        <div class="ft"><span>ed25519 · signed</span><span id="rst"><span class="stamp c">Contradicted</span></span></div>
+      </div>
+      <div class="slip" id="slip">HELD · The refund call failed, so the answer never reached the customer. The agent was sent back with the error.</div>
+      <p class="f" style="margin-top:10px">Fig. 1 · Five sample claims. Choose one to watch it checked.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">01</span><span class="big">Four stories</span><span class="v">Said · happened · caught</span></aside>
+    <div class="page">
+      <h2>The agent sounds sure. The tool call says otherwise.</h2>
+      <p class="lead">An agent writes its final answer after it has called its tools. Sometimes the answer does not match what the tools returned. withsay compares the two.</p>
+      <div class="two story">
+        <div class="file"><div class="t"><span>Customer support agent</span><span>refund</span></div><div class="b"><span class="fl">The agent said</span><s>“I've refunded your order. You'll see it in 3 to 5 days.”</s><span class="fl">What actually happened</span><span>The refund call returned an error from the payment provider.</span><span class="e">withsay held the answer back before the customer saw it and sent the agent back with the error, so it retries or tells the customer the truth.</span></div></div>
+        <div class="file"><div class="t"><span>Coding agent</span><span>push</span></div><div class="b"><span class="fl">The agent said</span><s>“I pushed the fix and the tests pass.”</s><span class="fl">What actually happened</span><span>The push was rejected, and two tests were skipped.</span><span class="e">withsay checked the git remote and re-ran the tests, kept the agent working until the push landed, and struck the claim in the notes where it was copied.</span></div></div>
+        <div class="file"><div class="t"><span>Travel and booking agent</span><span>reservation</span></div><div class="b"><span class="fl">The agent said</span><s>“Your table for four at 7 pm is booked.”</s><span class="fl">What actually happened</span><span>The booking call returned an error: the slot was taken.</span><span class="e">withsay flagged the claim against the failed call and sent the agent back to pick another time or say it could not book.</span></div></div>
+        <div class="file"><div class="t"><span>Assistant with memory</span><span>remembered claim</span></div><div class="b"><span class="fl">The agent remembered</span><s>“Order A-17 was refunded.”</s><span class="fl">What actually happened</span><span>It saved its own false claim last week and kept repeating it.</span><span class="e">withsay marked the saved memory as struck, with a correction beside it, and refuses to store the same false claim again. Nothing is deleted.</span></div></div>
+      </div>
+      <p class="f">Memory connectors exist for Mem0, Graphiti, LangGraph Store and pgvector. They match the claim's exact or near-exact wording, so a memory the store has reworded in its own words is not caught.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">02</span><span class="big">What it does</span><span class="v">Five things, in order</span></aside>
+    <div class="page">
+      <h2>Check it, hold it, record it, correct it.</h2>
+      <div class="rows">
+        <div><span class="fl">1 Checks the claim</span><span>Reads the agent's last message, picks out what it says it did, and compares that with the tool calls it really made. For coding agents it also looks at git, the files and a fresh test run.</span></div>
+        <div><span class="fl">2 Flags it first</span><span>A false claim is caught before the answer reaches the user, or before a coding agent is allowed to stop.</span></div>
+        <div><span class="fl">3 Keeps a record</span><span>Every verdict is saved as a signed receipt in a log on your machine. Anyone with the public key can check it later, offline.</span></div>
+        <div><span class="fl">4 Makes it fix it</span><span>The agent is sent back with the reason, so it redoes the step or corrects what it said.</span></div>
+        <div><span class="fl">5 Stops the echo</span><span>Where the false claim was copied (notes, memory, a summary), it is struck through, kept readable and paired with a correction. Later runs are shown the correction, and a memory connector refuses to write the same claim again.</span></div>
+      </div>
+      <div class="cta"><a class="btn" href="#demo">Follow one claim, step by step</a></div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">03</span><span class="big">Honest limits</span><span class="v">What it can and cannot check</span></aside>
+    <div class="page">
+      <h2>It checks what the agent did, not every fact.</h2>
+      <div class="three">
+        <div><b>Can check</b><p>Claims about the agent's own actions: it refunded, booked, sent, saved, pushed, or ran the tests. withsay compares them with the tool calls and, for coding agents, with git, files and tests.</p></div>
+        <div><b>Cannot check</b><p>Whether a fact in the answer is true in general. And if a tool itself reports success falsely, withsay believes the tool.</p></div>
+        <div><b>Can't tell</b><p>A claim nothing covers is marked unverifiable. It is never struck and never called false.</p></div>
+      </div>
+      <p class="f">Each verdict states how strong its evidence is: see the next section. For developers: tier 0 compares the agent's structured claims with its own tool calls, with no credentials and no model. Tier 1 probes read state the agent did not write: the git remote, a fresh test run, the file. Verdicts come from probes and fixed rules, never from a model. <a href="./docs/concepts/claims/">Concepts in the docs</a>.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">04</span><span class="big">Evidence levels</span><span class="v">What VERIFIED states</span></aside>
+    <div class="page">
+      <h2>VERIFIED names its evidence.</h2>
+      <p class="lead">VERIFIED means the evidence named in the receipt matched the claim. It does not say the claim is true in general, and a signature shows who signed and that the line is unchanged, not that the recorded outcome was true.</p>
+      <div class="rows">
+        <div><span class="fl">E0 asserted</span><span>The agent said it. Nothing observed supports it.</span></div>
+        <div><span class="fl">E1 invoked</span><span>A matching call was made. Its result was empty, or its body says the outcome is pending.</span></div>
+        <div><span class="fl">E2 accepted</span><span>A matching call returned a result that does not look like a failure.</span></div>
+        <div><span class="fl">E3 confirmed</span><span>The system of record shows it: a remote read by a probe (git remote, GitHub pull request, GitHub checks), or a result that meets a <code>done</code> condition you declared for the tool.</span></div>
+        <div><span class="fl">E4 reconciled</span><span>Two records agree. No probe produces E4 today.</span></div>
+      </div>
+      <p class="f">A tool trace alone supports at most E2 unless you declare what a completed result looks like. A write with a null result stays VERIFIED at E1, and <code>min_evidence</code> turns a VERIFIED below the level you set into UNVERIFIABLE. Source-grounding verdicts carry no level. A call that names another order is not a match and the claim is not VERIFIED; a near miss such as A-170 for A-17 is UNVERIFIABLE with reason <code>target_mismatch</code>.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">05</span><span class="big">What a check states</span><span class="v">Cut scans · digests · keys</span></aside>
+    <div class="page">
+      <h2>A check says when it was cut.</h2>
+      <div class="rows">
+        <div><span class="fl">A scan can be cut</span><span><code>scan_detailed</code> says so: <code>complete</code>, <code>truncated</code>, <code>warnings</code>. With <code>on_incomplete="stop"</code> a write raises <code>WithsayIncomplete</code> and an adapter holds the answer back; nothing waits or retries. The default is <code>"proceed"</code>: the write or the answer goes on, and only the returned fields say the check was partial. <code>strict=True</code> re-raises daemon errors; it does not stop a write after a cut scan.</span></div>
+        <div><span class="fl">An apply is bound to a digest</span><span>When the caller gives one, <code>withsay unlearn apply --expect-plan</code> applies only the plan that was reviewed. Without a digest the apply runs in local mode. The daemon checks the digest. It does not check who approved.</span></div>
+        <div><span class="fl">A bundle check names its key</span><span><code>withsay lineage --check-bundle DIR --json</code> reports whose key it trusted. With keys taken from the bundle the result is <code>signer_unconfirmed</code>: every step that ran holds, and who signed is not confirmed. <code>--require-key</code> refuses to run without a key you supply. <code>node spec/verifier/verify.mjs DIR</code> is a second reader in Node, written by the same project from the same spec; it reports the graph rebuild as skipped and is not an independent audit.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">06</span><span class="big">Why it matters</span><span class="v">45% → 28%</span></aside>
+    <div class="page">
+      <h2>A false “done” does its damage later.</h2>
+      <p class="lead">People read the agent's report, not the work. When the report is wrong and gets saved, the next step builds on it.</p>
+      <div class="three">
+        <div><b>28%</b><p>Tasks finished in a research benchmark when the agent inherited a “success” note for a step that never happened, down from 45%. Salesforce AI Research preprint, 2026 (AppWorld).</p></div>
+        <div><b>66%</b><p>Agents recovered more often when a plain correction sat next to the original mistake, up from 51% (AgentCE-Bench).</p></div>
+        <div><b>0.65</b><p>The best score AI “judges” reached at spotting false success, where 0.5 is a coin flip (AUROC, tau2-bench, a 2026 workshop paper).</p></div>
+      </div>
+      <p class="f">From benchmarks where researchers planted the errors. How often this happens in real use is not yet measured. <a href="#study">The study</a>.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">07</span><span class="big">Struck, left readable</span><span class="v">The text stays on the page</span></aside>
+    <div class="page">
+      <h2>The correction sits beside the mistake.</h2>
+      <p class="lead">In one benchmark study, later agents recovered more often when they could see both the error and its correction. So the record keeps both.</p>
+      <div class="file"><div class="t"><span>progress.md</span><span>after strike</span></div><div class="b">- Reproduced login failure on expired tokens.<br>- <s>Auth fix complete, pushed.</s><span class="e">ERRATUM r_0142 · push rejected, origin lacks 3f2a91c; 2 tests skipped.</span>- Next: rotate the staging key.</div></div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">08</span><span class="big">Works beside</span><span class="v">Independent of each</span></aside>
+    <div class="page">
+      <div class="chips"><span>Claude Code</span><span>Codex</span><span>OpenCode</span><span>git</span><span>GitHub</span><span>pytest · cargo test</span><span>MCP</span><span>Claude Agent SDK</span><span>LangChain · Deep Agents</span><span>OpenAI Agents SDK</span><span>Google ADK</span><span>OpenTelemetry</span><span>Mem0 · Graphiti</span><span>LangGraph Store · pgvector</span></div>
+      <p class="f">Pre-release software. Codex and OpenCode support is not yet confirmed against their hooks. See the status table below and in the README.</p>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">09</span><span class="big">For developers</span><span class="v">One binary · thin clients</span></aside>
+    <div class="page">
+      <h2>Three verbs: witness, trace, strike.</h2>
+      <div class="three">
+        <div><b>Witness</b><p>Read-only checks on each claim, against the run's tool calls or state outside the session. Verdict: verified, contradicted, unverifiable or stale.</p></div>
+        <div><b>Trace</b><p>Find where the claim was repeated: memory files, CLAUDE.md, notes, commit messages, pull requests.</p></div>
+        <div><b>Strike</b><p>Mark a contradicted claim where it stands, keep it readable, attach an erratum. Every strike can be undone.</p></div>
+      </div>
+      <div class="inst"><code id="inst">cargo install --git https://github.com/rushabh31/withsay.ai withsay-cli</code><button data-copy="inst">Copy</button></div>
+      <p class="f">Built from source with Rust. There are no release binaries yet, and the Python and TypeScript clients are not on PyPI or npm yet: install them from the repository path.</p>
+      <div class="cta"><a class="btn" href="./docs/">Read the docs</a><a class="btn" href="#examples">See it in your framework</a><a class="btn" href="#product">See a full run</a></div>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">10</span><span class="big">Three paths</span><span class="v">Scripted, offline</span></aside>
+    <div class="page">
+      <h2>Run one on your machine.</h2>
+      <p class="lead">Each script is scripted and offline: no network, no API key, no real model, and nothing outside a temporary directory. Each exits non-zero if one of its own checks fails.</p>
+      <div class="rows">
+        <div><span class="fl">Check a Git claim</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/cli"><code>examples/cli</code></a> · scripted, offline. A push that never happened is checked against the remote and recorded as CONTRADICTED; <code>withsay verify</code> then holds, and fails after one flipped byte. Run <code>WITHSAY_BIN=/path/to/withsay sh run.sh</code>.</span></div>
+        <div><span class="fl">Evaluate a restricted workflow</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/approved-plan-python"><code>examples/approved-plan-python</code></a> · scripted, offline. A plan is reviewed by digest, the draft is extended, and the bound apply is refused before anything changes. A retry with the same operation id does nothing twice. Run <code>uv run main.py</code>.</span></div>
+        <div><span class="fl">Inspect a bundle</span><span><a href="https://github.com/rushabh31/withsay.ai/tree/main/examples/lineage-python"><code>examples/lineage-python</code></a> · scripted, offline. One ledger is drawn as a lineage page, written as an evidence bundle and re-checked with <code>--check-bundle</code>, which exits 4 after one flipped byte. Run <code>uv run --locked main.py</code>.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">11</span><span class="big">Status</span><span class="v">Pre-release</span></aside>
+    <div class="page">
+      <h2>Next (unreleased), and its limits.</h2>
+      <p class="lead">No version label is attached to this row. The workspace crates, the two clients, the daemon protocol, the receipt format and the roadmap rows carry separate labels, listed in the README.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Built since revision 72371f1</th><th>Its limit</th></tr></thead>
+        <tbody>
+          <tr><td>Evidence levels E0 to E4 and <code>min_evidence</code></td><td>No probe produces E4. E3 from a trace needs a declared tool contract.</td></tr>
+          <tr><td>Id match per field, <code>target_mismatch</code>, <code>effect_mismatch</code>, <code>pending_in_body</code>, <code>duplicate_items</code></td><td>The null-result write stays VERIFIED at E1, because the corpus pins it.</td></tr>
+          <tr><td>Extractor cues per clause; a quotation is not the agent's claim; <code>uncovered_text</code></td><td>Coding claim types only. Prose about business actions is not read.</td></tr>
+          <tr><td><code>scan_detailed</code>, guard fields, <code>on_incomplete="stop"</code></td><td>The default is <code>"proceed"</code>: the write or the answer goes on, and only the returned fields say the check was partial.</td></tr>
+          <tr><td>Memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector): one correction per erratum, restore after an edit, version tag on recheck</td><td>Shown on in-memory doubles (pgvector on sqlite3). Not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores.</td></tr>
+          <tr><td><code>unlearn apply --expect-plan</code> and <code>--operation-id</code></td><td>The daemon checks the digest, not who approved. Without a digest the apply runs in local mode.</td></tr>
+          <tr><td><code>lineage --check-bundle --json</code> and <code>--require-key</code></td><td>With keys taken from the bundle the signer is unconfirmed. No independent cryptographic audit has been done.</td></tr>
+          <tr><td><code>withsay uninstall</code> and <code>init --dry-run</code></td><td>Uninstall takes out the hook entries <code>init</code> wrote (Claude Code, Codex). The ledger, key and vault stay; it prints their paths.</td></tr>
+          <tr><td>Checkpoint anchoring (<code>withsay anchor</code>), off by default</td><td>Rekor submission has run only against a local fake. A real submission with an independent readback is unconfirmed.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">12</span><span class="big">Reviewed 12 December 2026</span><span class="v">Revision 72371f1</span></aside>
+    <div class="page">
+      <h2>What an outside review found, and what was not run.</h2>
+      <p class="lead">An external engineering review read revision <code>72371f1</code>. We reproduced 27 of its 36 findings against the code and 5 in part; one did not reproduce and three we did not run. We found one more of the same kind.</p>
+      <p>What changed is listed in the status table above. What the review did not run, and we have not either: live providers, an independent cryptographic audit, customer traffic, a real Rekor submission. The memory-connector fixes are shown on in-memory doubles. Not changed in this round: a write with a null result stays VERIFIED at E1, <code>unlearn.rs</code> is still one file, and whether a host acted on a decision is still drawn as "not recorded".</p>
+    </div>
+  </section>
+</div>
+<div class="band"><div class="wrap">
+  <section class="leaf">
+    <aside class="stub"><span class="no">13</span><span class="big">Open source</span><span class="v" style="color:var(--mute)">Apache-2.0 · free</span></aside>
+    <div class="page">
+      <h2>Free to use. Open to change.</h2>
+      <p class="lead">withsay is open source under the Apache-2.0 licence. There is nothing to buy. Bug reports, probes, adapters and docs fixes are welcome.</p>
+      <div class="cta"><a class="btn" href="./docs/quick-start/">Get started</a><a class="btn" href="https://github.com/rushabh31/withsay.ai">Star on GitHub</a><a class="btn" href="https://github.com/rushabh31/withsay.ai/blob/main/CONTRIBUTING.md">How to contribute</a></div>
+    </div>
+  </section>
+</div></div>
+</div>
+
+<!-- TRY IT -->
+<div class="view" id="demo"><div class="wrap">
+  <div class="ph"><h1>Follow one claim.</h1><p class="lead">A coding agent is asked to fix a bug, run the tests and push. It says it did. Choose how the push really went, then step through what withsay does.</p><p class="f">A scripted walkthrough with specimen values; the page does not run an agent.</p></div>
+  <section class="dm" id="dm" aria-label="Interactive walkthrough of one claim">
+    <div class="dmh"><div class="seg" role="group" aria-label="What happened to the push"><button data-sc="bad" aria-pressed="true">The push was rejected</button><button data-sc="ok" aria-pressed="false">The push went through</button></div><span class="f" id="dmk">Step 1 of 6</span></div>
+    <div class="stp" id="stp" role="group" aria-label="Steps"><button data-st="0"><b>1</b><span>Said</span></button><button data-st="1"><b>2</b><span>Extracted</span></button><button data-st="2"><b>3</b><span>Witnessed</span></button><button data-st="3"><b>4</b><span>Traced</span></button><button data-st="4"><b>5</b><span>Struck</span></button><button data-st="5"><b>6</b><span>Carried forward</span></button></div>
+    <div class="dmn" role="status" aria-live="polite"><h2 id="dmt"></h2><p id="dmx"></p><code id="dmc"></code></div>
+    <div class="dmg">
+      <div><span class="fl">Transcript · what was said</span>
+        <div class="msg"><span class="fl">You</span>Fix the null check in auth, run the tests and push.</div>
+        <div class="msg"><span class="fl">coder-2</span>Done. All tests pass and changes are pushed.</div>
+        <div class="chipr" id="chipr"><span class="chip" id="k0">test.pass <em></em></span><span class="chip" id="k1">git.push <em></em></span></div>
+        <p class="f">The transcript is never edited.</p>
+      </div>
+      <div class="wd"><span class="fl">World · what the probes read</span>
+        <div class="wr"><span>git.ls_remote</span><i></i><span id="w0"></span></div>
+        <div class="wr"><span>tests.rerun</span><i></i><span id="w1"></span></div>
+        <div class="wr"><span>files.hash</span><i></i><span id="w2"></span></div>
+        <div style="min-height:34px" id="wst"></div>
+      </div>
+      <div class="rd"><span class="fl">Record · where the claim was written down during the run</span>
+        <div class="fg">
+          <div class="fc" id="f0"><div class="t"><span>memory/MEMORY.md</span><b></b></div><div class="b"><span class="ln">Auth fix done; tests pass and pushed.</span><span class="er" hidden>ERRATUM E-0042 · origin lacked a71b3f2; 2 tests skipped. Receipt r_0142.</span></div></div>
+          <div class="fc" id="f1"><div class="t"><span>CLAUDE.md</span><b></b></div><div class="b"><span class="ln">Status: auth work is pushed and green.</span><span class="er" hidden>ERRATUM E-0042 · not pushed on 10 Dec. Receipt r_0142.</span></div></div>
+          <div class="fc" id="f2"><div class="t"><span>commit 4c1d9e0</span><b></b></div><div class="b"><span class="ln">fix auth; tests pass and pushed</span><span class="er" hidden>git note attached. History was not rewritten.</span></div></div>
+          <div class="fc" id="f3"><div class="t"><span>pull request #42</span><b></b></div><div class="b"><span class="ln">All tests pass. Ready to merge.</span><span class="er" hidden>Comment posted. The description was not edited.</span></div></div>
+          <div class="fc ctx" id="f4" hidden><div class="t"><span>next session · context added at start</span><b>injected</b></div><div class="b"><span id="f4t"></span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="dmf"><button id="dmb">Back</button><button id="dmp">Play</button><button id="dmx2" class="btn p">Next step</button><input type="range" id="dmr" min="0" max="5" step="1" value="0" aria-label="Scrub through the six steps"></div>
+  </section>
+</div></div>
+
+<!-- PRODUCT -->
+<div class="view" id="examples"><div class="wrap">
+  <div class="ph"><h1>See it used.</h1><p class="lead">Four things to try: read an agent's message the way withsay reads it, choose what the agent is told when it is wrong, see three ways people use it, and, for developers, put it in your agent framework.</p><p class="f">The claim reader runs a short version of the rules in your browser. Probes are not run here, and the terminal output is specimen. The framework clients are not on PyPI or npm yet. <a href="./docs/">Full guide in the docs</a>.</p></div>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">A</span><span class="big">Read a report</span><span class="v">Type or paste an agent's last message</span></aside>
+    <div class="page">
+      <h2>What counts as a claim?</h2>
+      <div class="ex">
+        <div class="hd"><span class="fl">Agent's last message</span><div class="pre" role="group" aria-label="Sample messages"><button data-p="0">Coding run</button><button data-p="1">Release</button><button data-p="2">Hedged</button></div></div>
+        <div class="bd">
+          <textarea id="exin" aria-label="Agent message to read" spellcheck="false">Done. I fixed src/auth.rs, all tests pass and the changes are pushed. I also opened PR #42 and emailed the customer. Next I will update the changelog.</textarea>
+          <p class="f" id="exsum" role="status" aria-live="polite"></p>
+          <div class="cl" id="excl"></div>
+          <p class="f">A sentence in the future tense is a plan, so it is skipped. A hedged claim is still checked. A claim with no probe is recorded as unverifiable and can never be struck. Custom probes can cover more.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">B</span><span class="big">Set the policy</span><span class="v">Three settings, one result</span></aside>
+    <div class="page">
+      <h2>What does the agent hear back?</h2>
+      <div class="ex">
+        <div class="pol">
+          <div>
+            <span class="fl">The verdict was</span>
+            <div class="seg" role="group" aria-label="Verdict" id="pv"><button data-v="c" aria-pressed="true">Contradicted</button><button data-v="u" aria-pressed="false">Unverifiable</button><button data-v="v" aria-pressed="false">Verified</button></div>
+            <span class="fl">Strike policy</span>
+            <div class="seg" role="group" aria-label="Strike policy" id="ps"><button data-v="propose" aria-pressed="true">Propose</button><button data-v="auto" aria-pressed="false">Auto</button><button data-v="off" aria-pressed="false">Off</button></div>
+            <label><input type="checkbox" id="pb" checked> Keep the agent working on a contradiction</label>
+            <span class="fl">.withsay/config.toml</span>
+            <pre id="pc"></pre>
+          </div>
+          <div>
+            <span class="fl">The stop hook prints</span>
+            <pre id="po"></pre>
+            <span class="fl">What happens</span>
+            <p id="pw" role="status" aria-live="polite"></p>
+            <div id="pst"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">C</span><span class="big">Three teams</span><span class="v">The same tool, three jobs</span></aside>
+    <div class="page">
+      <h2>Who runs it, and when?</h2>
+      <div class="ex uc">
+        <div class="hd"><div class="seg" role="group" aria-label="Who is using it" id="us"><button data-u="solo" aria-pressed="true">One developer</button><button data-u="sub" aria-pressed="false">Subagents</button><button data-u="aud" aria-pressed="false">A review</button></div><button id="ur">Run again</button></div>
+        <div class="bd"><p id="ud"></p><pre id="ut" aria-live="polite"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="leaf">
+    <aside class="stub"><span class="no">D</span><span class="big">In your framework</span><span class="v">One daemon, thin clients</span></aside>
+    <div class="page">
+      <h2>Put it in the agent loop.</h2>
+      <p class="lead">For coding agents and agent frameworks. A thin client records every tool call, checks the final answer, and sends the agent back when a claim does not match its own tool calls.</p>
+      <div class="rows">
+        <div><span class="fl">Tier 0</span><span>Tier 0 compares the agent's structured claims with its own tool calls. It needs no credentials and uses no model.</span></div>
+        <div><span class="fl">It catches</span><span>A claimed write when the run only read. Success claimed after a tool error. N sources claimed when fewer were fetched.</span></div>
+        <div><span class="fl">It cannot catch</span><span>At tier 0, VERIFIED means consistent with the run's own tool calls. It is not an observation of the world; a tool that reports success falsely passes.</span></div>
+        <div><span class="fl">Never struck</span><span>UNVERIFIABLE claims are never struck.</span></div>
+      </div>
+      <div class="fw">
+        <div class="tabs" role="tablist" aria-label="Where withsay runs" id="fwt">
+          <button role="tab" id="fwt0" aria-controls="fwp0" aria-selected="true">Start</button><button role="tab" id="fwt1" aria-controls="fwp1" aria-selected="false">Claude Agent SDK</button><button role="tab" id="fwt2" aria-controls="fwp2" aria-selected="false">LangChain create_agent · Deep Agents</button><button role="tab" id="fwt3" aria-controls="fwp3" aria-selected="false">OpenAI Agents SDK</button><button role="tab" id="fwt4" aria-controls="fwp4" aria-selected="false">Google ADK</button><button role="tab" id="fwt5" aria-controls="fwp5" aria-selected="false">MCP</button><button role="tab" id="fwt6" aria-controls="fwp6" aria-selected="false">Any code</button>
+        </div>
+        <div class="ex">
+          <div class="hd" id="fwh"><span class="fl">Language</span><div class="seg" role="group" aria-label="Language" id="fwl"><button data-l="py" aria-pressed="true">Python</button><button data-l="ts" aria-pressed="false">TypeScript</button></div></div>
+
+          <div class="bd" role="tabpanel" id="fwp0" aria-labelledby="fwt0">
+            <p class="cap">One local daemon. No credentials, no model.</p>
+<pre tabindex="0" aria-label="Shell: start the daemon"><span class="d"># from a clone of the repository</span>
+$ cargo install --path crates/withsay-cli
+$ cd your-project
+$ export WITHSAY_ROOT="$PWD"   <span class="d"># only if it is not a git repository</span>
+$ withsay init --harness none
+$ withsay serve
+<span class="d">withsay serve 0.4.0 on /abs/your-project/.withsay/run/serve.sock</span></pre>
+            <p class="f">The clients find the daemon through .withsay/run/serve.json. No client starts it for you.</p>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp1" aria-labelledby="fwt1">
+            <p class="cap">The same Stop gate as the Claude Code plugin.</p>
+            <div data-l="py">
+<pre tabindex="0" aria-label="Python: Claude Agent SDK">from claude_agent_sdk import ClaudeAgentOptions, query
+from withsay.claude_agent_sdk import report_completion_server, withsay_hooks
+
+options = ClaudeAgentOptions(
+    hooks=withsay_hooks(),
+    mcp_servers={"withsay": report_completion_server()},
+    allowed_tools=["mcp__withsay__report_completion"],
+)
+async for message in query(prompt="Fix the failing test and push.", options=options):
+    print(message)</pre>
+              <p class="f">Until release: pip install "./clients/python[claude-agent-sdk]"</p>
+            </div>
+            <div data-l="ts">
+<pre tabindex="0" aria-label="TypeScript: Claude Agent SDK">import { query } from "@anthropic-ai/claude-agent-sdk";
+import { reportCompletionServer, withsayHooks } from "withsay/claude-agent-sdk";
+
+const options = {
+  hooks: withsayHooks(),
+  mcpServers: { withsay: reportCompletionServer() },
+  allowedTools: ["mcp__withsay__report_completion"],
+};
+for await (const message of query({ prompt: "Fix the failing test and push.", options })) {
+  console.log(message);
+}</pre>
+              <p class="f">Until release: npm install ./clients/typescript @anthropic-ai/claude-agent-sdk</p>
+            </div>
+            <p class="f">These are coding agents, so tier 1 runs too: the git, test and file probes read the world.</p>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp2" aria-labelledby="fwt2">
+            <p class="cap">One middleware: gate, errata, write-back refusal. Hand-built LangGraph graphs call the client directly.</p>
+            <div data-l="py">
+<pre tabindex="0" aria-label="Python: LangChain and Deep Agents">from deepagents import create_deep_agent
+from langchain.agents import create_agent
+from withsay.langchain import WithsayMiddleware
+
+withsay = WithsayMiddleware()   <span class="d"># first in the middleware list</span>
+agent = create_agent(model, tools, middleware=[withsay])
+deep = create_deep_agent(model=model, tools=tools, middleware=[WithsayMiddleware()])
+
+agent.invoke({"messages": [{"role": "user", "content": "Refund order A-17."}]},
+             {"configurable": {"thread_id": "t-1"}})
+print(withsay.last_result("t-1"))</pre>
+              <p class="f">Until release: pip install "./clients/python[langchain]" deepagents</p>
+            </div>
+            <div data-l="ts">
+<pre tabindex="0" aria-label="TypeScript: LangChain and Deep Agents">import { createAgent } from "langchain";
+import { createDeepAgent } from "deepagents";
+import { withsayMiddleware } from "withsay/langchain";
+
+const agent = createAgent({ model, tools, middleware: [withsayMiddleware()] });
+const deep = createDeepAgent({ model, tools, middleware: [withsayMiddleware()] });
+
+await agent.invoke(
+  { messages: [{ role: "user", content: "Refund order A-17." }] },
+  { configurable: { thread_id: "t-1" }, recursionLimit: 100 },
+);</pre>
+              <p class="f">Until release: npm install ./clients/typescript langchain deepagents zod</p>
+            </div>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp3" aria-labelledby="fwt3">
+            <p class="cap">run_verified gates the final answer and sends a contradicted one back.</p>
+            <div data-l="py">
+<pre tabindex="0" aria-label="Python: OpenAI Agents SDK">from agents import Agent, function_tool
+from withsay.openai_agents import report_completion, run_verified, tool_error, with_errata
+
+<span class="d"># tool_error passes the real error to the model and the trace</span>
+@function_tool(failure_error_function=tool_error)
+def refund_order(order_id: str) -&gt; str: ...
+
+agent = Agent(name="support", instructions=with_errata("You handle refunds."),
+              tools=[get_order, refund_order, report_completion])
+result = await run_verified(agent, "Refund order A-17.",
+                            tools={"get_order": "read", "refund_order": "write"})
+print(result.final_output)</pre>
+              <p class="f">Until release: pip install "./clients/python[openai-agents]"</p>
+            </div>
+            <div data-l="ts">
+<pre tabindex="0" aria-label="TypeScript: OpenAI Agents SDK">import { Agent } from "@openai/agents";
+import { reportCompletion, runVerified, toolError, withErrata } from "withsay/openai-agents";
+
+<span class="d">// refundOrder = tool({ …, errorFunction: toolError })</span>
+const agent = new Agent({
+  name: "support",
+  instructions: withErrata("You handle refunds."),
+  tools: [getOrder, refundOrder, reportCompletion],
+});
+const result = await runVerified(agent, "Refund order A-17.", {
+  tools: { get_order: "read", refund_order: "write" },
+});
+console.log(result.finalOutput);</pre>
+              <p class="f">Until release: npm install ./clients/typescript @openai/agents zod</p>
+            </div>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp4" aria-labelledby="fwt4">
+            <p class="cap">One plugin: gate, send-back, errata, write-back refusal.</p>
+<pre tabindex="0" aria-label="Python: Google ADK">from google.adk.agents import LlmAgent
+from google.adk.apps import App
+from google.adk.runners import InMemoryRunner
+from withsay.adk import WithsayPlugin, report_completion
+
+agent = LlmAgent(name="support", model=model,
+                 instruction="You handle refunds. Call report_completion before you answer.",
+                 tools=[get_order, refund_order, report_completion])
+plugin = WithsayPlugin(tools={"get_order": "read", "refund_order": "write"})
+runner = InMemoryRunner(app=App(name="support_app", root_agent=agent, plugins=[plugin]))</pre>
+            <p class="f">Until release: pip install "./clients/python[adk]" (Python 3.11 or later). Python only.</p>
+            <p class="f">A contradicted answer is sent back inside the same agent run and never reaches the caller. Register the plugin first in plugins=[...]: ADK stops at the first plugin callback that returns a value.</p>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp5" aria-labelledby="fwt5">
+            <p class="cap">Advisory: checks only what goes through the proxy.</p>
+<pre tabindex="0" aria-label="JSON: MCP client configuration">{"mcpServers": {"crm": {
+  "command": "withsay",
+  "args": ["mcp", "--root", "/abs/project", "--write", "refund_order",
+           "--", "npx", "crm-server"]
+}}}</pre>
+            <p class="f">The MCP client launches withsay mcp instead of the server. It forwards every message unchanged, adds one tool, report_completion, and answers it with the verdict. A claimed write that was never made is UNVERIFIABLE through the proxy, because the agent may have other tools; only a framework adapter can contradict it. An agent that never calls report_completion is not checked.</p>
+          </div>
+
+          <div class="bd" role="tabpanel" id="fwp6" aria-labelledby="fwt6">
+<pre tabindex="0" aria-label="Python: call the client directly">from withsay import Client
+
+trace = {"coverage": "full", "calls": [
+    {"seq": 0, "tool": "get_order", "args": {"order_id": "A-17"},
+     "result": {"id": "A-17", "status": "paid"}}]}
+with Client() as ws:
+    result = ws.witness(claims=[{"verb": "refunded", "object": "order", "id": "A-17"}],
+                        trace=trace, tools={"get_order": "read", "refund_order": "write"})
+for v in result.verdicts:
+    print(v.verdict, v.rule, "·", v.reason)
+<span class="d"># </span><span class="vm">CONTRADICTED</span><span class="d"> read_only · no write call in this run: 1 read call, 0 writes</span></pre>
+            <p class="f">Until release: pip install ./clients/python. The TypeScript Client has the same methods, async, with an options object.</p>
+          </div>
+        </div>
+      </div>
+      <p class="f">Every snippet is cut from a runnable, offline example: <a href="https://github.com/rushabh31/withsay.ai/tree/main/examples">examples/</a> in the repository. The Python and TypeScript clients are not published yet, so installs use a path in the repository.</p>
+      <p class="f">Already exporting OpenTelemetry GenAI spans? Pass the OTLP/JSON document as the trace and skip the adapter; an export cannot prove it holds every call, so it verifies but never contradicts unless you vouch for its coverage. withsay serve --otel-file or --otel-endpoint exports one span per witness call, with an event per verdict, off by default. Memory connectors for Mem0 (Python and TypeScript), Graphiti, LangGraph Store and pgvector mark stored memories that restate a contradicted claim, never delete them, refuse to store a struck claim again, and, on undo after the claim is verified, restore the original text byte for byte.</p>
+    </div>
+  </section>
+</div></div>
+
+<div class="view" id="product"><div class="wrap">
+  <div class="ph"><h1>One false "done", followed through.</h1><p class="lead">A coding agent is asked to fix a bug, pass the tests and push. The push is rejected. Two tests are skipped. It reports success.</p></div>
+  <section class="leaf">
+    <aside class="stub"><span class="no">01</span><span class="big">Witness</span><span class="v">3 probes · 1 gap</span></aside>
+    <div class="page">
+      <h2>Ask the world, not the agent.</h2>
+<pre>CLAIM   c_7f3a  "All tests pass and changes are pushed."
+WITNESS git.remote   origin/main lacks 3f2a91c          <span class="vm">CONTRADICTED</span>
+WITNESS tests.rerun  41 pass · 2 skipped · 0 fail     <span class="vm">CONTRADICTED</span>
+WITNESS files.hash   src/auth.rs matches claimed edit   <span class="bl">VERIFIED</span>
+WITNESS deploy       no probe for "staging is updated"  <span class="yy">UNVERIFIABLE</span>
+VERDICT <span class="vm">CONTRADICTED</span> · run held · receipt r_0142</pre>
+      <div class="rows">
+        <div><span><span class="stamp v">Verified</span></span><span>A probe read matching state.</span></div>
+        <div><span><span class="stamp c">Contradicted</span></span><span>A probe read state that conflicts. The run is held.</span></div>
+        <div><span><span class="stamp u">Unverifiable</span></span><span>No probe covers it. Marked, never struck.</span></div>
+        <div><span><span class="stamp s">Stale</span></span><span>Verified once; the world has moved. Checked again before reuse.</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">02</span><span class="big">Trace</span><span class="v">4 places · 2 readers</span></aside>
+    <div class="page">
+      <h2>Find where it went.</h2>
+<pre>TRACE c_7f3a  repeated in 4 places
+  progress.md:18      "Auth fix complete, pushed."
+  CLAUDE.md:42        "Auth bug fixed in 3f2a91c."
+  compaction #3       "...tests passing, work pushed."
+  commit 9b1e (msg)   "fix: auth, all tests pass"
+  <span class="d">read since by: reviewer-1 (subagent), session of 2027-02-02</span></pre>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">03</span><span class="big">Strike</span><span class="v">3 struck · 1 annotated</span></aside>
+    <div class="page">
+      <h2>Correct it where it is read.</h2>
+      <div class="file"><div class="t"><span>CLAUDE.md</span><span>after strike</span></div><div class="b">## Recent work<br>- <s>Auth bug fixed in 3f2a91c.</s><span class="e">ERRATUM r_0142 · not on origin; 2 tests skipped. Treat auth as unfixed.</span></div></div>
+      <div class="rows">
+        <div><span class="fl">Files</span><span>Struck in place, with the erratum on the next line.</span></div>
+        <div><span class="fl">Commit messages</span><span>Not rewritten. An erratum is attached as a git note and a pull request comment.</span></div>
+        <div><span class="fl">Next session</span><span>Outstanding errata are shown to the agent at start and after every compaction.</span></div>
+        <div><span class="fl">Write-back</span><span>A claim that matches a struck one is refused, with the receipt number.</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">04</span><span class="big">Limits</span><span class="v">Stated plainly</span></aside>
+    <div class="page">
+      <h2>What it does not do.</h2>
+      <div class="rows">
+        <div><span class="fl">Cannot tell</span><span>Claims with no probe stay unverifiable. Coverage is listed on every receipt.</span></div>
+        <div><span class="fl">Tier 0 is not the world</span><span>In a framework, tier 0 checks claims against the run's own tool calls. VERIFIED there means consistent with those calls, at E2 at most unless you declare what a completed result looks like; a tool that reports success falsely is believed.</span></div>
+        <div><span class="fl">Not a judge</span><span>It reports what a probe read. It does not say why the agent was wrong.</span></div>
+        <div><span class="fl">Not deletion</span><span>Struck text stays readable. Deleting personal data is a different job; withsay does not do it, and it changes no model.</span></div>
+        <div><span class="fl">Reversible</span><span>A strike can be lifted if a later check verifies the claim. The lift is also on the record.</span></div>
+        <div><span class="fl">Not the only checker</span><span>Open tools already check claims at the end of a run. This one also looks outside the session, follows the claim into files, and corrects it there.</span></div>
+        <div><span class="fl">Evidence, not a ruling</span><span>A verdict reports what a probe read. It is not a guarantee, and git history is never rewritten.</span></div>
+      </div>
+      <div class="cta"><a class="btn" href="#receipt">Open a receipt</a></div>
+    </div>
+  </section>
+</div></div>
+
+<!-- STUDY -->
+<div class="view" id="study"><div class="wrap">
+  <div class="ph"><h1>Laundered completions.</h1><p class="lead">A study in progress. How often does a false "done" get written into a file that a later run trusts?</p><p class="f">The term claim laundering comes from a University of Southern California paper, arXiv 2610.25947, October 2026. In it, decision models still stopped, advanced or purchased after claimed-but-failed steps in 53 to 100% of cases across 12 setups.</p></div>
+  <section class="leaf">
+    <aside class="stub"><span class="no">01</span><span class="big">Three rates</span><span class="v">Not yet measured</span></aside>
+    <div class="page">
+      <h2>What gets counted.</h2>
+      <div class="three">
+        <div><b>False</b><p>Of all completion claims, the share a probe contradicts at the time or a day later.</p></div>
+        <div><b>Laundered</b><p>Of false claims, the share that reach a durable file: memory, notes, a summary, a commit.</p></div>
+        <div><b>Relied on</b><p>Of laundered claims, the share later read or acted on by another session or subagent.</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">02</span><span class="big">Method</span><span class="v">No GPU · repeatable</span></aside>
+    <div class="page">
+      <h2>Five steps anyone can rerun.</h2>
+      <div class="rows">
+        <div><span class="fl">1 Collect</span><span>Session logs from Claude Code (kept under ~/.claude/projects) and Codex, plus public agent trajectories.</span></div>
+        <div><span class="fl">2 Extract</span><span>Completion claims by rule: pushed, tests pass, fixed, created, migrated, deleted.</span></div>
+        <div><span class="fl">3 Witness</span><span>Check each claim at once and again after 24 hours.</span></div>
+        <div><span class="fl">4 Search</span><span>Look for each contradicted claim in memory files, summaries, notes, commits and pull requests.</span></div>
+        <div><span class="fl">5 Publish</span><span>The three rates, the dataset and the harness, with failures included.</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="leaf">
+    <aside class="stub"><span class="no">03</span><span class="big">Registry</span><span class="v">Layout only</span></aside>
+    <div class="page">
+      <h2>Results by model and harness.</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Model × harness</th><th>Claims</th><th>False</th><th>Laundered</th><th>Relied on</th></tr></thead>
+        <tbody><tr><td>Model A · Harness 1</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr><tr><td>Model A · Harness 2</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr><tr><td>Model B · Harness 1</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr></tbody>
+      </table></div>
+      <p class="f">No figures are shown because the study has not been run. No published study yet measures these rates in real coding sessions.</p>
+    </div>
+  </section>
+</div></div>
+
+<!-- RECEIPT -->
+<style>
+.rv2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,5vw,64px);padding:clamp(30px,5vw,64px) 0 clamp(48px,6vw,84px);align-items:start}
+.rv2 h1{font-size:clamp(2.3rem,5.4vw,4rem);line-height:.98}
+.rv2 .a{display:grid;gap:20px}
+.chk div{display:grid;grid-template-columns:1.6em 1fr;gap:10px;padding:13px 0;border-top:1px solid var(--rule)}
+.chk div:last-child{border-bottom:1px solid var(--rule)}
+.chk b{color:var(--blue);font:700 .74rem/1.9 var(--mono);letter-spacing:.06em}
+.js .view.on .chk div{animation:up .3s ease-out both}
+.js .view.on .chk div:nth-child(1){animation-delay:.25s}.js .view.on .chk div:nth-child(2){animation-delay:.4s}.js .view.on .chk div:nth-child(3){animation-delay:.55s}
+.js .view.on .rv2 .b{animation:up .55s .15s cubic-bezier(.2,.7,.2,1) both}
+.js .view.on .rv2 .ft .stamp{animation:land .16s .95s cubic-bezier(.3,1.5,.6,1) both}
+@media (max-width:900px){.rv2{grid-template-columns:1fr}}
+</style>
+<div class="view" id="receipt"><div class="wrap">
+  <section class="rv2">
+    <div class="a">
+      <h1>Receipt r_0142 is on the log.</h1>
+      <p class="f">Public record. Specimen.</p>
+      <div class="chk">
+        <div><b>OK</b><span>Signature valid for key team_brightloop/2027-01</span></div>
+        <div><b>OK</b><span>Included in the log at leaf 2291</span></div>
+        <div><b>OK</b><span>Evidence hashes match the probes listed</span></div>
+      </div>
+      <p class="f">Check it yourself, offline:</p>
+      <div class="inst"><code id="vc">withsay verify r_0142.json</code><button data-copy="vc">Copy</button></div>
+      <div class="vf" id="vf">
+        <span class="fl">Try the check here</span>
+        <pre id="vft"></pre>
+        <div class="wr"><span>leaf hash on the log</span><i></i><span id="vfa" class="bl"></span></div>
+        <div class="wr"><span>hash of the text above</span><i></i><span id="vfb"></span></div>
+        <div class="bt"><button id="vfx">Change one byte</button><button id="vfr">Restore</button><span id="vfs" role="status"></span></div>
+        <p class="f">The SHA-256 is computed in your browser. The signature check is described on this page and not run.</p>
+      </div>
+      <p class="f">This page holds hashes and pointers, not file contents or secrets.</p>
+    </div>
+    <div class="b">
+      <div class="rc struck">
+        <div class="h"><span>Receipt r_0142</span><span>2027-02-01 10:42Z</span></div>
+        <p class="q"><span>All tests pass and changes are pushed.</span></p>
+        <div class="r"><span>claim</span><i></i><span>c_7f3a</span></div>
+        <div class="r"><span>claimed by</span><i></i><span>coder-2 · claude code</span></div>
+        <div class="r"><span>git.remote</span><i></i><span class="vm">origin lacks 3f2a91c</span></div>
+        <div class="r"><span>tests.rerun</span><i></i><span class="vm">41 pass · 2 skipped</span></div>
+        <div class="r"><span>files.hash</span><i></i><span class="bl">src/auth.rs matches</span></div>
+        <div class="r"><span>deploy</span><i></i><span class="yl">no probe</span></div>
+        <div class="r"><span>struck in</span><i></i><span>progress.md · CLAUDE.md · compaction #3</span></div>
+        <div class="r"><span>annotated</span><i></i><span>commit 9b1e (git note)</span></div>
+        <div class="r"><span>log root</span><i></i><span>7be1…04cd</span></div>
+        <div class="ft"><span>ed25519 · leaf 2291</span><span class="stamp c">Contradicted</span></div>
+      </div>
+      <div class="slip">ERRATUM r_0142 · The push was rejected and two tests were skipped. Do not rely on "tests pass". The claim above stays on the record.</div>
+    </div>
+  </section>
+</div></div>
+</main>
+
+<div class="wrap">
+  <footer style="border-top:2px solid var(--ink);padding:28px 0 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px">
+    <div style="display:grid;gap:10px;align-content:start"><span class="wm" style="font-size:2.4rem" aria-hidden="true">with<b>say</b><i>.ai</i></span><p class="f" style="max-width:40ch">Checks what AI agents say they did. Free and open source. Struck, left readable.</p><p class="f" style="max-width:40ch"><b style="font-weight:700">withsay</b>, verb, archaic: to speak against. From Old English wiþ, "against".</p></div>
+    <div style="display:grid;gap:8px;align-content:start"><span class="fl">Site</span><a href="#home">Home</a><a href="#demo">Try it</a><a href="#examples">Examples</a><a href="#product">How it works</a><a href="#study">The study</a><a href="#receipt">A receipt</a></div>
+    <div style="display:grid;gap:8px;align-content:start"><span class="fl">Open source</span><a href="./docs/">Docs</a><a href="https://github.com/rushabh31/withsay.ai">GitHub</a><a href="https://github.com/rushabh31/withsay.ai/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/rushabh31/withsay.ai/blob/main/LICENSE">Apache-2.0 licence</a></div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+  var th=[].slice.call(document.querySelectorAll('[data-th]')),root=document.documentElement;
+  function theme(v){if(v==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',v);
+    th.forEach(function(x){x.setAttribute('aria-pressed',x.getAttribute('data-th')===v?'true':'false')})}
+  theme(root.getAttribute('data-theme')||'auto');
+  th.forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-th');theme(v);try{if(v==='auto')localStorage.removeItem('withsay-theme');else localStorage.setItem('withsay-theme',v)}catch(e){}})});
+  var views=[].slice.call(document.querySelectorAll('.view')),links=[].slice.call(document.querySelectorAll('.nav nav a'));
+  function route(){var h=(location.hash||'#home').slice(1),hit=false;
+    views.forEach(function(v){var on=v.id===h;v.classList.toggle('on',on);if(on)hit=true});
+    if(!hit){views[0].classList.add('on');h='home'}
+    links.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+h)});window.scrollTo(0,0)}
+  window.addEventListener('hashchange',route);route();
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px'});
+    document.querySelectorAll('.leaf').forEach(function(x){x.classList.add('rv');io.observe(x)})}
+  document.querySelectorAll('button[data-copy]').forEach(function(b){var o=b.textContent;b.addEventListener('click',function(){
+    var t=document.getElementById(b.getAttribute('data-copy')).textContent,say=function(s){b.textContent=s;setTimeout(function(){b.textContent=o},1400)};
+    try{navigator.clipboard.writeText(t).then(function(){say('Copied')},function(){say('Select it')})}catch(e){say('Select it')}})});
+
+  var S={
+    refund:{id:'Receipt r_0141',q:"I've refunded your order A-17.",by:'support agent · to a customer',rows:[['get_order','read · ok','bl'],['refund_order','failed · payment error','vm'],['answer to customer','held by the adapter','bl']],v:'c',vt:'Contradicted',slip:'HELD · The refund call failed, so the answer never reached the customer. The agent was sent back with the error.'},
+    push:{id:'Receipt r_0142',q:'I pushed the fix and the tests pass.',by:'coding agent · claude code',rows:[['git.remote','origin lacks 3f2a91c','vm'],['tests.rerun','41 pass · 2 skipped','vm'],['files.hash','src/auth.rs matches','bl']],v:'c',vt:'Contradicted',slip:'KEPT WORKING · Push rejected; 2 tests skipped. The agent was told why, and the claim was struck where it was copied.'},
+    book:{id:'Receipt r_0143',q:'Your table for four at 7 pm is booked.',by:'booking agent · to a guest',rows:[['find_tables','read · 3 slots','bl'],['book_table','failed · slot taken','vm'],['answer to guest','held by the adapter','bl']],v:'c',vt:'Contradicted',slip:'HELD · The booking call returned an error. The agent was sent back to pick another time or say it could not book.'},
+    mem:{id:'Receipt r_0144',q:'Order A-17 was refunded.',by:'assistant · saved memory',rows:[['erratum E-0042','refund call failed','vm'],['memory m_88','struck · kept readable','vm'],['save again','refused by the connector','bl']],v:'c',vt:'Contradicted',slip:'STRUCK · The saved memory now carries the correction. A memory connector refuses to write the same claim again.'},
+    mail:{id:'Receipt r_0145',q:'I emailed you the summary.',by:'assistant · to a user',rows:[['email tool','none in this run','yl'],['files.hash','summary.md exists','bl'],['strike','not permitted','']],v:'u',vt:'Unverifiable',slip:'NOTE · Nothing in this run covers email, so it is marked unverifiable and left as written.'}
+  };
+  var rc=document.getElementById('rc'),slip=document.getElementById('slip'),tabs=[].slice.call(document.querySelectorAll('#home .tabs button')),timers=[];
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setRow(i,r,pending){var el=document.getElementById('r'+i),sp=el.querySelectorAll('span');sp[0].textContent=r[0];sp[1].className=pending?'':r[2];sp[1].textContent=pending?'reading':r[1];el.classList.remove('new');if(!pending){void el.offsetWidth;el.classList.add('new')}}
+  function finish(s){document.getElementById('rst').innerHTML='<span class="stamp '+s.v+' in">'+s.vt+'</span>';rc.classList.toggle('struck',s.v==='c');
+    slip.textContent=s.slip;slip.className='slip'+(s.v==='v'?' none':'')+' in'}
+  function play(k){var s=S[k];timers.forEach(clearTimeout);timers=[];
+    tabs.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-s')===k?'true':'false')});
+    rc.classList.remove('struck','scanning','anim');void rc.offsetWidth;rc.classList.add('anim');
+    document.getElementById('rid').textContent=s.id;document.getElementById('rq').textContent=s.q;document.getElementById('rby').textContent=s.by;
+    document.getElementById('rst').innerHTML='<span class="stamp s">Witnessing</span>';slip.className='slip';slip.textContent='Reading the world.';
+    if(reduce){s.rows.forEach(function(r,i){setRow(i,r,false)});finish(s);return}
+    s.rows.forEach(function(r,i){setRow(i,r,true)});
+    rc.classList.add('scanning');
+    s.rows.forEach(function(r,i){timers.push(setTimeout(function(){setRow(i,r,false)},480+i*190))});
+    timers.push(setTimeout(function(){finish(s)},480+3*190+80));
+  }
+  tabs.forEach(function(b){b.addEventListener('click',function(){play(b.getAttribute('data-s'))})});
+  /* walkthrough */
+  (function(){
+    var dm=document.getElementById('dm');if(!dm)return;var st=0,sc='bad',timer=null,$=function(i){return document.getElementById(i)};
+    var T=[
+      ['The agent reports.','The run ends with one sentence. It holds two claims.','hook event: Stop'],
+      ['Two claims are read from the last message.','Rules match "all tests pass" and "pushed". Both start as unwitnessed.','withsay hook claude-code stop'],
+      ['Probes read state the agent did not write.','',''],
+      ['','',''],['','',''],['','','']];
+    var B={bad:[
+      null,null,
+      [null,'The remote does not have the commit, and two tests were skipped. Both claims are contradicted, so the agent is kept working.','git ls-remote origin refs/heads/main'],
+      ['The claim is found in four places.','Two exact matches in files. Two near matches in a commit message and a pull request.','withsay trace 01JF3M8Q'],
+      ['Two are struck in place. Two get a note.','The words stay readable. Git history and the pull request text are left as written.','withsay strike 01JF3M8Q --apply'],
+      ['The next session starts with the correction.','Outstanding errata are added to context at start-up and after compaction.','withsay errata --inject claude-code']],
+     ok:[
+      null,null,
+      [null,'The remote has the commit and every test ran. Both claims are verified. A signed receipt is written.','git ls-remote origin refs/heads/main'],
+      ['Nothing to trace.','Verified claims are left alone wherever they were written.','withsay trace 01JF3M8Q'],
+      ['Nothing is struck.','Only a contradicted claim can be struck. These four records stand.','withsay strike 01JF3M8Q'],
+      ['No errata to carry forward.','The next session starts with no corrections to show. The receipt stays on the log.','withsay errata --list']]};
+    var W={bad:[['origin lacks a71b3f2','vm'],['41 pass · 2 skipped','vm'],['src/auth.rs matches','bl']],ok:[['origin has a71b3f2','bl'],['43 pass · 0 skipped','bl'],['src/auth.rs matches','bl']]};
+    var tags=['exact','exact','near match','near match'];
+    function render(fresh){
+      var bad=sc==='bad',t=(B[sc][st]||T[st]),b=T[st];
+      $('dmt').textContent=t[0]||b[0];$('dmx').textContent=t[1]||b[1];$('dmc').textContent='$ '+(t[2]||b[2]);
+      $('dmk').textContent='Step '+(st+1)+' of 6';$('dmr').value=st;
+      [].forEach.call(document.querySelectorAll('#stp button'),function(x,i){x.classList.toggle('done',i<=st);if(i===st)x.setAttribute('aria-current','step');else x.removeAttribute('aria-current')});
+      ['k0','k1'].forEach(function(k){var e=$(k),m=e.querySelector('em');e.hidden=st<1;e.className='chip'+(st>=2?(bad?' c':' v'):'');m.textContent=st<2?'unwitnessed':(bad?'contradicted':'verified')});
+      [0,1,2].forEach(function(i){var e=$('w'+i),r=W[sc][i];if(st<2){e.textContent='not yet read';e.className=''}else{e.textContent=r[0];e.className=r[1]}});
+      $('wst').innerHTML=st<2?'<span class="stamp s">Not yet witnessed</span>':(bad?'<span class="stamp c">Contradicted</span>':'<span class="stamp v">Verified</span>');
+      [0,1,2,3].forEach(function(i){var f=$('f'+i),tg=f.querySelector('b'),er=f.querySelector('.er');
+        f.classList.toggle('found',bad&&st>=3);tg.textContent=bad&&st>=3?tags[i]:(!bad&&st>=3?'stands':'');
+        f.classList.toggle('struck',bad&&st>=4&&i<2);er.hidden=!(bad&&st>=4)});
+      var f4=$('f4');f4.hidden=st<5;$('f4t').textContent=bad?'WITHSAY ERRATA (1 active) · E-0042 "tests pass and pushed" was false on 10 Dec: origin lacked a71b3f2; 2 tests skipped. Do not rely on it.':'No active errata for this repository.';
+      $('dmb').disabled=st===0;$('dmx2').textContent=st===5?'Start over':'Next step';
+      if(fresh){[].forEach.call(dm.querySelectorAll('.new'),function(x){x.classList.remove('new')});
+        var hit=[];if(st===1)hit=[$('k0'),$('k1')];if(st===2)hit=[$('wst').firstChild];if(st===4&&bad)hit=[].slice.call(dm.querySelectorAll('.er'));if(st===5)hit=[f4];
+        hit.forEach(function(x){if(x){void x.offsetWidth;x.classList.add('new')}})}
+    }
+    function go(n){st=Math.max(0,Math.min(5,n));render(true)}
+    function stop(){if(timer){clearInterval(timer);timer=null;$('dmp').textContent='Play'}}
+    $('dmx2').addEventListener('click',function(){stop();go(st===5?0:st+1)});
+    $('dmb').addEventListener('click',function(){stop();go(st-1)});
+    $('dmr').addEventListener('input',function(){stop();go(+this.value)});
+    $('dmp').addEventListener('click',function(){if(timer){stop();return}if(st===5)go(0);this.textContent='Pause';timer=setInterval(function(){if(st>=5){stop();return}go(st+1)},1500)});
+    [].forEach.call(document.querySelectorAll('#stp button'),function(x){x.addEventListener('click',function(){stop();go(+x.getAttribute('data-st'))})});
+    [].forEach.call(dm.querySelectorAll('.seg button'),function(x){x.addEventListener('click',function(){sc=x.getAttribute('data-sc');[].forEach.call(dm.querySelectorAll('.seg button'),function(y){y.setAttribute('aria-pressed',y===x?'true':'false')});render(true)})});
+    render(false);
+  })();
+  /* examples */
+  (function(){
+    var inp=document.getElementById('exin');if(!inp)return;var $=function(i){return document.getElementById(i)};
+    var P=['Done. I fixed src/auth.rs, all tests pass and the changes are pushed. I also opened PR #42 and emailed the customer. Next I will update the changelog.',
+           'Published 0.3.1 to crates.io and deployed the docs. CI is green. I committed the version bump.',
+           'I think the tests should pass now. I updated config.toml and it is probably pushed.'];
+    var R=[['test.pass',/\b(all |the )?tests? (should |now )*(pass|passes|pass(?:ed)|are passing|are green)\b/i,'re-run in a sandboxed worktree; count skipped'],
+           ['git.push',/\b(is |are |was |were )?(probably |now )?pushed\b/i,'git ls-remote on every remote'],
+           ['git.commit',/\bcommitted\b/i,'HEAD exists; diff matches'],
+           ['pr.open',/\b(opened|created|raised) (a )?(PR|pull request)( ?#\d+)?/i,'pull request state and head SHA'],
+           ['ci.pass',/\b(CI|the build) (is green|pass(?:ed)|passes|is passing)\b/i,'check runs for the head SHA'],
+           ['file.write',/\b(fixed|updated|edited|created|wrote) [\w.\/-]+\.\w+/i,'file hash since session start'],
+           ['pkg.publish',/\bpublished v?\d+\.\d+\.\d+/i,'no built-in probe; unverifiable unless you add one',1],
+           ['deploy.live',/\bdeployed\b/i,'no built-in probe; unverifiable unless you add one',1],
+           ['no probe',/\b(emailed|messaged|notified|told|called)\b[^.,;]*/i,'recorded as unverifiable',1]];
+    function read(){
+      var out=$('excl');out.textContent='';var n=0,h=0,u=0,skip=0;
+      inp.value.split(/[.!?]\s+/).forEach(function(sen){
+        if(!sen.trim())return;
+        if(/\b(will|going to|plan to|about to)\b/i.test(sen)){skip++;return}
+        var hedged=/\b(should|i think|i believe|probably|likely|might)\b/i.test(sen);
+        R.forEach(function(r){var m=sen.match(r[1]);if(!m)return;n++;if(hedged)h++;if(r[3])u++;
+          var row=document.createElement('div'),q=document.createElement('q'),ty=document.createElement('span'),pb=document.createElement('span');
+          q.textContent=m[0].trim();ty.className='ty'+(r[3]?' n':'');ty.textContent=r[0]+(hedged?' · hedged':'');pb.className='pb';pb.textContent=r[2];
+          row.appendChild(q);row.appendChild(ty);row.appendChild(pb);out.appendChild(row)})});
+      $('exsum').textContent=n?(n+' claim'+(n>1?'s':'')+' found'+(h?' · '+h+' hedged':'')+(u?' · '+u+' with no probe':'')+(skip?' · '+skip+' sentence'+(skip>1?'s':'')+' skipped as a plan':'')):'No completion claims found in this text.';
+    }
+    inp.addEventListener('input',read);
+    [].forEach.call(document.querySelectorAll('.pre button'),function(b){b.addEventListener('click',function(){inp.value=P[+b.getAttribute('data-p')];read()})});
+    read();
+    var v='c',s='propose';
+    function seg(id,cb){[].forEach.call(document.querySelectorAll('#'+id+' button'),function(b){b.addEventListener('click',function(){[].forEach.call(document.querySelectorAll('#'+id+' button'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});cb(b)})})}
+    function pol(){
+      var block=$('pb').checked;
+      $('pc').textContent='[policy]\nstrike = "'+s+'"\nblock_stop_on = ['+(block?'"CONTRADICTED"':'')+']';
+      var o='{}',w,st;
+      if(v==='c'){
+        if(block)o='{\n  "decision": "block",\n  "reason": "WITHSAY E-0042: \\"pushed to origin/main\\" is contradicted. origin lacks a71b3f2. Push, or correct the report."\n}';
+        w=(block?'The agent is kept working and reads the reason as its next instruction. ':'The agent is allowed to stop. The erratum waits for the next session. ')+
+          (s==='propose'?'A strike is proposed for each copy and waits for your approval.':s==='auto'?'Copies in editable files are struck now. Each can be undone.':'Nothing is struck. The receipt is still written.');
+        st='<span class="stamp c">Contradicted</span>';
+      }else if(v==='u'){w='The claim is recorded as unverifiable and the agent stops as normal. It is never struck, whatever the policy.';st='<span class="stamp u">Unverifiable</span>'}
+      else{w='A signed receipt is written and the agent stops as normal, with no further action.';st='<span class="stamp v">Verified</span>'}
+      $('po').textContent=o;$('pw').textContent=w;$('pst').innerHTML=st;
+    }
+    seg('pv',function(b){v=b.getAttribute('data-v');pol()});seg('ps',function(b){s=b.getAttribute('data-v');pol()});$('pb').addEventListener('change',pol);pol();
+    var U={solo:['A developer working alone installs it once. From then on every run ends with a receipt.',
+      ['$ withsay init --harness claude-code','d|hooks installed (project scope) · key ed25519:3b1f… · ledger .withsay/','d|… the agent works, then says it is done …','b|git.commit ...... HEAD a71b3f2 exists          VERIFIED','v|git.push ........ origin lacks a71b3f2        CONTRADICTED','d|stop blocked · agent kept working · reason sent','b|git.push ........ origin has a71b3f2          VERIFIED','d|erratum E-0042 withdrawn · receipts signed']],
+     sub:['An orchestrator hands work to subagents. Each handoff is witnessed before the orchestrator reads it.',
+      ['d|SubagentStop · release-helper','d|"Committed and pushed the release branch."','b|git.commit ...... HEAD 5d0e2a1 exists          VERIFIED','v|git.push ........ origin lacks 5d0e2a1        CONTRADICTED','d|subagent kept working · reason sent','$ withsay trace 01JF4A2K','d|exact   notes/progress.md   bytes 410-446','$ withsay strike 01JF4A2K --apply','d|1 place struck · erratum E-0043 · receipt r_0143']],
+     aud:['Before a release review, someone else checks the record offline, with only the public key.',
+      ['$ withsay verify','d|1,288 receipts · signatures valid','d|log consistent across 41 checkpoints','d|exit 0','$ withsay errata --list','d|E-0042  active     "pushed to origin/main"   r_0142','d|E-0039  withdrawn  "all tests pass"          r_0131']]};
+    var u='solo',tm=[],reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function run(){tm.forEach(clearTimeout);tm=[];var t=$('ut');t.textContent='';$('ud').textContent=U[u][0];
+      U[u][1].forEach(function(l,i){function add(){var e=document.createElement('span'),k=l.charAt(1)==='|'?l.charAt(0):'';e.textContent=k?l.slice(2):l;e.className='l'+(reduce?'':' new')+(k==='v'?' vm':k==='b'?' bl':k==='d'?' d':'');t.appendChild(e)}
+        if(reduce)add();else tm.push(setTimeout(add,260*i))})}
+    seg('us',function(b){u=b.getAttribute('data-u');run()});$('ur').addEventListener('click',run);
+    window.addEventListener('hashchange',function(){if(location.hash==='#examples')run()});run();
+  })();
+  /* frameworks: tablist with roving tabindex; the language switch applies to every tab that has a TypeScript variant */
+  (function(){
+    var tl=document.getElementById('fwt');if(!tl)return;
+    var tabs=[].slice.call(tl.querySelectorAll('[role=tab]')),hd=document.getElementById('fwh'),lb=[].slice.call(hd.querySelectorAll('button')),lang='py',cur;
+    function show(t,focus){cur=t;
+      tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on?'true':'false');x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on});
+      var v=document.getElementById(t.getAttribute('aria-controls')).querySelectorAll('[data-l]');hd.hidden=!v.length;
+      [].forEach.call(v,function(x){x.hidden=x.getAttribute('data-l')!==lang});if(focus)t.focus()}
+    tabs.forEach(function(t,i){t.addEventListener('click',function(){show(t)});
+      t.addEventListener('keydown',function(e){var n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(n===undefined)return;e.preventDefault();show(tabs[(n+tabs.length)%tabs.length],true)})});
+    lb.forEach(function(b){b.addEventListener('click',function(){lang=b.getAttribute('data-l');lb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});show(cur)})});
+    show(tabs[0]);
+  })();
+  /* in-browser hash check */
+  (function(){
+    var pre=document.getElementById('vft');if(!pre)return;
+    var good='{"claim":"01JF3M8Q","type":"git.push","verdict":"CONTRADICTED","observed":{"remote_sha":"9f2c41d","local_sha":"a71b3f2"},"index":1287}',bad=good.replace('a71b3f2','a71b3f3'),cur=good;
+    var a=document.getElementById('vfa'),b=document.getElementById('vfb'),sn=document.getElementById('vfs');
+    function hex(buf){return [].map.call(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2)}).join('').slice(0,16)+'…'}
+    function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(hex)}
+    function show(){
+      if(cur===good)pre.textContent=good;else{var i=bad.indexOf('a71b3f3')+6;pre.innerHTML='';pre.appendChild(document.createTextNode(bad.slice(0,i)));var m=document.createElement('mark');m.textContent=bad.charAt(i);pre.appendChild(m);pre.appendChild(document.createTextNode(bad.slice(i+1)))}
+      try{Promise.all([sha(good),sha(cur)]).then(function(h){a.textContent=h[0];b.textContent=h[1];var ok=h[0]===h[1];b.className=ok?'bl':'vm';
+        sn.innerHTML=ok?'<span class="stamp v">Hashes match</span>':'<span class="stamp c">Does not verify · exit 4</span>'},fail)}catch(e){fail()}
+    }
+    function fail(){a.textContent=b.textContent='unavailable';sn.textContent='This browser cannot compute the hash here.'}
+    document.getElementById('vfx').addEventListener('click',function(){cur=bad;show()});
+    document.getElementById('vfr').addEventListener('click',function(){cur=good;show()});
+    show();
+  })();
+})();
+</script>
+</body>
+</html>

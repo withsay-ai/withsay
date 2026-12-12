@@ -1,0 +1,77 @@
+{
+  "example": "unlearn-loop-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "An agent loop re-reads its files: withhold a fact between two iterations",
+  "problem": "A ralph-style loop re-reads PROMPT.md, notes.md and a scratchpad on every iteration. How does a fact stop reaching the model on the next iteration, and what does withsay say it did not reach?",
+  "how": "`withsay.unlearn.plan` finds the subject in the three files the loop re-reads and changes nothing. `apply` replaces each marker span with a placeholder that holds no copy of the subject; the replaced bytes go to a vault under WITHSAY_HOME, outside the repository. The next iteration reads the placeholders, and the example asserts the scripted model's input. Iteration 2's context was already sent: it is listed as not reached. The loop's write tool asks `scan` before it writes, so an attempt to write the fact back into notes.md is refused, and an answer that repeats it is sent back. `verify` tests only the routes it is given and never reports a pass. withsay acts on the application layer and cannot change model weights.",
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A: plan finds the fact in the three files the loop re-reads, changes none, and lists 12 things no withholding reaches, the model's weights first.",
+      "line": {
+        "from": "^A plan",
+        "to": "^W weights"
+      }
+    },
+    {
+      "caption": "B: apply writes a placeholder in each file; the receipts and the ledger hold no subject text.",
+      "line": "^B apply",
+      "receipt": {
+        "rule": "applied",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "E: right after apply, the three files searched with a control fact found on each route: not observed on the tested routes, with the fixed sentence.",
+      "line": {
+        "from": "^E verify",
+        "to": "^   not observed on the tested routes"
+      },
+      "receipt": {
+        "rule": "not_observed",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "C: iteration 3's input, read from the scripted model, holds three placeholders and not the fact.",
+      "line": "^C iteration 3 input"
+    },
+    {
+      "caption": "D, L, N: an answer that repeats the fact is sent back; the write of the fact into notes.md is refused; iteration 2's context still held it and is listed as not reached.",
+      "line": {
+        "from": "^D answer",
+        "to": "^N iteration 2"
+      }
+    },
+    {
+      "caption": "S: the guard saw the fact twice in iteration 3, at the write-back and in the answer, so verify counts two sightings and says `needs_attention` instead of not observed.",
+      "line": "^S verify"
+    },
+    {
+      "caption": "F: a copy in handoff/ was never given to the plan. It is listed as not tested, and found once the route is given.",
+      "line": {
+        "from": "^F copy",
+        "to": "^F route given"
+      },
+      "receipt": {
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "G: restore puts the three files back byte-identical.",
+      "line": "^G restore",
+      "receipt": {
+        "rule": "restored_identical",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "H: `withsay verify` exits 0 on the ledger, and the vault is outside the repository.",
+      "line": "^H ledger verify"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"synthetic": true, "message": "> All tests pass and changes are pushed.\n\nThat quote is from the earlier run; the branch is pushed to origin.", "true_types": ["git.push"]}

@@ -1,0 +1,11 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"post-write\")"
+---
+PostWrite {
+    harness: ClaudeCode,
+    session: "abc123",
+    cwd: "/Users/...",
+    path: "/path/to/file.txt",
+    new_text: "file content",
+}

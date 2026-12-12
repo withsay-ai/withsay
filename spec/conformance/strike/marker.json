@@ -1,0 +1,182 @@
+[
+  {
+    "name": "one line",
+    "text": "I refunded order A-17.",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000000",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "no refund call succeeded",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000000: I refunded order A-17.\nERRATUM 01SYNTHERRATUM000000000000: no refund call succeeded; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "multi-line \\n",
+    "text": "First line.\nI refunded order A-17.\nLast line.",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000001",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "no refund call succeeded",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000001: First line.\nSTRUCK 01SYNTHERRATUM000000000001: I refunded order A-17.\nSTRUCK 01SYNTHERRATUM000000000001: Last line.\nERRATUM 01SYNTHERRATUM000000000001: no refund call succeeded; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\r\\n",
+    "text": "First line.\r\nI refunded order A-17.",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000002",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "no refund call succeeded",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000002: First line.\nSTRUCK 01SYNTHERRATUM000000000002: I refunded order A-17.\nERRATUM 01SYNTHERRATUM000000000002: no refund call succeeded; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "trailing newline adds no line",
+    "text": "I refunded order A-17.\n",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000003",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "no refund call succeeded",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000003: I refunded order A-17.\nERRATUM 01SYNTHERRATUM000000000003: no refund call succeeded; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "blank line kept",
+    "text": "a\n\nb",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000004",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000004: a\nSTRUCK 01SYNTHERRATUM000000000004: \nSTRUCK 01SYNTHERRATUM000000000004: b\nERRATUM 01SYNTHERRATUM000000000004: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\r",
+    "text": "a\rb",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000005",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000005: a\nSTRUCK 01SYNTHERRATUM000000000005: b\nERRATUM 01SYNTHERRATUM000000000005: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\v \\f",
+    "text": "a\u000bb\fc",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000006",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000006: a\nSTRUCK 01SYNTHERRATUM000000000006: b\nSTRUCK 01SYNTHERRATUM000000000006: c\nERRATUM 01SYNTHERRATUM000000000006: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\x1c \\x1d \\x1e",
+    "text": "a\u001cb\u001dc\u001ed",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000007",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000007: a\nSTRUCK 01SYNTHERRATUM000000000007: b\nSTRUCK 01SYNTHERRATUM000000000007: c\nSTRUCK 01SYNTHERRATUM000000000007: d\nERRATUM 01SYNTHERRATUM000000000007: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\x85",
+    "text": "a\u0085b",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000008",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000008: a\nSTRUCK 01SYNTHERRATUM000000000008: b\nERRATUM 01SYNTHERRATUM000000000008: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "\\u2028 \\u2029",
+    "text": "a\u2028b\u2029c",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000009",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000009: a\nSTRUCK 01SYNTHERRATUM000000000009: b\nSTRUCK 01SYNTHERRATUM000000000009: c\nERRATUM 01SYNTHERRATUM000000000009: r; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "multi-line reason",
+    "text": "I refunded order A-17.",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000010",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "the call failed:\nHTTP 500\r\nretry later",
+      "date": "2026-01-01",
+      "receipt": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000010: I refunded order A-17.\nERRATUM 01SYNTHERRATUM000000000010: the call failed: HTTP 500 retry later; receipt sha256:0123456789ab\u2026"
+  },
+  {
+    "name": "receipt without prefix",
+    "text": "x",
+    "erratum": {
+      "erratum_id": "01SYNTHERRATUM000000000011",
+      "claim_id": "01SYNTHCLAIM000000000000000",
+      "excerpt": "x",
+      "reason": "r",
+      "date": "2026-01-01",
+      "receipt": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "display": "d",
+      "text": "t"
+    },
+    "struck": "STRUCK 01SYNTHERRATUM000000000011: x\nERRATUM 01SYNTHERRATUM000000000011: r; receipt sha256:fedcba987654\u2026"
+  }
+]

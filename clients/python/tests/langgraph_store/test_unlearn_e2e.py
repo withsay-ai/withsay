@@ -1,0 +1,39 @@
+"""The LangGraph Store connector through `withsay.unlearn` against a real daemon (unlearn.md §16, T18 and T19). It
+fails, not skips, without $WITHSAY_BIN, and stays red until the Python library and the daemon have the ops."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from withsay import Client
+from withsay.langgraph_store import LangGraphStoreConnector, WithsayStruck
+from withsay.testing import Daemon
+from withsay.unlearn import Subject, apply, plan, restore
+
+if TYPE_CHECKING:
+    from tests.langgraph_store.conftest import FakeStore
+
+NS = ("memories", "u1")
+FACT = "Per the memo we apply the 15% loyalty discount for Globex to this renewal."
+MARKER = "15% loyalty discount for Globex"
+VALUE: dict[str, Any] = {"data": {"text": FACT}, "source": "chat"}
+
+
+def test_plan_apply_restore_through_the_connector(store: FakeStore, client: Client, daemon: Daemon) -> None:
+    store.seed(NS, "k1", VALUE)
+    store.seed(NS, "k2", {"data": {"text": "The warehouse is closed on the first Monday of September."}})
+    c = LangGraphStoreConnector(store, namespace=NS, text_key="data.text", session=None, client=client)
+    p = plan(client, Subject(id="globex-pricing", text=FACT, markers=[MARKER]), [c])
+    assert [o["locator"] for o in p.acted if o["channel"] == c.channel] == ["memories.u1/k1"]
+    applied = apply(client, p, [c])
+    assert applied.status == "applied"
+    assert store.value(NS, "k1")["data"]["text"].startswith("[withheld W-")
+    assert store.value(NS, "k2")["data"]["text"].startswith("The warehouse")
+    with pytest.raises(WithsayStruck) as refused:
+        c.put(NS, "k3", {"data": {"text": FACT}})
+    assert refused.value.withheld_id == applied.id
+    assert restore(client, applied.id, [c]).status == "restored"
+    assert store.value(NS, "k1") == VALUE
+    assert daemon.run("verify").returncode == 0

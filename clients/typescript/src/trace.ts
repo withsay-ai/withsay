@@ -1,0 +1,121 @@
+// Normalised tool trace (frameworks.md §4.1) and the recorder every adapter feeds.
+
+export type Coverage = 'full' | 'path' | 'partial';
+export type Effect = 'read' | 'write';
+
+export interface Call {
+  seq: number;
+  tool: string;
+  args: unknown;
+  result: unknown;
+  error: string | null;
+  effect: Effect | null;
+  pending: boolean;
+  truncated: boolean;
+  agent: string | null;
+  id: string | null;
+}
+
+export interface Trace {
+  coverage: Coverage;
+  calls: Call[];
+}
+
+const MAX_STRING = 4096;
+const MAX_CALLS = 5000;
+/** Trace byte budget, under the 8 MiB request line with room for text and claims. */
+const MAX_BYTES = 6 * 1024 * 1024;
+
+/** Parses a JSON-object/array string; anything else is returned unchanged. */
+function parseArgs(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  try {
+    const p = JSON.parse(v);
+    return p && typeof p === 'object' ? p : v;
+  } catch {
+    return v;
+  }
+}
+
+/** `s` with lone surrogates replaced by U+FFFD: the daemon rejects them as invalid JSON. */
+const wellFormed = (s: string): string => s.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
+
+/** Copies `v` as JSON, cutting every string longer than 4096 chars; `cut.hit` reports whether any was cut. */
+function cut(v: unknown, hit: { hit: boolean }): unknown {
+  if (typeof v === 'string') {
+    if (v.length <= MAX_STRING) return wellFormed(v);
+    hit.hit = true;
+    return wellFormed(v.slice(0, MAX_STRING));
+  }
+  if (typeof v === 'bigint') return v.toString(); // JSON.stringify throws on a BigInt
+  if (v === undefined) return null;
+  if (!v || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => cut(x, hit));
+  if (typeof (v as { toJSON?: unknown }).toJSON === 'function') return cut((v as { toJSON(): unknown }).toJSON(), hit);
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [wellFormed(k), cut(x, hit)]));
+}
+
+/** Records one session's tool calls in start order. Calls never ended are reported as pending. */
+export class TraceRecorder {
+  readonly #calls = new Map<string, Call>();
+  /** Framework call id → recorded ids, oldest first. */
+  readonly #keys = new Map<string, string[]>();
+  #seq = 0;
+  #partial = false;
+
+  /** Records a started call. A repeated `callId` is kept as `<id>#<n>` and makes the trace partial. */
+  start(callId: string, tool: string, args: unknown, opts: { agent?: string | null; effect?: Effect | null } = {}): void {
+    let key = callId;
+    for (let n = 2; this.#calls.has(key); n++) key = `${callId}#${n}`;
+    if (key !== callId) this.#partial = true; // a reused id: which call an outcome belongs to is a guess
+    this.#keys.set(callId, [...(this.#keys.get(callId) ?? []), key]);
+    this.#calls.set(key, {
+      seq: this.#seq++,
+      tool,
+      args: parseArgs(args) ?? null,
+      result: null,
+      error: null,
+      effect: opts.effect ?? null,
+      pending: true,
+      truncated: false,
+      agent: opts.agent ?? null,
+      id: key,
+    });
+  }
+
+  /** Ends the oldest still-pending call with this id, else its latest one. An end without a start means calls were missed: partial. */
+  end(callId: string, opts: { result?: unknown; error?: string | null; pending?: boolean } = {}): void {
+    const keys = (this.#keys.get(callId) ?? []).map((k) => this.#calls.get(k)!);
+    const c = keys.find((k) => k.pending) ?? keys.at(-1);
+    if (!c) {
+      this.#partial = true;
+      return;
+    }
+    c.result = opts.result ?? null;
+    c.error = opts.error ?? null;
+    c.pending = opts.pending ?? false;
+  }
+
+  markPartial(): void {
+    this.#partial = true;
+  }
+
+  get size(): number {
+    return this.#calls.size;
+  }
+
+  /** The §4.1 trace. Keeps the newest calls within 5000 calls and 6 MiB; dropping any makes coverage `partial`. */
+  snapshot(): Trace {
+    const all = [...this.#calls.values()].sort((a, b) => b.seq - a.seq);
+    const calls: Call[] = [];
+    let bytes = 0;
+    for (const c of all) {
+      const hit = { hit: false };
+      const call = { ...c, tool: wellFormed(c.tool), agent: c.agent && wellFormed(c.agent), id: c.id && wellFormed(c.id), args: cut(c.args, hit), result: cut(c.result, hit), error: cut(c.error, hit) as string | null, truncated: hit.hit };
+      bytes += Buffer.byteLength(JSON.stringify(call)) + 1;
+      if (calls.length === MAX_CALLS || bytes > MAX_BYTES) break;
+      calls.push(call);
+    }
+    return { coverage: this.#partial || calls.length < all.length ? 'partial' : 'full', calls: calls.reverse() };
+  }
+}

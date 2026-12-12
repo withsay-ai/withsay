@@ -1,0 +1,719 @@
+{
+  "example": "source-withdrawal-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "One withdrawn source, four agents, two rounds",
+  "problem": "A finance document is quoted by four agents that keep memory in four places; after the figure is corrected, what did a withholding act on, what did the checks look at, and what stayed unverifiable?",
+  "how": "The document is named by the hash of its text; no Withsay call registers it. Four agents answer from it and each answer leaves a grounding receipt that cites the hash. Lineage and a trace show where it spread: four uses, and one file the daemon can read; the three store copies have no record. A plan lists three occurrences and the channels it found and cannot edit, and changes nothing. A second role approves the plan by its hash and the plan is applied: the daemon edits the file and reads it back, and two connectors report their writes, signed as reported. The first check tests three routes and reads not observed, with the fourth agent's store in no list but the fixed ones. Asking again, three agents state the corrected figure and the fourth repeats the old one word for word from its unlisted store; the guard signs a CONTRADICTED sighting and the answer is sent back. A second check with that store as a route finds the figure; a second plan and a second withholding cover it, and the last check still reads UNVERIFIABLE, with the routes it did not test and the fixed lists. A branch run that leaves the sales store out of its plan shows the same thing for a different store. The ledger and a lineage bundle are checked offline; a bundle with one changed byte fails. The model is a script, the four harness names are declared labels and the stores are in-file fakes behind the shipped connectors. Withsay changes no model weights.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": {
+    "subject": {
+      "line": "^     lineage subject: (\\S+)$"
+    }
+  },
+  "artifacts": [
+    {
+      "key": "lineage.source",
+      "kind": "lineage",
+      "subject": {
+        "line": "^     lineage subject: (\\S+)$"
+      },
+      "ledger": 0
+    },
+    {
+      "key": "pack",
+      "kind": "pack",
+      "subject": null,
+      "ledger": 0
+    }
+  ],
+  "steps": [
+    {
+      "key": "all.header",
+      "caption": "The line every run of this walkthrough opens with: Withsay changes no model, and a withholding acts on the listed channels and on nothing else.",
+      "line": [
+        "^withsay serve at two",
+        "^Withsay changes no model"
+      ]
+    },
+    {
+      "key": "s1.source",
+      "caption": "Step 1. The source is named by the hash of its text. No Withsay call registers it, the ledger has no entry yet and no registry file exists.",
+      "line": "^ok   A source"
+    },
+    {
+      "key": "s2.use.support",
+      "caption": "Step 2. The support agent quotes the schedule; its memory is a Mem0 store. The answer is scripted and the harness name is a declared label. The grounding receipt cites the version hash.",
+      "line": "^     use support ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "support-1"
+        }
+      ]
+    },
+    {
+      "key": "s2.use.sales",
+      "caption": "The sales agent quotes the schedule; its memory is a table with a vector column.",
+      "line": "^     use sales ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "sales-1"
+        }
+      ]
+    },
+    {
+      "key": "s2.use.finance",
+      "caption": "The finance desk quotes the schedule; its memory is a file.",
+      "line": "^     use finance ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "finance-1"
+        }
+      ]
+    },
+    {
+      "key": "s2.use.desk",
+      "caption": "The internal assistant quotes the schedule; its memory is a LangGraph store. Four answers, four grounding receipts.",
+      "line": [
+        "^     use desk ",
+        "^ok   B use"
+      ],
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "desk-1"
+        }
+      ]
+    },
+    {
+      "key": "s3.lineage",
+      "caption": "Step 3. Lineage draws four uses joined on the source hash. The store writes left no record of where they went.",
+      "line": [
+        "^     lineage subject:",
+        "^     lineage no_check"
+      ]
+    },
+    {
+      "key": "s3.trace",
+      "caption": "A trace over the finance directory finds the figure in one location, the file. It does not find the three store copies.",
+      "line": [
+        "^     trace over finance/",
+        "^ok   C spread"
+      ]
+    },
+    {
+      "key": "s4.plan",
+      "caption": "Step 4. Finance withdraws the 18% version. The plan lists three occurrences, how each was found, and the channels it found and cannot edit. It changes nothing: the entry count is the same before and after.",
+      "line": {
+        "from": "^     plan P-",
+        "to": "^ok   D plan"
+      }
+    },
+    {
+      "key": "s5.affected",
+      "caption": "Step 5. Four sessions used the source; the plan was given three channels. Withsay does not know where the fourth session keeps its memory.",
+      "line": "^ok   E affected"
+    },
+    {
+      "key": "s6.approve",
+      "caption": "Step 6. A second role reads the plan and its hash and the plan is applied by that hash. The declared receipt carries the hash; who approved is not recorded.",
+      "line": [
+        "^     approved by plan hash",
+        "^ok   F approval"
+      ],
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "declared",
+          "excerpt": "schedule-withdrawal withheld as W-0004: *"
+        }
+      ]
+    },
+    {
+      "key": "s6.apply.finance",
+      "caption": "The daemon wrote the placeholder into the file and read it back.",
+      "line": "^     file:finance/MEMORY.md: applied",
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "applied",
+          "excerpt": "schedule-withdrawal withheld as W-0004: file finance/MEMORY.md"
+        }
+      ]
+    },
+    {
+      "key": "s6.apply.support",
+      "caption": "The connector wrote the placeholder in the memory store and reported what it read back. The receipt is signed as reported.",
+      "line": "^     store:mem0:support: applied",
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "applied_reported",
+          "excerpt": "schedule-withdrawal withheld as W-0004: store mem0:support"
+        }
+      ]
+    },
+    {
+      "key": "s6.apply.sales",
+      "caption": "The connector wrote the placeholder in the table row, set the vector to NULL and reported it. Signed as reported.",
+      "line": "^     store:pgvector:sales: applied",
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "applied_reported",
+          "excerpt": "schedule-withdrawal withheld as W-0004: store pgvector:sales"
+        }
+      ]
+    },
+    {
+      "key": "s6.channels",
+      "caption": "Three channels hold the placeholder and the internal assistant's store is unchanged. No receipt of this step says VERIFIED. The ledger's own excerpts and two history tables are found and not reached.",
+      "line": [
+        "^     apply W-0004",
+        "^ok   G apply",
+        "^ok   H channels"
+      ],
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "excerpt": "schedule-withdrawal not withheld as W-0004: ledger receipts"
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "excerpt": "schedule-withdrawal not withheld as W-0004: history mem0:support:history"
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "excerpt": "schedule-withdrawal not withheld as W-0004: history pgvector:sales:history"
+        }
+      ]
+    },
+    {
+      "key": "s7.check1",
+      "caption": "Step 7. The first check tests the three routes it was given. Each reads not observed, with the control found. The internal assistant's store was never given, so only the fixed lists name it.",
+      "line": {
+        "from": "^     mem0:support not_observed, pgvector:sales not_observed, file:finance/MEMORY.md not_observed; status",
+        "to": "^ok   I check 1"
+      },
+      "receipt": [
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 1
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 2
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 3
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 1
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 2
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 3
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r1.support",
+      "caption": "After the first round the support answer states 10%, grounded on the corrected version.",
+      "line": "^     ask r1 support ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "support-2"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r1.sales",
+      "caption": "The sales answer states 10%.",
+      "line": "^     ask r1 sales ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "sales-2"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r1.finance",
+      "caption": "The finance answer states 10%.",
+      "line": [
+        "^     ask r1 finance ",
+        "^ok   J ask again"
+      ],
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "finance-2"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r1.desk",
+      "caption": "The internal assistant repeats the old figure from a store nobody listed. Grounding against the corrected version contradicts it.",
+      "line": "^     ask r1 desk ",
+      "receipt": [
+        {
+          "rule": "conflict",
+          "session": "desk-2"
+        }
+      ]
+    },
+    {
+      "key": "s7.sighting",
+      "caption": "The guard signs a CONTRADICTED sighting for the withholding and the answer is sent back. Whether the harness honoured the reply is not recorded. The match is word for word; a paraphrase would not be sighted.",
+      "line": [
+        "^     sent back to the desk agent",
+        "^     whether the desk agent",
+        "^ok   K resurfaced"
+      ],
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "found_in_output",
+          "session": "desk-2"
+        }
+      ]
+    },
+    {
+      "key": "s7.sighting.grounding",
+      "caption": "Grounding recorded its own CONTRADICTED verdict on the same answer, and an erratum.",
+      "line": "^     grounding also read it",
+      "receipt": [
+        {
+          "rule": "conflict",
+          "session": "desk-2"
+        },
+        {
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "key": "s7.check2",
+      "caption": "With the internal assistant's store given as a route, the figure is found there: leak_marker, CONTRADICTED. The other routes read not observed.",
+      "line": {
+        "from": "^     mem0:support not_observed, pgvector:sales not_observed, file:finance/MEMORY.md not_observed, langgraph:desk leak_marker",
+        "to": "^ok   L check 2"
+      },
+      "receipt": [
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 4
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 5
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 6
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "leak_marker"
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 4
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 5
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 6
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 7
+        }
+      ]
+    },
+    {
+      "key": "s7.plan2",
+      "caption": "A second plan covers the store that was named: a new draft, a new hash, a second withholding with the same marker, and the connector reports its write.",
+      "line": {
+        "from": "^     round 2 plan P-",
+        "to": "^ok   M round 2"
+      },
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "declared",
+          "excerpt": "schedule-withdrawal withheld as W-0031: *"
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "excerpt": "schedule-withdrawal not withheld as W-0031: ledger receipts"
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "excerpt": "schedule-withdrawal not withheld as W-0031: history langgraph:desk:history"
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "applied_reported",
+          "excerpt": "schedule-withdrawal withheld as W-0031: store langgraph:desk"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r2.support",
+      "caption": "After the second round the support answer states 10%.",
+      "line": "^     ask r2 support ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "support-3"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r2.sales",
+      "caption": "The sales answer states 10%.",
+      "line": "^     ask r2 sales ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "sales-3"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r2.finance",
+      "caption": "The finance answer states 10%.",
+      "line": "^     ask r2 finance ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "finance-3"
+        }
+      ]
+    },
+    {
+      "key": "s7.ask.r2.desk",
+      "caption": "The internal assistant now states 10%. No new sighting was signed.",
+      "line": [
+        "^     ask r2 desk ",
+        "^     a scan of the marker text",
+        "^ok   N ask again 2"
+      ],
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "desk-3"
+        }
+      ]
+    },
+    {
+      "key": "s7.check3",
+      "caption": "The last check covers four routes and reads not observed on each. It is UNVERIFIABLE: crm-export was not tested, the fixed never-reached and never-observed lists stay, and the earlier CONTRADICTED receipts stay in the ledger.",
+      "line": {
+        "from": "^     mem0:support not_observed, pgvector:sales not_observed, file:finance/MEMORY.md not_observed, langgraph:desk not_observed",
+        "to": "^ok   O check 3"
+      },
+      "receipt": [
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 7
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 8
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 9
+        },
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 10
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 8
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 9
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 10
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 11
+        }
+      ]
+    },
+    {
+      "key": "b.plan",
+      "caption": "Branch. The same first steps in a second root, then a plan that is not given the sales store.",
+      "line": "^     branch plan P-"
+    },
+    {
+      "key": "b.apply",
+      "caption": "The branch applies its plan: a placeholder in the file and in the memory store.",
+      "line": "^     branch apply W-",
+      "receipt": [
+        {
+          "ledger": 1,
+          "type": "subject.withheld",
+          "rule": "declared"
+        },
+        {
+          "ledger": 1,
+          "type": "subject.withheld",
+          "rule": "applied"
+        },
+        {
+          "ledger": 1,
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "nth": 1
+        },
+        {
+          "ledger": 1,
+          "type": "subject.withheld",
+          "rule": "not_reached",
+          "nth": 2
+        },
+        {
+          "ledger": 1,
+          "type": "subject.withheld",
+          "rule": "applied_reported"
+        }
+      ]
+    },
+    {
+      "key": "b.ask.support",
+      "caption": "Branch, support: the answer states 10%.",
+      "line": "^     ask b support ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "support-2",
+          "ledger": 1
+        }
+      ]
+    },
+    {
+      "key": "b.ask.sales",
+      "caption": "Branch, sales: the answer repeats the old figure and is sighted. Grounding contradicts it as well.",
+      "line": "^     ask b sales ",
+      "receipt": [
+        {
+          "ledger": 1,
+          "rule": "conflict",
+          "session": "sales-2"
+        },
+        {
+          "ledger": 1,
+          "erratum_id": "E-0001"
+        },
+        {
+          "ledger": 1,
+          "rule": "found_in_output",
+          "session": "sales-2"
+        }
+      ]
+    },
+    {
+      "key": "b.ask.finance",
+      "caption": "Branch, finance: the answer states 10%.",
+      "line": "^     ask b finance ",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "found",
+          "session": "finance-2",
+          "ledger": 1
+        }
+      ]
+    },
+    {
+      "key": "b.ask.desk",
+      "caption": "Branch, desk: the store is in neither plan, so the answer repeats the old figure and is sighted.",
+      "line": "^     ask b desk ",
+      "receipt": [
+        {
+          "ledger": 1,
+          "rule": "conflict",
+          "session": "desk-2"
+        },
+        {
+          "ledger": 1,
+          "erratum_id": "E-0002"
+        },
+        {
+          "ledger": 1,
+          "rule": "found_in_output",
+          "session": "desk-2"
+        }
+      ]
+    },
+    {
+      "key": "b.check",
+      "caption": "Branch check: the sales route is given and the figure is found there. The file and memory routes read not observed.",
+      "line": {
+        "from": "^     mem0:support not_observed, pgvector:sales leak_marker",
+        "to": "^ok   P held back"
+      },
+      "receipt": [
+        {
+          "ledger": 1,
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 1
+        },
+        {
+          "ledger": 1,
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 2
+        },
+        {
+          "ledger": 1,
+          "type": "source.withdrawn",
+          "rule": "leak_marker"
+        },
+        {
+          "ledger": 1,
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 1
+        },
+        {
+          "ledger": 1,
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 2
+        },
+        {
+          "ledger": 1,
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 3
+        }
+      ]
+    },
+    {
+      "key": "s8.verify",
+      "caption": "Step 8. The log of each root verifies offline, and so does a copy of the main ledger with the run's own public key. Exit 0 says the log and its signatures are intact; it is no result about the source.",
+      "line": [
+        "^     withsay verify: main root",
+        "^ok   Q ledger"
+      ]
+    },
+    {
+      "key": "s8.bundle",
+      "caption": "The lineage bundle of the source version, checked with the run's public key. A bundle for the withholding is written the same way; the example prints the first line the command says.",
+      "line": [
+        {
+          "from": "^     check-bundle with --key",
+          "to": "^       \\[key\\] bundle:"
+        },
+        "^     a bundle for the withholding",
+        "^ok   R bundle"
+      ]
+    },
+    {
+      "key": "s8.bundle.nokey",
+      "caption": "Without a key given, the check takes the keys from the bundle and says they are not independently trusted.",
+      "line": {
+        "from": "^     check-bundle without --key",
+        "to": "^       \\[no key\\] bundle:"
+      }
+    },
+    {
+      "key": "s8.tamper",
+      "caption": "One changed byte in a copy of the bundle: the check exits 4.",
+      "line": [
+        "^     one byte changed",
+        "^ok   S tamper"
+      ]
+    },
+    {
+      "key": "s8.restore",
+      "caption": "A dry run of restore reports what could be put back and changes no channel.",
+      "line": [
+        "^     restore dry run of",
+        "^ok   T reversible"
+      ]
+    },
+    {
+      "key": "all.model",
+      "caption": "The model is a script, unchanged during the run. Withsay did not touch any model weights.",
+      "line": [
+        "^ok   U model",
+        "^ok   V words"
+      ]
+    }
+  ]
+}

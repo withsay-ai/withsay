@@ -1,0 +1,81 @@
+---
+title: Google ADK
+description: One plugin for Google ADK (Python) that gates the final answer inside the run, injects errata and refuses struck write-backs.
+---
+
+`WithsayPlugin` attaches to an ADK `App`. Before its final answer the agent calls `report_completion` with what it did.
+
+- **Trace.** The plugin's tool callbacks record every tool call; a tool error is recorded as failed.
+- **Gate and send back.** When the model gives its final answer, the plugin compares the claims with the recorded calls. A contradicted answer is blocked before it becomes an event, and the instruction goes back to the model, which answers again in the same run.
+- **Errata.** Before every model call, the session's active errata are appended to the system instruction.
+- **Write-back refusal.** For the tools in `write_tools`, a call that would write a struck claim back is skipped; its result is `{"error": <erratum text>}`.
+
+Tested with `google-adk` 2.16.x. There is no TypeScript adapter.
+
+## Install
+
+```sh
+pip install "./clients/python[adk]"     # Python 3.11 or newer
+```
+
+## Attach it
+
+```python
+from google.adk.agents import LlmAgent
+from google.adk.apps import App
+from google.adk.runners import InMemoryRunner
+from withsay import Client
+from withsay.adk import WithsayPlugin, report_completion
+
+TOOL_EFFECTS = {"get_order": "read", "refund_order": "write", "save_note": "write"}
+
+agent = LlmAgent(name="support", model=model, instruction=INSTRUCTION,
+                 tools=[get_order, refund_order, save_note, report_completion])
+plugin = WithsayPlugin(client=Client(), tools=TOOL_EFFECTS, write_tools=("save_note",), write_args=("content",))
+runner = InMemoryRunner(app=App(name="support_app", root_agent=agent, plugins=[plugin]))
+```
+
+`withsay.adk.last_result(session_id)` returns the latest `WitnessResult` for a session.
+
+## Options
+
+The [common options](/frameworks#options-every-adapter-takes), plus:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `write_tools` | `("write_file", "edit_file")` | Tools that get write-back refusal. |
+| `write_args` | `("content", "new_string")` | The argument that holds the text being written. |
+| `gate_agents` | every `LlmAgent` | Names of the agents whose final answers are gated. |
+| `on_incomplete` | `"proceed"` | `"stop"` replaces a final answer whose check was cut by the `withsay_check` call; after `max_retries` the plugin raises `WithsayIncomplete`, whatever `on_exhausted` says. See [When a check was cut](/frameworks#when-a-check-was-cut). |
+
+## Notes
+
+- **Register `WithsayPlugin` first** in `plugins=[...]`. ADK stops at the first plugin callback that returns a value.
+- The check works on the final, non-streamed response. With SSE or live streaming, partial text reaches the caller before the check runs.
+- `verified_loop(worker)` (a `LoopAgent` plus `WithsayGate`) also works, but ADK has deprecated `LoopAgent`. The plugin's inline send-back needs neither.
+
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`before_model_callback` runs before every model call. It adds the notice and, with `withhold_context=True`, sends the text of `llm_request.contents` (text parts and the string values of function responses) to the daemon and puts the placeholder over matched spans, in deep copies: the events the session service stores keep their text. The gate in `WithsayPlugin` sends back a final answer that repeats the subject, even when this run's requests held only placeholders. Register `WithsayPlugin` first. The adapter is Python only.
+
+```python
+plugin = WithsayPlugin(client=client, withhold_context=True)
+runner = InMemoryRunner(app=App(name=APP, root_agent=agent, plugins=[plugin]))
+```
+
+[`examples/unlearn-adk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-adk-python) runs ADK, the tools and the plugin with a scripted model: `WITHSAY_BIN=/path/to/withsay uv run main.py`. It shows the notice in the request, the request rewritten before every model call, and an exported event log listed as found and not reached.
+
+<Callout title="Not reachable here">
+
+- Events already persisted to the session service, and what the model saw in earlier calls.
+- Hosted tools such as `google_search`, which never reach the callbacks.
+- Text streamed to the caller before the gate runs.
+- Compaction: ADK has no Python callback for it.
+
+</Callout>
+
+## Example
+
+[`examples/adk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/adk-python) runs ADK, the tools, the plugin and the daemon with a scripted `BaseLlm`: no API key, no network.

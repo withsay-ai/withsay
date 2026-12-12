@@ -1,0 +1,245 @@
+# The live-provider modules (owner-actions-build.md P-O3), run nightly and on request.
+#
+# Nothing here runs on a push or a pull request. Each job runs its modules only when the repository holds what that
+# provider needs: a secret for a hosted provider, or the variable LIVE_MATRIX_LOCAL set to "true" for the providers
+# that need no account (an in-process store, or a container started by this workflow). A job without them records
+# nothing, and the results file then has no entry for it, so its row reads "not run".
+#
+# The last job merges the entries into live-results.json and uploads it. It does not commit the file; the owner reads
+# it and decides whether to copy it to docs/site/data/ (tools/live-stores/README.md).
+name: Live matrix
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WITHSAY_HOME: ${{ github.workspace }}/.withsay-home
+
+jobs:
+  python:
+    name: python ${{ matrix.provider }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: mem0-oss
+            module: test_mem0_oss.py
+            packages: mem0ai
+            version_of: mem0ai
+            flag: WITHSAY_LIVE_MEM0_OSS
+            secret_name: OPENAI_API_KEY
+          - provider: mem0-platform
+            module: test_mem0_platform.py
+            packages: mem0ai
+            version_of: mem0ai
+            flag: WITHSAY_LIVE_MEM0_PLATFORM
+            secret_name: MEM0_API_KEY
+          - provider: langgraph-inmemory
+            module: test_langgraph_inmemory.py
+            packages: langgraph
+            version_of: langgraph
+          - provider: langgraph-sqlite
+            module: test_langgraph_sqlite.py
+            packages: langgraph langgraph-checkpoint-sqlite
+            version_of: langgraph-checkpoint-sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does this repository hold what the job needs
+        id: gate
+        shell: bash
+        env:
+          SECRET: ${{ matrix.secret_name && secrets[matrix.secret_name] || '' }}
+          LOCAL: ${{ vars.LIVE_MATRIX_LOCAL }}
+          NEEDS_SECRET: ${{ matrix.secret_name }}
+        run: |
+          if [ -n "$NEEDS_SECRET" ] && [ -n "$SECRET" ]; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+            echo "$NEEDS_SECRET=$SECRET" >> "$GITHUB_ENV"
+            echo "${{ matrix.flag }}=1" >> "$GITHUB_ENV"
+          elif [ -z "$NEEDS_SECRET" ] && [ "$LOCAL" = "true" ]; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "not run: this repository holds neither the secret nor LIVE_MATRIX_LOCAL for ${{ matrix.provider }}"
+          fi
+      - if: steps.gate.outputs.have == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the module
+        if: steps.gate.outputs.have == 'true'
+        shell: bash
+        working-directory: clients/python
+        run: |
+          pip install -e ".[dev]" ${{ matrix.packages }}
+          python -m pytest -q -rs -p no:cacheprovider "tests/live/${{ matrix.module }}" --junitxml="$RUNNER_TEMP/live.xml" || true
+          python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider "${{ matrix.provider }}" \
+            --language python --kind live \
+            --provider-version "$(pip show ${{ matrix.version_of }} | sed -n 's/^Version: //p')" \
+            --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
+      - if: steps.gate.outputs.have == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-entry-python-${{ matrix.provider }}
+          path: ${{ runner.temp }}/entry.json
+
+  pgvector:
+    name: python pgvector
+    if: vars.LIVE_MATRIX_LOCAL == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: withsay
+          POSTGRES_PASSWORD: withsay-live-local
+          POSTGRES_DB: withsay_live
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U withsay -d withsay_live" --health-interval 2s --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the module
+        shell: bash
+        working-directory: clients/python
+        env:
+          WITHSAY_LIVE_PGVECTOR_DSN: postgresql://withsay:withsay-live-local@127.0.0.1:55432/withsay_live
+        run: |
+          pip install -e ".[dev]" "psycopg[binary]"
+          python -m pytest -q -rs -p no:cacheprovider tests/live/test_pgvector.py --junitxml="$RUNNER_TEMP/live.xml" || true
+          python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider pgvector --language python --kind live \
+            --provider-version "psycopg $(pip show psycopg | sed -n 's/^Version: //p'), $(docker image inspect pgvector/pgvector:pg16 --format '{{.Id}}' | cut -c1-19)" \
+            --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-entry-python-pgvector
+          path: ${{ runner.temp }}/entry.json
+
+  graphiti:
+    name: python graphiti
+    if: vars.LIVE_MATRIX_LOCAL == 'true'
+    runs-on: ubuntu-latest
+    services:
+      neo4j:
+        image: neo4j:5.26
+        env:
+          NEO4J_AUTH: neo4j/withsay-live-local
+        ports:
+          - 57687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p withsay-live-local 'RETURN 1'" --health-interval 3s
+          --health-timeout 5s --health-retries 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the module
+        shell: bash
+        working-directory: clients/python
+        env:
+          WITHSAY_LIVE_GRAPHITI_URI: bolt://127.0.0.1:57687
+          WITHSAY_LIVE_GRAPHITI_USER: neo4j
+          WITHSAY_LIVE_GRAPHITI_PASSWORD: withsay-live-local
+        run: |
+          pip install -e ".[dev]" graphiti-core
+          python -m pytest -q -rs -p no:cacheprovider tests/live/test_graphiti.py --junitxml="$RUNNER_TEMP/live.xml" || true
+          python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider graphiti --language python --kind live \
+            --provider-version "graphiti-core $(pip show graphiti-core | sed -n 's/^Version: //p')" \
+            --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-entry-python-graphiti
+          path: ${{ runner.temp }}/entry.json
+
+  typescript:
+    name: typescript ${{ matrix.provider }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: mem0-oss
+            file: mem0-oss.test.js
+            flag: WITHSAY_LIVE_MEM0_OSS
+            secret_name: OPENAI_API_KEY
+          - provider: mem0-platform
+            file: mem0-platform.test.js
+            flag: WITHSAY_LIVE_MEM0_PLATFORM
+            secret_name: MEM0_API_KEY
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does this repository hold the secret
+        id: gate
+        shell: bash
+        env:
+          SECRET: ${{ secrets[matrix.secret_name] }}
+        run: |
+          if [ -n "$SECRET" ]; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+            echo "${{ matrix.secret_name }}=$SECRET" >> "$GITHUB_ENV"
+            echo "${{ matrix.flag }}=1" >> "$GITHUB_ENV"
+          else
+            echo "not run: this repository holds no ${{ matrix.secret_name }} secret"
+          fi
+      - if: steps.gate.outputs.have == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run the module
+        if: steps.gate.outputs.have == 'true'
+        shell: bash
+        working-directory: clients/typescript
+        run: |
+          npm ci
+          npm install --no-save mem0ai better-sqlite3
+          npm run build:test
+          (cd build && node --test --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/live.xml" "live/${{ matrix.file }}") || true
+          python3 "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider "${{ matrix.provider }}" \
+            --language typescript --kind live \
+            --provider-version "mem0ai $(node -p "require('mem0ai/package.json').version")" \
+            --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
+      - if: steps.gate.outputs.have == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-entry-typescript-${{ matrix.provider }}
+          path: ${{ runner.temp }}/entry.json
+
+  collect:
+    name: live-results.json
+    needs: [python, pgvector, graphiti, typescript]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: live-entry-*
+          path: entries
+        continue-on-error: true
+      - name: Merge the entries
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(entries/*/entry.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no entries: nothing ran, so there is no results file"
+            exit 0
+          fi
+          python3 tools/live-stores/results.py merge --where "GitHub-hosted runner, workflow run ${{ github.run_id }}" \
+            --out live-results.json "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-results
+          path: live-results.json
+          if-no-files-found: ignore

@@ -1,0 +1,140 @@
+{
+  "example": "unlearn-rag-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "RAG pipeline: a source memo, its chunks and a derived summary, and the chunk the plan does not find",
+  "problem": "A pricing memo was chunked into a vector table and summarised; which of its copies can be withheld, and which copy does the plan miss?",
+  "how": "The caller declares the memo as the subject with one marker, its version tag, and the summary file it knows was made from it. The plan finds the memo and one chunk by the marker, a second chunk by its tag, and the summary by the caller's link. A chunk that restates the clause in other words has no marker, no tag and no link, so it is not found; the example prints that line as expected, and an answer built from it is not caught either. Apply writes placeholders in two files and two rows; for the two rows it saves each vector, sets it to NULL, and restore puts it back exactly. Verify on the retrieval route finds nothing and says so without calling it a pass; a nightly export nobody tested is listed, then found when its route is given.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "The plan finds the memo and chunk c1 by the marker, chunk c2 by its tag and the summary by the caller's link, and lists what it cannot reach.",
+      "line": {
+        "from": "^A plan",
+        "to": "^     - anything a person remembers"
+      },
+      "receipt": {
+        "type": "subject.withheld",
+        "rule": "declared"
+      }
+    },
+    {
+      "caption": "Apply writes placeholders in two files and two rows. The vector of each row acted on is set to NULL; the paraphrased row keeps its vector because it was not acted on.",
+      "line": [
+        "^B apply",
+        "^   \\[withheld W-0000 #2\\]"
+      ],
+      "receipt": [
+        {
+          "type": "subject.withheld",
+          "rule": "applied",
+          "nth": 1
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "applied",
+          "nth": 2
+        },
+        {
+          "type": "subject.withheld",
+          "rule": "applied_reported"
+        }
+      ]
+    },
+    {
+      "caption": "The next retrieval returns the placeholders for the two rows, and the model's input holds no clause.",
+      "line": "^C next retrieval"
+    },
+    {
+      "caption": "The scripted model says the clause from memory; the guard finds the marker and sends the answer back.",
+      "line": {
+        "from": "^   sent back",
+        "to": "^D answer sent back"
+      },
+      "receipt": {
+        "type": "subject.withheld",
+        "rule": "found_in_output"
+      }
+    },
+    {
+      "caption": "Expected, and printed as such: the paraphrased chunk has no marker, no tag and no declared link, so the plan did not find it and an answer built from it is not caught.",
+      "line": {
+        "from": "^   expected miss",
+        "to": "^M paraphrase not found"
+      }
+    },
+    {
+      "caption": "Verify on the retrieval route: not observed, with the control found. That is never a pass, and it says nothing about the paraphrased chunk above.",
+      "line": {
+        "from": "^   UNVERIFIABLE  not_observed",
+        "to": "^E verify"
+      },
+      "receipt": [
+        {
+          "type": "source.withdrawn",
+          "rule": "not_observed",
+          "nth": 1
+        },
+        {
+          "type": "source.control",
+          "rule": "control_found",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "The connector's own recheck route reads the same rows and hands each row's `source_version` to the check: only the chunk tagged with the memo's version id carries it, and the connector never says the route is complete. Sent through verify, that chunk is reported as tagged: its text and vector were withheld, and the metadata field the caller wrote is still there.",
+      "line": {
+        "from": "^   CONTRADICTED",
+        "to": "^T recheck route"
+      }
+    },
+    {
+      "caption": "A nightly export written after the apply still holds the clause. It is listed while untested and found once its route is given.",
+      "line": {
+        "from": "^   listed:",
+        "to": "^F planted copy"
+      },
+      "receipt": {
+        "type": "source.withdrawn",
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "Restore puts the two files back byte-identical (the daemon read them back) and the two rows back as the connector reported.",
+      "line": "^G restore",
+      "receipt": [
+        {
+          "type": "subject.restored",
+          "rule": "restored_identical",
+          "nth": 1
+        },
+        {
+          "type": "subject.restored",
+          "rule": "restored_reported",
+          "nth": 1
+        }
+      ]
+    },
+    {
+      "caption": "Each vector was saved, set to NULL and is back exactly; the ledger verifies and the vault is outside the repository.",
+      "line": [
+        "^V vector",
+        "^H withsay verify"
+      ]
+    }
+  ]
+}

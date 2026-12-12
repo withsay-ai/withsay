@@ -1,0 +1,12 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject overview overview (0)
+  "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="pricing-agreement@561ee41b253f: at least one route was not tested or could not be checked"];
+}

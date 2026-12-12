@@ -1,0 +1,10 @@
+{"id": "M8-lifecycle", "about": "Client EOF closes the upstream's stdin; the upstream exits 3 and the proxy returns 3; upstream stderr is passed through.", "args": [],
+ "steps":[
+  {"upstream_stderr":"stub: upstream stderr line"},
+  {"client":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"conformance-client\",\"version\":\"1.0.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}"},
+  {"expect_upstream":"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"conformance-client\",\"version\":\"1.0.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}"},
+  {"upstream":"{\"result\":{\"resultType\":\"complete\",\"supportedVersions\":[\"2026-07-28\"],\"capabilities\":{\"tools\":{}},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"stub\",\"version\":\"0\"}},\"ttlMs\":0,\"cacheScope\":\"private\"},\"jsonrpc\":\"2.0\",\"id\":1}"},
+  {"expect_client":"{\"result\":{\"resultType\":\"complete\",\"supportedVersions\":[\"2026-07-28\"],\"capabilities\":{\"tools\":{}},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"stub\",\"version\":\"0\"}},\"ttlMs\":0,\"cacheScope\":\"private\"},\"jsonrpc\":\"2.0\",\"id\":1}"},
+  {"client_eof":true},
+  {"upstream_exit":3}
+]}

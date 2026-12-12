@@ -1,0 +1,81 @@
+---
+title: MCP proxy
+description: withsay mcp sits between any MCP client and an MCP server, records the tool calls and answers report_completion itself.
+---
+
+`withsay mcp -- <server command>` is what an MCP client launches instead of the server. It works with any MCP client and any stdio MCP server, with no daemon and no client library.
+
+- It forwards every message unchanged and records each `tools/call` and its outcome.
+- It adds one tool, `report_completion`, to the server's `tools/list`.
+- When the agent calls `report_completion`, the proxy checks the claims against the calls it saw and answers the call itself. A contradiction comes back as a failed tool call (`isError: true`) carrying the correction, so the model keeps working. That is the proxy's send-back.
+
+## Set it up
+
+Initialise a ledger root once, then point your MCP client's server entry at the proxy:
+
+```sh
+withsay init --harness none --root /abs/project
+```
+
+```json
+{
+  "mcpServers": {
+    "orders": {
+      "command": "withsay",
+      "args": ["mcp", "--root", "/abs/project", "--write", "refund_order", "--", "python3", "server.py"]
+    }
+  }
+}
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--root <DIR>` | The ledger root where `withsay init --harness none` ran. Without an initialised ledger the proxy still forwards everything and answers `report_completion` with `withsay: not recorded (not initialised)`. |
+| `--write <TOOL>`, `--read <TOOL>` | Declare a tool's effect, whatever its annotations say. Repeatable. |
+| `--session <ID>` | The withsay session. Default: derived from the server's command line. |
+| `--source <NAME>=<PATH>` | A document to check the report's sentences (each claim's `text`) against; see [Checking against a source](/concepts/sources#through-the-mcp-proxy). Read once at start. Repeatable, at most 16. |
+| `--otel-file <PATH>`, `--otel-endpoint <URL>` | Export one span per check; see [OpenTelemetry GenAI](/frameworks/opentelemetry#export-verdicts-as-spans). |
+| `--` | Everything after it is the real server's command line. It is started directly, not through a shell. |
+
+Without `--read` / `--write`, a tool's effect comes from its listing: `readOnlyHint: true` is a read, `destructiveHint: true` is a write, and anything else is classified by its name.
+
+## What it can and cannot catch
+
+| The agent | Verdict | Proxy reply |
+| --- | --- | --- |
+| calls `refund_order`, which succeeds, then claims the refund | VERIFIED `matched` | `isError: false` |
+| calls `refund_order`, which returns `isError: true`, then claims the refund | CONTRADICTED `all_failed` | `isError: true`, with the correction |
+| only calls `get_order`, then claims a refund | UNVERIFIABLE `incomplete` | `isError: false` |
+| claims "analysed logs" | UNVERIFIABLE `uncovered` | `isError: false` |
+
+The proxy sees only the tools behind it. The agent may have other tools, so the trace coverage is `path`, never `full` (see [Coverage](/concepts/coverage)). A claimed write that was never made is therefore UNVERIFIABLE through MCP; only a framework adapter, which sees every tool call, can contradict it. Error claims need the claim to name its `tool`.
+
+The MCP path is also advisory: an agent that never calls `report_completion` is not checked. A restarted proxy starts with an empty trace, so claims about calls made before the restart are UNVERIFIABLE, never falsely VERIFIED.
+
+The proxy takes effects from `--read` and `--write` and has no tool contract, so a VERIFIED through it is at most `E2` (see [Evidence levels](/concepts/verdicts#evidence-levels)). It has no `on_incomplete` option: an unresolved guard result is not held back.
+
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`withsay mcp --withhold` puts `[withheld W-0042]` (no ordinal) over the spans of a text result of `tools/call` that an active withholding names, before the client reads it. `--root` is a directory where `withsay init` has run and where a withholding was applied. The proxy asks that ledger's active withholdings about each result, so the flag does nothing until there is one and stops when the withholding is restored. The proxy also sends back a `report_completion` whose sentences repeat the subject, with `isError: true` and a fixed sentence that names the withholding and never quotes the match, but it scans those sentences only when it was started with `--source`.
+
+```json
+{"mcpServers": {"orders": {"command": "withsay",
+  "args": ["mcp", "--root", "/abs/project", "--withhold", "--", "python3", "server.py"]}}}
+```
+
+The server behind the proxy is not touched. [`examples/unlearn-mcp-otel-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-mcp-otel-python) runs a fake orders server whose tools return a record that holds the subject, with and without `--withhold`: `WITHSAY_BIN=/path/to/withsay uv run main.py`. The client in it is scripted, and it says so.
+
+<Callout title="Not reachable here">
+
+- The system of record behind the server: withhold the subject there.
+- Resources and prompts the client fetches, tools of servers not behind the proxy, and binary or image parts.
+- `.withsay/mcp/<session>.jsonl`: it holds the tool arguments and results the proxy saw, including the subject before replacement. It is not a channel of any plan; rotate or delete those files yourself if they matter.
+- A paraphrase, another language or a split marker.
+
+</Callout>
+
+## Example
+
+[`examples/mcp`](https://github.com/rushabh31/withsay.ai/tree/main/examples/mcp) runs the proxy in front of a fake orders server, driven by a scripted MCP client, in standard-library Python.

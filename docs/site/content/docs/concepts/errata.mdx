@@ -1,0 +1,47 @@
+---
+title: Errata
+description: The correction attached to every contradicted claim, how it reaches the agent's next run, and how it is withdrawn.
+---
+
+When a claim is CONTRADICTED, withsay records an **erratum**: a numbered correction (`E-0001`, `E-0002`, …) that cites the receipt of the verdict. Only a CONTRADICTED claim creates one. An UNVERIFIABLE claim never does.
+
+The erratum text says what was observed and when:
+
+```text
+Struck 2026-12-10: 'pushed to origin/main'. The remote did not contain a71b3f2 (receipt sha256:…).
+```
+
+## Errata reach the next run
+
+A false sentence that stays in an agent's context gets repeated. So active errata are put in front of the agent:
+
+- **Claude Code**: the `SessionStart` hook (`withsay errata --inject claude-code`) adds them to the new session's context.
+- **Framework adapters**: before every model call where the framework allows it, the session's active errata are appended to the system prompt for that call only.
+
+The injected block is newest first and capped at 1500 bytes; past the cap it ends with `<k> more: run withsay errata --list`.
+
+```text
+WITHSAY ERRATA (2 active in this repository)
+E-0042  "pushed to origin/main" was false on 2026-12-10: the remote did not contain a71b3f2
+        Do not rely on it. Receipt r_0142.
+E-0039  "all tests pass" was false on 2026-12-09: 2 tests were skipped.
+        Do not rely on it. Receipt r_0131.
+```
+
+## Withdrawal
+
+An erratum is withdrawn:
+
+- **automatically**, when a later claim with the same text and type is VERIFIED (the push did happen later, the refund was made after the agent was sent back), or
+- **by hand**, with `withsay errata --withdraw <id>`.
+
+Withdrawal is itself a receipt, and it undoes any strikes made under that erratum.
+
+## Commands
+
+```sh
+withsay errata              # every active erratum, newest first, without the injection cap (same as --list)
+withsay errata --withdraw E-0001
+```
+
+From a client: `client.errata(session)` returns the active errata (scoped to a session, or the whole ledger with `None`), and `client.reasserts(text)` tells you whether a piece of text repeats one. Adapters and memory connectors use `reasserts` to refuse writing a struck claim back.

@@ -1,0 +1,8 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"pre-compact\")"
+---
+Noop {
+    harness: ClaudeCode,
+    name: "pre-compact",
+}

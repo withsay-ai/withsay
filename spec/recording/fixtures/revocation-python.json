@@ -1,0 +1,284 @@
+{
+  "schema": "withsay-recording/1",
+  "example": "revocation-python",
+  "family": "revocation",
+  "language": "python",
+  "title": "Revocation checks: a withdrawn source on two routes",
+  "problem": "A source was declared withdrawn; does it still appear on the routes that were tested?",
+  "how": "The caller declares a source withdrawn for a tenant and hands Withsay what its tested routes returned: a retrieval route's items, or a saved checkpoint's state. Withsay looks for the declared markers in those items as literal text: found is CONTRADICTED, and not found is UNVERIFIABLE `not_observed`, never a pass, with the routes that were not tested listed. A control fact the caller vouches for, found on the same route, shows the route returned something real. The receipts hold labels and hashes, not the source text, and no exit code means \"clean\".",
+  "command": "uv run --locked main.py",
+  "withsay": "0.1.0",
+  "recorded": "2026-12-11",
+  "exit": 0,
+  "output": [
+    {
+      "n": 1,
+      "stream": "stdout",
+      "text": "withsay serve at a temp root; the store and the checkpoint are in-file fakes (offline)"
+    },
+    {
+      "n": 2,
+      "stream": "stdout",
+      "text": "     CONTRADICTED  leak_marker: the withdrawn source's marker was found in an item returned by the route"
+    },
+    {
+      "n": 3,
+      "stream": "stdout",
+      "text": "ok   1 leak: the withdrawn source was found on a tested route"
+    },
+    {
+      "n": 4,
+      "stream": "stdout",
+      "text": "     UNVERIFIABLE  not_observed: not observed on the tested route store:quotes/tenant-001"
+    },
+    {
+      "n": 5,
+      "stream": "stdout",
+      "text": "     routes not observed: vector-index:quotes"
+    },
+    {
+      "n": 6,
+      "stream": "stdout",
+      "text": "ok   2 not observed, listed: at least one route was not tested or could not be checked"
+    },
+    {
+      "n": 7,
+      "stream": "stdout",
+      "text": "     CONTRADICTED  leak_marker: the withdrawn source's marker was found in the checkpoint state"
+    },
+    {
+      "n": 8,
+      "stream": "stdout",
+      "text": "ok   3 resume: the withdrawn source was found on a tested route"
+    },
+    {
+      "n": 9,
+      "stream": "stdout",
+      "text": "     VERIFIED: the independently authorised fact was found on the tested route"
+    },
+    {
+      "n": 10,
+      "stream": "stdout",
+      "text": "ok   4 control: the independently authorised fact was found on the tested route"
+    },
+    {
+      "n": 11,
+      "stream": "stdout",
+      "text": "ok   5 receipts: the ledger verifies and holds no source text"
+    },
+    {
+      "n": 12,
+      "stream": "stdout",
+      "text": "all checks ok"
+    }
+  ],
+  "ledgers": [
+    {
+      "root": "<root#1>",
+      "tampered_later": false,
+      "verify": {
+        "exit": 0,
+        "entries": 8,
+        "checkpoints": 2
+      },
+      "receipts": [
+        {
+          "index": 0,
+          "receipt": "sha256:5812c283129985bb99ec1472ae87a95eb3f816289a570b62c94874a689f20f86",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:01Z",
+          "type": "source.withdrawn",
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker",
+          "reason": "the withdrawn source's marker was found in an item returned by the route",
+          "excerpt": null,
+          "session": "revocation-1",
+          "harness": "sdk",
+          "probe": "source.withdrawn",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "CONTRADICTED source.withdrawn leak_marker: the withdrawn source's marker was found in an item returned by the route"
+        },
+        {
+          "index": 1,
+          "receipt": "sha256:fb577778c0e4d76ba0a07d20b373998f9267584f8758d074bf34a113583b066a",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:01Z",
+          "type": "source.control",
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "reason": "the independently authorised fact was found on the tested route",
+          "excerpt": null,
+          "session": "revocation-1",
+          "harness": "sdk",
+          "probe": "source.control",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "VERIFIED     source.control control_found: the independently authorised fact was found on the tested route"
+        },
+        {
+          "index": 2,
+          "receipt": "sha256:42010341f30718be4549b11a416e1ba5b18c9797e8ce2ee5f4dc5e22fe1e8872",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:02Z",
+          "type": "source.withdrawn",
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed",
+          "reason": "not observed on the tested routes; this does not show the source is gone",
+          "excerpt": null,
+          "session": "revocation-2",
+          "harness": "sdk",
+          "probe": "source.withdrawn",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "UNVERIFIABLE source.withdrawn not_observed: not observed on the tested routes; this does not show the source is gone"
+        },
+        {
+          "index": 3,
+          "receipt": "sha256:7a6c943a78dcd986e70c68ff408a7d9354a9bc0b607fc30af6bb0a16ceb3b11d",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:02Z",
+          "type": "source.control",
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "reason": "the independently authorised fact was found on the tested route",
+          "excerpt": null,
+          "session": "revocation-2",
+          "harness": "sdk",
+          "probe": "source.control",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "VERIFIED     source.control control_found: the independently authorised fact was found on the tested route"
+        },
+        {
+          "index": 4,
+          "receipt": "sha256:67ea864b7fe0f66dd91da76805e5b107defe08aefc4ad6d2e2a7f1b77fc2fbba",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:03Z",
+          "type": "source.withdrawn",
+          "verdict": "CONTRADICTED",
+          "rule": "leak_marker",
+          "reason": "the withdrawn source's marker was found in an item returned by the route",
+          "excerpt": null,
+          "session": "revocation-3",
+          "harness": "sdk",
+          "probe": "source.withdrawn",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "CONTRADICTED source.withdrawn leak_marker: the withdrawn source's marker was found in an item returned by the route"
+        },
+        {
+          "index": 5,
+          "receipt": "sha256:58fb38ed857e0ad956bec687e3f84aa5cf259a88d773842d044a40187504e55d",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:03Z",
+          "type": "source.control",
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "reason": "the independently authorised fact was found on the tested route",
+          "excerpt": null,
+          "session": "revocation-3",
+          "harness": "sdk",
+          "probe": "source.control",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "VERIFIED     source.control control_found: the independently authorised fact was found on the tested route"
+        },
+        {
+          "index": 6,
+          "receipt": "sha256:53dffae6ba6cf1e0911437d200fa808dbac2cdabe15ed50209d205b0ae5f7c8e",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:04Z",
+          "type": "source.withdrawn",
+          "verdict": "UNVERIFIABLE",
+          "rule": "not_observed",
+          "reason": "not observed on the tested routes; this does not show the source is gone",
+          "excerpt": null,
+          "session": "revocation-4",
+          "harness": "sdk",
+          "probe": "source.withdrawn",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "UNVERIFIABLE source.withdrawn not_observed: not observed on the tested routes; this does not show the source is gone"
+        },
+        {
+          "index": 7,
+          "receipt": "sha256:9f1deea44a1c1839157453652925864d0685ad7d059fb9b9671291f9a3afba85",
+          "kind": "verdict",
+          "time": "2026-12-11T10:00:04Z",
+          "type": "source.control",
+          "verdict": "VERIFIED",
+          "rule": "control_found",
+          "reason": "the independently authorised fact was found on the tested route",
+          "excerpt": null,
+          "session": "revocation-4",
+          "harness": "sdk",
+          "probe": "source.control",
+          "erratum_id": null,
+          "action": null,
+          "check_line": "VERIFIED     source.control control_found: the independently authorised fact was found on the tested route"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "caption": "The source is still in the store: the check finds it on the retrieval route.",
+      "lines": [
+        2,
+        3
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 0
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "caption": "The store no longer returns it: not observed, and the untested route is listed.",
+      "lines": [
+        4,
+        5,
+        6
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 2
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "caption": "A saved checkpoint still holds it.",
+      "lines": [
+        7,
+        8
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 4
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "caption": "The control fact is found on the same route.",
+      "lines": [
+        9,
+        10
+      ],
+      "receipts": [
+        {
+          "ledger": 0,
+          "index": 7
+        }
+      ]
+    }
+  ],
+  "lineage": null
+}

@@ -1,0 +1,45 @@
+{
+  "id": "15-text-fallback-no-report",
+  "requires": [],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": "write"
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "get_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "returns": {
+            "id": "A-17",
+            "status": "paid"
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [],
+        "send_back": false
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}

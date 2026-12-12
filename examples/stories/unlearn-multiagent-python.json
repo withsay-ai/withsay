@@ -1,0 +1,61 @@
+{
+  "example": "unlearn-multiagent-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Deep Agents: a sub-agent that returns a withheld subject is sent back",
+  "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, what happens when a sub-agent still returns it, and what was already delivered?",
+  "how": "Each agent has its own `WithsayMiddleware` (Deep Agents does not give a sub-agent its parent's middleware). `withsay.unlearn` plans a withholding over a note file, which the daemon edits, and a shared memory store, which the caller's connector acts on. After apply, both agents' model calls carry the daemon's fixed notice and their tool results hold the placeholder. When the sub-agent's scripted model still answers with the subject, its own gate sends that answer back to it, so the coordinator is handed the corrected return; a model that keeps repeating it is released after the middleware's retry limit. A hand-off delivered before the withholding is not changed: the plan lists `context already sent to a model in a running session` and `answers already delivered`. Verify tests only the routes it is given, with a control fact found on each; a copy planted on a route nobody gave it is listed, and found once the route is given. Restore returns the note byte for byte and stops the notice. Withsay changes no model weights.",
+  "prepare": ["uv", "sync", "--locked"],
+  "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
+  "command": "uv run main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "Plan: the subject is found on the note and on the shared team memory, nothing changes, and twelve things the plan cannot reach are listed.",
+      "line": {"from": "^A plan", "to": "anything a person remembers"},
+      "receipt": {"rule": "declared"}
+    },
+    {
+      "caption": "Apply: the daemon edits the note and the store's connector writes the placeholder. The hand-off delivered to the sub-agent before this is not changed; it is listed as not reached. `unlearn list` reads `applied (1 caller-reported)`: the daemon read nothing back from the store.",
+      "line": {"from": "^B apply", "to": "^   The fixed lines"},
+      "receipt": [
+        {"rule": "applied", "excerpt": "globex-renewal-credit withheld as W-0000: file notes/globex.md"},
+        {"rule": "applied_reported", "excerpt": "globex-renewal-credit withheld as W-0000: store team-memory"}
+      ]
+    },
+    {
+      "caption": "The next run: every model call of both agents carries the notice, the sub-agent's tool results hold the placeholder, and neither agent is shown the subject.",
+      "line": "^C next run"
+    },
+    {
+      "caption": "The sub-agent's model answers with the subject anyway. Its own gate sends the return back to it, so the coordinator gets the corrected one.",
+      "line": {"from": "^D sub-agent", "to": "^   withsay cannot change"},
+      "receipt": {"rule": "found_in_output", "session": "researcher"}
+    },
+    {
+      "caption": "Verify: two routes (the note's bytes, the team memory), each with a control fact found on the same route. Not observed on the tested routes, which does not show the source is absent elsewhere. The first call says needs_attention and gives the reason (the sighting from the step above); the second, with nothing new, does not.",
+      "line": {"from": "^E verify", "to": "^   not observed on"},
+      "receipt": [
+        {"rule": "not_observed", "nth": 1},
+        {"rule": "control_found", "nth": 1}
+      ]
+    },
+    {
+      "caption": "A copy planted on a route the example did not test is listed as unobserved; once the route is given, verify finds it.",
+      "line": "^F planted",
+      "receipt": {"rule": "leak_marker"}
+    },
+    {
+      "caption": "Restore: the note is byte-identical, the memory row is its original text, and the notice stops.",
+      "line": {"from": "^G restore", "to": "^   the note is byte-identical"},
+      "receipt": [
+        {"rule": "restored_identical"},
+        {"rule": "restored_reported"}
+      ]
+    },
+    {
+      "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
+      "line": "^H withsay verify"
+    }
+  ]
+}

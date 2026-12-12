@@ -1,0 +1,83 @@
+{
+  "example": "langgraph-store-python",
+  "family": "memory",
+  "language": "python",
+  "title": "LangGraph Store: strike an item's text under a namespace",
+  "problem": "A memory store still holds a sentence that a signed erratum says was false; can it be corrected where it sits?",
+  "how": "The connector reads the app's LangGraph store with its own calls, finds entries that restate the text of a claim whose erratum is active, and rewrites them in place with `STRUCK <erratum>` and the reason. It never deletes. Writing the struck claim back is refused before it reaches the LangGraph store. `undo()` puts the earlier text back. The strike, the refusal and the undo happen in the LangGraph store and its metadata; the ledger holds the verdicts and the erratum receipts, not these actions.",
+  "prepare": [
+    "uv",
+    "sync",
+    "--locked"
+  ],
+  "run": [
+    "uv",
+    "run",
+    "--locked",
+    "--no-sync",
+    "main.py"
+  ],
+  "command": "uv run --locked main.py",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A claim is contradicted at tier 0 (a read, never a write): CONTRADICTED `read_only`, and an erratum is created.",
+      "line": "^A contradicted",
+      "receipt": [
+        {
+          "verdict": "CONTRADICTED",
+          "rule": "read_only",
+          "excerpt": "Order A-17 was refunded"
+        },
+        {
+          "kind": "erratum",
+          "action": "create",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "A dry run: `strike(apply=False)` reports which items would be struck and changes nothing.",
+      "line": "^B strike"
+    },
+    {
+      "caption": "`strike(apply=True)` rewrites the items in place, prefixed with the erratum, and never deletes it. This happens in the store; the ledger has no receipt for it. The metadata also holds a digest of the whole text and the list of corrections.",
+      "line": {
+        "from": "^C strike",
+        "to": "^   metadata: withsay_digest"
+      }
+    },
+    {
+      "caption": "A claim restated by another entry but UNVERIFIABLE has no erratum, so it is never struck.",
+      "line": "^D unverifiable",
+      "receipt": {
+        "verdict": "UNVERIFIABLE",
+        "rule": "uncovered"
+      }
+    },
+    {
+      "caption": "Writing the struck claim back with `put()` is refused before it reaches the LangGraph store: `WithsayStruck`, nothing added.",
+      "line": "^E "
+    },
+    {
+      "caption": "The agent does the write and claims again: VERIFIED, and the erratum is taken back.",
+      "line": "^F verified",
+      "receipt": [
+        {
+          "verdict": "VERIFIED",
+          "rule": "matched",
+          "excerpt": "Order A-17 was refunded"
+        },
+        {
+          "kind": "erratum",
+          "action": "withdraw",
+          "erratum_id": "E-0001"
+        }
+      ]
+    },
+    {
+      "caption": "`undo()` restores the earlier text, and whether it did is printed here; the ledger has no receipt for it.",
+      "line": "^G undo"
+    }
+  ]
+}

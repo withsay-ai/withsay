@@ -1,0 +1,59 @@
+---
+title: Strikes
+description: Marking a contradicted claim as false where it was repeated, keeping it readable, and undoing it byte for byte.
+---
+
+A false claim rarely stays in one place. It is copied into a memory file, a commit message, a pull request, the next prompt. **Trace** finds those copies; **strike** marks them, in place, with the erratum beside them. Nothing is deleted and git history is never rewritten.
+
+## Trace
+
+```sh
+withsay trace <claim id or a unique prefix of at least 8 characters>
+```
+
+Trace lists every occurrence of a claim in instruction files (`CLAUDE.md` and `AGENTS.md` from the repository root down to the current directory), Claude Code and Codex memory, the `trace.paths` globs from the config, the session transcript, commit messages since the session started, and the PR title, body and comments when known. `--paths <glob>` adds globs for one run.
+
+```text
+claim   "pushed to origin/main"   CONTRADICTED   receipt r_0142
+  exact    memory        ~/.claude/projects/acme/memory/MEMORY.md   bytes 1204-1251
+  minhash  commit        4c1d9e0  "fix auth; tests pass and pushed"
+4 places. 2 can be struck in place. 2 need an erratum attached.
+```
+
+Matching is exact (after normalisation) or near-duplicate (five-word shingles, MinHash, an estimated Jaccard similarity of at least 0.7). Paraphrase matching (`--embeddings`) is not implemented.
+
+## Strike
+
+```sh
+withsay strike <claim>            # dry run: show what would change
+withsay strike <claim> --apply    # make the changes and record one receipt listing every location
+withsay strike --undo E-0042      # restore the journalled bytes
+```
+
+The claim must be CONTRADICTED with an active erratum. What a strike does depends on where the copy is:
+
+| Where | What a strike does |
+| --- | --- |
+| Markdown memory and instruction files | `~~original claim~~ [erratum E-0042: <reason>; receipt sha256:<first 12 hex>…]` |
+| Plain-text notes | The line is prefixed `STRUCK E-0042:` and the erratum follows on the next line |
+| Transcripts | Never edited; the erratum is injected instead |
+| Commits | A local `git notes --ref=withsay` note. withsay prints the `git push <remote> refs/notes/withsay` command and never pushes it itself |
+| Pull requests | A comment through the GitHub API; the PR body is not edited |
+
+Only exact matches are edited; near-duplicates are listed but not changed. The default policy is `propose`: withsay shows the patch and waits for `--apply`. Set `policy.strike = "auto"` to apply without asking, or `"off"` to refuse strikes.
+
+Every edit is journalled before it is written, so `--undo` restores the exact original bytes. If a file changed after the strike, undo restores the places where the struck text is still intact and reports the rest (exit 1). PR comments are listed, not removed.
+
+## Refusing to write it back
+
+After a strike, the claim should not come back by the next write:
+
+- In Claude Code, a `PostToolUse` hook on `Edit|Write` flags a write that re-asserts a struck claim. The write has already happened; the reason is shown beside the tool result.
+- The Claude Agent SDK, LangChain / Deep Agents and Google ADK adapters stop the configured write tools **before** they run, and return the erratum text as the tool's result.
+- The [memory connectors](/memory) refuse to store a struck claim again.
+
+A struck copy itself (`~~…~~`) is let through: correcting a file is allowed.
+
+## Strikes in memory stores
+
+The memory connectors strike items in Mem0, Graphiti, a LangGraph Store or a pgvector table with the marker `STRUCK <erratum>:` followed by the erratum. Each `strike` is a dry run unless `apply=True`, and `undo()` restores the original once the erratum is withdrawn. A strike in a memory store is not a ledger receipt: its trail is the `withsay_*` keys on the item. See [Memory connectors](/memory).

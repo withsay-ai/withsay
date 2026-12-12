@@ -1,0 +1,37 @@
+[package]
+name = "withsay-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "withsay"
+path = "src/main.rs"
+
+[dependencies]
+withsay-core = { workspace = true }
+withsay-extract = { workspace = true }
+withsay-probe = { workspace = true }
+withsay-ledger = { workspace = true }
+withsay-hooks = { workspace = true }
+withsay-trace = { workspace = true }
+withsay-strike = { workspace = true }
+withsay-tier0 = { workspace = true }
+withsay-mcp = { workspace = true }
+withsay-lineage = { workspace = true }
+withsay-lineage-view = { workspace = true }
+withsay-unlearn = { workspace = true }
+getrandom = { workspace = true }
+clap = { workspace = true }
+miette = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+base64 = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+insta = { workspace = true }

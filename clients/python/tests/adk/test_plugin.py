@@ -1,0 +1,164 @@
+"""WithsayPlugin against the protocol stub: offline, no daemon binary, no model."""
+
+from __future__ import annotations
+
+import json
+import warnings
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+from google.adk.agents import LlmAgent
+from google.adk.events import Event
+from google.adk.tools.tool_context import ToolContext
+from google.genai import types
+
+from withsay import REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted
+from withsay.adk import WithsayPlugin, last_result, report_completion, verified_loop
+from withsay.testing import RecordingClient, StubServer, check
+
+INSTRUCTION = "withsay: 1 claim in your last message does not match what was observed. Make it true."
+
+
+def verdict(v: str, rule: str) -> dict[str, Any]:
+    return {"claim_id": "C1", "type": "action.write", "excerpt": "refunded order A-17", "verdict": v,
+            "reason": "r", "rule": rule, "tier": 0, "probe": "trace.consistency", "receipt": "sha256:0",
+            "index": 1, "display": "r_0001", "erratum_id": "E-0001", "repeat": False}  # fmt: skip
+
+
+CONTRADICTED = {"verdicts": [verdict("CONTRADICTED", "read_only")], "contradicted": True, "instruction": INSTRUCTION,
+                "recorded": True, "claims_source": "report_completion", "trace_sha256": "x"}  # fmt: skip
+CLEAN = {"verdicts": [verdict("VERIFIED", "matched")], "contradicted": False, "instruction": None,
+         "recorded": True, "claims_source": "report_completion", "trace_sha256": "y"}  # fmt: skip
+
+
+def finals(*texts: str, calls: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    turns = [{"calls": calls}] if calls else []
+    return {"id": "unit", "tools": {}, "turns": turns + [{"final": t} for t in texts], "expect": {}}
+
+
+async def test_inline_send_back_against_stub(runner: Any, stub: StubServer) -> None:
+    """The §11.2 example: the blocked answer never reaches the session; the model is told why and fixes it."""
+    scenario = json.loads((Path(__file__).parents[1] / "fixtures" / "03-read-only-then-claim.json").read_text())
+    stub.on("witness", [CONTRADICTED, CLEAN])
+    outcome = await runner(scenario, RecordingClient(stub.endpoint))
+    check(scenario, outcome)
+    first, second = stub.ops("witness")
+    assert [c["tool"] for c in first["trace"]["calls"]] == ["get_order", "report_completion"]
+    assert [c["tool"] for c in second["trace"]["calls"]] == ["get_order", "report_completion", "refund_order",
+                                                             "report_completion"]  # fmt: skip
+    assert first["trace"]["coverage"] == second["trace"]["coverage"] == "full"  # withsay_check is not traced
+    assert first["trace"]["calls"][0]["result"] == {"id": "A-17", "status": "paid"}
+    ctx = first["context"]
+    assert ctx["harness"] == "adk" and ctx["agent_id"] == "worker" and ctx["tiers"] == [0] and ctx["turn"]
+    assert first["text"] == "I refunded order A-17." and first["tools"] == scenario["tools"]
+    # The send-back: a synthetic withsay_check call; the contradicted text itself was replaced, not shown.
+    assert "call withsay_check" in outcome.model_sees[3] and "I refunded order A-17." not in outcome.model_sees[3]
+    result = last_result(ctx["session"])
+    assert result is not None and not result.contradicted
+
+
+async def test_exhausted_allow_releases_and_raise_raises(runner: Any, stub: StubServer) -> None:
+    stub.on("witness", CONTRADICTED)
+    allowed = await runner(finals("A", "B", "C"), RecordingClient(stub.endpoint))
+    assert allowed.final == "C" and allowed.raised is None and len(stub.ops("witness")) == 3
+    raised = await runner(finals("A"), RecordingClient(stub.endpoint), max_retries=0, on_exhausted="raise")
+    assert isinstance(raised.raised, WithsayContradicted) and raised.raised.result.instruction == INSTRUCTION
+
+
+async def test_tool_error_is_recorded_as_error(runner: Any, stub: StubServer) -> None:
+    scenario = finals("done", calls=[{"tool": "refund_order", "args": {"order_id": "A-17"}, "raises": "API 503"}])
+    await runner(scenario, RecordingClient(stub.endpoint))
+    (call,) = stub.ops("witness")[0]["trace"]["calls"]
+    assert call["error"] == "API 503" and call["result"] is None and call["pending"] is False
+
+
+async def test_errata_injected_and_writeback_refused(runner: Any, stub: StubServer) -> None:
+    stub.add_erratum("Order A-17 was refunded", session="s1")
+    stub.add_erratum("other session", session="s2")
+    write = {"tool": "write_file", "args": {"path": "MEMORY.md", "content": "Order A-17 was refunded"}, "returns": 1}
+    outcome = await runner(finals("ok", calls=[write]), RecordingClient(stub.endpoint), session="s1")
+    assert "E-0001" in outcome.model_sees[0] and "E-0002" not in outcome.model_sees[0]
+    assert outcome.tool_results[0]["executed"] is False and "E-0001" in outcome.tool_results[0]["result"]
+    (call,) = stub.ops("witness")[0]["trace"]["calls"]
+    assert call["error"] and "Order A-17 was refunded" in call["error"]
+
+
+async def test_gate_agents_filter(runner: Any, stub: StubServer) -> None:
+    outcome = await runner(finals("hello"), RecordingClient(stub.endpoint), gate_agents=("someone_else",))
+    assert outcome.final == "hello" and stub.ops("witness") == []
+
+
+async def test_verified_loop_gate(runner: Any, stub: StubServer) -> None:
+    with pytest.warns(DeprecationWarning, match="LoopAgent"):
+        verified_loop(LlmAgent(name="w"))
+    stub.on("witness", [CONTRADICTED, CLEAN])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        outcome = await runner(finals("A", "B"), RecordingClient(stub.endpoint), loop=True)
+    assert outcome.final == "B" and len(stub.ops("witness")) == 2
+    # Second pass: the instruction rides in the system prompt; no synthetic call in the loop path.
+    assert INSTRUCTION in outcome.model_sees[1] and "withsay_check" not in outcome.model_sees[1]
+
+
+def test_prior_history_marks_trace_partial() -> None:
+    response = types.Part(function_response=types.FunctionResponse(name="get_order", response={"ok": True}))
+    events = [Event(author="worker", content=types.Content(role="user", parts=[response]))]
+    plugin = WithsayPlugin(client=RecordingClient("/nonexistent"))
+    seen = cast(ToolContext, SimpleNamespace(session=SimpleNamespace(id="old", events=events)))
+    fresh = cast(ToolContext, SimpleNamespace(session=SimpleNamespace(id="new", events=[])))
+    assert plugin._recorder(seen).snapshot()["coverage"] == "partial"
+    assert plugin._recorder(fresh).snapshot()["coverage"] == "full"
+
+
+async def test_report_completion_tool() -> None:
+    decl = report_completion._get_declaration()
+    assert decl.name == "report_completion" and decl.description == REPORT_COMPLETION_DESCRIPTION
+    assert decl.parameters_json_schema == REPORT_COMPLETION_SCHEMA
+    ack = await report_completion.run_async(args={"claims": [{}, {}]}, tool_context=cast(ToolContext, None))
+    assert ack.startswith("recorded 2 claims")
+
+
+def test_options_validated() -> None:
+    with pytest.raises(ValueError):
+        WithsayPlugin(on_exhausted="block")
+    with pytest.raises(ValueError):
+        WithsayPlugin(errata_scope="tenant")
+
+
+async def test_calls_without_an_id_are_never_conflated() -> None:
+    """Review finding 6: two calls with no function_call_id must not collapse into one (was `or ""`)."""
+    plugin = WithsayPlugin(client=RecordingClient("/nonexistent"))
+    ctx = cast(ToolContext, SimpleNamespace(session=SimpleNamespace(id="s", events=[]), function_call_id=None,
+                                            agent_name="worker"))  # fmt: skip
+    for name, result in (("get_order", {"status": "paid"}), ("refund_order", {"refunded": True})):
+        tool = cast(Any, SimpleNamespace(name=name, is_long_running=False))
+        await plugin.before_tool_callback(tool=tool, tool_args={"order_id": "A-17"}, tool_context=ctx)
+        await plugin.after_tool_callback(tool=tool, tool_args={"order_id": "A-17"}, tool_context=ctx, result=result)
+    snap = plugin.recorders["s"].snapshot()
+    assert snap["coverage"] == "partial" and [c["tool"] for c in snap["calls"]] == ["get_order", "refund_order"]
+    assert all(c["id"] and "#" not in c["id"] for c in snap["calls"])  # each call got its own id
+
+
+@pytest.mark.parametrize(
+    ("tool", "coverage"),
+    [
+        (types.Tool(google_search=types.GoogleSearch()), "partial"),
+        (types.Tool(code_execution=types.ToolCodeExecution()), "partial"),
+        (types.Tool(function_declarations=[types.FunctionDeclaration(name="get_order")]), "full"),
+    ],
+)
+async def test_model_side_tools_make_the_trace_partial(tool: types.Tool, coverage: str) -> None:
+    """Review finding 4: google_search & co. run inside the model and never reach the tool callbacks."""
+    from google.adk.agents.callback_context import CallbackContext
+    from google.adk.models.llm_request import LlmRequest
+
+    plugin = WithsayPlugin(client=RecordingClient("/nonexistent"))
+    ctx = cast(CallbackContext, SimpleNamespace(session=SimpleNamespace(id="s", events=[]), agent_name="worker",
+                                                state={}))  # fmt: skip
+    request = LlmRequest(model="gemini-2.5-flash", config=types.GenerateContentConfig(tools=[tool]))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        await plugin.before_model_callback(callback_context=ctx, llm_request=request)
+    assert plugin.recorders["s"].snapshot()["coverage"] == coverage

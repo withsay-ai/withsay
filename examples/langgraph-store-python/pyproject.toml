@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-langgraph-store"
+version = "0.0.0"
+description = "withsay + LangGraph Store: stored items that repeat a contradicted claim are struck in place, refused on write-back, and restored on undo"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }

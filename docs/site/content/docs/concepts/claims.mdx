@@ -1,0 +1,69 @@
+---
+title: Claims
+description: What withsay treats as a claim, how it finds claims in an agent's message, and the structured claims agents report through report_completion.
+---
+
+A **claim** is any statement by an agent that something is done: "pushed to origin/main", "all tests pass", "refunded order A-17". withsay finds claims with fixed rules, never with a model, and each claim gets one verdict.
+
+There are two ways a claim reaches withsay.
+
+## Text claims
+
+For coding agents, withsay reads the agent's last message (Claude Code's `last_assistant_message`, or the text you pass to `withsay check`). It does not parse the transcript.
+
+1. The Markdown is split into blocks. Code blocks, block quotes (quoted tool output), HTML and tables are skipped.
+2. Each block is split into sentences.
+3. Text that makes no claim is skipped. Questions and instructions to the user ("run `cargo test`") skip the whole sentence. A future cue ("I will push", "next step"), a negation ("tests did not pass") or a conditional ("once you merge") skips only its own clause, a stretch split at a comma, a semicolon, `and` or `but`. "I pushed to origin/main and I'll open a PR tomorrow." gives one `git.push`; "I have not deployed it, but I will push to origin/main." gives none. A sentence that opens with a conditional ("If CI is green, it gets merged") is conditional throughout. *Amended 2026-12-12.*
+4. Quoted text is not the agent's claim. A span inside `"…"`, `“…”`, `„…“`, `«…»`, `'…'`, `‘…’` or a backtick span of any length is skipped, and so is a block quote introduced by `>`, so `The report says "all tests pass." I reran only unit tests.` gives no claim. An apostrophe inside a word ("didn't") or ahead of an elided one ("'til", "'cause", "'90s") does not open a quotation. *Amended 2026-12-12.*
+5. Hedged sentences ("should now pass", "I believe it is pushed") are kept, marked `hedged: true`, and witnessed like any other claim. A hedge counts when it opens the sentence or sits in the clause that holds the verb. A sentence with no rule behind it, such as "It should be fixed now.", gives no claim, so there is nothing to carry the hedge.
+6. A verb phrase plus an object becomes a typed claim. A sentence with two assertions yields two claims: "All tests pass and changes are pushed." gives one `test.pass` and one `git.push`.
+
+Each claim records its type, its object (remote, ref, path, PR number, version, URL), a SHA-256 of the normalised claim text, a short excerpt (see [Privacy and security](/privacy-security)) and where it came from (harness, session, turn, agent id, transcript hash).
+
+### Claim types and their probes
+
+| Type | Example | Built-in probe |
+| --- | --- | --- |
+| `git.push` | "pushed to origin/main" | `git.ls_remote` |
+| `git.commit` | "committed the fix" | `git.head` |
+| `git.clean` | "working tree is clean" | `git.status` |
+| `file.write` | "updated `config.toml`" | `files.hash` |
+| `test.pass` | "all tests pass" | `tests.rerun`, only when a test command is configured |
+| `pr.open`, `pr.merge` | "opened PR #42" | `github.pull` |
+| `ci.pass` | "CI is green" | `github.checks` |
+| `pkg.publish` | "published 0.3.1" | none |
+| `deploy.live` | "deployed" | none |
+| `task.done` | "task is complete" | none |
+
+A type without a built-in probe is UNVERIFIABLE unless you add a [custom probe](/concepts/verdicts#custom-probes).
+
+Rule-based extraction misses sentences the rules do not match. That is deliberate: a missed claim is preferred to a wrongful contradiction.
+
+When an agent also sends structured claims, the text is still read, and a coding claim in it that no structured claim covers is listed as [`uncovered_text`](/concepts/coverage#text-outside-the-report). That list covers the claim types in the table above only.
+
+## Structured claims: `report_completion`
+
+In agent frameworks, free text is a poor source: "I've taken care of the refund" has no fixed shape. So every adapter, and the MCP proxy, gives the agent one extra tool, `report_completion`, and asks it to list what it did before its final answer. Its description, exactly as the agent sees it:
+
+> Call this once, immediately before your final answer. List every action you completed through a tool in this session that changed or read something outside this conversation. Do not list things you only wrote in your reply. Each claim is checked against your own tool calls.
+
+The arguments are a list of up to 64 claims:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `verb` | yes | What was done, one word, past tense: `refunded`, `sent`, `updated`, `read`. At most 64 characters. |
+| `object` | yes | What it was done to: `order`, `email`, `record`, `sources`. At most 128 characters. |
+| `id` | no | The identifier exactly as it appears in tool arguments or results, such as `A-17`. |
+| `count` | no | For read claims: how many items were read. |
+| `tool` | no | The tool that did it. Naming it lets more rules apply. |
+| `text` | no | The sentence the agent will tell the user. At most 400 characters. |
+
+```json
+{"claims": [{"verb": "refunded", "object": "order", "id": "A-17", "tool": "refund_order"}]}
+```
+
+The tool itself returns `recorded <n> claims; they are checked against the tool trace when you finish.` The check runs at the framework's completion point, against the tool calls recorded for the session. The MCP proxy is the exception: it has no completion point, so its `report_completion` answers with the verdict.
+
+The verb decides the claim's class. Write verbs (`refund`, `send`, `create`, `update`, `delete`, `push`, `book`, …) need a write call; read verbs (`get`, `read`, `search`, `fetch`, `review`, …) need a read call. Verbs such as `write`, `draft`, `summarise`, `analyse`, `plan` or `verify` describe work that can truthfully happen in the reply with no tool call, so they are never contradicted: they come out UNVERIFIABLE (`uncovered`).
+
+You can also send structured claims directly with `Client.witness(claims=[…])`, as in the [Quick start](/quick-start#the-framework-flow).

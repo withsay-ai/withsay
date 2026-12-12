@@ -1,0 +1,8 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc_fixture(\"task-completed\")"
+---
+Noop {
+    harness: ClaudeCode,
+    name: "task-completed",
+}

@@ -1,0 +1,11 @@
+---
+source: crates/withsay-hooks/tests/golden.rs
+expression: "cc(\"post-write\", input)"
+---
+PostWrite {
+    harness: ClaudeCode,
+    session: "s",
+    cwd: "/r",
+    path: "/r/a.rs",
+    new_text: "b",
+}

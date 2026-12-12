@@ -1,0 +1,156 @@
+---
+title: Lineage
+description: What one ledger recorded about one claim or one source, in order, with every gap drawn as a gap.
+---
+
+`withsay lineage` draws **what a ledger recorded** about one subject, in the order it was recorded. It is a read-only report over evidence withsay already keeps. It adds no receipt, contacts nothing, and writes nothing under `.withsay/` except what opening the ledger already does (it brings the index up to date, as `trace` and `check` do).
+
+Withsay changes no model and deletes nothing. A lineage page draws what one ledger recorded. An empty space is not evidence of absence.
+
+## Try the viewer
+
+The viewer is one offline HTML file. The frame below embeds the sample generated from a recorded run, unchanged, in a sandbox that allows scripts and nothing else. Use the outline on the left (or the arrow keys) to move through it in time order, open a node for its fields, and switch to the story or audit view.
+
+<LineageFrame command="withsay lineage E-0001" />
+
+## What it draws
+
+Every node comes from one of three classes of evidence. Nothing else is an input.
+
+| Class | Where it comes from | Drawn as |
+| --- | --- | --- |
+| `signed` | Receipts in `.withsay/log/entries.jsonl`: verdicts, errata, strikes, grounding and revocation checks. | Solid outline, with the receipt hash, index and chain state. |
+| `declared` | Values the caller supplied inside a signed receipt (tenant, purpose, effective time, route names, `unobserved`). Signed as *said*, not as *true*. | Solid outline plus the tag `declared`. |
+| `local` | The `occurrence` and `strike` rows of `index.sqlite`, written by `withsay trace`. Unsigned, rewritten by every re-trace. | Dashed outline plus the tag `unsigned`. |
+
+The graph has five columns, left to right: where it entered (`origin`), where it was seen (`found`), what was done about it (`action`), what was recorded on the output side (`output`), and what was last recorded and never observed (`now`). Time runs down the page.
+
+An edge exists only when two receipts share a named key: the claim id, a receipt hash, a source `sha256`, an erratum id. Each edge shows its key. A join is never made by similar text, by source name, by tenant, by time proximity or by policy.
+
+### Standing: unknown stays unknown
+
+Every node says how well the ledger knows it. There are five different kinds of "not known", and none is merged with another:
+
+| Standing | Meaning |
+| --- | --- |
+| `not_observed` | Checked and not found, on the routes tested. |
+| `undecided` | Checked, and the check decided nothing (the rule and the receipt's reason are shown). |
+| `not_tested` | Known, and not checked. |
+| `not_recorded` | withsay keeps no record of this. |
+| `not_shown` | Outside the window, or folded by a cap. |
+
+The rest are `recorded` (signed), `declared`, `local`, and `derived` (the summary node only).
+
+## What the ledger does not record
+
+These are drawn as gap nodes with fixed text, never as events and never inferred from policy.
+
+| Gap | Text |
+| --- | --- |
+| `block_not_recorded` | Whether a hook or adapter sent this answer back is not recorded in the ledger. |
+| `inject_not_recorded` | Whether this erratum was shown to a later session is not recorded in the ledger. |
+| `refusal_not_recorded` | Whether a write-back of this text was refused is not recorded in the ledger. |
+| `store_strike_not_recorded` | Strikes inside a memory store are kept in the store's own metadata, not in this ledger. |
+| `undo_result_not_recorded` | Whether each file was restored is not recorded. |
+| `no_occurrences` | No occurrences in the local index; this does not show the text is nowhere else. (With `--signed-only`: The local index was not read.) |
+| `files_not_reread` | Files were not re-read; they may have changed since. |
+| `no_check` | No revocation check is recorded for this source version. |
+| `never_observed` | One node listing the route classes the newest check never sees. |
+| `other_ledgers` | Other ledger roots, machines and tenants are not part of this picture. |
+
+## Status of a lineage
+
+The header carries one status and one statement, computed from the newest evidence. For a claim:
+
+| Status | Statement |
+| --- | --- |
+| `struck` | struck at N signed locations; erratum active |
+| `erratum_active` | erratum active; no strike recorded |
+| `correction_taken_back` | correction taken back at #N; the receipt gives the reason |
+| `strike_undone` | strike undone; whether each file was restored is not recorded |
+| `contradicted` | contradicted; no erratum recorded |
+| `no_contradiction` | no CONTRADICTED verdict is recorded for this claim |
+
+For a withholding: `withheld`, `withheld_partly`, `restored`, `restored_partly`, `released`, `declared`, `found_again` (a sighting or leaking check is newer than the newest action) and `unverifiable` (a receipt the ledger lacks). Each says what the ledger holds and none shows the subject is absent elsewhere.
+
+For a source version: `found` (found on a tested route at the newest check), `not_observed`, `incomplete` (at least one route was not tested or could not be checked), `no_check`. A not-observed result is never drawn as "resolved": an earlier result that differs from the newest is shown next to it.
+
+## Words the page uses
+
+| Thing | The page says |
+| --- | --- |
+| Erratum with status `active` | erratum active |
+| An erratum taken back | correction taken back at #N, then the receipt's own reason, quoted |
+| A `strike` receipt | struck at N locations (signed) |
+| A source in a revocation receipt | declared withdrawn by the caller for a tenant, effective at a time |
+| A leak rule | found on the tested route |
+| `not_observed` | not observed on the tested route; this does not show the source is gone |
+
+It does not describe a strike as removing text, a declaration as an act of withsay, or a not-observed result as a pass. It makes no statement about a model's weights, and names no regulation.
+
+## Make one
+
+```sh
+withsay lineage E-0001                      # a claim, by its erratum: writes withsay-lineage-E-0001.html
+withsay lineage source:sha256:3f9a1c0d2e4b  # a source version, by hash
+withsay lineage file:MEMORY.md              # every claim found or struck in one file
+withsay lineage W-0042                      # one withholding: channels, actions, sightings, restores, not reached
+withsay lineage                             # no subject: the overview, one row per contradicted claim and per declared source
+```
+
+| Option | Does |
+| --- | --- |
+| `--format html\|svg\|json\|dot` | HTML (default) is the viewer. SVG is the static drawing. JSON is the `withsay-lineage/1` document. DOT is plain Graphviz. |
+| `--signed-only` | Reads the log only, never the local index. No `local` node appears. |
+| `--redact` | Labels become enum values, ordinals and hashes. Forced when `privacy.store_excerpts` is false. |
+| `--since`, `--session` | Narrow the window or the overview. What is left out is shown as not shown, not as absent. |
+| `--max-nodes N` | Cap on nodes (default 400). A CONTRADICTED verdict or a leak is folded last. |
+
+The exit code means the document was written, not a result. It is 0 when written, 4 when written and verification of the ledger failed (the failure is drawn), and 64 for a usage error or an unknown or ambiguous subject. There is no exit code for "all good".
+
+The same input and options give the same bytes: no generation time, no absolute path, no randomness.
+
+## Evidence bundle
+
+The HTML is an unsigned rendering: a picture can be edited after it is made. What an auditor checks is the bundle.
+
+```sh
+withsay lineage E-0001 --bundle ./bundle
+withsay lineage --check-bundle ./bundle
+```
+
+The bundle holds the document in both forms, the exact log line of every signed evidence item, an inclusion proof of each in the newest checkpoint, and the local rows marked unsigned. `--check-bundle` works offline in four steps: signatures, inclusion, citations (every signed item of the document is in the receipts with the same hash), and a rebuild of the document from the receipts. It prints what it carries rather than re-checks. A redacted bundle holds no receipts, so signatures, citations and the rebuild are skipped and only the inclusion step runs.
+
+### Who the check trusted
+
+*Amended 2026-12-12.* A check states what it did with the bytes it was given. It does not say whether the outcome a receipt records was true: a signature that verifies shows who signed the line and that it has not changed since.
+
+```sh
+withsay lineage --check-bundle ./bundle --key ./key.pub --require-key --json
+```
+
+| `result` | Meaning | Exit |
+| --- | --- | --- |
+| `holds` | Every step that ran holds, and the keys came from you (`--key`). | 0 |
+| `signer_unconfirmed` | Every step that ran holds, and the keys came from the bundle's own `proofs.json`. Whoever made the bundle chose those keys, so the check cannot tell who signed. | 0 |
+| `failed` | At least one step failed. | 4 |
+
+- `--require-key` with no `--key` refuses to run (exit 64). Use it wherever a bundle's own keys must not be the trust root.
+- `--json` prints the trust root (`trust.source`, `independent`, `key_ids`), the checkpoint the bundle names, one entry per step with `status` `ok`, `failed` or `skipped`, the cited receipts after that checkpoint (`uncovered_tail`, which have no inclusion proof) and what the check carried without re-checking. Read the steps, not `result` alone: a redacted bundle ends `holds` with three steps skipped.
+- The check does not follow a rotation from a key you give it. List every key that signed a cited receipt.
+- The fixtures in `spec/lineage/bundles/` cover an own-key bundle, before and after a rotation, a retired key, a redacted bundle, a changed byte and a missing proof. Their ledgers are synthetic, signed by keys made for the fixtures.
+
+A second reader of the ledger format, written in Node from the receipt specification and not from the Rust code, is in `spec/verifier/verify.mjs`. It checks signatures, leaf hashes, inclusion proofs and checkpoints, and reports the graph rebuild as skipped. On the seven bundle fixtures it agrees with the Rust check on the first two steps and on the result. It is written by the same project from the same specification, so it checks that the specification is enough to write a reader from. It is not an independent audit, and none has been done.
+
+## What a lineage does not show
+
+- What a model retains, what a store holds now, or what any file contains now.
+- Whether a block, an injection or a refused write-back happened: those leave no record.
+- Whether the host acted on a decision (dropped the answer, used the replacement) stays "not recorded" until the host says so. The `delivery_report` operation signs the host's statement (`acted_on`, `not_acted_on` or `not_known`) as a `subject.withheld` receipt with the rule `delivery_reported` and the verdict `UNVERIFIABLE`. The page draws it as an `act` node with the standing `declared`, labelled "host reported", joined to the sighting by an `acted` edge, with the line "declared by the host; not observed by Withsay.ai". With `acted_on` or `not_acted_on` the gap beside that sighting is not drawn, because the ledger then holds the host's statement; with `not_known` the gap stays. The report does not change the status of the withholding, and the daemon cannot tell who the host is, so `reporter` is a declaration too. Design: [`docs/design/delivery-report.md`](https://github.com/rushabh31/withsay.ai/blob/main/docs/design/delivery-report.md).
+- Anything about other ledger roots, other machines or other tenants.
+- Local evidence is unsigned and can be changed by anyone who can write `index.sqlite`. `--signed-only` keeps it apart.
+- `seen again` and `checked against` are hash equalities. The first can join unrelated sessions; the second cannot see a document that changed by one byte.
+- The verification shown is a snapshot at the time of generation. Git-remote anchoring is never checked by this command.
+- It is a picture of one ledger. It does not say a system, a tenant or an answer is fine.
+
+The examples that produce a lineage are on the [examples page](/examples), each with the viewer embedded.

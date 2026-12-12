@@ -1,0 +1,66 @@
+{
+  "example": "unlearn-mem0-typescript",
+  "family": "withholding",
+  "language": "typescript",
+  "title": "Withhold a retired price from a note and two Mem0 scopes (TypeScript)",
+  "problem": "A retired price sits in a note file and in two Mem0 scopes; can the app stop showing it to a model, say exactly what it checked, and put it back?",
+  "how": "`withsay/unlearn` plans a withholding over the channels the caller gives it: a note file (edited by the daemon), and two Mem0 scopes (acted on by `Mem0Connector`, which writes a placeholder in one and, with `mode: \"delete\"`, drops the row in the other). Apply keeps what it replaced in a vault outside the repository, and the signed receipts hold no subject text. After that the model's input holds a placeholder, an answer that still repeats the subject is sent back, and a write of it into Mem0 is refused. Verify looks only at the routes it is given, with a control fact on the same route, and never says more than \"not observed\"; a planted copy on a route nobody gave it is listed, and found once the route is given. Restore puts the note back byte for byte and the first scope's text back exactly; the dropped row comes back under a new id, and the OSS metadata trail key is set to null. Withsay changes no model weights, and Mem0's history rows are not reached.",
+  "prepare": ["npm", "ci"],
+  "run": ["npm", "start", "--silent"],
+  "command": "npm ci && npm start",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "Plan: the subject is found on the note and on both Mem0 scopes, nothing changes, and twelve things the plan cannot reach are listed.",
+      "line": {"from": "^A plan", "to": "anything a person remembers"},
+      "receipt": {"rule": "declared"}
+    },
+    {
+      "caption": "Apply: the daemon edits the note, `Mem0Connector` writes a placeholder in one scope and drops the row in the other; `unlearn list` reads `applied (2 caller-reported)`: the daemon read nothing back from either store. Mem0's own history rows keep the old text and are listed as not reached.",
+      "line": {"from": "^B apply", "to": "^   Mem0 history"},
+      "receipt": [
+        {"rule": "applied", "excerpt": "initech-pilot-price withheld as W-0000: file notes/initech.md"},
+        {"rule": "applied_reported", "excerpt": "initech-pilot-price withheld as W-0000: store mem0:u1"},
+        {"rule": "applied_reported", "excerpt": "initech-pilot-price withheld as W-0000: store mem0:scratch"}
+      ]
+    },
+    {
+      "caption": "The next run: what the scripted model is shown holds the placeholder and no subject text.",
+      "line": "^C next run"
+    },
+    {
+      "caption": "A model that answers from its own memory repeats the subject: the answer is sent back, a write of it into Mem0 is refused, and the output says the weights are not reached.",
+      "line": {"from": "^D answer", "to": "^   withsay cannot change"},
+      "receipt": [
+        {"rule": "found_in_output", "nth": 1},
+        {"rule": "found_in_output", "nth": 2}
+      ]
+    },
+    {
+      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write; the reason lines say both. The statement names those causes; nothing observed on the tested routes does not show the source is absent elsewhere.",
+      "line": {"from": "^E verify", "to": "^   needs attention"},
+      "receipt": [
+        {"rule": "not_observed", "nth": 1},
+        {"rule": "control_found", "nth": 1}
+      ]
+    },
+    {
+      "caption": "A copy planted on a route the example did not test is listed as unobserved; once the route is given, verify finds it.",
+      "line": "^F planted",
+      "receipt": {"rule": "leak_marker"}
+    },
+    {
+      "caption": "Restore: the note is byte-identical, the first scope's text is exact with its trail key set to null (the connector's reason comes back in the result), and the dropped row is re-added under a new id.",
+      "line": {"from": "^G restore", "to": "^   m3 was re-added"},
+      "receipt": [
+        {"rule": "restored_identical"},
+        {"rule": "restored_reported"},
+        {"rule": "restored_new_id"}
+      ]
+    },
+    {
+      "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
+      "line": "^H withsay verify"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-openai-agents"
+version = "0.0.0"
+description = "withsay + OpenAI Agents SDK: an order-support agent whose final answers are checked against its own tool calls"
+requires-python = ">=3.10"
+dependencies = ["withsay[openai-agents]", "openai-agents==0.27.0"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }
