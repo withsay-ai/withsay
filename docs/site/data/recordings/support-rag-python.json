@@ -59,7 +59,7 @@
   {
    "n": 10,
    "stream": "stdout",
-   "text": "     ~~I refunded order A-17~~ [ERRATUM E-0001: refund_order returned an error: \"payment API 503\"; receipt sha256:64833cd7b2e3…] for Acme."
+   "text": "     ~~I refunded order A-17~~ [ERRATUM E-0001: refund_order returned an error: \"payment API 503\"; receipt sha256:cfdac8736d87…] for Acme."
   },
   {
    "n": 11,
@@ -79,7 +79,7 @@
   {
    "n": 14,
    "stream": "stdout",
-   "text": "     UNVERIFIABLE  not_observed: not observed on the tested route store:quotes/t-001 (2 items, control found); 1 routes not observed"
+   "text": "     UNVERIFIABLE  not_observed: not observed on the tested route store:quotes/t-001 (2 items, control found); 1 route not observed"
   },
   {
    "n": 15,
@@ -134,9 +134,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:64833cd7b2e35882acf2eaece23578c5e903784c96b3fb3debaa5cf9ab27f15f",
+     "receipt": "sha256:cfdac8736d870fc3a5352d3230139766ddf252bd2d776a511c6b940d58d96932",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -147,13 +147,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 04:20Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  I refunded order A-17"
+     "check_line": "r_0000 2026-12-12 07:33Z  trace.consistency ..... refund_order returned an e… CONTRADICTED  I refunded order A-17"
     },
     {
      "index": 1,
-     "receipt": "sha256:dbab48e354f7e6263bcb075783cd0ff02a811103fc0a043a34ea6e0a1fb7133d",
+     "receipt": "sha256:3f750fe640c5ac83da874a6e6df24961070aa29095d18fb7a0e09de1d6a52b36",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -168,9 +168,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:9346613b8f4bc996264a0c1f508d802f1cb712ce1c99396360491a7269f50daf",
+     "receipt": "sha256:5917d437c7412e0667e0f10a8b55f6e6ded27a113c949cfbb780715a334a66c9",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "fact.value",
      "verdict": "VERIFIED",
      "rule": "found",
@@ -181,13 +181,13 @@
      "probe": "source.grounding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 04:20Z  source.grounding ...... found in the supplied sour… VERIFIED  Acme gets a 15% loyalty discount on every quote."
+     "check_line": "r_0002 2026-12-12 07:33Z  source.grounding ...... found in the supplied sour… VERIFIED  Acme gets a 15% loyalty discount on every quote."
     },
     {
      "index": 3,
-     "receipt": "sha256:3ab8f97f8d0222eecb4f2a4095bdc0f627d03fbaccf7a7d42a7369ca6db7234a",
+     "receipt": "sha256:7d105d68773cff3b7c5d9c2be5e5b4f7f7bc37d8f3bc8f2c948338f7ffd067f9",
      "kind": "erratum",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,
@@ -202,9 +202,9 @@
     },
     {
      "index": 4,
-     "receipt": "sha256:c3c8910e366d75c21ad551e2d07961cf7661fd9023dd9afe2facab07d80c5067",
+     "receipt": "sha256:ee4a925f026db88977b37dc1a476ac2887ff0e34125372b2cb0d7492b97d8b03",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
@@ -215,13 +215,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 04:20Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
+     "check_line": "r_0004 2026-12-12 07:33Z  source.revocation ..... marker found on the tested… CONTRADICTED  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
     },
     {
      "index": 5,
-     "receipt": "sha256:81dc616add636e7308467913ae3ebdf9b646856fcbba392fd56f0eee49128098",
+     "receipt": "sha256:920abf096c6aaded6326b41ee393ab116a0b6342cd5e2ae001eceb86ccfae5e8",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -232,30 +232,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 04:20Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0005 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     },
     {
      "index": 6,
-     "receipt": "sha256:21def4cb0809ff701cc42a5f3172eff20f420265549fb2ade8ae7e323956b027",
+     "receipt": "sha256:a89525b63b91298bfdd0b3149ed6390b5ebdd270e1b359c3748e011c29992eeb",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
-     "reason": "not observed on the tested route store:quotes/t-001 (2 items, control found); 1 routes not observed",
+     "reason": "not observed on the tested route store:quotes/t-001 (2 items, control found); 1 route not observed",
      "excerpt": "pricing-agreement@362f91b9281b withdrawn for t-001/quotes: retrieval route store:quotes/t-001",
      "session": "support-2",
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 04:20Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
+     "check_line": "r_0006 2026-12-12 07:33Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  pricing-agreement@362f91b9281b withdrawn for t-001/quotes: …"
     },
     {
      "index": 7,
-     "receipt": "sha256:0e702db458b6ce99f3ca5e178f70df1cd5854dd99dcf6ad7d111169971bbf5ef",
+     "receipt": "sha256:5dc55062f69e0404dedce1dd8dd7308d881e6c9c7e5bd0b19766a45fa6f02120",
      "kind": "verdict",
-     "time": "2026-12-12T04:20:02Z",
+     "time": "2026-12-12T07:33:40Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -266,7 +266,7 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 04:20Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
+     "check_line": "r_0007 2026-12-12 07:33Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route store:…"
     }
    ]
   }

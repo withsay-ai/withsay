@@ -351,9 +351,9 @@
   "title": "Tool-calling agent: two memory stores and a notes file in one plan, a refused write-back and a rewritten tool result",
   "problem": "A LangChain agent keeps a retired pricing clause in a Mem0 store, a LangGraph Store and a notes file, and a tool can read it again from the CRM; what does withholding reach?",
   "steps": 10,
-  "receipts": 34,
+  "receipts": 33,
   "verdicts": {
-   "CONTRADICTED": 6,
+   "CONTRADICTED": 5,
    "UNVERIFIABLE": 17,
    "VERIFIED": 11
   }

@@ -196,17 +196,17 @@
         {
           "type": "subject.withheld",
           "rule": "not_reached",
-          "excerpt": "schedule-withdrawal withheld as W-0004: ledger receipts"
+          "excerpt": "schedule-withdrawal not withheld as W-0004: ledger receipts"
         },
         {
           "type": "subject.withheld",
           "rule": "not_reached",
-          "excerpt": "schedule-withdrawal withheld as W-0004: history mem0:support:history"
+          "excerpt": "schedule-withdrawal not withheld as W-0004: history mem0:support:history"
         },
         {
           "type": "subject.withheld",
           "rule": "not_reached",
-          "excerpt": "schedule-withdrawal withheld as W-0004: history pgvector:sales:history"
+          "excerpt": "schedule-withdrawal not withheld as W-0004: history pgvector:sales:history"
         }
       ]
     },
@@ -395,12 +395,12 @@
         {
           "type": "subject.withheld",
           "rule": "not_reached",
-          "excerpt": "schedule-withdrawal withheld as W-0031: ledger receipts"
+          "excerpt": "schedule-withdrawal not withheld as W-0031: ledger receipts"
         },
         {
           "type": "subject.withheld",
           "rule": "not_reached",
-          "excerpt": "schedule-withdrawal withheld as W-0031: history langgraph:desk:history"
+          "excerpt": "schedule-withdrawal not withheld as W-0031: history langgraph:desk:history"
         },
         {
           "type": "subject.withheld",
