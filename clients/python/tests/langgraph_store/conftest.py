@@ -57,6 +57,7 @@ class FakeStore:
         self.data: dict[tuple[tuple[str, ...], str], FakeItem] = {}
         self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
         self.fail: set[str] = set()  # keys whose put raises
+        self.allow_delete = False  # the strike tests keep the guard: only withholding may delete
         self.alias = False  # search hands back the stored value dicts themselves, as InMemoryStore does
         self._clock = itertools.count(1)
 
@@ -105,8 +106,10 @@ class FakeStore:
         now = next(self._clock)  # a put replaces the item whole and, like InMemoryStore, resets created_at
         self.data[tuple(namespace), key] = FakeItem(copy.deepcopy(dict(value)), key, tuple(namespace), now, now)
 
-    def delete(self, *args: Any, **kwargs: Any) -> None:
-        raise AssertionError("withsay must never delete an item")
+    def delete(self, namespace: tuple[str, ...], key: str) -> None:
+        assert self.allow_delete, "withsay must never delete an item"
+        self.calls.append(("delete", (namespace, key), {}))
+        self.data.pop((tuple(namespace), key), None)
 
     def aput(self, *args: Any, **kwargs: Any) -> None:
         raise AssertionError("the connector is sync only")
