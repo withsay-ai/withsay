@@ -12,6 +12,7 @@ mod pipeline;
 mod render;
 mod revocation;
 mod serve;
+mod unlearn;
 mod watch;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -152,6 +153,9 @@ pub enum Cmd {
         /// A document to ground the report's sentences against, read once at start (repeatable, at most 16).
         #[arg(long = "source", value_name = "NAME=PATH")]
         sources: Vec<String>,
+        /// Put `[withheld W-id]` over the spans of a tool result that a withholding names, before the client reads it.
+        #[arg(long)]
+        withhold: bool,
         #[command(flatten)]
         otel: otel::Args,
         #[arg(last = true, required = true, value_name = "CMD")]
@@ -192,6 +196,12 @@ pub enum Cmd {
         after_help = "Exit codes:\n  0   the document was written (it decides nothing about the subject)\n  4   the document was written, and verification of the ledger failed\n  64  usage error, unknown or ambiguous subject, output exists, or the cap cannot be met\n  1   internal error, or withsay is not initialised here\n\nSUBJECT is erratum:E-0042 (or E-0042), claim:<id or prefix>, source:sha256:<hex>, file:<path>, or nothing for the overview."
     )]
     Lineage(lineage::Args),
+    /// Withhold a subject from named channels, check answers for it, and put it back. Changes no model.
+    #[command(
+        subcommand_required = true,
+        after_help = "Withsay changes no model. A withholding acts on the channels it lists and on nothing else.\n\nExit codes:\n  0   plan: the draft was written. apply: every planned action was applied and nothing found was left not reached. restore: every action was restored. show, list: printed\n  2   verify: the subject was found on a tested route\n  3   everything else that ran\n  64  usage error or bad request\n  1   internal error, or withsay is not initialised here"
+    )]
+    Unlearn(unlearn::Args),
 }
 
 /// What a hook invocation prints when anything goes wrong (D11, §10.3), or None outside hook mode.

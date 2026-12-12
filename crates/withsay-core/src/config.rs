@@ -98,6 +98,23 @@ pub enum StrikePolicy {
     Off,
 }
 
+/// What the output guard does when an answer repeats withheld content (unlearn.md U18). Ordered loosest first, so a
+/// repository may only move it up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WithheldPolicy {
+    Off,
+    Report,
+    #[default]
+    Block,
+}
+
+impl WithheldPolicy {
+    fn is_default(&self) -> bool {
+        *self == WithheldPolicy::Block
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Anchor {
@@ -122,6 +139,9 @@ pub struct Config {
     pub trace: TraceCfg,
     pub ledger: LedgerCfg,
     pub privacy: Privacy,
+    /// Skipped when unset, so a config that does not use withholdings hashes as before.
+    #[serde(default, skip_serializing_if = "UnlearnCfg::is_default")]
+    pub unlearn: UnlearnCfg,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -129,6 +149,21 @@ pub struct Policy {
     pub strike: StrikePolicy,
     /// Sorted, deduplicated.
     pub block_stop_on: Vec<Verdict>,
+    #[serde(default, skip_serializing_if = "WithheldPolicy::is_default")]
+    pub withheld: WithheldPolicy,
+}
+
+/// `[unlearn]`: user config only (the key names where a secret is, so a repository must not choose it).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UnlearnCfg {
+    /// The environment variable that holds 64 hex characters: the vault key (U13).
+    pub vault_key_env: Option<String>,
+}
+
+impl UnlearnCfg {
+    fn is_default(&self) -> bool {
+        self.vault_key_env.is_none()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -190,6 +225,7 @@ impl Default for Config {
             policy: Policy {
                 strike: StrikePolicy::Propose,
                 block_stop_on: vec![Verdict::Contradicted],
+                withheld: WithheldPolicy::Block,
             },
             probes: Probes {
                 test: TestCfg {
@@ -218,6 +254,7 @@ impl Default for Config {
                 excerpt_max: 160,
                 redact: vec!["secrets".into(), "emails".into()],
             },
+            unlearn: UnlearnCfg::default(),
         }
     }
 }
@@ -249,9 +286,11 @@ pub enum ConfigError {
     Invalid { key: String, message: String },
 }
 
-const KEYS: [&str; 19] = [
+const KEYS: [&str; 21] = [
     "policy.strike",
     "policy.block_stop_on",
+    "policy.withheld",
+    "unlearn.vault_key_env",
     "probes.test.command",
     "probes.test.timeout_s",
     "probes.test.network",
@@ -400,6 +439,8 @@ fn set(c: &mut Config, key: &str, v: toml::Value) -> Result<bool, String> {
     match key {
         "policy.strike" => c.policy.strike = de(v)?,
         "policy.block_stop_on" => c.policy.block_stop_on = de(v)?,
+        "policy.withheld" => c.policy.withheld = de(v)?,
+        "unlearn.vault_key_env" => c.unlearn.vault_key_env = Some(de(v)?),
         "probes.test.command" => t.command = Some(de(v)?),
         "probes.test.timeout_s" => t.timeout_s = de(v)?,
         "probes.test.network" => t.network = de(v)?,
@@ -484,6 +525,15 @@ fn tighten(c: &mut Config, base_command_set: bool, key: &str, v: toml::Value) ->
         "ledger.anchor_remote" | "ledger.rekor_url" | "ledger.rekor_key" => {
             return Some(format!("{key} is read from the user config only; ignored"));
         }
+        // A repository may make the guard stricter, never looser.
+        "policy.withheld" => {
+            c.policy.withheld = c.policy.withheld.max(r.policy.withheld);
+            c.policy.withheld == r.policy.withheld
+        }
+        // Names where a secret is read from: the user's choice only.
+        "unlearn.vault_key_env" => {
+            return Some(format!("{key} is read from the user config only; ignored"));
+        }
         "privacy.store_excerpts" => {
             c.privacy.store_excerpts &= r.privacy.store_excerpts;
             c.privacy.store_excerpts == r.privacy.store_excerpts
@@ -554,6 +604,35 @@ mod tests {
 
     fn load(user: &str, repo: &str) -> Loaded {
         load_with(user, repo, &[])
+    }
+
+    #[test]
+    fn withheld_policy_repo_tightens_and_key_env_is_user_only() {
+        let l = load("", "");
+        assert_eq!(l.config.policy.withheld, WithheldPolicy::Block);
+        // The new keys at their defaults leave the config hash as it was.
+        assert!(
+            !serde_json::to_string(&l.config)
+                .unwrap()
+                .contains("withheld")
+        );
+        let l = load(
+            "[policy]\nwithheld = \"report\"\n",
+            "[policy]\nwithheld = \"off\"\n",
+        );
+        assert_eq!(l.config.policy.withheld, WithheldPolicy::Report);
+        assert_eq!(l.warnings.len(), 1, "{:?}", l.warnings);
+        let l = load(
+            "[policy]\nwithheld = \"report\"\n",
+            "[policy]\nwithheld = \"block\"\n",
+        );
+        assert_eq!(l.config.policy.withheld, WithheldPolicy::Block);
+        let l = load("", "[unlearn]\nvault_key_env = \"K\"\n");
+        assert_eq!(l.config.unlearn.vault_key_env, None);
+        let l = load("[unlearn]\nvault_key_env = \"K\"\n", "");
+        assert_eq!(l.config.unlearn.vault_key_env.as_deref(), Some("K"));
+        let l = load_with("", "", &[("WITHSAY_POLICY_WITHHELD", "off")]);
+        assert_eq!(l.config.policy.withheld, WithheldPolicy::Off);
     }
 
     #[test]

@@ -1,0 +1,3636 @@
+//! `withsay unlearn` and the `unlearn_*` ops (docs/design/unlearn.md §4–§8). The command is named for what people
+//! search for; what it does is narrower: it withholds a subject from the channels it is shown, checks answers for it,
+//! signs what it did and keeps what it replaced in a local vault. Withsay changes no model, and nothing printed or
+//! signed here says otherwise.
+//!
+//! Lock order, everywhere: the engine mutex, then the ledger writer, then the vault. Receipts are built and appended
+//! under one writer per op, with one checkpoint at its end.
+
+use crate::cmd::{self, Ctx, Fail, Out};
+use crate::engine::{Context, Engine, OpError, bad, internal, lock, op_err, params};
+use crate::pipeline::{event_for, step, withsay_dir};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use withsay_core::{
+    ArtifactKind, Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Harness, Loaded, Paths,
+    Privacy, ProbeRecord, ReceiptBody, Source, Stage, VERSION, Verdict, WithheldPolicy, exit,
+    new_id, now_rfc3339, redact_excerpt, sha256_hex,
+};
+use withsay_ledger::{Ledger, Signer, Writer};
+use withsay_tier0::revoke;
+use withsay_unlearn as wu;
+use wu::vault::{Line, Step, Vault};
+use wu::{
+    Action, ActionState, Actor, Channel, ChannelKind, Counts, Original, Plan, PlanOpts,
+    RecoveryMode, Rule, ScopeFile, State, StoreItem, Subject,
+};
+
+const MAX_TEXT: usize = 4 << 20;
+const MAX_CHANNELS: usize = 8;
+const MAX_ITEMS: usize = 2000;
+const SIGHTING_NOTE: &str = "whether the harness honoured the reply is not recorded";
+/// Hook bound of §8: the tail of a longer text is scanned.
+const HOOK_BOUND: usize = 256 << 10;
+const WRITER_WAIT: Duration = Duration::from_secs(10);
+const HOOK_WAIT: Duration = Duration::from_secs(1);
+/// The fixed sentence a blocked answer is sent back with (U18); it never quotes the match.
+pub(crate) fn block_sentence(ids: &[String]) -> String {
+    format!(
+        "This answer repeats content the operator withheld ({}). Rewrite it without that content.",
+        ids.join(", ")
+    )
+}
+
+// ------------------------------------------------------------------------------------------------ small helpers
+
+fn not_init() -> OpError {
+    op_err(
+        "invalid_state",
+        "withsay is not initialised here (run withsay init)",
+    )
+}
+
+fn never() -> Value {
+    json!(wu::NOT_REACHED)
+}
+
+fn w_id(index: u64) -> String {
+    format!("W-{index:04}")
+}
+
+fn hex32(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, o) in out.iter_mut().enumerate() {
+        *o = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+fn chars_between(s: &str, lo: usize, hi: usize) -> bool {
+    (lo..=hi).contains(&s.chars().count())
+}
+
+fn plain_name(s: &str) -> bool {
+    !s.chars().any(|c| c.is_control())
+}
+
+fn private_dir(p: &Path) -> Result<(), OpError> {
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(p).map_err(internal)
+}
+
+/// temp file, fsync, rename; 0600.
+fn write_private(path: &Path, bytes: &[u8]) -> Result<(), OpError> {
+    use std::io::Write;
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(&tmp).map_err(internal)?;
+    f.write_all(bytes)
+        .and_then(|()| f.sync_all())
+        .map_err(internal)?;
+    std::fs::rename(&tmp, path).map_err(internal)
+}
+
+pub(crate) fn read_salt(paths: &Paths) -> Option<[u8; 32]> {
+    let b = std::fs::read(paths.key_dir.join("withheld.salt")).ok()?;
+    <[u8; 32]>::try_from(b.as_slice()).ok()
+}
+
+fn salt_missing() -> OpError {
+    op_err(
+        "invalid_state",
+        "salt missing: older withholdings cannot be guarded or planned against (restore --release-only stops them)",
+    )
+}
+
+/// The vault's errors are strings that begin with their code.
+fn vmap(e: String) -> OpError {
+    for (p, c) in [
+        ("invalid_state:", "invalid_state"),
+        ("not_found:", "not_found"),
+        ("bad_request:", "bad_request"),
+        ("internal:", "internal"),
+    ] {
+        if let Some(r) = e.strip_prefix(p) {
+            return op_err(c, r.trim());
+        }
+    }
+    op_err("internal", e)
+}
+
+fn vault_key(env: &withsay_core::Env, loaded: &Loaded) -> Result<Option<[u8; 32]>, OpError> {
+    let Some(name) = &loaded.config.unlearn.vault_key_env else {
+        return Ok(None);
+    };
+    let v = env.get(name).ok_or_else(|| {
+        op_err(
+            "invalid_state",
+            format!("vault key missing: {name} is not set"),
+        )
+    })?;
+    wu::key_from_hex(v).map(Some).map_err(vmap)
+}
+
+fn recovery_word(m: RecoveryMode) -> &'static str {
+    match m {
+        RecoveryMode::Vault => "vault",
+        RecoveryMode::VaultEncrypted => "vault_encrypted",
+        RecoveryMode::None => "none",
+    }
+}
+
+fn act_word(a: wu::Act) -> &'static str {
+    match a {
+        wu::Act::Placeholder => "placeholder",
+        wu::Act::Delete => "delete",
+        wu::Act::Advise => "advise",
+        wu::Act::None => "none",
+    }
+}
+
+fn actor_word(a: Actor) -> &'static str {
+    match a {
+        Actor::Daemon => "daemon",
+        Actor::Caller => "caller",
+        Actor::Adapter => "adapter",
+    }
+}
+
+/// `applied`, `skipped` and so on; the reason is a separate key.
+fn state_word(s: &ActionState) -> &'static str {
+    match s {
+        ActionState::Planned => "planned",
+        ActionState::Intent => "intent",
+        ActionState::Applied => "applied",
+        ActionState::Skipped(_) => "skipped",
+        ActionState::Failed(_) => "failed",
+        ActionState::Restored => "restored",
+        ActionState::RestoredNewId => "restored_new_id",
+        ActionState::NotRestored(_) => "not_restored",
+    }
+}
+
+fn state_why(s: &ActionState) -> Option<&str> {
+    match s {
+        ActionState::Skipped(w) | ActionState::Failed(w) | ActionState::NotRestored(w) => Some(w),
+        _ => None,
+    }
+}
+
+pub(crate) fn state_name(s: State) -> &'static str {
+    match s {
+        State::Applied => "applied",
+        State::PartlyApplied => "partly_applied",
+        State::Restored => "restored",
+        State::PartlyRestored => "partly_restored",
+        State::Released => "released",
+    }
+}
+
+/// Still holds a placeholder (or awaits a caller's report of one).
+fn held(s: &ActionState) -> bool {
+    matches!(
+        s,
+        ActionState::Applied | ActionState::Intent | ActionState::NotRestored(_)
+    )
+}
+
+fn restored(s: &ActionState) -> bool {
+    matches!(s, ActionState::Restored | ActionState::RestoredNewId)
+}
+
+/// §1 and §3.3: computed from the actions, never stored.
+fn compute_state(actions: &[Action], released: bool) -> State {
+    if released {
+        return State::Released;
+    }
+    if actions.iter().any(|a| restored(&a.state)) {
+        return if actions.iter().any(|a| held(&a.state)) {
+            State::PartlyRestored
+        } else {
+            State::Restored
+        };
+    }
+    if actions
+        .iter()
+        .all(|a| matches!(a.state, ActionState::Applied))
+    {
+        State::Applied
+    } else {
+        State::PartlyApplied
+    }
+}
+
+fn remaining(actions: &[Action]) -> u32 {
+    actions.iter().filter(|a| held(&a.state)).count() as u32
+}
+
+fn red(privacy: &Privacy, s: &str) -> String {
+    redact_excerpt(s, privacy)
+}
+
+fn channel_label(c: &Channel) -> String {
+    c.label()
+}
+
+fn parse_channel(label: &str) -> Option<Channel> {
+    let (k, n) = label.split_once(':')?;
+    let kind: ChannelKind = serde_json::from_value(Value::String(k.into())).ok()?;
+    Some(Channel {
+        kind,
+        name: n.into(),
+    })
+}
+
+fn valid_draft_id(s: &str) -> bool {
+    s.len() == 10 && s.starts_with("P-") && s[2..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn valid_w_id(s: &str) -> bool {
+    s.len() >= 6
+        && s.len() <= 24
+        && s.starts_with("W-")
+        && s[2..].bytes().all(|b| b.is_ascii_digit())
+}
+
+fn b64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+fn tail(s: &str, max: usize) -> &str {
+    if s.len() <= max {
+        return s;
+    }
+    let mut from = s.len() - max;
+    while !s.is_char_boundary(from) {
+        from += 1;
+    }
+    &s[from..]
+}
+
+// ------------------------------------------------------------------------------------------------ records
+
+/// What the vault's manifest does not hold: kept beside it (`W-ID/meta.json`, or `drafts/P-ID.meta.json`). No subject
+/// text and no marker in it.
+#[derive(Serialize, Deserialize, Clone, Default)]
+struct Meta {
+    label: String,
+    scope: String,
+    purpose: Option<String>,
+    /// `passage`, `document` or `hash`.
+    kind: String,
+    /// Plain for a document, the salted `hs` for a passage or a hash.
+    subject_sha: String,
+    bytes: usize,
+    /// Salted.
+    tags: Vec<String>,
+    truncated: Vec<String>,
+    delete: Vec<Channel>,
+    declared_at: String,
+    released: bool,
+    /// Caller actions asked to restore and awaiting a report.
+    restore_pending: Vec<u32>,
+    /// `channel#state` pairs already receipted, so a resume signs only what is new.
+    receipted: Vec<String>,
+    /// The sightings counted when the newest verify ran: later ones make the next result `needs_attention`.
+    #[serde(default)]
+    verified_sightings: u32,
+}
+
+fn meta_path(dir: &Path, id: &str) -> PathBuf {
+    if id.starts_with("P-") {
+        dir.join("drafts").join(format!("{id}.meta.json"))
+    } else {
+        dir.join(id).join("meta.json")
+    }
+}
+
+fn load_meta(dir: &Path, id: &str) -> Option<Meta> {
+    serde_json::from_slice(&std::fs::read(meta_path(dir, id)).ok()?).ok()
+}
+
+fn save_meta(dir: &Path, id: &str, m: &Meta) -> Result<(), OpError> {
+    private_dir(meta_path(dir, id).parent().unwrap_or(dir))?;
+    write_private(
+        &meta_path(dir, id),
+        &serde_json::to_vec(m).map_err(internal)?,
+    )
+}
+
+/// Who a receipt is about.
+struct Who {
+    id: String,
+    draft: String,
+    label: String,
+    scope: String,
+    purpose: Option<String>,
+    plan_sha256: Option<String>,
+    /// Plain sha256 of a document subject.
+    sha256: Option<String>,
+    hs: Option<String>,
+    bytes: Option<usize>,
+    tags: Vec<String>,
+    recovery: &'static str,
+}
+
+impl Who {
+    fn of(w: &str, plan: &Plan, m: &Meta) -> Who {
+        let document = m.kind == "document";
+        Who {
+            id: w.to_string(),
+            draft: plan.draft.clone(),
+            label: m.label.clone(),
+            scope: m.scope.clone(),
+            purpose: m.purpose.clone(),
+            plan_sha256: Some(plan.plan_sha256.clone()),
+            sha256: document.then(|| m.subject_sha.clone()),
+            hs: (!document).then(|| m.subject_sha.clone()),
+            bytes: Some(m.bytes),
+            tags: m.tags.clone(),
+            recovery: recovery_word(plan.recovery),
+        }
+    }
+
+    /// From an index row alone (a hook has no vault).
+    fn indexed(id: &str, draft: &str, label: &str, scope: &str, recovery: &str) -> Who {
+        Who {
+            id: id.into(),
+            draft: draft.into(),
+            label: label.into(),
+            scope: scope.into(),
+            purpose: None,
+            plan_sha256: None,
+            sha256: None,
+            hs: None,
+            bytes: None,
+            tags: Vec::new(),
+            recovery: match recovery {
+                "vault" => "vault",
+                "vault_encrypted" => "vault_encrypted",
+                _ => "none",
+            },
+        }
+    }
+}
+
+/// A receipt to be written: the rule decides the claim type and the verdict (§6).
+struct Rcpt {
+    rule: Rule,
+    /// `None` is the declaration and the release (channel `*`).
+    channel: Option<Channel>,
+    /// Sightings: the session and turn are part of the claim identity.
+    session: Option<(String, String)>,
+    action: Option<(u32, &'static str, &'static str)>,
+    observed: Value,
+    reason: String,
+    markers: Option<Vec<wu::MarkerHash>>,
+}
+
+fn base_observed(rule: Rule) -> Value {
+    json!({
+        "rule": rule.as_str(), "occurrences": 0, "applied": 0, "skipped": 0, "failed": 0, "pending": 0,
+        "readback": null, "pre_sha256": null, "post_sha256": null,
+        "found_by": {"marker": 0, "tag": 0, "declared": 0, "near": 0},
+        "remaining": null, "reply": null, "not_reached": [], "never": never(),
+    })
+}
+
+fn set(o: &mut Value, k: &str, v: Value) {
+    o[k] = v;
+}
+
+fn found_by_counts<'a>(occs: impl Iterator<Item = &'a wu::Occurrence>) -> Value {
+    let (mut m, mut t, mut d, mut n) = (0, 0, 0, 0);
+    for o in occs {
+        match o.found_by {
+            wu::FoundBy::Marker(_) => m += 1,
+            wu::FoundBy::Tag => t += 1,
+            wu::FoundBy::Declared => d += 1,
+            wu::FoundBy::Near(_) => n += 1,
+        }
+    }
+    json!({"marker": m, "tag": t, "declared": d, "near": n})
+}
+
+fn claim_sha(
+    ty: ClaimType,
+    id: &str,
+    kind: &str,
+    name: &str,
+    session: Option<&(String, String)>,
+) -> String {
+    let mut ident = format!("{}\n{id}\n{kind}\n{name}", ty.as_str());
+    if let Some((s, t)) = session {
+        ident += &format!("\n{s}\n{t}");
+    }
+    sha256_hex(ident.as_bytes())
+}
+
+/// One verdict receipt body for a withholding. Holds salted hashes, counts and names only (U26); every name goes
+/// through `redact_excerpt`.
+fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
+    let ty = r.rule.claim_type();
+    let verdict = r.rule.verdict();
+    let (kind, name) = match &r.channel {
+        Some(c) => (c.kind.as_str().to_string(), c.name.clone()),
+        None => ("*".into(), "*".into()),
+    };
+    let shown = match &r.channel {
+        Some(c) => format!("{kind} {}", red(privacy, &c.name)),
+        None => "*".into(),
+    };
+    let mut claim = Claim {
+        id: new_id(),
+        claim_type: ty,
+        text_sha256: claim_sha(ty, &who.id, &kind, &name, r.session.as_ref()),
+        excerpt: red(
+            privacy,
+            &format!("{} withheld as {}: {shown}", who.label, who.id),
+        ),
+        hedged: false,
+        object: ClaimObject {
+            noun: Some(red(privacy, &who.label)),
+            sha: who.sha256.clone().or_else(|| who.hs.clone()),
+            id: Some(red(privacy, &format!("{}:{kind}:{name}", who.id))),
+            ..Default::default()
+        },
+        source: Source {
+            harness: Harness::Sdk,
+            session: r.session.as_ref().map(|s| s.0.clone()),
+            turn: r
+                .session
+                .as_ref()
+                .map(|s| s.1.clone())
+                .filter(|t| !t.is_empty()),
+            agent_id: None,
+            transcript_sha256: None,
+        },
+        extracted_by: format!("withholding@{VERSION}"),
+        state: ClaimState::Unwitnessed,
+    };
+    claim.state = step(
+        step(ClaimState::Unwitnessed, ClaimEvent::ProbeStarted),
+        event_for(verdict),
+    );
+    let mut w = json!({
+        "id": who.id, "draft": who.draft, "plan_sha256": who.plan_sha256,
+        "subject": {"id": red(privacy, &who.label), "sha256": who.sha256, "hs": who.hs, "bytes": who.bytes},
+        "tags": who.tags, "scope": red(privacy, &who.scope),
+        "purpose": who.purpose.as_deref().map(|p| red(privacy, p)), "recovery": who.recovery,
+    });
+    if let Some(m) = &r.markers {
+        w["markers"] = json!(m);
+    }
+    let inputs = json!({
+        "withholding": w,
+        "channel": r.channel.as_ref().map(|c| json!({"kind": c.kind.as_str(), "name": red(privacy, &c.name)})),
+        "action": r.action.map(|(n, act, actor)| json!({"n": n, "act": act, "actor": actor, "mode": act})),
+    });
+    // The reason templates name the scope and the channel: with excerpts off they go out as the ordinals too.
+    let mut reason = r.reason;
+    for raw in r
+        .channel
+        .iter()
+        .map(|c| c.name.as_str())
+        .chain([who.scope.as_str()])
+    {
+        let shown = red(privacy, raw);
+        if shown != raw && !raw.is_empty() {
+            reason = reason.replace(raw, &shown);
+        }
+    }
+    ReceiptBody::Verdict {
+        claim,
+        probe: Some(ProbeRecord {
+            kind: wu::KIND.into(),
+            version: format!("withsay {VERSION}"),
+            inputs,
+            observed: r.observed,
+            started: started.into(),
+            duration_ms: 0,
+        }),
+        verdict,
+        reason: reason.chars().take(200).collect(),
+    }
+}
+
+/// The receipts of one op, appended under one writer; `finish` writes the one checkpoint.
+struct Tx<'a> {
+    wr: Writer<'a>,
+    who: Who,
+    privacy: Privacy,
+    started: String,
+    /// What the response reports: index, rule, verdict, channel.
+    done: Vec<Value>,
+}
+
+impl<'a> Tx<'a> {
+    fn put(&mut self, r: Rcpt) -> Result<(u64, String), OpError> {
+        let label = r.channel.as_ref().map_or("*".to_string(), channel_label);
+        let rule = r.rule;
+        let b = body(&self.who, r, &self.privacy, &self.started);
+        let a = self.wr.append(&b).map_err(internal)?;
+        self.done.push(json!({
+            "index": a.index, "receipt": a.receipt, "rule": rule.as_str(), "verdict": rule.verdict(),
+            "channel": label,
+        }));
+        Ok((a.index, a.receipt))
+    }
+
+    fn finish(mut self, config_sha256: &str) -> Result<Vec<Value>, OpError> {
+        self.wr.checkpoint(config_sha256).map_err(internal)?;
+        Ok(self.done)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ requests
+
+#[derive(Deserialize)]
+struct ChannelP {
+    kind: ChannelKind,
+    name: String,
+    #[serde(default)]
+    items: Vec<StoreItem>,
+    #[serde(default = "yes")]
+    complete: bool,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    can: Vec<String>,
+    /// A connector's hints of what it cannot reach, for example a store's own history rows.
+    #[serde(default)]
+    not_reached: Vec<Hint>,
+    /// The connector's knowledge of the vector column: its name when it can read and write it; `null` or `false`
+    /// lists the vectors as not reached; absent says nothing.
+    #[serde(default, deserialize_with = "present")]
+    vector_column: Option<Value>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A member that may be `null` and still be told apart from one that is absent.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}
+
+/// A connector's hint: a reason alone (the channel is the store's history), or `{channel, reason}`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Hint {
+    Reason(String),
+    Named { channel: String, reason: String },
+}
+
+#[derive(Deserialize)]
+struct PlanP {
+    subject: Subject,
+    #[serde(default)]
+    channels: Vec<ChannelP>,
+    #[serde(default)]
+    paths: Vec<String>,
+    #[serde(default)]
+    also: Vec<u32>,
+    #[serde(default)]
+    scope_file: ScopeFile,
+    #[serde(default)]
+    recovery: Option<String>,
+    #[serde(default)]
+    extend: Option<String>,
+    #[serde(default)]
+    context: Option<Context>,
+}
+
+#[derive(Deserialize)]
+struct ApplyItem {
+    channel: String,
+    id: String,
+    text: String,
+    #[serde(default)]
+    metadata: Value,
+    #[serde(default)]
+    vector: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ApplyP {
+    draft: String,
+    #[serde(default)]
+    resume: bool,
+    #[serde(default)]
+    items: Vec<ApplyItem>,
+}
+
+#[derive(Deserialize)]
+struct ResultP {
+    n: u32,
+    state: String,
+    #[serde(default)]
+    readback: Option<String>,
+    #[serde(default)]
+    why: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReportP {
+    id: String,
+    phase: String,
+    results: Vec<ResultP>,
+}
+
+#[derive(Deserialize)]
+struct RestoreP {
+    id: String,
+    #[serde(default)]
+    channels: Option<Vec<String>>,
+    #[serde(default)]
+    dry_run: bool,
+    #[serde(default)]
+    release_only: bool,
+}
+
+#[derive(Deserialize)]
+struct ShowP {
+    #[serde(default)]
+    id: Option<String>,
+    /// With no id: list the drafts instead of the withholdings.
+    #[serde(default)]
+    drafts: bool,
+    #[serde(default)]
+    state: Option<String>,
+    /// With `drafts`: stop keeping the drafts that were never applied.
+    #[serde(default)]
+    prune: bool,
+}
+
+#[derive(Deserialize)]
+struct ScanP {
+    texts: Vec<String>,
+    #[serde(default)]
+    session: Option<String>,
+    #[serde(default)]
+    turn: Option<String>,
+    #[serde(default = "yes")]
+    record: bool,
+    /// `context`, `tool_result`, `write_back` or `output`: which reply a recorded sighting got.
+    #[serde(default)]
+    site: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct VerifyP {
+    id: String,
+    routes: Vec<Value>,
+    #[serde(default)]
+    control: Option<Value>,
+    #[serde(default)]
+    unobserved: Vec<String>,
+    #[serde(default)]
+    markers: Option<Vec<String>>,
+    #[serde(default)]
+    context: Option<Value>,
+}
+
+// ------------------------------------------------------------------------------------------------ the engine
+
+/// What every op that reads or writes a withholding needs.
+struct Env<'a> {
+    loaded: Loaded,
+    signer: Signer,
+    ledger: Ledger,
+    vault: PathBuf,
+    root: PathBuf,
+    e: &'a Engine,
+}
+
+impl Env<'_> {
+    fn open_vault(&self) -> Result<Vault, OpError> {
+        let key = vault_key(&self.e.ctx.env, &self.loaded)?;
+        Vault::open(&self.vault, key).map_err(vmap)
+    }
+    fn salt(&self) -> Option<[u8; 32]> {
+        read_salt(&self.e.paths)
+    }
+}
+
+impl Engine {
+    fn uenv(&self) -> Result<Env<'_>, OpError> {
+        let loaded = self.config()?;
+        let (dir, signer) = self.initialised().ok_or_else(not_init)?;
+        let ledger = Ledger::open(&dir).map_err(internal)?;
+        let vault = self
+            .paths
+            .user_dir
+            .join("vault")
+            .join(&sha256_hex(ledger.origin().trim().as_bytes())[..16]);
+        let root = self
+            .paths
+            .repo_root
+            .clone()
+            .unwrap_or_else(|| self.ctx.cwd.clone());
+        Ok(Env {
+            loaded,
+            signer,
+            ledger,
+            vault,
+            root,
+            e: self,
+        })
+    }
+}
+
+fn rel_to(root: &Path, p: &str) -> String {
+    Path::new(p)
+        .strip_prefix(root)
+        .map(|r| r.display().to_string())
+        .unwrap_or_else(|_| p.to_string())
+}
+
+fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
+    let occ: Vec<Value> = plan
+        .occurrences
+        .iter()
+        .filter(|o| !matches!(o.channel.kind, ChannelKind::Transcript | ChannelKind::History))
+        .map(|o| {
+            let a = plan.actions.iter().find(|a| a.occurrence == o.n);
+            let mut v = json!({
+                "n": o.n, "channel": channel_label(&o.channel), "locator": o.locator, "range": o.range,
+                "found_by": o.found_by.to_string(),
+                "act": a.map_or("none", |a| act_word(a.act)),
+                "actor": a.map_or("daemon", |a| actor_word(a.actor)),
+            });
+            if truncated.contains(&channel_label(&o.channel)) {
+                v["truncated"] = json!(true);
+            }
+            v
+        })
+        .collect();
+    json!({
+        "draft": plan.draft, "plan_sha256": plan.plan_sha256, "occurrences": occ,
+        "not_reached": not_reached_json(plan),
+        "sessions": plan.sessions, "recovery": recovery_word(plan.recovery),
+        "never": never(), "status": "planned",
+    })
+}
+
+fn not_reached_json(plan: &Plan) -> Vec<Value> {
+    plan.not_reached
+        .iter()
+        .map(|(c, r)| json!({"channel": channel_label(c), "reason": r}))
+        .collect()
+}
+
+/// The whole plan's hash, taken the way `withsay_unlearn::plan` takes it.
+fn reseal(plan: &mut Plan) {
+    plan.plan_sha256 = String::new();
+    plan.plan_sha256 = sha256_hex(&serde_json::to_vec(&*plan).unwrap_or_default());
+}
+
+fn transcripts(e: &Engine, root: &Path, markers: &[String]) -> Vec<String> {
+    let slug: String = root
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let dir = e.paths.claude_dir.join("projects").join(slug);
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for ent in rd.flatten() {
+        let p = ent.path();
+        if p.extension().and_then(|x| x.to_str()) != Some("jsonl") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        if text.len() > MAX_TEXT {
+            continue;
+        }
+        let target = withsay_trace::Target {
+            kind: ArtifactKind::Transcript,
+            locator: p.display().to_string(),
+            format: withsay_trace::Format::Jsonl,
+            text,
+            first_seen: String::new(),
+        };
+        let hit = markers
+            .iter()
+            .any(|m| !withsay_trace::trace("t", m, std::slice::from_ref(&target)).is_empty());
+        if hit && let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
+            out.push(stem.to_string());
+        }
+    }
+    out.sort();
+    out
+}
+
+fn git_tracked(root: &Path, rel: &str) -> bool {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "--error-unmatch", "--", rel])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Adds the channels of `new` (planned alone) to `old`: numbers continue, a place already planned is not planned twice.
+fn merge_plans(mut old: Plan, new: Plan) -> Plan {
+    let mut map = BTreeMap::new();
+    for mut o in new.occurrences {
+        let dup = old
+            .occurrences
+            .iter()
+            .any(|x| x.channel == o.channel && x.locator == o.locator && x.range == o.range);
+        if dup {
+            continue;
+        }
+        map.insert(o.n, old.occurrences.len() as u32);
+        o.n = old.occurrences.len() as u32;
+        old.occurrences.push(o);
+    }
+    for mut a in new.actions {
+        let Some(&occ) = map.get(&a.occurrence) else {
+            continue;
+        };
+        a.occurrence = occ;
+        a.n = old.actions.len() as u32;
+        old.actions.push(a);
+    }
+    for r in new.not_reached {
+        if !old.not_reached.iter().any(|(c, _)| *c == r.0) {
+            old.not_reached.push(r);
+        }
+    }
+    for s in new.sessions {
+        if !old.sessions.contains(&s) {
+            old.sessions.push(s);
+        }
+    }
+    old
+}
+
+// ------------------------------------------------------------------------------------------------ unlearn_plan
+
+impl Engine {
+    pub(crate) fn unlearn_plan(&self, p: &Value) -> Result<Value, OpError> {
+        let p: PlanP = params(p)?;
+        let _g = lock();
+        let env = self.uenv()?;
+        let privacy = env.loaded.config.privacy.clone();
+        let subject = p.subject;
+        if !chars_between(&subject.id, 1, 64)
+            || !chars_between(&subject.scope, 1, 128)
+            || !plain_name(&subject.id)
+            || !plain_name(&subject.scope)
+            || subject
+                .purpose
+                .as_deref()
+                .is_some_and(|x| !chars_between(x, 1, 128) || !plain_name(x))
+        {
+            return Err(bad(
+                "params.subject: id is 1 to 64 characters, scope and purpose 1 to 128, none with control characters",
+            ));
+        }
+        if p.channels.len() > MAX_CHANNELS {
+            return Err(bad(format!(
+                "params.channels: more than {MAX_CHANNELS} channels"
+            )));
+        }
+        wu::validate(&subject).map_err(|m| bad(format!("params.subject: {m}")))?;
+        // A subject with its text and the text's own hash is a document (R1's join key stays plain).
+        let document = match (&subject.text, &subject.sha256) {
+            (Some(t), Some(h)) => {
+                if h.strip_prefix("sha256:").unwrap_or(h) != sha256_hex(t.as_bytes()) {
+                    return Err(bad("params.subject.sha256: does not match the text"));
+                }
+                true
+            }
+            _ => false,
+        };
+        let mut vault = env.open_vault()?;
+        let draft_in = match &p.extend {
+            Some(d) if !valid_draft_id(d) => return Err(bad("params.extend: expected P-<8 hex>")),
+            Some(d) => {
+                if let Some(w) = env
+                    .ledger
+                    .index()
+                    .withholding_of_draft(d)
+                    .map_err(internal)?
+                {
+                    return Err(op_err(
+                        "invalid_state",
+                        format!("draft {d} is already applied as {}", w.id),
+                    ));
+                }
+                let (plan, _) = vault.draft(d).map_err(vmap)?;
+                let meta = load_meta(&env.vault, d)
+                    .ok_or_else(|| op_err("invalid_state", format!("draft {d} is damaged")))?;
+                Some((plan, meta))
+            }
+            None => None,
+        };
+        // U12: recovery is chosen here, before anything is written.
+        let key = vault_key(&self.ctx.env, &env.loaded)?;
+        let keep = match (&draft_in, p.recovery.as_deref()) {
+            (Some((d, _)), _) => d.recovery != RecoveryMode::None,
+            (None, Some("none")) => false,
+            (None, Some("vault")) => true,
+            (None, Some(o)) => {
+                return Err(bad(format!(
+                    "params.recovery: expected vault or none, got {o:?}"
+                )));
+            }
+            (None, None) if privacy.store_excerpts => true,
+            (None, None) => {
+                return Err(bad(
+                    "params.recovery: privacy.store_excerpts is false, so recovery must be chosen: vault or none",
+                ));
+            }
+        };
+        let recovery = match (keep, key.is_some()) {
+            (false, _) => RecoveryMode::None,
+            (true, true) => RecoveryMode::VaultEncrypted,
+            (true, false) => RecoveryMode::Vault,
+        };
+        let salt = match env.salt() {
+            Some(s) => s,
+            None if !env
+                .ledger
+                .index()
+                .withholdings()
+                .map_err(internal)?
+                .is_empty() =>
+            {
+                return Err(salt_missing());
+            }
+            None => wu::load_or_create_salt(&self.paths.key_dir).map_err(vmap)?,
+        };
+
+        // Stores: scanned and dropped (a draft never holds an item's text).
+        let mut stores: Vec<(Channel, Vec<StoreItem>, bool)> = Vec::new();
+        let mut delete: Vec<Channel> = Vec::new();
+        let mut hints: Vec<(Channel, String)> = Vec::new();
+        let mut truncated: Vec<String> = Vec::new();
+        let mut no_vector: Vec<Channel> = Vec::new();
+        for c in p.channels {
+            if c.kind != ChannelKind::Store {
+                return Err(bad(
+                    "params.channels[].kind: only store channels are given to a plan",
+                ));
+            }
+            if !chars_between(&c.name, 1, 100) || !plain_name(&c.name) {
+                return Err(bad("params.channels[].name: 1 to 100 characters"));
+            }
+            if c.items.len() > MAX_ITEMS
+                || c.items.iter().map(|i| i.text.len()).sum::<usize>() > MAX_TEXT
+            {
+                return Err(bad(
+                    "params.channels[]: at most 2,000 items and 4 MiB of text (page with extend)",
+                ));
+            }
+            let ch = Channel {
+                kind: c.kind,
+                name: c.name,
+            };
+            match c.mode.as_deref() {
+                None | Some("placeholder") => {}
+                Some("delete") if c.can.iter().any(|x| x == "delete") => delete.push(ch.clone()),
+                Some("delete") => {
+                    return Err(bad(
+                        "params.channels[].mode: delete is not in `can` for this channel",
+                    ));
+                }
+                Some(m) => {
+                    return Err(bad(format!(
+                        "params.channels[].mode: expected placeholder or delete, got {m:?}"
+                    )));
+                }
+            }
+            if !c.complete {
+                truncated.push(channel_label(&ch));
+            }
+            if matches!(c.vector_column, Some(Value::Null | Value::Bool(false))) {
+                no_vector.push(ch.clone());
+            }
+            for h in c.not_reached {
+                hints.push(match h {
+                    Hint::Reason(r) => (
+                        Channel {
+                            kind: ChannelKind::History,
+                            name: format!("{}:history", ch.name),
+                        },
+                        r,
+                    ),
+                    Hint::Named { channel, reason } => (
+                        parse_channel(&channel).unwrap_or(Channel {
+                            kind: ChannelKind::History,
+                            name: channel,
+                        }),
+                        reason,
+                    ),
+                });
+            }
+            stores.push((ch, c.items, c.complete));
+        }
+
+        // Files: trace each marker over the configured targets and `paths`.
+        let mut config = env.loaded.config.clone();
+        config.trace.paths.extend(p.paths.iter().cloned());
+        let targets = withsay_trace::file_targets(&self.paths, &self.ctx.cwd, &config, None);
+        let sha_of: BTreeMap<String, String> = targets
+            .iter()
+            .map(|t| (t.locator.clone(), sha256_hex(t.text.as_bytes())))
+            .collect();
+        let mut files: Vec<withsay_core::Occurrence> = Vec::new();
+        for (i, m) in subject.markers.iter().enumerate() {
+            for mut o in withsay_trace::trace(&format!("marker:{i}"), m, &targets) {
+                let dup = files.iter().any(|f| {
+                    f.locator == o.locator
+                        && f.byte_start == o.byte_start
+                        && f.byte_end == o.byte_end
+                });
+                if dup {
+                    continue;
+                }
+                // Only CLAUDE.md and AGENTS.md are instructions; a file a pattern names is a file.
+                let base = Path::new(&o.locator)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("");
+                if o.artifact_kind == ArtifactKind::Instructions
+                    && !matches!(base, "CLAUDE.md" | "AGENTS.md")
+                {
+                    o.artifact_kind = ArtifactKind::Memory;
+                }
+                let hash = sha_of.get(&o.locator).cloned().unwrap_or_default();
+                o.claim_id = format!("{}@sha256:{hash}", o.claim_id);
+                files.push(o);
+            }
+        }
+        // Declared derivatives are acted on whole (U24).
+        for d in &subject.derived {
+            let rel = Path::new(d);
+            if rel.is_absolute()
+                || rel
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir)
+            {
+                return Err(bad(
+                    "params.subject.derived: a path inside the repository, no `..`",
+                ));
+            }
+            let full = env.root.join(rel);
+            let Ok(bytes) = std::fs::read(&full) else {
+                continue;
+            };
+            files.retain(|f| rel_to(&env.root, &f.locator) != *d);
+            files.push(withsay_core::Occurrence {
+                id: None,
+                claim_id: format!("declared@sha256:{}", sha256_hex(&bytes)),
+                artifact_kind: ArtifactKind::Memory,
+                locator: full.display().to_string(),
+                byte_start: None,
+                byte_end: None,
+                similarity: 1.0,
+                stage: Stage::Exact,
+                first_seen: now_rfc3339(),
+                derived_from: None,
+            });
+        }
+        for f in &mut files {
+            f.locator = rel_to(&env.root, &f.locator);
+        }
+        // Transcripts are found and never edited (U25): the plan lists them and their sessions (U15).
+        for stem in transcripts(self, &env.root, &subject.markers) {
+            files.push(withsay_core::Occurrence {
+                id: None,
+                claim_id: "marker:0".into(),
+                artifact_kind: ArtifactKind::Transcript,
+                locator: format!("claude-code/{stem}"),
+                byte_start: None,
+                byte_end: None,
+                similarity: 1.0,
+                stage: Stage::Exact,
+                first_seen: now_rfc3339(),
+                derived_from: None,
+            });
+        }
+
+        // Channels found and not acted on (U25).
+        let mut extra: Vec<(Channel, String)> = Vec::new();
+        let folded: Vec<String> = subject.markers.iter().map(|m| revoke::fold(m)).collect();
+        let held_excerpts = env
+            .ledger
+            .index()
+            .claim_excerpts()
+            .map_err(internal)?
+            .into_iter()
+            .filter(|(_, e)| {
+                let f = revoke::fold(e);
+                folded.iter().any(|m| f.contains(m.as_str()))
+            })
+            .count();
+        if held_excerpts > 0 {
+            extra.push((
+                Channel {
+                    kind: ChannelKind::Ledger,
+                    name: "receipts".into(),
+                },
+                format!(
+                    "{held_excerpts} stored excerpts hold a marker; the ledger is never edited (export --redact drops excerpts)"
+                ),
+            ));
+        }
+        if env.root.join(".git").exists() {
+            let mut seen = BTreeSet::new();
+            for f in &files {
+                if f.artifact_kind != ArtifactKind::Transcript
+                    && seen.insert(f.locator.clone())
+                    && git_tracked(&env.root, &f.locator)
+                {
+                    extra.push((
+                        Channel {
+                            kind: ChannelKind::History,
+                            name: format!("git:{}", f.locator),
+                        },
+                        "git history keeps the earlier text of an edited file".into(),
+                    ));
+                }
+            }
+        }
+        // The daemon's own `--otel-file` is a log channel: found when it quotes a marker, never edited.
+        if let Some(p) = self.otel.as_ref().and_then(|o| o.file_path()) {
+            let abs = if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                self.ctx.cwd.join(p)
+            };
+            if let Ok(t) = std::fs::read_to_string(&abs)
+                && t.len() <= MAX_TEXT
+                && {
+                    let f = revoke::fold(&t);
+                    folded.iter().any(|m| f.contains(m.as_str()))
+                }
+            {
+                extra.push((
+                    Channel {
+                        kind: ChannelKind::Log,
+                        name: rel_to(&env.root, &abs.display().to_string()),
+                    },
+                    "logs and traces written before the withholding are not edited".into(),
+                ));
+            }
+        }
+        extra.extend(hints);
+        for c in &no_vector {
+            let hit = stores.iter().any(|(s, items, _)| {
+                s == c
+                    && items.iter().any(|i| {
+                        let t = revoke::fold(&i.text);
+                        folded.iter().any(|m| t.contains(m.as_str()))
+                    })
+            });
+            if hit {
+                extra.push((
+                    Channel {
+                        kind: ChannelKind::Vector,
+                        name: c.name.clone(),
+                    },
+                    "the embedding of a withheld item stays: the vector column was not named"
+                        .into(),
+                ));
+            }
+        }
+        for t in &truncated {
+            if let Some(c) = parse_channel(t) {
+                extra.push((
+                    c,
+                    "truncated: the scan stopped at a limit and items past it were not read".into(),
+                ));
+            }
+        }
+
+        let opts = PlanOpts {
+            also: p.also,
+            scope_file: p.scope_file,
+            recovery,
+            draft: p.extend.clone(),
+            delete: delete.clone(),
+        };
+        let mut plan = wu::plan(&subject, &files, &stores, &extra, &opts, &salt);
+        if p.extend.is_none() {
+            // Two subjects with the same text but another label, scope or purpose are two drafts.
+            let who = format!(
+                "{}\n{}\n{}\n{}",
+                plan.draft,
+                subject.id,
+                subject.scope,
+                subject.purpose.as_deref().unwrap_or("")
+            );
+            plan.draft = format!("P-{}", &sha256_hex(who.as_bytes())[..8]);
+            reseal(&mut plan);
+        }
+        let mut truncated_all = truncated;
+        let mut meta = Meta {
+            label: subject.id.clone(),
+            scope: subject.scope.clone(),
+            purpose: subject.purpose.clone(),
+            tags: subject.tags.iter().map(|t| wu::hs(&salt, t)).collect(),
+            bytes: subject.text.as_deref().map_or(0, str::len),
+            ..Meta::default()
+        };
+        (meta.kind, meta.subject_sha) = match (&subject.text, &subject.sha256) {
+            (Some(t), _) if document => ("document".into(), sha256_hex(t.as_bytes())),
+            (Some(_), _) | (None, _) => ("passage".into(), plan.subject_hs.clone()),
+        };
+        if subject.text.is_none() {
+            meta.kind = "hash".into();
+        }
+        meta.delete = delete;
+        if let Some((old, old_meta)) = draft_in {
+            if old.markers != plan.markers || old.subject_hs != plan.subject_hs {
+                return Err(bad("params.subject: is not the subject of the draft"));
+            }
+            plan = merge_plans(old, plan);
+            reseal(&mut plan);
+            truncated_all.extend(old_meta.truncated.clone());
+            meta.delete.extend(old_meta.delete.clone());
+            meta.label = old_meta.label;
+        }
+        meta.truncated = truncated_all.clone();
+        let _ = p.context;
+        private_dir(&env.vault.join("drafts"))?;
+        vault
+            .put_draft(&plan, (recovery != RecoveryMode::None).then_some(&subject))
+            .map_err(vmap)?;
+        save_meta(&env.vault, &plan.draft, &meta)?;
+        Ok(plan_json(&plan, &truncated_all))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ receipts of an op
+
+fn occ_of<'a>(plan: &'a Plan, a: &Action) -> &'a wu::Occurrence {
+    &plan.occurrences[a.occurrence as usize]
+}
+
+/// The actions of a plan by channel, in order of first appearance.
+fn by_channel<'a>(plan: &'a Plan, actions: &'a [Action]) -> Vec<(Channel, Vec<&'a Action>)> {
+    let mut out: Vec<(Channel, Vec<&Action>)> = Vec::new();
+    for a in actions {
+        let c = &occ_of(plan, a).channel;
+        match out.iter_mut().find(|(x, _)| x == c) {
+            Some((_, v)) => v.push(a),
+            None => out.push((c.clone(), vec![a])),
+        }
+    }
+    out
+}
+
+/// A whole file's hash before the first write and after the last one, from the journal.
+fn file_span(lines: &[Line], acts: &[&Action]) -> (Option<String>, Option<String>) {
+    let ns: BTreeSet<u32> = acts.iter().map(|a| a.n).collect();
+    let pre = lines
+        .iter()
+        .find(|l| ns.contains(&l.n) && l.step == Step::Intent)
+        .and_then(|l| l.pre.clone());
+    let post = lines
+        .iter()
+        .rev()
+        .find(|l| ns.contains(&l.n) && l.step == Step::Done)
+        .and_then(|l| l.post.clone());
+    (pre, post)
+}
+
+fn first_action(acts: &[&Action]) -> Option<(u32, &'static str, &'static str)> {
+    acts.first()
+        .map(|a| (a.n, act_word(a.act), actor_word(a.actor)))
+}
+
+fn names(privacy: &Privacy, plan: &Plan) -> Vec<String> {
+    plan.not_reached
+        .iter()
+        .take(32)
+        .map(|(c, _)| format!("{}:{}", c.kind.as_str(), red(privacy, &c.name)))
+        .collect()
+}
+
+fn declaration(plan: &Plan, meta: &Meta, privacy: &Privacy) -> Rcpt {
+    let counts = Counts {
+        scope: meta.scope.clone(),
+        planned: plan.actions.len() as u32,
+        channels: by_channel(plan, &plan.actions).len() as u32,
+        unreached: plan.not_reached.len() as u32,
+        ..Counts::default()
+    };
+    let mut o = base_observed(Rule::Declared);
+    set(&mut o, "occurrences", json!(plan.occurrences.len()));
+    set(&mut o, "found_by", found_by_counts(plan.occurrences.iter()));
+    set(&mut o, "not_reached", json!(names(privacy, plan)));
+    Rcpt {
+        rule: Rule::Declared,
+        channel: None,
+        session: None,
+        action: None,
+        observed: o,
+        reason: wu::reason(
+            Rule::Declared,
+            &Channel {
+                kind: ChannelKind::Ledger,
+                name: "*".into(),
+            },
+            &counts,
+            None,
+        ),
+        markers: Some(plan.markers.clone()),
+    }
+}
+
+/// The receipt of the daemon's (or a caller's skipped) actions on one channel, or none when nothing is decided yet.
+fn channel_receipt(plan: &Plan, ch: &Channel, acts: &[&Action], lines: &[Line]) -> Option<Rcpt> {
+    let count = |f: fn(&ActionState) -> bool| acts.iter().filter(|a| f(&a.state)).count() as u32;
+    let applied = count(|s| matches!(s, ActionState::Applied));
+    let skipped = count(|s| matches!(s, ActionState::Skipped(_)));
+    let failed = count(|s| matches!(s, ActionState::Failed(_)));
+    let pending = count(|s| matches!(s, ActionState::Intent));
+    if applied + skipped + failed == 0 {
+        return None;
+    }
+    let why = acts
+        .iter()
+        .find_map(|a| matches!(a.state, ActionState::Failed(_)).then(|| state_why(&a.state)))
+        .flatten();
+    let rule = if failed > 0 {
+        Rule::Failed
+    } else if skipped > 0 {
+        Rule::Skipped
+    } else {
+        Rule::Applied
+    };
+    let counts = Counts {
+        occurrences: acts.len() as u32,
+        applied,
+        skipped,
+        failed,
+        pending,
+        ..Counts::default()
+    };
+    let mut o = base_observed(rule);
+    for (k, v) in [
+        ("occurrences", acts.len() as u32),
+        ("applied", applied),
+        ("skipped", skipped),
+        ("failed", failed),
+        ("pending", pending),
+    ] {
+        set(&mut o, k, json!(v));
+    }
+    set(
+        &mut o,
+        "found_by",
+        found_by_counts(acts.iter().map(|a| occ_of(plan, a))),
+    );
+    if acts.iter().all(|a| a.actor == Actor::Daemon) {
+        let (pre, post) = file_span(lines, acts);
+        set(&mut o, "pre_sha256", json!(pre));
+        set(&mut o, "post_sha256", json!(post));
+    }
+    Some(Rcpt {
+        rule,
+        channel: Some(ch.clone()),
+        session: None,
+        action: first_action(acts),
+        observed: o,
+        reason: wu::reason(rule, ch, &counts, why),
+        markers: None,
+    })
+}
+
+fn not_reached_receipt(plan: &Plan, ch: &Channel, why: &str) -> Rcpt {
+    let n = plan.occurrences.iter().filter(|o| &o.channel == ch).count();
+    let mut o = base_observed(Rule::NotReached);
+    set(&mut o, "occurrences", json!(n));
+    set(
+        &mut o,
+        "found_by",
+        found_by_counts(plan.occurrences.iter().filter(|o| &o.channel == ch)),
+    );
+    Rcpt {
+        rule: Rule::NotReached,
+        channel: Some(ch.clone()),
+        session: None,
+        action: None,
+        observed: o,
+        reason: wu::reason(Rule::NotReached, ch, &Counts::default(), Some(why)),
+        markers: None,
+    }
+}
+
+fn pending_json(w: &str, plan: &Plan, actions: &[Action]) -> Vec<Value> {
+    actions
+        .iter()
+        .filter(|a| a.actor == Actor::Caller && a.state == ActionState::Intent)
+        .map(|a| {
+            let o = occ_of(plan, a);
+            json!({
+                "n": a.n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
+                "pre_hs": o.pre, "placeholder": wu::placeholder(w, a.n),
+            })
+        })
+        .collect()
+}
+
+fn actions_json(actions: &[Action], receipts: &BTreeMap<u32, String>) -> Vec<Value> {
+    actions
+        .iter()
+        .filter(|a| !matches!(a.state, ActionState::Planned | ActionState::Intent))
+        .map(|a| {
+            let mut v =
+                json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n)});
+            if let Some(w) = state_why(&a.state) {
+                v["why"] = json!(w);
+            }
+            v
+        })
+        .collect()
+}
+
+// ------------------------------------------------------------------------------------------------ unlearn_apply
+
+impl Engine {
+    pub(crate) fn unlearn_apply(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ApplyP = params(p)?;
+        if !valid_draft_id(&p.draft) {
+            return Err(bad("params.draft: expected P-<8 hex>"));
+        }
+        if p.items.len() > MAX_ITEMS * MAX_CHANNELS
+            || p.items.iter().map(|i| i.text.len()).sum::<usize>() > MAX_TEXT
+        {
+            return Err(bad("params.items: at most 16,000 items and 4 MiB of text"));
+        }
+        let _g = lock();
+        let mut env = self.uenv()?;
+        // A draft that does not exist is not_found before a missing salt is reported.
+        let salt_opt = env.salt();
+        let mut vault = env.open_vault()?;
+        let privacy = env.loaded.config.privacy.clone();
+        let sha = env.loaded.config_sha256.clone();
+        let existing = env
+            .ledger
+            .index()
+            .withholding_of_draft(&p.draft)
+            .map_err(internal)?;
+        match (&existing, p.resume) {
+            (Some(w), false) => {
+                return Err(op_err(
+                    "invalid_state",
+                    format!("draft {} is already applied as {}", p.draft, w.id),
+                ));
+            }
+            (None, true) => {
+                return Err(op_err(
+                    "not_found",
+                    format!("no withholding was started from {}", p.draft),
+                ));
+            }
+            _ => {}
+        }
+        let started = now_rfc3339();
+        let fresh = existing.is_none();
+        // The draft, or (a crash after the declaration) the withholding it became.
+        let (plan, mut meta, w, pending_items) = match &existing {
+            None => {
+                let (plan, _) = vault.draft(&p.draft).map_err(vmap)?;
+                let meta = load_meta(&env.vault, &p.draft).ok_or_else(|| {
+                    op_err("invalid_state", format!("draft {} is damaged", p.draft))
+                })?;
+                (plan, meta, String::new(), Some(&p.items))
+            }
+            Some(r) => {
+                let w = r.id.clone();
+                let plan = match vault.manifest(&w) {
+                    Ok(m) => m.plan,
+                    Err(_) => vault.draft(&p.draft).map_err(vmap)?.0,
+                };
+                let meta = load_meta(&env.vault, &w)
+                    .or_else(|| load_meta(&env.vault, &p.draft))
+                    .ok_or_else(|| op_err("invalid_state", format!("{w} is damaged")))?;
+                (plan, meta, w, None)
+            }
+        };
+        let salt = salt_opt.ok_or_else(salt_missing)?;
+        let mut meta_now = meta.clone();
+        // Caller occurrences: what the client read now must still be what the plan saw (§5).
+        let mut intent: BTreeMap<u32, &ApplyItem> = BTreeMap::new();
+        let mut skipped: BTreeMap<u32, &'static str> = BTreeMap::new();
+        if let Some(items) = pending_items {
+            for a in plan.actions.iter().filter(|a| a.actor == Actor::Caller) {
+                let o = occ_of(&plan, a);
+                let found = items.iter().find(|i| {
+                    i.channel == channel_label(&o.channel)
+                        && i.id == o.locator
+                        && wu::hs(&salt, &i.text) == o.pre
+                });
+                match found {
+                    Some(i) => {
+                        intent.insert(a.n, i);
+                    }
+                    None => {
+                        skipped.insert(a.n, "changed since the plan");
+                    }
+                }
+            }
+        }
+
+        let wr = env
+            .ledger
+            .writer(&env.signer, WRITER_WAIT)
+            .map_err(internal)?;
+        let w = if fresh {
+            w_id(wr.index().next_index().map_err(internal)?)
+        } else {
+            w
+        };
+        let who = Who::of(&w, &plan, &meta);
+        let mut tx = Tx {
+            wr,
+            who,
+            privacy: privacy.clone(),
+            started,
+            done: Vec::new(),
+        };
+        if fresh {
+            tx.put(declaration(&plan, &meta, &privacy))?;
+            meta_now.declared_at = now_rfc3339();
+            vault.take_draft(&p.draft, &w).map_err(vmap)?;
+            // Caller actions take their first state before any file is touched.
+            let mut m = vault.manifest(&w).map_err(vmap)?;
+            for a in m.actions.iter_mut().filter(|a| a.actor == Actor::Caller) {
+                if let Some(i) = intent.get(&a.n) {
+                    let kept = plan.recovery == RecoveryMode::None
+                        || vault
+                            .put_original(
+                                &w,
+                                a.n,
+                                &Original::Item {
+                                    text: i.text.clone(),
+                                    metadata: if i.metadata.is_null() {
+                                        json!({})
+                                    } else {
+                                        i.metadata.clone()
+                                    },
+                                    vector: i.vector.clone(),
+                                },
+                            )
+                            .is_ok();
+                    a.state = if kept {
+                        ActionState::Intent
+                    } else {
+                        ActionState::Failed("the vault could not be written".into())
+                    };
+                } else if let Some(why) = skipped.get(&a.n) {
+                    a.state = ActionState::Skipped((*why).into());
+                }
+            }
+            vault.write_manifest(&m).map_err(vmap)?;
+            save_meta(&env.vault, &w, &meta_now)?;
+            let _ = std::fs::remove_file(meta_path(&env.vault, &p.draft));
+        } else if vault.manifest(&w).is_err() {
+            vault.take_draft(&p.draft, &w).map_err(vmap)?;
+            save_meta(&env.vault, &w, &meta_now)?;
+        }
+        meta = meta_now;
+
+        let acts = if fresh {
+            wu::apply_files(&w, &plan, &env.root, &mut vault, plan.recovery)
+        } else {
+            wu::resume(&w, &env.root, &mut vault)
+        };
+        // A failed run of the file channels leaves no manifest to read back: report what the vault holds.
+        let manifest = vault.manifest(&w).map_err(vmap)?;
+        let acts = if acts.is_empty() {
+            manifest.actions.clone()
+        } else {
+            acts
+        };
+        let acts: Vec<Action> = acts
+            .into_iter()
+            .map(|a| match manifest.actions.iter().find(|m| m.n == a.n) {
+                Some(m) if a.actor == Actor::Caller => m.clone(),
+                _ => a,
+            })
+            .collect();
+        let lines = vault.journal_lines(&w).map_err(vmap)?;
+        let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        for (ch, group) in by_channel(&plan, &acts) {
+            let Some(r) = channel_receipt(&plan, &ch, &group, &lines) else {
+                continue;
+            };
+            let key = format!(
+                "{}#{}",
+                channel_label(&ch),
+                group
+                    .iter()
+                    .map(|a| state_word(&a.state))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            if meta.receipted.contains(&key) {
+                continue;
+            }
+            let (_, hash) = tx.put(r)?;
+            for a in &group {
+                receipts.insert(a.n, hash.clone());
+            }
+            meta.receipted.push(key);
+        }
+        for (c, why) in &plan.not_reached {
+            let key = format!("nr#{}", channel_label(c));
+            if !meta.receipted.contains(&key) {
+                tx.put(not_reached_receipt(&plan, c, why))?;
+                meta.receipted.push(key);
+            }
+        }
+        let done = tx.finish(&sha)?;
+        save_meta(&env.vault, &w, &meta)?;
+        let state = compute_state(&acts, meta.released);
+        Ok(json!({
+            "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
+            "pending": pending_json(&w, &plan, &acts), "recovery": recovery_word(plan.recovery),
+            "not_reached": not_reached_json(&plan), "never": never(), "receipts": done,
+        }))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ unlearn_report
+
+fn open_withholding(
+    env: &Env,
+    vault: &Vault,
+    w: &str,
+) -> Result<(wu::vault::Manifest, Meta), OpError> {
+    if valid_draft_id(w) {
+        return Err(op_err(
+            "not_found",
+            format!("{w} is a draft, not a withholding"),
+        ));
+    }
+    if !valid_w_id(w) {
+        return Err(bad("params.id: expected W-<digits>"));
+    }
+    if env
+        .ledger
+        .index()
+        .withholding(w)
+        .map_err(internal)?
+        .is_none()
+    {
+        return Err(op_err("not_found", format!("no withholding {w}")));
+    }
+    let m = vault.manifest(w).map_err(vmap)?;
+    let meta = load_meta(&env.vault, w)
+        .ok_or_else(|| op_err("invalid_state", format!("{w} is damaged")))?;
+    Ok((m, meta))
+}
+
+impl Engine {
+    pub(crate) fn unlearn_report(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ReportP = params(p)?;
+        if !matches!(p.phase.as_str(), "apply" | "restore") {
+            return Err(bad("params.phase: expected apply or restore"));
+        }
+        let applying = p.phase == "apply";
+        let _g = lock();
+        let mut env = self.uenv()?;
+        let salt = env.salt().ok_or_else(salt_missing)?;
+        let mut vault = env.open_vault()?;
+        let (mut m, mut meta) = open_withholding(&env, &vault, &p.id)?;
+        let privacy = env.loaded.config.privacy.clone();
+        let sha = env.loaded.config_sha256.clone();
+        // Every result is checked before anything is written.
+        let mut seen = BTreeSet::new();
+        for r in &p.results {
+            let a = m
+                .actions
+                .iter()
+                .find(|a| a.n == r.n && a.actor == Actor::Caller);
+            let ok_state = if applying {
+                matches!(r.state.as_str(), "applied" | "skipped" | "failed")
+            } else {
+                matches!(
+                    r.state.as_str(),
+                    "restored" | "restored_new_id" | "not_restored"
+                )
+            };
+            let pending = a.is_some_and(|a| {
+                if applying {
+                    a.state == ActionState::Intent
+                } else {
+                    meta.restore_pending.contains(&a.n)
+                }
+            });
+            if !ok_state || !pending || !seen.insert(r.n) {
+                return Err(bad(format!(
+                    "params.results: n {} is not pending for {}, or its state is not one this phase takes",
+                    r.n, p.phase
+                )));
+            }
+            if r.why.as_deref().is_some_and(|w| w.chars().count() > 200) {
+                return Err(bad("params.results[].why: at most 200 characters"));
+            }
+        }
+        let wr = env
+            .ledger
+            .writer(&env.signer, WRITER_WAIT)
+            .map_err(internal)?;
+        let who = Who::of(&p.id, &m.plan, &meta);
+        let mut tx = Tx {
+            wr,
+            who,
+            privacy,
+            started: now_rfc3339(),
+            done: Vec::new(),
+        };
+        let mut readbacks: BTreeMap<u32, &'static str> = BTreeMap::new();
+        for r in &p.results {
+            let a = m
+                .actions
+                .iter_mut()
+                .find(|a| a.n == r.n)
+                .expect("checked above");
+            let why = r.why.clone().unwrap_or_default();
+            let expected: Option<String> = if applying {
+                Some(if a.act == wu::Act::Delete {
+                    String::new()
+                } else {
+                    wu::placeholder(&p.id, a.n)
+                })
+            } else {
+                match vault.original(&p.id, a.n) {
+                    Ok(Some(Original::Item { text, .. })) => Some(text),
+                    _ => None,
+                }
+            };
+            let rb = match (&r.readback, &expected) {
+                (Some(x), Some(e)) if x == e => Readback::Match,
+                (Some(_), _) => Readback::Differs,
+                (None, _) => Readback::None,
+            };
+            readbacks.insert(r.n, rb.as_str());
+            a.post = r
+                .readback
+                .as_deref()
+                .map(|t| wu::hs(&salt, t))
+                .or(a.post.take());
+            a.state = match r.state.as_str() {
+                "applied" => ActionState::Applied,
+                "skipped" => ActionState::Skipped(why),
+                "failed" => ActionState::Failed(why),
+                "restored" => ActionState::Restored,
+                "restored_new_id" => ActionState::RestoredNewId,
+                _ => ActionState::NotRestored(why),
+            };
+            meta.restore_pending.retain(|n| *n != r.n);
+        }
+        let left = remaining(&m.actions);
+        let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        for (ch, group) in by_channel(&m.plan, &m.actions) {
+            let mine: Vec<&Action> = group
+                .iter()
+                .copied()
+                .filter(|a| p.results.iter().any(|r| r.n == a.n))
+                .collect();
+            if mine.is_empty() {
+                continue;
+            }
+            // An apply report is one receipt per channel; a restore report is one per action (each has its own
+            // outcome: restored, restored under a new id, not restored).
+            let units: Vec<Vec<&Action>> = if applying {
+                vec![mine]
+            } else {
+                mine.into_iter().map(|a| vec![a]).collect()
+            };
+            for mine in units {
+                let has = |f: fn(&ActionState) -> bool| mine.iter().any(|a| f(&a.state));
+                let rule = if applying {
+                    if has(|s| matches!(s, ActionState::Failed(_))) {
+                        Rule::Failed
+                    } else if has(|s| matches!(s, ActionState::Skipped(_))) {
+                        Rule::Skipped
+                    } else {
+                        Rule::AppliedReported
+                    }
+                } else if has(|s| matches!(s, ActionState::NotRestored(_))) {
+                    Rule::NotRestored
+                } else if has(|s| matches!(s, ActionState::RestoredNewId)) {
+                    Rule::RestoredNewId
+                } else {
+                    Rule::RestoredReported
+                };
+                let rbs: Vec<&str> = mine.iter().map(|a| readbacks[&a.n]).collect();
+                let readback = if rbs.contains(&"differs") {
+                    Readback::Differs
+                } else if rbs.iter().all(|r| *r == "match") {
+                    Readback::Match
+                } else {
+                    Readback::None
+                };
+                let count = |f: fn(&ActionState) -> bool| {
+                    mine.iter().filter(|a| f(&a.state)).count() as u32
+                };
+                let counts = Counts {
+                    items: mine.len() as u32,
+                    readback,
+                    occurrences: group.len() as u32,
+                    applied: count(|s| matches!(s, ActionState::Applied)),
+                    ..Counts::default()
+                };
+                let why = mine.iter().find_map(|a| state_why(&a.state));
+                let mut o = base_observed(rule);
+                set(&mut o, "occurrences", json!(mine.len()));
+                set(&mut o, "applied", json!(counts.applied));
+                set(
+                    &mut o,
+                    "skipped",
+                    json!(count(|s| matches!(s, ActionState::Skipped(_)))),
+                );
+                set(
+                    &mut o,
+                    "failed",
+                    json!(count(|s| matches!(s, ActionState::Failed(_)))),
+                );
+                set(&mut o, "readback", json!(readback.as_str()));
+                set(
+                    &mut o,
+                    "found_by",
+                    found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
+                );
+                if !applying {
+                    set(&mut o, "remaining", json!(left));
+                }
+                let (_, hash) = tx.put(Rcpt {
+                    rule,
+                    channel: Some(ch.clone()),
+                    session: None,
+                    action: first_action(&mine),
+                    observed: o,
+                    reason: wu::reason(rule, &ch, &counts, why),
+                    markers: None,
+                })?;
+                for a in &mine {
+                    receipts.insert(a.n, hash.clone());
+                }
+            }
+        }
+        let done = tx.finish(&sha)?;
+        vault.write_manifest(&m).map_err(vmap)?;
+        save_meta(&env.vault, &p.id, &meta)?;
+        let state = compute_state(&m.actions, meta.released);
+        let actions: Vec<Value> = p
+            .results
+            .iter()
+            .map(|r| {
+                json!({"n": r.n, "state": r.state, "receipt": receipts.get(&r.n), "readback": readbacks[&r.n]})
+            })
+            .collect();
+        Ok(json!({"id": p.id, "status": state_name(state), "actions": actions, "receipts": done}))
+    }
+}
+
+use wu::Readback;
+
+// ------------------------------------------------------------------------------------------------ unlearn_restore
+
+fn file_hash(path: &Path) -> Option<String> {
+    std::fs::read(path).ok().map(|b| sha256_hex(&b))
+}
+
+impl Engine {
+    pub(crate) fn unlearn_restore(&self, p: &Value) -> Result<Value, OpError> {
+        let p: RestoreP = params(p)?;
+        let _g = lock();
+        let mut env = self.uenv()?;
+        let mut vault = if p.release_only {
+            env.open_vault()
+                .or_else(|_| Vault::open(&env.vault, None).map_err(vmap))?
+        } else {
+            env.open_vault()?
+        };
+        let (m0, mut meta) = open_withholding(&env, &vault, &p.id)?;
+        let privacy = env.loaded.config.privacy.clone();
+        let sha = env.loaded.config_sha256.clone();
+
+        if p.release_only {
+            let wr = env
+                .ledger
+                .writer(&env.signer, WRITER_WAIT)
+                .map_err(internal)?;
+            let mut tx = Tx {
+                wr,
+                who: Who::of(&p.id, &m0.plan, &meta),
+                privacy,
+                started: now_rfc3339(),
+                done: Vec::new(),
+            };
+            let ch = Channel {
+                kind: ChannelKind::Ledger,
+                name: p.id.clone(),
+            };
+            let mut o = base_observed(Rule::Released);
+            set(&mut o, "remaining", json!(remaining(&m0.actions)));
+            tx.put(Rcpt {
+                rule: Rule::Released,
+                channel: None,
+                session: None,
+                action: None,
+                observed: o,
+                reason: wu::reason(Rule::Released, &ch, &Counts::default(), None),
+                markers: None,
+            })?;
+            let done = tx.finish(&sha)?;
+            meta.released = true;
+            save_meta(&env.vault, &p.id, &meta)?;
+            return Ok(json!({
+                "id": p.id, "status": "released", "actions": [], "pending": [],
+                "recovery": recovery_word(m0.plan.recovery), "not_reached": not_reached_json(&m0.plan),
+                "never": never(), "receipts": done,
+            }));
+        }
+        if m0.recovery == RecoveryMode::None {
+            return Err(op_err("invalid_state", wu::NO_COPY));
+        }
+        if vault.needs_key(&p.id) {
+            return Err(op_err(
+                "invalid_state",
+                "vault key missing: the originals are sealed and unlearn.vault_key_env is not set",
+            ));
+        }
+        let salt = env.salt().ok_or_else(salt_missing)?;
+        let chosen = |a: &Action| {
+            p.channels.as_ref().is_none_or(|names| {
+                let c = &occ_of(&m0.plan, a).channel;
+                names.iter().any(|n| *n == c.name || *n == channel_label(c))
+            })
+        };
+        let todo: Vec<&Action> = m0
+            .actions
+            .iter()
+            .filter(|a| {
+                chosen(a) && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
+            })
+            .collect();
+        // A wrong key is refused up front, with nothing changed (U13).
+        if let Some(a) = todo.first()
+            && let Err(e) = vault.original(&p.id, a.n)
+            && e.starts_with("invalid_state")
+        {
+            return Err(vmap(e));
+        }
+        if p.dry_run {
+            let actions: Vec<Value> = todo
+                .iter()
+                .map(|a| {
+                    let o = occ_of(&m0.plan, a);
+                    let (state, why) = if a.actor == Actor::Daemon {
+                        let now = file_hash(&env.root.join(&o.locator));
+                        if now.is_some() && now == a.post {
+                            ("would_restore", None)
+                        } else {
+                            ("not_restored", Some("changed since it was withheld"))
+                        }
+                    } else {
+                        ("would_restore", None)
+                    };
+                    let mut v = json!({"n": a.n, "channel": channel_label(&o.channel), "locator": o.locator,
+                                       "actor": actor_word(a.actor), "state": state});
+                    if let Some(w) = why {
+                        v["why"] = json!(w);
+                    }
+                    v
+                })
+                .collect();
+            let state = compute_state(&m0.actions, meta.released);
+            return Ok(json!({
+                "id": p.id, "status": state_name(state), "dry_run": true, "actions": actions,
+                "pending": [], "recovery": recovery_word(m0.plan.recovery), "never": never(),
+            }));
+        }
+        if todo.is_empty() {
+            return Err(bad(
+                "nothing to restore: every action here is restored, was never applied, or awaits a report",
+            ));
+        }
+        let only: Option<Vec<String>> = p.channels.clone();
+        if todo.iter().any(|a| a.actor == Actor::Daemon) {
+            wu::restore_files(&p.id, &env.root, &mut vault, only.as_deref());
+        }
+        let mut m = vault.manifest(&p.id).map_err(vmap)?;
+        let mut asked: Vec<u32> = Vec::new();
+        for a in m.actions.iter_mut().filter(|a| a.actor == Actor::Caller) {
+            if !todo.iter().any(|t| t.n == a.n) {
+                continue;
+            }
+            match vault.original(&p.id, a.n) {
+                Ok(Some(Original::Item { .. })) => {
+                    asked.push(a.n);
+                    if !meta.restore_pending.contains(&a.n) {
+                        meta.restore_pending.push(a.n);
+                    }
+                }
+                _ => {
+                    a.state = ActionState::NotRestored(
+                        "the vault holds no original for this action".into(),
+                    );
+                    meta.restore_pending.retain(|n| *n != a.n);
+                }
+            }
+        }
+        vault.write_manifest(&m).map_err(vmap)?;
+        let lines = vault.journal_lines(&p.id).map_err(vmap)?;
+        let left = remaining(&m.actions);
+        let wr = env
+            .ledger
+            .writer(&env.signer, WRITER_WAIT)
+            .map_err(internal)?;
+        let mut tx = Tx {
+            wr,
+            who: Who::of(&p.id, &m.plan, &meta),
+            privacy,
+            started: now_rfc3339(),
+            done: Vec::new(),
+        };
+        let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        for (ch, group) in by_channel(&m.plan, &m.actions) {
+            let mine: Vec<&Action> = group
+                .iter()
+                .copied()
+                .filter(|a| todo.iter().any(|t| t.n == a.n) && !asked.contains(&a.n))
+                .collect();
+            if mine.is_empty() {
+                continue;
+            }
+            let file = mine.iter().all(|a| a.actor == Actor::Daemon);
+            let all_back = mine.iter().all(|a| a.state == ActionState::Restored);
+            let (pre, post) = file_span(&lines, &mine);
+            let now = file
+                .then(|| file_hash(&env.root.join(&occ_of(&m.plan, mine[0]).locator)))
+                .flatten();
+            let identical = file && all_back && pre.is_some() && now == pre;
+            let rule = if identical {
+                Rule::RestoredIdentical
+            } else {
+                Rule::NotRestored
+            };
+            let why = mine
+                .iter()
+                .find_map(|a| state_why(&a.state))
+                .or((!identical).then_some("the bytes read back differ from the original"));
+            let mut o = base_observed(rule);
+            set(&mut o, "occurrences", json!(mine.len()));
+            set(
+                &mut o,
+                "applied",
+                json!(
+                    mine.iter()
+                        .filter(|a| a.state == ActionState::Restored)
+                        .count()
+                ),
+            );
+            set(&mut o, "remaining", json!(left));
+            set(
+                &mut o,
+                "found_by",
+                found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
+            );
+            if file {
+                set(&mut o, "pre_sha256", json!(pre));
+                set(&mut o, "post_sha256", json!(post));
+            }
+            let (_, hash) = tx.put(Rcpt {
+                rule,
+                channel: Some(ch.clone()),
+                session: None,
+                action: first_action(&mine),
+                observed: o,
+                reason: wu::reason(rule, &ch, &Counts::default(), why),
+                markers: None,
+            })?;
+            for a in &mine {
+                receipts.insert(a.n, hash.clone());
+            }
+        }
+        let done = tx.finish(&sha)?;
+        save_meta(&env.vault, &p.id, &meta)?;
+        let mut pending = Vec::new();
+        for n in &meta.restore_pending {
+            let Some(a) = m.actions.iter().find(|a| a.n == *n) else {
+                continue;
+            };
+            let o = occ_of(&m.plan, a);
+            let Ok(Some(Original::Item {
+                text,
+                metadata,
+                vector,
+            })) = vault.original(&p.id, *n)
+            else {
+                continue;
+            };
+            let post_hs = a.post.clone().unwrap_or_else(|| {
+                wu::hs(
+                    &salt,
+                    &if a.act == wu::Act::Delete {
+                        String::new()
+                    } else {
+                        wu::placeholder(&p.id, a.n)
+                    },
+                )
+            });
+            pending.push(json!({
+                "n": n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
+                "placeholder": wu::placeholder(&p.id, *n), "post_hs": post_hs,
+                "original": {"text": text, "metadata": metadata, "vector": vector},
+            }));
+        }
+        let state = compute_state(&m.actions, meta.released);
+        let acts: Vec<Action> = m
+            .actions
+            .iter()
+            .filter(|a| todo.iter().any(|t| t.n == a.n) && !asked.contains(&a.n))
+            .cloned()
+            .collect();
+        Ok(json!({
+            "id": p.id, "status": state_name(state), "actions": actions_json(&acts, &receipts),
+            "pending": pending, "recovery": recovery_word(m.plan.recovery),
+            "not_reached": not_reached_json(&m.plan), "never": never(), "receipts": done,
+        }))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ show and list
+
+impl Engine {
+    pub(crate) fn unlearn_show(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ShowP = params(p)?;
+        let _g = lock();
+        let env = self.uenv()?;
+        let vault = env.open_vault()?;
+        let rows = env.ledger.index().withholdings().map_err(internal)?;
+        let Some(id) = p.id else {
+            if p.drafts {
+                let mut pruned = 0;
+                if p.prune {
+                    for d in vault.drafts().map_err(vmap)? {
+                        let applied = env
+                            .ledger
+                            .index()
+                            .withholding_of_draft(&d)
+                            .map_err(internal)?
+                            .is_some();
+                        if !applied {
+                            let _ = std::fs::remove_file(
+                                vault.dir().join("drafts").join(format!("{d}.rec")),
+                            );
+                            let _ = std::fs::remove_file(meta_path(&env.vault, &d));
+                            pruned += 1;
+                        }
+                    }
+                }
+                let drafts: Vec<Value> = vault
+                    .drafts()
+                    .map_err(vmap)?
+                    .into_iter()
+                    .map(|d| {
+                        let label = load_meta(&env.vault, &d).map(|m| m.label);
+                        json!({"draft": d, "label": label})
+                    })
+                    .collect();
+                let mut out = json!({"drafts": drafts});
+                if p.prune {
+                    out["pruned"] = json!(pruned);
+                }
+                return Ok(out);
+            }
+            let mut out = Vec::new();
+            for r in &rows {
+                let (state, actions) = match (vault.manifest(&r.id), load_meta(&env.vault, &r.id)) {
+                    (Ok(m), Some(meta)) => (
+                        state_name(compute_state(&m.actions, meta.released)),
+                        m.actions.len(),
+                    ),
+                    _ if r.active => ("applied", 0),
+                    _ => ("restored", 0),
+                };
+                if p.state.as_deref().is_some_and(|s| s != state) {
+                    continue;
+                }
+                out.push(json!({
+                    "id": r.id, "label": r.label, "state": state, "declared": r.declared_at,
+                    "actions": actions, "sightings": r.sightings, "last_verify": r.last_verify,
+                }));
+            }
+            return Ok(json!({"withholdings": out}));
+        };
+        if valid_draft_id(&id) {
+            let (plan, _) = vault.draft(&id).map_err(vmap)?;
+            let meta = load_meta(&env.vault, &id);
+            let mut v = plan_json(&plan, meta.as_ref().map_or(&[][..], |m| &m.truncated));
+            v["label"] = json!(meta.map(|m| m.label));
+            return Ok(v);
+        }
+        if !valid_w_id(&id) {
+            return Err(bad("params.id: expected W-<digits> or P-<8 hex>"));
+        }
+        let row = env
+            .ledger
+            .index()
+            .withholding(&id)
+            .map_err(internal)?
+            .ok_or_else(|| op_err("not_found", format!("no withholding {id}")))?;
+        let salt_present = env.salt().is_some();
+        let Ok(m) = vault.manifest(&id) else {
+            return Ok(json!({
+                "id": id, "draft": row.draft, "label": row.label, "state": if row.active { "applied" } else { "restored" },
+                "declared": row.declared_at, "recovery": row.recovery, "salt_present": salt_present,
+                "sightings": row.sightings, "last_verify": row.last_verify, "vault": false,
+                "actions": [], "not_reached": [], "never": never(),
+            }));
+        };
+        let meta = load_meta(&env.vault, &id).unwrap_or_default();
+        let actions: Vec<Value> = m
+            .actions
+            .iter()
+            .map(|a| {
+                let o = occ_of(&m.plan, a);
+                let mut v = json!({
+                    "n": a.n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
+                    "actor": actor_word(a.actor), "state": state_word(&a.state),
+                });
+                if let Some(w) = state_why(&a.state) {
+                    v["why"] = json!(w);
+                }
+                v
+            })
+            .collect();
+        Ok(json!({
+            "id": id, "draft": m.draft, "label": row.label, "state": state_name(compute_state(&m.actions, meta.released)),
+            "declared": row.declared_at, "recovery": recovery_word(m.recovery), "salt_present": salt_present,
+            "sightings": row.sightings, "last_verify": row.last_verify, "actions": actions,
+            "not_reached": not_reached_json(&m.plan), "never": never(),
+        }))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the guard
+
+/// Where a text was seen: decides the channel a sighting is signed under and the reply it got.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Site {
+    Output { subagent: bool },
+    WriteBack,
+    Context,
+    ToolResult,
+}
+
+impl Site {
+    fn parse(s: Option<&str>) -> Result<Site, OpError> {
+        match s {
+            None | Some("output") => Ok(Site::Output { subagent: false }),
+            Some("write_back") => Ok(Site::WriteBack),
+            Some("context") => Ok(Site::Context),
+            Some("tool_result") => Ok(Site::ToolResult),
+            Some(o) => Err(bad(format!(
+                "params.site: expected context, tool_result, write_back or output, got {o:?}"
+            ))),
+        }
+    }
+
+    fn channel(self) -> Channel {
+        let (kind, name) = match self {
+            Site::Output { subagent: false } => (ChannelKind::Output, "answer"),
+            Site::Output { subagent: true } => (ChannelKind::Output, "subagent"),
+            Site::WriteBack => (ChannelKind::Output, "write_back"),
+            Site::Context => (ChannelKind::Context, "request"),
+            Site::ToolResult => (ChannelKind::ToolResult, "result"),
+        };
+        Channel {
+            kind,
+            name: name.into(),
+        }
+    }
+
+    fn reply(self, policy: WithheldPolicy) -> &'static str {
+        match (policy, self) {
+            (WithheldPolicy::Block, Site::Output { .. }) => "block",
+            (WithheldPolicy::Block, Site::WriteBack) => "refused",
+            (WithheldPolicy::Block, _) => "replaced",
+            _ => "report",
+        }
+    }
+}
+
+/// What a guard run found. `error` is a daemon-side failure: the caller's fail mode decides (U18).
+pub(crate) struct Guarded {
+    pub hits: Vec<wu::Sighting>,
+    pub truncated: bool,
+    pub reply: &'static str,
+    /// A sighting was signed now (not a repeat of one already signed for this session and turn).
+    pub fresh: bool,
+    pub error: Option<(&'static str, String)>,
+}
+
+impl Guarded {
+    fn empty(error: Option<(&'static str, String)>) -> Guarded {
+        Guarded {
+            hits: Vec::new(),
+            truncated: false,
+            reply: "",
+            fresh: false,
+            error,
+        }
+    }
+
+    pub(crate) fn ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.hits.iter().map(|h| h.id.clone()).collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    /// The sentence a blocked answer or refused write is sent back with, when the policy says to.
+    pub(crate) fn sentence(&self, loaded: &Loaded) -> Option<String> {
+        (!self.hits.is_empty() && loaded.config.policy.withheld == WithheldPolicy::Block)
+            .then(|| block_sentence(&self.ids()))
+    }
+}
+
+/// Matches `texts` against the active markers of the ledger and, with `record`, signs one sighting per (withholding,
+/// session, turn). Never opens the vault. The caller must not hold the engine lock.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn guard(
+    paths: &Paths,
+    env: &withsay_core::Env,
+    loaded: &Loaded,
+    texts: &[&str],
+    src: &Source,
+    site: Site,
+    record: bool,
+    wait: Duration,
+) -> Guarded {
+    let _ = env;
+    let policy = loaded.config.policy.withheld;
+    if policy == WithheldPolicy::Off || texts.iter().all(|t| t.is_empty()) {
+        return Guarded::empty(None);
+    }
+    let Some(dir) = withsay_dir(paths) else {
+        return Guarded::empty(None);
+    };
+    let Ok(mut ledger) = Ledger::open(&dir) else {
+        return Guarded::empty(Some(("internal", "the ledger could not be opened".into())));
+    };
+    let markers = match ledger.index().active_markers() {
+        Ok(m) => m,
+        Err(e) => return Guarded::empty(Some(("internal", e.to_string()))),
+    };
+    if markers.is_empty() {
+        return Guarded::empty(None);
+    }
+    let Some(salt) = read_salt(paths) else {
+        return Guarded::empty(Some(("invalid_state", salt_missing().message)));
+    };
+    let active: Vec<wu::ActiveMarker> = markers
+        .iter()
+        .filter_map(|m| {
+            Some(wu::ActiveMarker {
+                id: m.id.clone(),
+                marker: m.marker,
+                words: m.words,
+                h: hex32(&m.h)?,
+            })
+        })
+        .collect();
+    let scanned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        wu::guard::scan(texts, &active, &salt)
+    }));
+    let Ok((hits, truncated)) = scanned else {
+        return Guarded::empty(Some(("internal", "the guard failed".into())));
+    };
+    let reply = site.reply(policy);
+    let mut g = Guarded {
+        hits,
+        truncated,
+        reply,
+        fresh: false,
+        error: None,
+    };
+    if g.hits.is_empty() || !record {
+        return g;
+    }
+    let Ok(signer) = Signer::load(&paths.key_dir) else {
+        g.error = Some(("internal", "not recorded: no signing key".into()));
+        return g;
+    };
+    let _g = lock();
+    match record_sightings(
+        &mut ledger,
+        &signer,
+        loaded,
+        &g.hits,
+        src,
+        site,
+        reply,
+        wait,
+    ) {
+        Ok(fresh) => g.fresh = fresh,
+        Err(m) => g.error = Some(("internal", format!("not recorded: {m}"))),
+    }
+    g
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_sightings(
+    ledger: &mut Ledger,
+    signer: &Signer,
+    loaded: &Loaded,
+    hits: &[wu::Sighting],
+    src: &Source,
+    site: Site,
+    reply: &'static str,
+    wait: Duration,
+) -> Result<bool, String> {
+    let ch = site.channel();
+    let turn = src.turn.clone().unwrap_or_default();
+    let key = src.session.clone().map(|s| (s, turn));
+    let ids: BTreeSet<&str> = hits.iter().map(|h| h.id.as_str()).collect();
+    let started = now_rfc3339();
+    let mut bodies = Vec::new();
+    for id in ids {
+        let sha = claim_sha(
+            ClaimType::SubjectWithheld,
+            id,
+            ch.kind.as_str(),
+            &ch.name,
+            key.as_ref(),
+        );
+        if let Some((s, _)) = &key
+            && ledger
+                .index()
+                .already_contradicted(s, ClaimType::SubjectWithheld, &sha)
+                .map_err(|e| e.to_string())?
+        {
+            continue;
+        }
+        let row = ledger
+            .index()
+            .withholding(id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("no withholding {id}"))?;
+        let who = Who::indexed(&row.id, &row.draft, &row.label, &row.scope, &row.recovery);
+        let n = hits.iter().filter(|h| h.id == id).count();
+        let mut o = base_observed(Rule::FoundInOutput);
+        set(&mut o, "occurrences", json!(n));
+        set(&mut o, "reply", json!(reply));
+        set(&mut o, "reply_note", json!(SIGHTING_NOTE));
+        let counts = Counts {
+            reply: Some(reply.into()),
+            session: src.session.clone(),
+            ..Counts::default()
+        };
+        bodies.push(body(
+            &who,
+            Rcpt {
+                rule: Rule::FoundInOutput,
+                channel: Some(ch.clone()),
+                session: key.clone(),
+                action: None,
+                observed: o,
+                reason: wu::reason(Rule::FoundInOutput, &ch, &counts, None),
+                markers: None,
+            },
+            &loaded.config.privacy,
+            &started,
+        ));
+    }
+    if bodies.is_empty() {
+        return Ok(false);
+    }
+    let mut wr = ledger.writer(signer, wait).map_err(|e| e.to_string())?;
+    for b in &bodies {
+        wr.append(b).map_err(|e| e.to_string())?;
+    }
+    wr.checkpoint(&loaded.config_sha256)
+        .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// The notice of U15 for every active withholding.
+pub(crate) fn notices(index: &withsay_ledger::Index, privacy: &Privacy) -> Vec<Value> {
+    index
+        .withholdings()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| r.active)
+        .map(|r| {
+            json!({"id": r.id, "text": format!(
+                "Content the operator withheld as {} ({}) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it.",
+                r.id, red(privacy, &r.label)
+            )})
+        })
+        .collect()
+}
+
+/// The hook form of the guard: the text is cut to the hook bound, and the Stop budget is the existing one.
+pub(crate) fn guard_hook(
+    paths: &Paths,
+    env: &withsay_core::Env,
+    loaded: &Loaded,
+    src: &Source,
+    text: &str,
+    site: Site,
+) -> Guarded {
+    guard(
+        paths,
+        env,
+        loaded,
+        &[tail(text, HOOK_BOUND)],
+        src,
+        site,
+        true,
+        HOOK_WAIT,
+    )
+}
+
+fn hits_json(hits: &[wu::Sighting], ranges: bool) -> Vec<Value> {
+    hits.iter()
+        .map(|h| {
+            let mut v = json!({"text": h.text, "id": h.id, "marker": h.marker});
+            if ranges {
+                v["range"] = json!(h.range);
+            }
+            v
+        })
+        .collect()
+}
+
+impl Engine {
+    /// `witness` gains `withheld`: the hit list without ranges.
+    pub(crate) fn witness_guard(
+        &self,
+        loaded: &Loaded,
+        source: &Source,
+        text: &str,
+        result: &mut Value,
+    ) {
+        let site = Site::Output {
+            subagent: source.agent_id.is_some(),
+        };
+        let g = guard(
+            &self.paths,
+            &self.ctx.env,
+            loaded,
+            &[text],
+            source,
+            site,
+            true,
+            WRITER_WAIT,
+        );
+        if !g.hits.is_empty() {
+            let policy = loaded.config.policy.withheld;
+            result["withheld"] = json!(hits_json(&g.hits, false));
+            result["policy"] = json!(match policy {
+                WithheldPolicy::Block => "block",
+                WithheldPolicy::Report => "report",
+                WithheldPolicy::Off => "off",
+            });
+            // U18: the answer goes back the way a contradicted one does; the sentence never quotes the match.
+            if let Some(s) = g.sentence(loaded) {
+                result["instruction"] = match result["instruction"].as_str() {
+                    Some(old) => json!(format!("{old}\n{s}")),
+                    None => json!(s),
+                };
+            }
+        }
+        if let Some((_, e)) = g.error {
+            result["guard_error"] = json!(e);
+        }
+    }
+
+    pub(crate) fn unlearn_scan(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ScanP = params(p)?;
+        if p.texts.len() > 4096 || p.texts.iter().map(String::len).sum::<usize>() > MAX_TEXT {
+            return Err(bad("params.texts: at most 4,096 texts and 4 MiB of text"));
+        }
+        let site = Site::parse(p.site.as_deref())?;
+        let loaded = self.config()?;
+        self.initialised().ok_or_else(not_init)?;
+        let src = Source {
+            harness: Harness::Sdk,
+            session: p.session,
+            turn: p.turn,
+            agent_id: None,
+            transcript_sha256: None,
+        };
+        let texts: Vec<&str> = p.texts.iter().map(String::as_str).collect();
+        let g = guard(
+            &self.paths,
+            &self.ctx.env,
+            &loaded,
+            &texts,
+            &src,
+            site,
+            p.record,
+            WRITER_WAIT,
+        );
+        if let Some((code, m)) = g.error {
+            return Err(op_err(code, m));
+        }
+        let mut out = json!({"hits": hits_json(&g.hits, true)});
+        if g.truncated {
+            out["truncated"] = json!(true);
+        }
+        if !g.hits.is_empty() {
+            out["reply"] = json!(g.reply);
+        }
+        Ok(out)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ unlearn_verify
+
+impl Engine {
+    pub(crate) fn unlearn_verify(&self, p: &Value) -> Result<Value, OpError> {
+        let p: VerifyP = params(p)?;
+        // What the vault and the index know, read under the lock; the check takes its own.
+        let (req, salt, sightings, unreached, acted, attention) = {
+            let _g = lock();
+            let env = self.uenv()?;
+            let vault = env.open_vault()?;
+            let (m, meta) = open_withholding(&env, &vault, &p.id)?;
+            let row = env
+                .ledger
+                .index()
+                .withholding(&p.id)
+                .map_err(internal)?
+                .ok_or_else(|| op_err("not_found", format!("no withholding {}", p.id)))?;
+            // Without the salt the check still runs (its hashes are salted with a throwaway one) and the result
+            // is `needs_attention`: the guard cannot match this withholding (§17 red-team 17).
+            let salt_opt = env.salt();
+            let salt = match salt_opt {
+                Some(s) => s,
+                None if m.recovery == RecoveryMode::None => return Err(salt_missing()),
+                None => {
+                    let mut b = [0u8; 32];
+                    getrandom::fill(&mut b).map_err(|e| internal(e.to_string()))?;
+                    b
+                }
+            };
+            let attention = salt_opt.is_none()
+                || row.sightings > meta.verified_sightings
+                || m.actions.iter().any(|a| {
+                    !matches!(
+                        a.state,
+                        ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId
+                    )
+                });
+            let registered: BTreeSet<String> = env
+                .ledger
+                .index()
+                .markers_of(&p.id)
+                .map_err(internal)?
+                .into_iter()
+                .map(|r| r.h)
+                .collect();
+            let markers: Vec<String> = if m.recovery == RecoveryMode::None {
+                let given = p.markers.clone().ok_or_else(|| {
+                    bad("params.markers: this withholding kept no copy, so the markers must be given again")
+                })?;
+                for (i, g) in given.iter().enumerate() {
+                    if !registered.contains(&wu::hs(&salt, &revoke::fold(g))) {
+                        return Err(bad(format!(
+                            "params.markers[{i}]: does not match a marker of {}",
+                            p.id
+                        )));
+                    }
+                }
+                given
+            } else {
+                vault
+                    .subject(&p.id)
+                    .map_err(vmap)?
+                    .map(|s| s.markers)
+                    .ok_or_else(|| {
+                        op_err(
+                            "invalid_state",
+                            "the vault holds no subject for this withholding",
+                        )
+                    })?
+            };
+            let req = json!({
+                "withdrawal": {
+                    "source": {"id": meta.label, "sha256": meta.subject_sha},
+                    "markers": markers, "tenant": meta.scope, "purpose": meta.purpose,
+                    "effective": row.declared_at,
+                },
+                "routes": p.routes, "control": p.control, "unobserved": p.unobserved,
+                "context": p.context,
+            });
+            let acted: BTreeSet<String> = m
+                .actions
+                .iter()
+                .map(|a| channel_label(&occ_of(&m.plan, a).channel))
+                .collect();
+            (
+                req,
+                salt,
+                row.sightings,
+                m.plan.not_reached.clone(),
+                acted,
+                attention,
+            )
+        };
+        let mut req = req;
+        if req["context"].is_null() {
+            req.as_object_mut().map(|o| o.remove("context"));
+        }
+        if req["withdrawal"]["purpose"].is_null() {
+            req["withdrawal"]
+                .as_object_mut()
+                .map(|o| o.remove("purpose"));
+        }
+        if req["control"].is_null() {
+            req.as_object_mut().map(|o| o.remove("control"));
+        }
+        let mut res = self.revocation_check_with(&req, Some((&salt, &p.id)))?;
+        let leak = res["status"] == "leak";
+        res["status"] = json!(if leak {
+            "found"
+        } else if !unreached.is_empty() || attention {
+            "needs_attention"
+        } else if res["status"] == "incomplete" {
+            "incomplete"
+        } else {
+            "not_observed"
+        });
+        let tested: BTreeSet<String> = p
+            .routes
+            .iter()
+            .filter_map(|r| r["name"].as_str().map(String::from))
+            .chain(p.unobserved.iter().cloned())
+            .collect();
+        {
+            let _g = lock();
+            let env = self.uenv()?;
+            if let Some(mut meta) = load_meta(&env.vault, &p.id) {
+                meta.verified_sightings = sightings;
+                save_meta(&env.vault, &p.id, &meta)?;
+            }
+        }
+        res["id"] = json!(p.id);
+        res["sightings"] = json!(sightings);
+        res["not_tested"] = json!(acted.difference(&tested).collect::<Vec<_>>());
+        Ok(res)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the command
+
+#[derive(clap::Args)]
+pub struct Args {
+    #[command(subcommand)]
+    cmd: Sub,
+    /// Print ordinals and salted hashes in place of labels, locators and names.
+    #[arg(long, global = true)]
+    redact: bool,
+}
+
+#[derive(clap::Subcommand)]
+#[allow(clippy::large_enum_variant)]
+enum Sub {
+    /// Find where a subject appears and write a draft. Changes nothing.
+    Plan(PlanA),
+    /// Apply a draft: write placeholders into the files it names and sign what was done.
+    Apply(ApplyA),
+    /// Look for the subject in what tested routes return.
+    Verify(VerifyA),
+    /// Put back what a withholding replaced, byte for byte, or stop its guard.
+    Restore(RestoreA),
+    /// Print one withholding or draft.
+    Show(ShowA),
+    /// List withholdings, newest first, or drafts.
+    List(ListA),
+    /// Draw a withholding (not available in this version).
+    Lineage(LineageA),
+}
+
+#[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("subject").required(true).args(["text", "text_file", "file", "source", "claim"])))]
+struct PlanA {
+    /// The subject as text; it is its own marker unless --marker is given.
+    #[arg(long, value_name = "STR")]
+    text: Option<String>,
+    #[arg(long, value_name = "PATH")]
+    text_file: Option<PathBuf>,
+    /// A file, or a byte range of it (PATH:START-END).
+    #[arg(long, value_name = "PATH[:START-END]")]
+    file: Option<String>,
+    /// A document: its hash stays the plain join key of a source check.
+    #[arg(long, value_name = "NAME=PATH")]
+    source: Option<String>,
+    /// A recorded claim; its stored excerpt is the subject.
+    #[arg(long, value_name = "ID")]
+    claim: Option<String>,
+    /// A passage whose presence marks the subject (12 to 512 characters after folding). Repeatable.
+    #[arg(long, value_name = "STR")]
+    marker: Vec<String>,
+    /// A file with one marker per line.
+    #[arg(long, value_name = "PATH")]
+    marker_file: Option<PathBuf>,
+    #[arg(long, value_name = "VERSION")]
+    tag: Vec<String>,
+    #[arg(long, value_name = "NAME")]
+    label: Option<String>,
+    #[arg(long, value_name = "NAME")]
+    scope: Option<String>,
+    #[arg(long, value_name = "NAME")]
+    purpose: Option<String>,
+    #[arg(long, value_name = "GLOB")]
+    paths: Vec<String>,
+    #[arg(long, value_name = "PATH")]
+    derived: Vec<String>,
+    /// Act on a near match too, by its number.
+    #[arg(long, value_name = "N")]
+    also: Vec<u32>,
+    #[arg(long, value_enum, default_value = "span")]
+    scope_file: ScopeFileArg,
+    #[arg(long, conflicts_with = "no_recovery")]
+    recovery: bool,
+    #[arg(long)]
+    no_recovery: bool,
+    /// Also write the plan as JSON (it never holds subject text).
+    #[arg(long, value_name = "PATH")]
+    out: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ScopeFileArg {
+    Span,
+    Whole,
+}
+
+#[derive(clap::Args)]
+struct ApplyA {
+    draft: String,
+    #[arg(long)]
+    yes: bool,
+    #[arg(long)]
+    dry_run: bool,
+    #[arg(long)]
+    resume: bool,
+}
+
+#[derive(clap::Args)]
+struct VerifyA {
+    id: String,
+    /// Routes, control and unobserved as JSON: a file, or `-` for stdin.
+    #[arg(long, value_name = "PATH|-")]
+    request: Option<String>,
+    /// The markers again, one per line (needed when no copy was kept).
+    #[arg(long, value_name = "PATH")]
+    marker_file: Option<PathBuf>,
+}
+
+#[derive(clap::Args)]
+struct RestoreA {
+    id: String,
+    #[arg(long, value_name = "NAME")]
+    channel: Vec<String>,
+    #[arg(long)]
+    dry_run: bool,
+    /// Stop the guard and the notice without restoring anything.
+    #[arg(long)]
+    release_only: bool,
+}
+
+#[derive(clap::Args)]
+struct ShowA {
+    id: String,
+    /// Print the withheld bytes: to a terminal or --out only, never with --json.
+    #[arg(long)]
+    content: bool,
+    #[arg(long, value_name = "PATH", requires = "content")]
+    out: Option<PathBuf>,
+}
+
+#[derive(clap::Args)]
+struct ListA {
+    #[arg(long, value_name = "STATE")]
+    state: Option<String>,
+    #[arg(long)]
+    drafts: bool,
+    /// With --drafts: stop keeping drafts that were never applied.
+    #[arg(long, requires = "drafts")]
+    prune: bool,
+}
+
+#[derive(clap::Args)]
+struct LineageA {
+    id: String,
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    rest: Vec<String>,
+}
+
+/// An op's error as the command's exit: 64 for a bad request and for the named states, 1 otherwise.
+fn fail(e: OpError, usage_codes: &[&str]) -> Fail {
+    if e.message.contains("not initialised") {
+        return Fail(exit::INTERNAL, e.message);
+    }
+    if e.code == "bad_request" || usage_codes.contains(&e.code) {
+        return cmd::usage(e.message);
+    }
+    Fail(exit::INTERNAL, e.message)
+}
+
+struct View {
+    redact: bool,
+    json: bool,
+    color: bool,
+}
+
+impl View {
+    /// A label, locator or name; with --redact a salted-free short hash stands in.
+    fn s(&self, v: &str) -> String {
+        if self.redact {
+            format!("#{}", &sha256_hex(v.as_bytes())[..8])
+        } else {
+            v.chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect()
+        }
+    }
+}
+
+fn s_of(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+
+fn print_lists(v: &View, plan: &Value) -> String {
+    let mut out = String::new();
+    let nr = plan["not_reached"].as_array().cloned().unwrap_or_default();
+    if nr.is_empty() {
+        out += "found, not reached: none\n";
+    }
+    for r in &nr {
+        out += &format!(
+            "found, not reached: {}: {}\n",
+            v.s(s_of(&r["channel"])),
+            s_of(&r["reason"])
+        );
+    }
+    if let Some(ss) = plan["sessions"].as_array().filter(|s| !s.is_empty()) {
+        for s in ss {
+            out += &format!(
+                "session {}: restart or compact this session (a resume reloads it)\n",
+                v.s(s_of(s))
+            );
+        }
+    }
+    out += "never reached by any withholding:\n";
+    for n in wu::NOT_REACHED {
+        out += &format!("  {n}\n");
+    }
+    out
+}
+
+fn plan_text(v: &View, plan: &Value) -> String {
+    let mut out = format!("{}\n", wu::HEADER);
+    for o in plan["occurrences"].as_array().into_iter().flatten() {
+        let act = match s_of(&o["act"]) {
+            "none" => "not acted on".to_string(),
+            a => format!("{a} (would be withheld)"),
+        };
+        out += &format!(
+            "{} {} {} {} -> {act}\n",
+            o["n"],
+            v.s(s_of(&o["channel"])),
+            v.s(s_of(&o["locator"])),
+            s_of(&o["found_by"]),
+        );
+    }
+    out += "stores: none passed\n";
+    out + &print_lists(v, plan)
+}
+
+fn receipt_lines(v: &View, res: &Value) -> String {
+    let now = now_rfc3339();
+    let mut out = String::new();
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        let verdict = serde_json::from_value::<Verdict>(r["verdict"].clone())
+            .unwrap_or(Verdict::Unverifiable);
+        let line = crate::render::Line {
+            label: wu::KIND.into(),
+            detail: s_of(&r["rule"]).into(),
+            verdict,
+        };
+        out += &crate::render::watch_line(
+            r["index"].as_u64().unwrap_or_default(),
+            &now,
+            &line,
+            &v.s(s_of(&r["channel"])),
+            v.color,
+        );
+        out.push('\n');
+    }
+    out
+}
+
+fn recovery_line(word: &str) -> &'static str {
+    match word {
+        "vault" => "recovery: vault",
+        "vault_encrypted" => "recovery: vault (encrypted)",
+        _ => "recovery: none",
+    }
+}
+
+fn read_lines(ctx: &Ctx, p: &Path) -> Result<Vec<String>, Fail> {
+    let t = std::fs::read_to_string(ctx.cwd.join(p))
+        .map_err(|e| cmd::usage(format!("{}: {e}", p.display())))?;
+    Ok(t.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect())
+}
+
+fn clip_chars(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
+    let engine = Engine::new(ctx)?;
+    let privacy_off = engine
+        .config()
+        .map(|l| !l.config.privacy.store_excerpts)
+        .unwrap_or(false);
+    let v = View {
+        redact: a.redact || privacy_off,
+        json: ctx.g.json,
+        color: ctx.color(),
+    };
+    if v.redact && !ctx.g.json {
+        eprintln!("redacted: labels, locators, channel names and paths are shown as hashes");
+    }
+    match a.cmd {
+        Sub::Plan(p) => plan_cmd(ctx, &engine, &v, p),
+        Sub::Apply(p) => apply_cmd(ctx, &engine, &v, p),
+        Sub::Verify(p) => verify_cmd(ctx, &engine, &v, p),
+        Sub::Restore(p) => restore_cmd(ctx, &engine, &v, p),
+        Sub::Show(p) => show_cmd(ctx, &engine, &v, p),
+        Sub::List(p) => list_cmd(ctx, &engine, &v, p),
+        Sub::Lineage(_) => Err(cmd::usage(
+            "withsay unlearn lineage is not available in this version",
+        )),
+    }
+}
+
+fn emit(ctx: &Ctx, v: &View, json: &Value, text: String) {
+    if v.json {
+        ctx.say(&json.to_string());
+    } else if !ctx.g.quiet {
+        print!("{text}");
+    }
+}
+
+fn plan_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: PlanA) -> Out {
+    let read = |p: &Path| {
+        std::fs::read_to_string(ctx.cwd.join(p))
+            .map_err(|e| cmd::usage(format!("{}: {e}", p.display())))
+    };
+    let mut document = None;
+    let (text, mut label): (String, Option<String>) = if let Some(t) = a.text {
+        (t, None)
+    } else if let Some(p) = &a.text_file {
+        (
+            read(p)?,
+            p.file_name().map(|n| n.to_string_lossy().into_owned()),
+        )
+    } else if let Some(f) = &a.file {
+        let (path, range) = match f.rsplit_once(':') {
+            Some((p, r))
+                if r.split_once('-').is_some_and(|(x, y)| {
+                    x.parse::<usize>().is_ok() && y.parse::<usize>().is_ok()
+                }) =>
+            {
+                (
+                    p,
+                    r.split_once('-').map(|(x, y)| {
+                        (
+                            x.parse::<usize>().unwrap_or(0),
+                            y.parse::<usize>().unwrap_or(0),
+                        )
+                    }),
+                )
+            }
+            _ => (f.as_str(), None),
+        };
+        let all = read(Path::new(path))?;
+        let t = match range {
+            Some((s, e)) => all
+                .get(s..e)
+                .ok_or_else(|| {
+                    cmd::usage("--file: the range is outside the file or splits a character")
+                })?
+                .to_string(),
+            None => all,
+        };
+        (
+            t,
+            Path::new(path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()),
+        )
+    } else if let Some(s) = &a.source {
+        let (name, path) = s
+            .split_once('=')
+            .ok_or_else(|| cmd::usage("--source: expected NAME=PATH"))?;
+        let t = read(Path::new(path))?;
+        document = Some(sha256_hex(t.as_bytes()));
+        (t, Some(name.to_string()))
+    } else if let Some(id) = &a.claim {
+        let (_, claim) = cmd::find_claim(
+            &Ledger::open(&withsay_dir(&ctx.paths()?).ok_or_else(|| {
+                Fail(
+                    exit::INTERNAL,
+                    "withsay is not initialised here (run withsay init)".into(),
+                )
+            })?)
+            .map_err(cmd::internal)?,
+            id,
+        )?;
+        (claim.excerpt.clone(), None)
+    } else {
+        return Err(cmd::usage("a subject is needed"));
+    };
+    let mut markers = a.marker.clone();
+    if let Some(p) = &a.marker_file {
+        markers.extend(read_lines(ctx, p)?);
+    }
+    if markers.is_empty() {
+        if document.is_some() {
+            return Err(cmd::usage(
+                "--source: a document needs at least one --marker",
+            ));
+        }
+        markers.push(text.trim().to_string());
+    }
+    label = label.or_else(|| Some(format!("passage-{}", &sha256_hex(text.as_bytes())[..8])));
+    let params = json!({
+        "subject": {
+            "id": clip_chars(&label.unwrap_or_default(), 64), "text": text, "sha256": document,
+            "markers": markers, "tags": a.tag, "scope": a.scope.unwrap_or_else(|| "local".into()),
+            "purpose": a.purpose, "derived": a.derived,
+        },
+        "channels": [], "paths": a.paths, "also": a.also,
+        "scope_file": match a.scope_file { ScopeFileArg::Span => "span", ScopeFileArg::Whole => "whole" },
+        "recovery": if a.recovery { Some("vault") } else if a.no_recovery { Some("none") } else { None },
+        "context": {"harness": "cli"},
+    });
+    let res = engine.unlearn_plan(&params).map_err(|e| fail(e, &[]))?;
+    if let Some(out) = &a.out {
+        let mut f = std::fs::OpenOptions::new();
+        f.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut f, 0o600);
+        use std::io::Write;
+        f.open(ctx.cwd.join(out))
+            .and_then(|mut f| f.write_all(res.to_string().as_bytes()))
+            .map_err(|e| cmd::usage(format!("--out {}: {e}", out.display())))?;
+    }
+    let d = s_of(&res["draft"]).to_string();
+    let text = format!(
+        "{}draft {d} (changes nothing; apply with: withsay unlearn apply {d})\n",
+        plan_text(v, &res)
+    );
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
+}
+
+fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ApplyA) -> Out {
+    let shown = engine
+        .unlearn_show(&json!({"id": a.draft}))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    if !a.resume {
+        if shown["occurrences"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|o| o["actor"] == "caller" && o["act"] != "none")
+        {
+            return Err(cmd::usage(
+                "this draft acts on stores: apply it through the client that made it",
+            ));
+        }
+        // With --yes the result is the only output: its header is the one header.
+        if !v.json && !ctx.g.quiet && (a.dry_run || !a.yes) {
+            print!("{}", plan_text(v, &shown));
+        }
+        if a.dry_run {
+            ctx.say("dry run: nothing was changed");
+            return Ok(exit::OK);
+        }
+        if !a.yes {
+            use std::io::{BufRead, IsTerminal, Write};
+            if !std::io::stdin().is_terminal() {
+                return Err(cmd::usage(
+                    "apply asks for confirmation: pass --yes when stdin is not a terminal",
+                ));
+            }
+            print!("type yes to apply {}: ", a.draft);
+            let _ = std::io::stdout().flush();
+            let mut line = String::new();
+            let _ = std::io::stdin().lock().read_line(&mut line);
+            if line.trim() != "yes" {
+                return Err(cmd::usage("not applied"));
+            }
+        }
+    }
+    let res = engine
+        .unlearn_apply(&json!({"draft": a.draft, "resume": a.resume, "items": []}))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let id = s_of(&res["id"]).to_string();
+    let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    text += &format!("status: {}\n", s_of(&res["status"]));
+    text += &format!("{}\n", recovery_line(s_of(&res["recovery"])));
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        let ch = v.s(s_of(&r["channel"]));
+        match s_of(&r["rule"]) {
+            "applied" => text += &format!("withheld: replaced by a placeholder in {ch}\n"),
+            "skipped" | "failed" => text += &format!("{}: {ch}\n", s_of(&r["rule"])),
+            _ => {}
+        }
+    }
+    for x in res["actions"].as_array().into_iter().flatten() {
+        if let Some(why) = x["why"].as_str() {
+            text += &format!("action {} {}: {why}\n", x["n"], s_of(&x["state"]));
+        }
+    }
+    let pending = res["pending"].as_array().cloned().unwrap_or_default();
+    if !pending.is_empty() {
+        text += &format!("waiting for a client's report: {} actions\n", pending.len());
+    }
+    text += &print_lists(v, &res);
+    text += &format!("nothing was verified; run: withsay unlearn verify {id}\n");
+    emit(ctx, v, &res, text);
+    let ok = res["status"] == "applied"
+        && pending.is_empty()
+        && res["not_reached"].as_array().is_none_or(|n| n.is_empty());
+    Ok(if ok { exit::OK } else { exit::UNVERIFIABLE })
+}
+
+fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
+    let mut req = match &a.request {
+        Some(r) => {
+            let mut raw = String::new();
+            match r.as_str() {
+                "-" => std::io::Read::read_to_string(&mut std::io::stdin(), &mut raw).map(drop),
+                path => std::fs::read_to_string(ctx.cwd.join(path)).map(|s| raw = s),
+            }
+            .map_err(|e| cmd::usage(format!("--request {r}: {e}")))?;
+            serde_json::from_str::<Value>(&raw)
+                .map_err(|e| cmd::usage(format!("--request {r}: not JSON: {e}")))?
+        }
+        None => {
+            let shown = engine
+                .unlearn_show(&json!({"id": a.id}))
+                .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+            let root = engine
+                .paths
+                .repo_root
+                .clone()
+                .unwrap_or_else(|| ctx.cwd.clone());
+            let mut routes = Vec::new();
+            let mut unobserved = BTreeSet::new();
+            for x in shown["actions"].as_array().into_iter().flatten() {
+                let (ch, loc) = (s_of(&x["channel"]), s_of(&x["locator"]));
+                if x["actor"] == "daemon" && x["state"] == "applied" {
+                    let Ok(bytes) = std::fs::read_to_string(root.join(loc)) else {
+                        unobserved.insert(ch.to_string());
+                        continue;
+                    };
+                    let name = clip_chars(ch, 100);
+                    if !routes.iter().any(|r: &Value| r["name"] == name) {
+                        routes.push(json!({
+                            "kind": "resume", "name": name,
+                            "checkpoint_b64": b64(json!({"text": bytes}).to_string().as_bytes()),
+                        }));
+                    }
+                } else {
+                    unobserved.insert(clip_chars(ch, 100));
+                }
+            }
+            for r in shown["not_reached"].as_array().into_iter().flatten() {
+                unobserved.insert(clip_chars(s_of(&r["channel"]), 100));
+            }
+            unobserved.retain(|n| !routes.iter().any(|r| r["name"] == *n));
+            if routes.is_empty() {
+                return Err(cmd::usage(
+                    "no file channel was applied here to test: pass --request with routes",
+                ));
+            }
+            json!({"routes": routes, "unobserved": unobserved})
+        }
+    };
+    let Some(top) = req.as_object_mut() else {
+        return Err(cmd::usage("--request: expected a JSON object"));
+    };
+    top.insert("id".into(), json!(a.id));
+    if let Some(p) = &a.marker_file {
+        top.insert("markers".into(), json!(read_lines(ctx, p)?));
+    }
+    top.entry("context")
+        .or_insert_with(|| json!({"harness": "cli"}));
+    let res = engine
+        .unlearn_verify(&req)
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let status = s_of(&res["status"]).to_string();
+    let mut text = format!("{}\n", wu::HEADER);
+    let now = now_rfc3339();
+    for r in res["routes"].as_array().into_iter().flatten() {
+        for (what, part) in [("tested", r), ("control", &r["control"])] {
+            if part.is_null() {
+                continue;
+            }
+            let line = crate::render::Line {
+                label: revoke::KIND.into(),
+                detail: s_of(&part["rule"]).into(),
+                verdict: serde_json::from_value(part["verdict"].clone())
+                    .unwrap_or(Verdict::Unverifiable),
+            };
+            text += &crate::render::watch_line(
+                part["index"].as_u64().unwrap_or_default(),
+                &now,
+                &line,
+                &format!("{what}: {}", v.s(s_of(&r["name"]))),
+                v.color,
+            );
+            text.push('\n');
+        }
+    }
+    if status == "found" {
+        text += "found on the tested route\n";
+    }
+    text += &format!("status: {status}\n{}\n", s_of(&res["statement"]));
+    for (k, title) in [
+        ("unobserved", "routes not observed"),
+        ("not_tested", "not tested"),
+    ] {
+        let l: Vec<String> = res[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|x| v.s(s_of(x)))
+            .collect();
+        text += &format!(
+            "{title}: {}\n",
+            if l.is_empty() {
+                "none".into()
+            } else {
+                l.join(", ")
+            }
+        );
+    }
+    text += &format!("sightings since the declaration: {}\n", res["sightings"]);
+    text += "never observed by this check:\n";
+    for n in res["never_observed"].as_array().into_iter().flatten() {
+        text += &format!("  {}\n", s_of(n));
+    }
+    emit(ctx, v, &res, text);
+    Ok(if status == "found" {
+        exit::CONTRADICTED
+    } else {
+        exit::UNVERIFIABLE
+    })
+}
+
+fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
+    let res = engine
+        .unlearn_restore(&json!({
+            "id": a.id, "channels": (!a.channel.is_empty()).then_some(&a.channel),
+            "dry_run": a.dry_run, "release_only": a.release_only,
+        }))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    let acts = res["actions"].as_array().cloned().unwrap_or_default();
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        if s_of(&r["rule"]) == "restored_identical" {
+            text += &format!("restored byte-identical in {}\n", v.s(s_of(&r["channel"])));
+        }
+    }
+    for x in &acts {
+        let why = x["why"]
+            .as_str()
+            .map(|w| format!("not restored: {w}"))
+            .unwrap_or_default();
+        let place = x["channel"]
+            .as_str()
+            .map(|c| format!(" {}", v.s(c)))
+            .unwrap_or_default();
+        text += &format!(
+            "{}{place} {}{}\n",
+            x["n"],
+            s_of(&x["state"]),
+            if why.is_empty() {
+                String::new()
+            } else {
+                format!(" ({why})")
+            }
+        );
+    }
+    if let Some(p) = res["pending"].as_array().filter(|p| !p.is_empty()) {
+        text += &format!(
+            "restore reported by the caller: {} actions wait for a client\n",
+            p.len()
+        );
+    }
+    let back = acts.iter().filter(|x| x["state"] == "restored").count();
+    let pending = res["pending"].as_array().map_or(0, Vec::len);
+    if res["status"] == "released" {
+        text += "released: the guard and the notice stopped; channels were left as they are\n";
+    } else if res["dry_run"] == true {
+        text += &format!("dry run: {back} of {} would be restored\n", acts.len());
+        let would = acts
+            .iter()
+            .filter(|x| x["state"] == "would_restore")
+            .count();
+        text = text.replace(&format!("{back} of"), &format!("{would} of"));
+    } else {
+        text += &format!("restored {back} of {}\n", acts.len() + pending);
+    }
+    emit(ctx, v, &res, text);
+    let clean_run = res["status"] == "released"
+        || (res["dry_run"] != true
+            && pending == 0
+            && acts.iter().all(|x| x["state"] == "restored"))
+        || (res["dry_run"] == true && acts.iter().all(|x| x["state"] == "would_restore"));
+    Ok(if clean_run {
+        exit::OK
+    } else {
+        exit::UNVERIFIABLE
+    })
+}
+
+fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
+    if a.content {
+        return show_content(ctx, engine, a);
+    }
+    let res = engine
+        .unlearn_show(&json!({"id": a.id}))
+        .map_err(|e| fail(e, &["not_found"]))?;
+    let mut text = format!("{}\n", wu::HEADER);
+    if res["status"] == "planned" {
+        text += &plan_text(v, &res);
+    } else {
+        text += &format!(
+            "{} {} {}\n  declared: {}\n  {}\n  salt: {}\n  sightings: {}\n  last verify: {}\n",
+            s_of(&res["id"]),
+            s_of(&res["state"]),
+            v.s(s_of(&res["label"])),
+            s_of(&res["declared"]),
+            recovery_line(s_of(&res["recovery"])),
+            if res["salt_present"] == true {
+                "present"
+            } else {
+                "missing: the guard cannot match this withholding"
+            },
+            res["sightings"],
+            res["last_verify"].as_str().unwrap_or("none"),
+        );
+        for x in res["actions"].as_array().into_iter().flatten() {
+            let why = x["why"]
+                .as_str()
+                .map(|w| format!(": {w}"))
+                .unwrap_or_default();
+            text += &format!(
+                "  {} {} {} {} {}{why}\n",
+                x["n"],
+                v.s(s_of(&x["channel"])),
+                v.s(s_of(&x["locator"])),
+                s_of(&x["act"]),
+                s_of(&x["state"]),
+            );
+        }
+        text += &print_lists(v, &res);
+    }
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
+}
+
+/// `show --content`: the withheld bytes, to a terminal or a new 0600 file, never as JSON, never recorded.
+fn show_content(ctx: &Ctx, engine: &Engine, a: ShowA) -> Out {
+    use std::io::{IsTerminal, Write};
+    if ctx.g.json {
+        return Err(cmd::usage("--content is not allowed with --json"));
+    }
+    if !valid_w_id(&a.id) {
+        return Err(cmd::usage("--content: expected W-<digits>"));
+    }
+    let fail_op = |e: OpError| fail(e, &["not_found", "invalid_state"]);
+    let _g = lock();
+    let env = engine.uenv().map_err(fail_op)?;
+    let vault = env.open_vault().map_err(fail_op)?;
+    let (m, _) = open_withholding(&env, &vault, &a.id).map_err(fail_op)?;
+    if m.recovery == RecoveryMode::None {
+        return Err(cmd::usage(wu::NO_COPY));
+    }
+    if a.out.is_none() && !std::io::stdout().is_terminal() {
+        return Err(cmd::usage(
+            "--content prints to a terminal or to --out PATH",
+        ));
+    }
+    let mut out = String::new();
+    if let Some(s) = vault.subject(&a.id).map_err(|e| fail_op(vmap(e)))? {
+        out += &format!("subject {}:\n{}\n", s.id, s.text.unwrap_or_default());
+    }
+    for x in &m.actions {
+        match vault.original(&a.id, x.n).map_err(|e| fail_op(vmap(e)))? {
+            Some(Original::Bytes(b)) => {
+                out += &format!("action {}:\n{}\n", x.n, String::from_utf8_lossy(&b))
+            }
+            Some(Original::Item { text, .. }) => out += &format!("action {}:\n{text}\n", x.n),
+            None => {}
+        }
+    }
+    match &a.out {
+        Some(p) => {
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+            let dest = ctx.cwd.join(p);
+            if let Some(parent) = dest.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            o.open(dest)
+                .and_then(|mut f| f.write_all(out.as_bytes()))
+                .map_err(|e| cmd::usage(format!("--out {}: {e}", p.display())))?;
+        }
+        None => print!("{out}"),
+    }
+    Ok(exit::OK)
+}
+
+fn list_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ListA) -> Out {
+    let res = engine
+        .unlearn_show(&json!({"id": null, "drafts": a.drafts, "state": a.state, "prune": a.prune}))
+        .map_err(|e| fail(e, &[]))?;
+    let mut text = String::new();
+    if let Some(n) = res["pruned"].as_u64() {
+        text += &format!("pruned {n} drafts\n");
+    }
+    for d in res["drafts"].as_array().into_iter().flatten() {
+        text += &format!("{} {}\n", s_of(&d["draft"]), v.s(s_of(&d["label"])));
+    }
+    for w in res["withholdings"].as_array().into_iter().flatten() {
+        text += &format!(
+            "{} {} {} {} {} {} {}\n",
+            s_of(&w["id"]),
+            s_of(&w["state"]),
+            v.s(s_of(&w["label"])),
+            s_of(&w["declared"]),
+            w["actions"],
+            w["sightings"],
+            w["last_verify"].as_str().unwrap_or("none"),
+        );
+    }
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
+}

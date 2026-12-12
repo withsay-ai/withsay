@@ -31,11 +31,26 @@ pub struct Options {
     /// `--source NAME=PATH` documents, read by the operator before start (§17 G13): `(name, text)`, attached to
     /// every witness. Never taken from the agent.
     pub sources: Vec<(String, String)>,
+    /// `--withhold`: the text blocks of every `tools/call` result go through the caller's [`Scan`] and each
+    /// matched span is replaced by `[withheld W-id]` before the client reads it. Off by default (unlearn.md U17).
+    pub withhold: bool,
 }
 
 /// Witness params (§5.4) in, witness result out. Err = message for the tool result text.
 pub type Witness<'a> =
     dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String> + Send + 'a;
+
+/// One matched span of a text, in bytes of the text as sent, and the withholding that matched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Span {
+    pub text: usize,
+    pub range: (usize, usize),
+    pub id: String,
+}
+
+/// The texts of one tool result in, the spans to replace out. Err = the scan could not run: the result is
+/// forwarded as it came (the guard's fail mode is open) and one line goes to stderr.
+pub type Scan<'a> = dyn FnMut(&[String]) -> Result<Vec<Span>, String> + Send + 'a;
 
 enum Event {
     Client(Vec<u8>),
@@ -53,6 +68,18 @@ pub fn run<R: Read + Send + 'static, W: Write + Send>(
     client_out: W,
     witness: &mut Witness,
 ) -> io::Result<i32> {
+    run_with_scan(opts, client_in, client_out, witness, None)
+}
+
+/// [`run`] with a [`Scan`] for `Options::withhold`. Without a scan, `withhold` does nothing.
+pub fn run_with_scan<R: Read + Send + 'static, W: Write + Send>(
+    opts: &Options,
+    client_in: R,
+    client_out: W,
+    witness: &mut Witness,
+    scan: Option<&mut Scan>,
+) -> io::Result<i32> {
+    let scan = scan.filter(|_| opts.withhold).map(Mutex::new);
     let (prog, args) = opts
         .upstream
         .split_first()
@@ -78,8 +105,15 @@ pub fn run<R: Read + Send + 'static, W: Write + Send>(
     let code = std::thread::scope(|s| {
         s.spawn(|| {
             lines(up_out, |line| {
-                let replaced = lock(&state).upstream_line(&line);
-                send(&out, replaced.as_deref().unwrap_or(&line));
+                let mut st = lock(&state);
+                // The spans are replaced first, so the trace and the history hold what the client got.
+                let masked = scan
+                    .as_ref()
+                    .and_then(|s| st.withhold_result(&line, &mut **lock(s)));
+                let current: &[u8] = masked.as_deref().unwrap_or(&line);
+                let replaced = st.upstream_line(current);
+                drop(st);
+                send(&out, replaced.as_deref().unwrap_or(current));
                 true
             });
             let _ = tx.send(Event::UpstreamEof);

@@ -198,6 +198,13 @@ impl Engine {
             "trace" => self.trace(p),
             "health" => self.health(),
             "revocation_check" => self.revocation_check(p),
+            "unlearn_plan" => self.unlearn_plan(p),
+            "unlearn_apply" => self.unlearn_apply(p),
+            "unlearn_report" => self.unlearn_report(p),
+            "unlearn_verify" => self.unlearn_verify(p),
+            "unlearn_restore" => self.unlearn_restore(p),
+            "unlearn_show" => self.unlearn_show(p),
+            "unlearn_scan" => self.unlearn_scan(p),
             _ => Err(op_err("unknown_op", format!("unknown op {op:?}"))),
         }
     }
@@ -512,6 +519,9 @@ impl Engine {
                 "calls": trace.calls.len(), "coverage": trace.coverage.as_str(), "notes": c.notes,
             });
         }
+        if let Some(text) = p.text.as_deref() {
+            self.witness_guard(&loaded, &source, text, &mut result);
+        }
         let span = Span {
             start,
             harness: harness.as_str(),
@@ -599,10 +609,17 @@ impl Engine {
         let _g = lock();
         let (_, ledger) = self.ledger()?;
         let rows = self.errata_in_scope(&ledger, p.session.as_deref())?;
-        Ok(json!({
+        let privacy = self.config()?.config.privacy;
+        let mut out = json!({
             "errata": rows.iter().map(erratum_json).collect::<Vec<_>>(),
             "text": render::errata_text(&cmd::erratum_lines(&rows), Some(1500)),
-        }))
+        });
+        // Only when a withholding is active: a result without one is as it was.
+        let notices = crate::unlearn::notices(ledger.index(), &privacy);
+        if !notices.is_empty() {
+            out["notices"] = json!(notices);
+        }
+        Ok(out)
     }
 
     fn reasserts(&self, p: &Value) -> Result<Value, OpError> {
@@ -757,7 +774,7 @@ fn may_withdraw(index: &Index, w: &Witnessed, row: &ErratumRow) -> bool {
     // F12 / G8: a tier-0 or grounding VERIFIED withdraws only an erratum its own kind raised, in its session.
     let kind = match w.probe.as_ref().map(|p| p.kind.as_str()) {
         // §19 R13: a revocation check never withdraws an erratum, whatever its verdict.
-        Some(revoke::KIND) => return false,
+        Some(revoke::KIND | withsay_unlearn::KIND) => return false,
         Some(k @ (KIND | ground::KIND)) => k,
         _ => return true,
     };
@@ -928,12 +945,14 @@ fn mcp_sources(args: &[String]) -> Result<Vec<(String, String)>, Fail> {
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn mcp(
     ctx: &Ctx,
     session: Option<String>,
     read: Vec<String>,
     write: Vec<String>,
     sources: &[String],
+    withhold: bool,
     otel: &otel::Args,
     upstream: Vec<String>,
 ) -> Out {
@@ -977,6 +996,7 @@ pub fn mcp(
         read,
         write,
         sources,
+        withhold,
     };
     let mut witness = |params: Value| -> Result<Value, String> {
         if init.is_none() {
@@ -995,8 +1015,39 @@ pub fn mcp(
                 _ => Err(e.message),
             })
     };
-    let res = withsay_mcp::run(&opts, std::io::stdin(), std::io::stdout(), &mut witness)
-        .map_err(|e| Fail(exit::INTERNAL, format!("mcp: {e}")));
+    // `--withhold` (U17): the unlearn_scan op, site tool_result; the proxy puts the placeholder over the spans.
+    let scan_session = opts.session.clone();
+    let mut scan = |texts: &[String]| -> Result<Vec<withsay_mcp::Span>, String> {
+        if init.is_none() {
+            return Err("not initialised".into());
+        }
+        let r = engine
+            .unlearn_scan(&json!({"texts": texts, "session": scan_session, "site": "tool_result"}))
+            .map_err(|e| e.message)?;
+        Ok(r["hits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|h| {
+                Some(withsay_mcp::Span {
+                    text: h["text"].as_u64()? as usize,
+                    range: (
+                        h["range"][0].as_u64()? as usize,
+                        h["range"][1].as_u64()? as usize,
+                    ),
+                    id: h["id"].as_str()?.to_owned(),
+                })
+            })
+            .collect())
+    };
+    let res = withsay_mcp::run_with_scan(
+        &opts,
+        std::io::stdin(),
+        std::io::stdout(),
+        &mut witness,
+        Some(&mut scan),
+    )
+    .map_err(|e| Fail(exit::INTERNAL, format!("mcp: {e}")));
     if let Some(o) = engine.otel.take() {
         o.finish(Duration::from_secs(1));
     }
