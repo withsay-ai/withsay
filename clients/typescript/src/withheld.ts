@@ -23,6 +23,7 @@ export function checkMode(mode: unknown): void {
 export function gateResult(r: WitnessResult, mode: WithheldMode | null | undefined): WitnessResult {
   const first = r.withheld[0];
   if (first === undefined) return r;
+  if (mode === undefined || mode === null) mode = (r.withheldPolicy as WithheldMode | null) ?? undefined;
   if (mode === 'report' || mode === 'off') return r.instruction !== null && !r.contradicted ? new WitnessResult({ ...r.toDict(), instruction: null }) : r;
   return r.instruction === null ? new WitnessResult({ ...r.toDict(), instruction: withheldInstruction(first.id) }) : r;
 }

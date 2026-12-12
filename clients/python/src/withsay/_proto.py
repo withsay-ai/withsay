@@ -98,6 +98,7 @@ class WitnessResult:
     trace_sha256: str | None
     otel: dict[str, Any] | None = None  # set only when the trace was an OTLP document (frameworks.md §14.2)
     withheld: tuple[Hit, ...] = ()  # withheld content the answer repeats; empty when none
+    policy: str | None = None  # the daemon's guard policy ("block", "report", "off"), sent with `withheld`
 
     def to_dict(self) -> dict[str, Any]:
         """The wire `result` object."""
@@ -108,6 +109,8 @@ class WitnessResult:
         d["withheld"] = [{k: v for k, v in h.items() if k != "range" or v is not None} for h in d["withheld"]]
         if not d["withheld"]:
             del d["withheld"]
+        if d["policy"] is None:
+            del d["policy"]
         return d
 
     @classmethod
@@ -121,6 +124,7 @@ class WitnessResult:
             trace_sha256=d.get("trace_sha256"),
             otel=d.get("otel"),
             withheld=tuple(Hit.from_dict(h) for h in d.get("withheld") or ()),
+            policy=d.get("policy"),
         )
 
 

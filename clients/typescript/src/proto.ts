@@ -97,6 +97,8 @@ export class WitnessResult {
   readonly otel: Wire | null;
   /** Withheld content the answer repeats; empty when none. */
   readonly withheld: readonly Hit[];
+  /** The daemon's guard policy ("block", "report", "off"), sent with `withheld`. */
+  readonly withheldPolicy: string | null;
   readonly #wire: string;
 
   constructor(wire: Wire) {
@@ -127,6 +129,7 @@ export class WitnessResult {
     this.traceSha256 = wire.trace_sha256 ?? null;
     this.otel = wire.otel ?? null;
     this.withheld = Object.freeze((wire.withheld ?? []).map(toHit));
+    this.withheldPolicy = wire.policy ?? null;
   }
 
   /** The wire result, as the daemon sent it. */

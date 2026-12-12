@@ -158,9 +158,8 @@ def unsupported(can: Sequence[str], action: Pending) -> Outcome | None:
 def withheld_instruction(instruction: str | None, hits: Sequence[Hit], policy: str | None) -> str | None:
     """What an adapter sends back for a gate result. `policy` is the adapter's `withheld` option. None and "block"
     add the fixed sentence when withheld content was seen and the daemon did not already send it (the design's default
-    policy is block, and a witness result carries the hits but not the daemon's policy, so None cannot tell "report"
-    apart: say "report" to not send the answer back). "report" and "off" drop that sentence and keep any other
-    instruction."""
+    policy is block; `gated` passes the daemon's own policy from the witness result when the adapter sets none).
+    "report" and "off" drop that sentence and keep any other instruction."""
     sentence = withheld_sentence(hits)
     if policy in (None, "block") and sentence:
         if instruction is None:
@@ -178,7 +177,8 @@ def withheld_sentence(hits: Sequence[Hit]) -> str:
 
 def gated(result: WitnessResult, policy: str | None) -> WitnessResult:
     """The gate result with `instruction` as the adapter's `withheld` option decides (`withheld_instruction`)."""
-    instruction = withheld_instruction(result.instruction, result.withheld, policy)
+    effective = policy if policy is not None else result.policy
+    instruction = withheld_instruction(result.instruction, result.withheld, effective)
     return result if instruction == result.instruction else dataclasses.replace(result, instruction=instruction)
 
 
