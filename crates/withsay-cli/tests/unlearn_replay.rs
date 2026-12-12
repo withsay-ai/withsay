@@ -1,7 +1,7 @@
 //! Restart-injection tests for the withholding ops: a real `serve` in a temp env is killed at a durable step
 //! (a ledger append, a vault write or a file write), restarted, and the caller continues with `resume`. Every
 //! run must end with the same shape as an uninterrupted one: one effect per item, one receipt per channel and
-//! state, every action in a final state, and an index that rebuilds equal. Tests only: no product code changes.
+//! state, every action in a final state, and an index that rebuilds equal.
 //! Temp env only (contract §1.2); every subject, marker and text is synthetic. The kill point is found by
 //! counting changes of the ledger, the vault and the files, so where it lands is not exactly repeatable.
 #![cfg(unix)]
@@ -762,52 +762,17 @@ fn run(cfg: Cfg) -> Result<usize, String> {
     })
 }
 
-/// The failures the tests below pin as defects of the product (each has its own ignored test): the sweeps
-/// count them and fail on anything else.
-fn known_defect(msg: &str) -> Option<&'static str> {
-    [
-        (
-            "duplicate receipt",
-            "a receipt signed twice for one channel and state",
-        ),
-        (
-            "store writes",
-            "caller actions never offered again after a crash before their intent was recorded",
-        ),
-        (
-            "shown differs at /receipts",
-            "a receipt in the interrupted run that the uninterrupted run does not have",
-        ),
-        (
-            "receipt for the",
-            "a state that was reached never got its receipt",
-        ),
-        (
-            "the salt file is damaged",
-            "an empty salt file left by a crash while it was created",
-        ),
-    ]
-    .iter()
-    .find(|(k, _)| msg.contains(k))
-    .map(|(_, d)| *d)
-}
-
-/// Sorts failures into the pinned defects and the rest; prints the tally.
+/// Every failure of a sweep fails the test.
 fn report_failures(what: &str, failed: Vec<(String, String)>) {
-    let mut pinned: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut rest = Vec::new();
-    for (name, msg) in failed {
-        match known_defect(&msg) {
-            Some(d) => *pinned.entry(d).or_default() += 1,
-            None => rest.push(format!("{name}: {msg}")),
-        }
-    }
-    println!("{what}: known defects hit: {pinned:#?}");
     assert!(
-        rest.is_empty(),
-        "{what}: {} unexpected:\n{}",
-        rest.len(),
-        rest.join("\n")
+        failed.is_empty(),
+        "{what}: {} failed:\n{}",
+        failed.len(),
+        failed
+            .iter()
+            .map(|(n, m)| format!("{n}: {m}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 
@@ -965,7 +930,7 @@ fn a_hundred_seeded_sequences_keep_the_receipts_the_states_and_the_index() {
 // ------------------------------------------------------------------------------------------ pinned defects
 //
 // Each test puts the disk in the state a crash at one point leaves (the ledger ahead of, or behind, the vault) and
-// continues as a caller would. They fail today and are ignored; this package changes no product code.
+// continues as a caller would. Each was a defect of the product; the fix is what keeps it passing.
 
 impl Run {
     /// `.../vault/<origin hash>/`
@@ -986,8 +951,6 @@ fn edit_json(path: &Path, f: impl FnOnce(&mut Value)) {
 }
 
 #[test]
-#[ignore = "defect: unlearn_report appends its receipts before it writes the manifest and meta; a kill between leaves \
-            the actions pending, so the report that resume asks for signs a second applied_reported receipt"]
 fn a_report_that_reached_the_ledger_but_not_the_vault_is_not_signed_again() {
     let mut r = Run::new(plain(2, true, vec![]));
     assert!(r.plan());
@@ -1007,8 +970,6 @@ fn a_report_that_reached_the_ledger_but_not_the_vault_is_not_signed_again() {
 }
 
 #[test]
-#[ignore = "defect: unlearn_apply saves the list of receipted channel#state pairs after it signs them; a kill between \
-            leaves the list behind the ledger, and resume signs the file channel's applied receipt again"]
 fn an_apply_whose_receipts_are_not_in_the_meta_does_not_sign_them_on_resume() {
     let mut r = Run::new(plain(2, true, vec![]));
     assert!(r.plan());
@@ -1021,8 +982,6 @@ fn an_apply_whose_receipts_are_not_in_the_meta_does_not_sign_them_on_resume() {
 }
 
 #[test]
-#[ignore = "defect: a kill after the declaration is signed and before the manifest records the caller actions' intent \
-            leaves them planned; resume takes no items, so they are never offered again and the store is not written"]
 fn a_crash_between_the_declaration_and_the_intent_still_offers_the_caller_actions() {
     let mut r = Run::new(plain(2, true, vec![]));
     assert!(r.plan());
@@ -1048,8 +1007,6 @@ fn a_crash_between_the_declaration_and_the_intent_still_offers_the_caller_action
 }
 
 #[test]
-#[ignore = "defect: the salt file is created, then written; a kill between leaves an empty file, and every plan and \
-            apply after it is refused with 'the salt file is damaged' until someone removes it by hand"]
 fn an_empty_salt_file_from_a_crash_does_not_block_the_first_plan() {
     let mut r = Run::new(plain(1, false, vec![]));
     std::fs::write(r.env.home().join("keys/withheld.salt"), b"").unwrap();
@@ -1057,8 +1014,6 @@ fn an_empty_salt_file_from_a_crash_does_not_block_the_first_plan() {
 }
 
 #[test]
-#[ignore = "defect: unlearn_restore restores the files and writes the manifest before it signs the file receipt; a kill \
-            between leaves the file restored, and a second restore skips it, so no restored receipt is ever signed"]
 fn a_restore_killed_before_its_file_receipt_is_signed_gets_the_receipt_on_the_next_restore() {
     // The ledger is cut back to where it was before the restore began: the vault is ahead of it.
     let mut r = Run::new(plain(2, true, vec![]));
@@ -1083,8 +1038,6 @@ fn a_restore_killed_before_its_file_receipt_is_signed_gets_the_receipt_on_the_ne
 }
 
 #[test]
-#[ignore = "defect: a resume after the caller's report finds the store actions applied and signs an applied receipt for \
-            the store channel that the first run never signed (the key store:mem0:u1#applied is not recorded by report)"]
 fn a_resume_after_the_report_signs_nothing_new() {
     let mut r = Run::new(plain(2, true, vec![]));
     assert!(r.plan());
