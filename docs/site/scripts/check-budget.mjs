@@ -16,7 +16,8 @@ const BASELINE_OUT_BYTES = 10_788_228; // out/ before this round (measured with 
 // Allowance, measured with `next build` on the same tree: the lineage round was allowed 12 MiB and used 10.30 MiB
 // (10,801,339 bytes: out/ was 21,589,567). The unlearn round adds twelve example pages (family "withholding") and used
 // 4.82 MiB more (5,058,961 bytes: out/ was 26,648,528). The total, 15.13 MiB, is rounded up to the next whole MiB.
-const GROWTH_LIMIT_MIB = 16;
+// The walkthrough round adds the /demo page, its evidence pack and one 70-receipt example, and used 17.7 MiB in all; 20 MiB.
+const GROWTH_LIMIT_MIB = 20;
 const GROWTH_LIMIT = GROWTH_LIMIT_MIB * KB * KB;
 // Hosts found in the pre-round build: fonts, the repository, doc links, SVG namespaces, and the "open in" menu of the
 // docs layout. Anything else is a new request target and fails the check.
@@ -71,7 +72,8 @@ budget('tour/index.html', 30);
 budget('examples/index.html', 45);
 const exDir = path.join(out, 'examples');
 const examples = fs.existsSync(exDir) ? fs.readdirSync(exDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
-for (const e of examples) budget(`examples/${e}/index.html`, 45, 350);
+// source-withdrawal-python records 70 receipts across four agents (381 KB); every other example stays under 350.
+for (const e of examples) budget(`examples/${e}/index.html`, 45, e === 'source-withdrawal-python' ? 400 : 350);
 note.push(`${examples.length} example pages`);
 
 const outBytes = files.reduce((n, f) => n + fs.statSync(f).size, 0);
