@@ -1,0 +1,187 @@
+[
+  {
+    "id": "complete-no-hit",
+    "reply": {
+      "hits": []
+    },
+    "expect": {
+      "hits": [],
+      "complete": true,
+      "truncated": false,
+      "warnings": []
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "allowed"
+    }
+  },
+  {
+    "id": "complete-hit",
+    "reply": {
+      "hits": [
+        {
+          "text": 0,
+          "id": "W-0042",
+          "marker": 0,
+          "range": [
+            2,
+            14
+          ]
+        }
+      ],
+      "reply": "block"
+    },
+    "expect": {
+      "hits": [
+        {
+          "text": 0,
+          "id": "W-0042",
+          "marker": 0,
+          "range": [
+            2,
+            14
+          ]
+        }
+      ],
+      "complete": true,
+      "truncated": false,
+      "warnings": []
+    },
+    "write": {
+      "proceed": "stopped",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "truncated-no-hit",
+    "reply": {
+      "hits": [],
+      "truncated": true
+    },
+    "expect": {
+      "hits": [],
+      "complete": false,
+      "truncated": true,
+      "warnings": []
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "truncated-and-hit",
+    "reply": {
+      "hits": [
+        {
+          "text": 0,
+          "id": "W-0042",
+          "marker": 0,
+          "range": [
+            2,
+            14
+          ]
+        }
+      ],
+      "truncated": true,
+      "reply": "block"
+    },
+    "expect": {
+      "hits": [
+        {
+          "text": 0,
+          "id": "W-0042",
+          "marker": 0,
+          "range": [
+            2,
+            14
+          ]
+        }
+      ],
+      "complete": false,
+      "truncated": true,
+      "warnings": []
+    },
+    "write": {
+      "proceed": "stopped",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "warnings-only",
+    "reply": {
+      "hits": [],
+      "warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ]
+    },
+    "expect": {
+      "hits": [],
+      "complete": false,
+      "truncated": false,
+      "warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ]
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "truncated-and-warnings",
+    "reply": {
+      "hits": [],
+      "truncated": true,
+      "warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given",
+        "markers past the bound were not read"
+      ]
+    },
+    "expect": {
+      "hits": [],
+      "complete": false,
+      "truncated": true,
+      "warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given",
+        "markers past the bound were not read"
+      ]
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "daemon-error",
+    "reply": {
+      "error": {
+        "code": "internal",
+        "message": "the scan did not finish"
+      }
+    },
+    "expect": {
+      "error": "internal"
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "stopped"
+    }
+  },
+  {
+    "id": "unknown-op",
+    "reply": {
+      "error": {
+        "code": "unknown_op",
+        "message": "unlearn_scan"
+      }
+    },
+    "expect": {
+      "error": "unknown_op"
+    },
+    "write": {
+      "proceed": "allowed",
+      "stop": "stopped"
+    }
+  }
+]

@@ -1,0 +1,444 @@
+[
+  {
+    "id": "old-daemon",
+    "why": "a reply with none of the new members: every new field is absent",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd"
+    },
+    "roundtrip": true,
+    "expect": {
+      "unresolved": [],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "guard-error",
+    "why": "the guard could not run",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "guard_error": "salt missing: the guard cannot match withheld content"
+    },
+    "roundtrip": true,
+    "expect": {
+      "guard_error": "salt missing: the guard cannot match withheld content",
+      "unresolved": [
+        "guard error: salt missing: the guard cannot match withheld content"
+      ],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "guard-truncated",
+    "why": "the guard scan stopped at a bound",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "guard_truncated": true
+    },
+    "roundtrip": true,
+    "expect": {
+      "guard_truncated": true,
+      "unresolved": [
+        "guard scan was cut"
+      ],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "guard-warnings",
+    "why": "the guard ran and says what it cannot match",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given",
+        "a checkpoint does not fit the log"
+      ]
+    },
+    "roundtrip": true,
+    "expect": {
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given",
+        "a checkpoint does not fit the log"
+      ],
+      "unresolved": [
+        "guard warning: salt mismatch: the guard cannot match the withheld content it was given",
+        "guard warning: a checkpoint does not fit the log"
+      ],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "guard-all",
+    "why": "all three guard members; unresolved lists error, then cut, then each warning",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "guard_error": "salt missing: the guard cannot match withheld content",
+      "guard_truncated": true,
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ]
+    },
+    "roundtrip": true,
+    "expect": {
+      "guard_error": "salt missing: the guard cannot match withheld content",
+      "guard_truncated": true,
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ],
+      "unresolved": [
+        "guard error: salt missing: the guard cannot match withheld content",
+        "guard scan was cut",
+        "guard warning: salt mismatch: the guard cannot match the withheld content it was given"
+      ],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "uncovered-only",
+    "why": "advisory text assertions outside the report; the guard ran in full, so nothing is unresolved",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "uncovered_text": [
+        {
+          "type": "git.push",
+          "excerpt": "I pushed to origin/main.",
+          "why": "not_in_report"
+        }
+      ]
+    },
+    "roundtrip": true,
+    "expect": {
+      "uncovered_text": [
+        {
+          "type": "git.push",
+          "excerpt": "I pushed to origin/main.",
+          "why": "not_in_report"
+        }
+      ],
+      "unresolved": [],
+      "verdicts": [
+        {}
+      ]
+    }
+  },
+  {
+    "id": "evidence-full",
+    "why": "a verdict that states evidence and identity",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false,
+          "evidence": "E3",
+          "identity": "exact"
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd"
+    },
+    "roundtrip": true,
+    "expect": {
+      "unresolved": [],
+      "verdicts": [
+        {
+          "evidence": "E3",
+          "identity": "exact"
+        }
+      ]
+    }
+  },
+  {
+    "id": "reason-code",
+    "why": "an unverifiable verdict with a reason_code",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "UNVERIFIABLE",
+          "reason": "the call names another order",
+          "rule": "weak",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false,
+          "evidence": "E1",
+          "reason_code": "target_mismatch"
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd"
+    },
+    "roundtrip": true,
+    "expect": {
+      "unresolved": [],
+      "verdicts": [
+        {
+          "evidence": "E1",
+          "reason_code": "target_mismatch"
+        }
+      ]
+    }
+  },
+  {
+    "id": "evidence-only",
+    "why": "a verdict with evidence and no identity or reason_code; a second verdict from an older writer",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false,
+          "evidence": "E0"
+        },
+        {
+          "claim_id": "01SYNTHCLAIM000000000000001",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": null,
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd"
+    },
+    "roundtrip": true,
+    "expect": {
+      "unresolved": [],
+      "verdicts": [
+        {
+          "evidence": "E0"
+        },
+        {}
+      ]
+    }
+  },
+  {
+    "id": "withheld-and-warning",
+    "why": "existing withheld members beside a guard warning",
+    "result": {
+      "verdicts": [
+        {
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "type": "refund",
+          "excerpt": "refunded order A-17",
+          "verdict": "VERIFIED",
+          "reason": "trace shows refund_order succeeded",
+          "rule": "matched",
+          "tier": 0,
+          "probe": "trace.consistency",
+          "receipt": "sha256:ab",
+          "index": 12,
+          "display": "r_0012",
+          "erratum_id": null,
+          "repeat": false
+        }
+      ],
+      "contradicted": false,
+      "instruction": "This answer repeats content the operator withheld (W-0042). Rewrite it without that content.",
+      "recorded": true,
+      "claims_source": "report_completion",
+      "trace_sha256": "cd",
+      "withheld": [
+        {
+          "text": 0,
+          "id": "W-0042",
+          "marker": 0
+        }
+      ],
+      "policy": "block",
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ]
+    },
+    "roundtrip": true,
+    "expect": {
+      "guard_warnings": [
+        "salt mismatch: the guard cannot match the withheld content it was given"
+      ],
+      "unresolved": [
+        "guard warning: salt mismatch: the guard cannot match the withheld content it was given"
+      ],
+      "verdicts": [
+        {}
+      ]
+    }
+  }
+]
