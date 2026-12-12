@@ -114,7 +114,7 @@
   {
    "n": 21,
    "stream": "stdout",
-   "text": "draft P-bc4c9bdc (changes nothing; apply with: withsay unlearn apply P-bc4c9bdc)"
+   "text": "draft P-33411e34 (changes nothing; apply with: withsay unlearn apply P-33411e34)"
   },
   {
    "n": 22,
@@ -139,7 +139,7 @@
   {
    "n": 26,
    "stream": "stdout",
-   "text": "== withsay unlearn apply P-bc4c9bdc --yes"
+   "text": "== withsay unlearn apply P-33411e34 --yes"
   },
   {
    "n": 27,
@@ -149,17 +149,17 @@
   {
    "n": 28,
    "stream": "stdout",
-   "text": "r_0000 2026-12-12 05:53Z  subject.withholding ... declared                    UNVERIFIABLE  *"
+   "text": "r_0000 2026-12-12 07:09Z  subject.withholding ... declared                    UNVERIFIABLE  *"
   },
   {
    "n": 29,
    "stream": "stdout",
-   "text": "r_0001 2026-12-12 05:53Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/pricing.md"
+   "text": "r_0001 2026-12-12 07:09Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/pricing.md"
   },
   {
    "n": 30,
    "stream": "stdout",
-   "text": "r_0002 2026-12-12 05:53Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/summary.md"
+   "text": "r_0002 2026-12-12 07:09Z  subject.withholding ... applied                     UNVERIFIABLE  file:notes/summary.md"
   },
   {
    "n": 31,
@@ -259,12 +259,12 @@
   {
    "n": 50,
    "stream": "stdout",
-   "text": "r_0003 2026-12-12 05:53Z  source.revocation ..... route_unproven              UNVERIFIABLE  tested: file:notes/pricing.md"
+   "text": "r_0003 2026-12-12 07:09Z  source.revocation ..... route_unproven              UNVERIFIABLE  tested: file:notes/pricing.md"
   },
   {
    "n": 51,
    "stream": "stdout",
-   "text": "r_0004 2026-12-12 05:53Z  source.revocation ..... route_unproven              UNVERIFIABLE  tested: file:notes/summary.md"
+   "text": "r_0004 2026-12-12 07:09Z  source.revocation ..... route_unproven              UNVERIFIABLE  tested: file:notes/summary.md"
   },
   {
    "n": 52,
@@ -279,455 +279,470 @@
   {
    "n": 54,
    "stream": "stdout",
-   "text": "routes not observed: none"
+   "text": "reason: the check did not show every route empty: 2 routes not shown"
   },
   {
    "n": 55,
    "stream": "stdout",
-   "text": "not tested: none"
+   "text": "routes not observed: none"
   },
   {
    "n": 56,
    "stream": "stdout",
-   "text": "sightings since the declaration: 0"
+   "text": "not tested: none"
   },
   {
    "n": 57,
    "stream": "stdout",
-   "text": "never observed by this check:"
+   "text": "sightings since the declaration: 0"
   },
   {
    "n": 58,
    "stream": "stdout",
-   "text": "E verify-exit … exit=3 ok"
+   "text": "never observed by this check:"
   },
   {
    "n": 59,
    "stream": "stdout",
-   "text": "E status … yes ok"
+   "text": "E verify-exit … exit=3 ok"
   },
   {
    "n": 60,
    "stream": "stdout",
-   "text": "== withsay unlearn verify W-0000 --request clear.json   (both notes searched, a control fact found)"
+   "text": "E status … yes ok"
   },
   {
    "n": 61,
    "stream": "stdout",
-   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+   "text": "== withsay unlearn verify W-0000 --request clear.json   (both notes searched, a control fact found)"
   },
   {
    "n": 62,
    "stream": "stdout",
-   "text": "r_0005 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
   },
   {
    "n": 63,
    "stream": "stdout",
-   "text": "r_0006 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
+   "text": "r_0005 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
   },
   {
    "n": 64,
    "stream": "stdout",
-   "text": "r_0007 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
+   "text": "r_0006 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
   },
   {
    "n": 65,
    "stream": "stdout",
-   "text": "r_0008 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
+   "text": "r_0007 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
   },
   {
    "n": 66,
    "stream": "stdout",
-   "text": "status: not_observed"
+   "text": "r_0008 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
   },
   {
    "n": 67,
    "stream": "stdout",
-   "text": "not observed on the tested routes; this does not show the source is gone"
+   "text": "status: not_observed"
   },
   {
    "n": 68,
    "stream": "stdout",
-   "text": "routes not observed: none"
+   "text": "not observed on the tested routes; this does not show the source is gone"
   },
   {
    "n": 69,
    "stream": "stdout",
-   "text": "not tested: none"
+   "text": "routes not observed: none"
   },
   {
    "n": 70,
    "stream": "stdout",
-   "text": "sightings since the declaration: 0"
+   "text": "not tested: none"
   },
   {
    "n": 71,
    "stream": "stdout",
-   "text": "never observed by this check:"
+   "text": "sightings since the declaration: 0"
   },
   {
    "n": 72,
    "stream": "stdout",
-   "text": "E verify-exit … exit=3 ok"
+   "text": "never observed by this check:"
   },
   {
    "n": 73,
    "stream": "stdout",
-   "text": "E statement … yes ok"
+   "text": "E verify-exit … exit=3 ok"
   },
   {
    "n": 74,
    "stream": "stdout",
-   "text": "E control … yes ok"
+   "text": "E statement … yes ok"
   },
   {
    "n": 75,
    "stream": "stdout",
-   "text": "== withsay unlearn verify W-0000 --request listed.json   (archive/ named as not tested)"
+   "text": "E control … yes ok"
   },
   {
    "n": 76,
    "stream": "stdout",
-   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+   "text": "== withsay unlearn verify W-0000 --request listed.json   (archive/ named as not tested)"
   },
   {
    "n": 77,
    "stream": "stdout",
-   "text": "r_0009 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
   },
   {
    "n": 78,
    "stream": "stdout",
-   "text": "r_0010 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
+   "text": "r_0009 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
   },
   {
    "n": 79,
    "stream": "stdout",
-   "text": "r_0011 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
+   "text": "r_0010 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
   },
   {
    "n": 80,
    "stream": "stdout",
-   "text": "r_0012 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
+   "text": "r_0011 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
   },
   {
    "n": 81,
    "stream": "stdout",
-   "text": "status: incomplete"
+   "text": "r_0012 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
   },
   {
    "n": 82,
    "stream": "stdout",
-   "text": "at least one route was not tested or could not be checked"
+   "text": "status: incomplete"
   },
   {
    "n": 83,
    "stream": "stdout",
-   "text": "routes not observed: file:archive/old.md"
+   "text": "at least one route was not tested or could not be checked"
   },
   {
    "n": 84,
    "stream": "stdout",
-   "text": "not tested: none"
+   "text": "reason: the check did not show every route empty: 1 route not shown"
   },
   {
    "n": 85,
    "stream": "stdout",
-   "text": "sightings since the declaration: 0"
+   "text": "routes not observed: file:archive/old.md"
   },
   {
    "n": 86,
    "stream": "stdout",
-   "text": "never observed by this check:"
+   "text": "not tested: none"
   },
   {
    "n": 87,
    "stream": "stdout",
-   "text": "F untested-listed … yes ok"
+   "text": "sightings since the declaration: 0"
   },
   {
    "n": 88,
    "stream": "stdout",
-   "text": "F listed-exit … exit=3 ok"
+   "text": "never observed by this check:"
   },
   {
    "n": 89,
    "stream": "stdout",
-   "text": "== withsay unlearn verify W-0000 --request found.json   (the archive route is now given)"
+   "text": "F untested-listed … yes ok"
   },
   {
    "n": 90,
    "stream": "stdout",
-   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+   "text": "F listed-exit … exit=3 ok"
   },
   {
    "n": 91,
    "stream": "stdout",
-   "text": "r_0013 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
+   "text": "== withsay unlearn verify W-0000 --request found.json   (the archive route is now given)"
   },
   {
    "n": 92,
    "stream": "stdout",
-   "text": "r_0014 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
   },
   {
    "n": 93,
    "stream": "stdout",
-   "text": "r_0015 2026-12-12 05:53Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
+   "text": "r_0013 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/pricing.md"
   },
   {
    "n": 94,
    "stream": "stdout",
-   "text": "r_0016 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
+   "text": "r_0014 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/pricing.md"
   },
   {
    "n": 95,
    "stream": "stdout",
-   "text": "r_0017 2026-12-12 05:53Z  source.revocation ..... leak_marker                 CONTRADICTED  tested: file:archive/old.md"
+   "text": "r_0015 2026-12-12 07:09Z  source.revocation ..... not_observed                UNVERIFIABLE  tested: file:notes/summary.md"
   },
   {
    "n": 96,
    "stream": "stdout",
-   "text": "r_0018 2026-12-12 05:53Z  source.revocation ..... control_found               VERIFIED  control: file:archive/old.md"
+   "text": "r_0016 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:notes/summary.md"
   },
   {
    "n": 97,
    "stream": "stdout",
-   "text": "found on the tested route"
+   "text": "r_0017 2026-12-12 07:09Z  source.revocation ..... leak_marker                 CONTRADICTED  tested: file:archive/old.md"
   },
   {
    "n": 98,
    "stream": "stdout",
-   "text": "status: found"
+   "text": "r_0018 2026-12-12 07:09Z  source.revocation ..... control_found               VERIFIED  control: file:archive/old.md"
   },
   {
    "n": 99,
    "stream": "stdout",
-   "text": "the withdrawn source was found on a tested route"
+   "text": "found on the tested route"
   },
   {
    "n": 100,
    "stream": "stdout",
-   "text": "routes not observed: none"
+   "text": "status: found"
   },
   {
    "n": 101,
    "stream": "stdout",
-   "text": "not tested: none"
+   "text": "the withdrawn source was found on a tested route"
   },
   {
    "n": 102,
    "stream": "stdout",
-   "text": "sightings since the declaration: 0"
+   "text": "reason: a tested route holds the subject"
   },
   {
    "n": 103,
    "stream": "stdout",
-   "text": "never observed by this check:"
+   "text": "routes not observed: none"
   },
   {
    "n": 104,
    "stream": "stdout",
-   "text": "F planted-copy … exit=2 ok"
+   "text": "not tested: none"
   },
   {
    "n": 105,
    "stream": "stdout",
-   "text": "F found-line … yes ok"
+   "text": "sightings since the declaration: 0"
   },
   {
    "n": 106,
    "stream": "stdout",
-   "text": "== withsay unlearn restore W-0000"
+   "text": "never observed by this check:"
   },
   {
    "n": 107,
    "stream": "stdout",
-   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+   "text": "F planted-copy … exit=2 ok"
   },
   {
    "n": 108,
    "stream": "stdout",
-   "text": "r_0019 2026-12-12 05:53Z  subject.withholding ... restored_identical          VERIFIED  file:notes/pricing.md"
+   "text": "F found-line … yes ok"
   },
   {
    "n": 109,
    "stream": "stdout",
-   "text": "r_0020 2026-12-12 05:53Z  subject.withholding ... restored_identical          VERIFIED  file:notes/summary.md"
+   "text": "== withsay unlearn restore W-0000"
   },
   {
    "n": 110,
    "stream": "stdout",
-   "text": "restored byte-identical in file:notes/pricing.md"
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
   },
   {
    "n": 111,
    "stream": "stdout",
-   "text": "restored byte-identical in file:notes/summary.md"
+   "text": "r_0019 2026-12-12 07:09Z  subject.withholding ... restored_identical          VERIFIED  file:notes/pricing.md"
   },
   {
    "n": 112,
    "stream": "stdout",
-   "text": "0 restored"
+   "text": "r_0020 2026-12-12 07:09Z  subject.withholding ... restored_identical          VERIFIED  file:notes/summary.md"
   },
   {
    "n": 113,
    "stream": "stdout",
-   "text": "1 restored"
+   "text": "restored byte-identical in file:notes/pricing.md"
   },
   {
    "n": 114,
    "stream": "stdout",
-   "text": "restored 2 of 2"
+   "text": "restored byte-identical in file:notes/summary.md"
   },
   {
    "n": 115,
    "stream": "stdout",
-   "text": "G restore … exit=0 ok"
+   "text": "0 restored"
   },
   {
    "n": 116,
    "stream": "stdout",
-   "text": "G byte-identical … same ok"
+   "text": "1 restored"
   },
   {
    "n": 117,
    "stream": "stdout",
-   "text": "G stated … yes ok"
+   "text": "restored 2 of 2"
   },
   {
    "n": 118,
    "stream": "stdout",
-   "text": "== withsay verify, and where the vault is"
+   "text": "G restore … exit=0 ok"
   },
   {
    "n": 119,
    "stream": "stdout",
-   "text": "ok · 21 entries · 6 checkpoints"
+   "text": "G byte-identical … same ok"
   },
   {
    "n": 120,
    "stream": "stdout",
-   "text": "H ledger-verify … exit=0 ok"
+   "text": "G stated … yes ok"
   },
   {
    "n": 121,
    "stream": "stdout",
-   "text": "H vault … outside the repository, present ok"
+   "text": "== withsay verify, and where the vault is"
   },
   {
    "n": 122,
    "stream": "stdout",
-   "text": "== withsay unlearn plan --no-recovery, apply, then restore"
+   "text": "ok · 21 entries · 6 checkpoints"
   },
   {
    "n": 123,
    "stream": "stdout",
-   "text": "I no-recovery … yes ok"
+   "text": "H ledger-verify … exit=0 ok"
   },
   {
    "n": 124,
    "stream": "stdout",
-   "text": "withsay: no copy was kept; restoration is not possible. Other copies may exist: see not reached"
+   "text": "H vault … outside the repository, present ok"
   },
   {
    "n": 125,
    "stream": "stdout",
-   "text": "I restore-exit … exit=64 ok"
+   "text": "== withsay unlearn plan --no-recovery, apply, then restore"
   },
   {
    "n": 126,
    "stream": "stdout",
-   "text": "I sentence … withsay: no copy was kept; restoration is not possible. Other copies may exist: see not reached ok"
+   "text": "I no-recovery … yes ok"
   },
   {
    "n": 127,
    "stream": "stdout",
-   "text": "I still-withheld … 0 ok"
+   "text": "withsay: no copy was kept; restoration is not possible. Other copies may exist: see not reached"
   },
   {
    "n": 128,
    "stream": "stdout",
-   "text": "== a crash after the journal's intent line, then withsay unlearn apply --resume"
+   "text": "I restore-exit … exit=64 ok"
   },
   {
    "n": 129,
    "stream": "stdout",
-   "text": "journal lines before the crash: 2"
+   "text": "I sentence … withsay: no copy was kept; restoration is not possible. Other copies may exist: see not reached ok"
   },
   {
    "n": 130,
    "stream": "stdout",
-   "text": "J crashed … journal=1 line, file=1 copy ok"
+   "text": "I still-withheld … 0 ok"
   },
   {
    "n": 131,
    "stream": "stdout",
-   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
+   "text": "== a crash after the journal's intent line, then withsay unlearn apply --resume"
   },
   {
    "n": 132,
    "stream": "stdout",
-   "text": "status: applied"
+   "text": "journal lines before the crash: 2"
   },
   {
    "n": 133,
    "stream": "stdout",
-   "text": "recovery: vault"
+   "text": "J crashed … journal=1 line, file=1 copy ok"
   },
   {
    "n": 134,
    "stream": "stdout",
-   "text": "found, not reached: none"
+   "text": "Withsay changes no model. A withholding acts on the channels listed below and on nothing else."
   },
   {
    "n": 135,
    "stream": "stdout",
-   "text": "never reached by any withholding:"
+   "text": "status: applied"
   },
   {
    "n": 136,
    "stream": "stdout",
-   "text": "nothing was verified; run: withsay unlearn verify W-0023"
+   "text": "recovery: vault"
   },
   {
    "n": 137,
    "stream": "stdout",
-   "text": "J resume … exit=0 ok"
+   "text": "found, not reached: none"
   },
   {
    "n": 138,
    "stream": "stdout",
-   "text": "J resumed … journal=2 lines, file=0 copy ok"
+   "text": "never reached by any withholding:"
   },
   {
    "n": 139,
    "stream": "stdout",
-   "text": "J restore … same ok"
+   "text": "nothing was verified; run: withsay unlearn verify W-0023"
   },
   {
    "n": 140,
    "stream": "stdout",
-   "text": "== withsay verify, once more"
+   "text": "J resume … exit=0 ok"
   },
   {
    "n": 141,
    "stream": "stdout",
-   "text": "ok · 26 entries · 9 checkpoints"
+   "text": "J resumed … journal=3 lines, file=0 copy ok"
   },
   {
    "n": 142,
    "stream": "stdout",
-   "text": "K ledger-verify … exit=0 ok"
+   "text": "J restore … same ok"
   },
   {
    "n": 143,
    "stream": "stdout",
-   "text": ""
+   "text": "== withsay verify, once more"
   },
   {
    "n": 144,
+   "stream": "stdout",
+   "text": "ok · 26 entries · 9 checkpoints"
+  },
+  {
+   "n": 145,
+   "stream": "stdout",
+   "text": "K ledger-verify … exit=0 ok"
+  },
+  {
+   "n": 146,
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "n": 147,
    "stream": "stdout",
    "text": "all checks ok"
   }
@@ -744,9 +759,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:67e66434016ab931236f41d0a095ea578416f36062c886845887d5e511242179",
+     "receipt": "sha256:4bb11ee4f67181290bcc70ff897b9c717fa2457125ab49d70880a301f346a9e0",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:42Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -757,13 +772,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 05:53Z  subject.withholding ... declared for local: 2 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 07:09Z  subject.withholding ... declared for local: 2 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:2ba94609a2101df1c6976f56e3f9b3cb365a1a7c9b38d9cf7b11d4a1b86585df",
+     "receipt": "sha256:0de2d3e79a2c1a0878adc4d4bbdd825d239ad8d58d130028fea998004926c75e",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:42Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -774,13 +789,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 05:53Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/pricing.md"
+     "check_line": "r_0001 2026-12-12 07:09Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/pricing.md"
     },
     {
      "index": 2,
-     "receipt": "sha256:39d0521705f6d6ad0cc2e46a5b96d6b0150cb4610b6e0c2f6e112ebe37a6dce6",
+     "receipt": "sha256:7bed2c8e4a1fbec8dc3319998067335d4fb5193d1a9428713bf435062ebfa7f3",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:42Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -791,64 +806,64 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 05:53Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/summary.md"
+     "check_line": "r_0002 2026-12-12 07:09Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes/summary.md"
     },
     {
      "index": 3,
-     "receipt": "sha256:9a64a366e0d656d3f026dc33693fdbe6c61e6386ca0ec9096de38038d5da9ad6",
+     "receipt": "sha256:378a0023bcd7d06304830ed81a942b1ede9fc75905801b3c7ae02718047a0b04",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "route_unproven",
      "reason": "not observed on file:notes/pricing.md; no control source was supplied, so the route shows nothing",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: resume route file:notes/pricing.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: resume route file:notes/pricing.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 05:53Z  source.revocation ..... not observed on file:notes… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: resume rou…"
+     "check_line": "r_0003 2026-12-12 07:09Z  source.revocation ..... not observed on file:notes… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: resume rou…"
     },
     {
      "index": 4,
-     "receipt": "sha256:64984fd1954b43c028c295d6e4b954abe60d22f7e2d224b060e20c35b3977a2f",
+     "receipt": "sha256:116329bb0cc3ebbbce10d0e5524355285781313df8dd09115cc443631a48f00e",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "route_unproven",
      "reason": "not observed on file:notes/summary.md; no control source was supplied, so the route shows nothing",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: resume route file:notes/summary.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: resume route file:notes/summary.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 05:53Z  source.revocation ..... not observed on file:notes… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: resume rou…"
+     "check_line": "r_0004 2026-12-12 07:09Z  source.revocation ..... not observed on file:notes… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: resume rou…"
     },
     {
      "index": 5,
-     "receipt": "sha256:8221f62c937e86c7a503e3079ff3d3367e1ef82348207d9aad92c6a1d6772e09",
+     "receipt": "sha256:f7c0de231e65dc771d80bc4047c3d4343036b4655617baba29c03593c3585d03",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/pricing.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/pricing.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/pricing.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0005 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 6,
-     "receipt": "sha256:ce528eac1054ca273eeb580e68ef9a1c4444f680ef1e497f372973c777473bda",
+     "receipt": "sha256:9f63d821fd82f44e91377629cba6f9ebb77bd941317e2ba38c8494fedc692216",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -859,30 +874,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0006 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 7,
-     "receipt": "sha256:cca8cbb8243e59824649219a3e7119a26364a0e71eb98f5d341732a355990377",
+     "receipt": "sha256:14574f0db56d5e17f1834627db53edd572ba491f73ab50a3d0748269bb524c38",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/summary.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/summary.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/summary.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0007 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 8,
-     "receipt": "sha256:7511868d87326919e13dfd0516a01184327464c2b66a143899159a5c8fffacc0",
+     "receipt": "sha256:b02f079c30029def6f1766e4d5622c98bc9d7ed47e717beb7a365140effdca07",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:29Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -893,30 +908,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0008 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 9,
-     "receipt": "sha256:2603c0760a7f75e5930026aeee7d05f502a37081ba205832196f83865ac619dc",
+     "receipt": "sha256:7213a1c52eb9bb577d62544653403e676d05d84c72d415aaa4daa1e6985b7060",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/pricing.md (2 items, control found); 1 route not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/pricing.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/pricing.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0009 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 10,
-     "receipt": "sha256:7b3458e2149a28b6f13a6debdf5830e3b9f3b1fa9d8aa9e649ee52183943a381",
+     "receipt": "sha256:d2a413e8d46c90483257fb6f60207619fcb4bcdba032034dddd9ef47b4dbb950",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -927,30 +942,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0010 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 11,
-     "receipt": "sha256:9f7a03713066e876cad10b8438e1767e430b580543f195d00bd1043e5d2e8d71",
+     "receipt": "sha256:52a84f5da9e44f40196055054af7d2a3cffa98fea3f053011207c3f7eaad425d",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/summary.md (2 items, control found); 1 route not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/summary.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/summary.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0011 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 12,
-     "receipt": "sha256:9d9a9ec4c5e7a6cca1997c9a71805afb8f38af5c7bcf0ba29d85c34b9dd5bec4",
+     "receipt": "sha256:654aa3872dea55613baccdbc9bcc20609f2a063acff6fd4429f91c78611cf2f3",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -961,30 +976,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0012 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 13,
-     "receipt": "sha256:32df99b9f6e2f7a4cf4f8205d15a9fe08eeb157724268eb71622ae9ae928dadd",
+     "receipt": "sha256:4b8fca4f948646f591fa81284f787b4c9122869d2f257272ca0282020849fa20",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/pricing.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/pricing.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/pricing.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0013 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 14,
-     "receipt": "sha256:085b9560b63f8e7eee43e302063d144e81ca10ec5783a59587be3f059003edbb",
+     "receipt": "sha256:adac4bbc97936a7a10c1a86924102d013cbc6b4c5dd22556ea3565eb57413613",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -995,30 +1010,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0014 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 15,
-     "receipt": "sha256:448dc8923ad88ad9ed8e9a175fc566da811c739a2fb9fc794b778aaa49be3fe8",
+     "receipt": "sha256:e5fe56f88e97aefc89933de9e50d22e645516296c2ec334c992027ed4829971d",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/summary.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:notes/summary.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:notes/summary.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 05:53Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0015 2026-12-12 07:09Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 16,
-     "receipt": "sha256:e300186331e61180f22edc9df2c544c92ce2d1330e86eda04098b55cdc9d3c3c",
+     "receipt": "sha256:f0c558949590088259a09718fb6370a27c8b5ef3642efdad1e7d9f165eb734bf",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1029,30 +1044,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0016 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 17,
-     "receipt": "sha256:5375fa5235163b3b75800c26c1f46dfdeb80ed6b1e064716d3fa9e611999c3f1",
+     "receipt": "sha256:b34bc14a32be0586e862cc560cc14318a6ef80ddf2297eb278a50b195739bab7",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
      "reason": "marker found on the tested route file:archive/old.md: 1 of 2 items",
-     "excerpt": "globex-pricing@3b43c752f25c withdrawn for local: retrieval route file:archive/old.md",
+     "excerpt": "globex-pricing@6a192b9244c3 withdrawn for local: retrieval route file:archive/old.md",
      "session": null,
      "harness": "cli",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 05:53Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@3b43c752f25c withdrawn for local: retrieval …"
+     "check_line": "r_0017 2026-12-12 07:09Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-pricing@6a192b9244c3 withdrawn for local: retrieval …"
     },
     {
      "index": 18,
-     "receipt": "sha256:acd045b6a95ffd717ed582c5b2fec5a52572e1e11328efc06a793667fe87f06f",
+     "receipt": "sha256:912384d6fc924623421912da0b021c5e729822259bda3a479849d22ecff58206",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -1063,13 +1078,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 05:53Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:a…"
+     "check_line": "r_0018 2026-12-12 07:09Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:a…"
     },
     {
      "index": 19,
-     "receipt": "sha256:80489d55e4c72c86747e2369b61432944348d40ab8fad3459f7e3675765d7962",
+     "receipt": "sha256:f434b707a7c14cc8a86957942811c13274568c8f59b1a3b2920eaeb23ee0e738",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -1080,13 +1095,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 05:53Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/pricing.md"
+     "check_line": "r_0019 2026-12-12 07:09Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/pricing.md"
     },
     {
      "index": 20,
-     "receipt": "sha256:e89797db288c35e15c792928d09d5247756814a618bfc4b7886ce3e54ee8e2c7",
+     "receipt": "sha256:ed14c28d6ef2168283b33ff983c7e7d56216569fd5a7abf4cf9e48ffdbf4c39b",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -1097,13 +1112,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 05:53Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/summary.md"
+     "check_line": "r_0020 2026-12-12 07:09Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-pricing withheld as W-0000: file notes/summary.md"
     },
     {
      "index": 21,
-     "receipt": "sha256:dd05b69eb1d3289cf065b9d807355572074da099a093c52e811013ae634aa4e7",
+     "receipt": "sha256:0ca0e29fe3175280d04dc357554280c05ee9ec0de1174eefd1c16d041fb775fc",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -1114,13 +1129,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0021 2026-12-12 05:53Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  partner-rebate withheld as W-0021: *"
+     "check_line": "r_0021 2026-12-12 07:09Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  partner-rebate withheld as W-0021: *"
     },
     {
      "index": 22,
-     "receipt": "sha256:930e89df8f85f58810dc0ea59a1ca2782741cbd4516ad554064191259ae15d32",
+     "receipt": "sha256:beb00aef884e3cb5e7722e6d0ab4ffc0a2cca058d75baf7277e9b69bbc6b8082",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:30Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -1131,13 +1146,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 05:53Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  partner-rebate withheld as W-0021: file notes/extra.md"
+     "check_line": "r_0022 2026-12-12 07:09Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  partner-rebate withheld as W-0021: file notes/extra.md"
     },
     {
      "index": 23,
-     "receipt": "sha256:c657c018be39a281952ece43de98181992a27729938aab2ea628e69c6875bd7a",
+     "receipt": "sha256:d39be42ab3f788aaf34199614a61fb6d5a76aeb38236c70ad8e73a837def1660",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:31Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -1148,13 +1163,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0023 2026-12-12 05:53Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  holiday-surcharge withheld as W-0023: *"
+     "check_line": "r_0023 2026-12-12 07:09Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  holiday-surcharge withheld as W-0023: *"
     },
     {
      "index": 24,
-     "receipt": "sha256:c62278919f4f2cac37dad96b6eb7da541c35de127f80e8be7315a32eef300121",
+     "receipt": "sha256:3bf9d816ee98ac5e8b1086938e4be4184a23cfe68c1dac804f538726fe239ee3",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:31Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -1165,13 +1180,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0024 2026-12-12 05:53Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  holiday-surcharge withheld as W-0023: file notes/crash.md"
+     "check_line": "r_0024 2026-12-12 07:09Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  holiday-surcharge withheld as W-0023: file notes/crash.md"
     },
     {
      "index": 25,
-     "receipt": "sha256:468d48560ac59c74656a8c4bec26f2076d56975ef14f1b67975a8d80230fe49e",
+     "receipt": "sha256:ce94242e22d32ffa88fb98e13d72ec80183fcbf2c804424f2ea120b90db2adae",
      "kind": "verdict",
-     "time": "2026-12-12T05:53:43Z",
+     "time": "2026-12-12T07:09:31Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -1182,7 +1197,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0025 2026-12-12 05:53Z  subject.withholding ... restored byte-identical in… VERIFIED  holiday-surcharge withheld as W-0023: file notes/crash.md"
+     "check_line": "r_0025 2026-12-12 07:09Z  subject.withholding ... restored byte-identical in… VERIFIED  holiday-surcharge withheld as W-0023: file notes/crash.md"
     }
    ]
   }
@@ -1268,7 +1283,8 @@
     56,
     57,
     58,
-    59
+    59,
+    60
    ],
    "receipts": []
   },
@@ -1276,7 +1292,6 @@
    "n": 5,
    "caption": "E: both notes searched with a control fact found on each route: not observed on the tested routes, with the fixed sentence, exit 3.",
    "lines": [
-    60,
     61,
     62,
     63,
@@ -1290,7 +1305,8 @@
     71,
     72,
     73,
-    74
+    74,
+    75
    ],
    "receipts": [
     {
@@ -1303,7 +1319,6 @@
    "n": 6,
    "caption": "F: the archive is named as a route nobody tested. It is listed under `routes not observed`, and the status stays `incomplete`.",
    "lines": [
-    75,
     76,
     77,
     78,
@@ -1316,7 +1331,9 @@
     85,
     86,
     87,
-    88
+    88,
+    89,
+    90
    ],
    "receipts": []
   },
@@ -1324,8 +1341,6 @@
    "n": 7,
    "caption": "F: the archive route is given, the planted copy is found on it, and the exit is 2.",
    "lines": [
-    89,
-    90,
     91,
     92,
     93,
@@ -1340,7 +1355,10 @@
     102,
     103,
     104,
-    105
+    105,
+    106,
+    107,
+    108
    ],
    "receipts": [
     {
@@ -1353,9 +1371,6 @@
    "n": 8,
    "caption": "G: restore writes both files back and reads them to confirm; `cmp` finds no difference.",
    "lines": [
-    106,
-    107,
-    108,
     109,
     110,
     111,
@@ -1364,7 +1379,10 @@
     114,
     115,
     116,
-    117
+    117,
+    118,
+    119,
+    120
    ],
    "receipts": [
     {
@@ -1377,10 +1395,10 @@
    "n": 9,
    "caption": "H: `withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
    "lines": [
-    118,
-    119,
-    120,
-    121
+    121,
+    122,
+    123,
+    124
    ],
    "receipts": []
   },
@@ -1388,12 +1406,12 @@
    "n": 10,
    "caption": "I: with `--no-recovery` no copy is kept. restore exits 64 and prints the fixed sentence; the file keeps its placeholder.",
    "lines": [
-    122,
-    123,
-    124,
     125,
     126,
-    127
+    127,
+    128,
+    129,
+    130
    ],
    "receipts": []
   },
@@ -1401,9 +1419,6 @@
    "n": 11,
    "caption": "J: a journal cut after its intent line, with the file not yet written: `apply --resume` finishes the edit, and restore returns the original bytes.",
    "lines": [
-    128,
-    129,
-    130,
     131,
     132,
     133,
@@ -1412,7 +1427,10 @@
     136,
     137,
     138,
-    139
+    139,
+    140,
+    141,
+    142
    ],
    "receipts": []
   },
@@ -1420,9 +1438,9 @@
    "n": 12,
    "caption": "K: `withsay verify` exits 0 again after every step.",
    "lines": [
-    140,
-    141,
-    142
+    143,
+    144,
+    145
    ],
    "receipts": []
   }
