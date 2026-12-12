@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { Client, discover, failOpen, REPORT_COMPLETION_ACK, REPORT_COMPLETION_SCHEMA, reportCompletionAck, WithsayError, WithsayUnavailable } from 'withsay';
+import { Client, discover, failOpen, REPORT_COMPLETION_ACK, REPORT_COMPLETION_SCHEMA, reportCompletionAck, WithsayError, WithsayIncomplete, WithsayUnavailable } from 'withsay';
 import { CONFORMANCE_DIR, StubServer } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, raw, server, STUB_ONLY, type Server } from './fixtures.js';
 
@@ -364,4 +364,112 @@ test('importing withsay and withsay/testing loads no framework module', () => {
   walk(join(dist, 'index.js'));
   walk(join(dist, 'testing.js'));
   assert.ok(seen.size >= 5);
+});
+
+describe('wave-1 client API (stub only: it scripts the new members)', () => {
+  const withStub = async (opts: Parameters<typeof StubServer.start>[0] = {}) => {
+    const stub = await StubServer.start(opts);
+    return {
+      stub,
+      client: new Client({ endpoint: stub.endpoint }),
+      async done() {
+        await this.client.close();
+        await this.stub.close();
+      },
+    };
+  };
+  const E1 = { ...ERRATUM, erratum_id: 'E-0001' };
+  const E2 = { ...ERRATUM, erratum_id: 'E-0002' };
+  type Wire = Record<string, any>;
+
+  test('RouteControls: truncated and complete scans decode differently; scan returns hits only', async () => {
+    const t = await withStub({ script: { scan: { truncated: true } } });
+    try {
+      assert.equal((await t.client.scanDetailed(['a'])).complete, false);
+      assert.deepEqual(await t.client.scan(['a']), []);
+      t.stub.script.scan = {};
+      assert.equal((await t.client.scanDetailed(['a'])).complete, true);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('reassertsAll returns every erratum in order, falls back to the single erratum, and is empty without one', async () => {
+    const t = await withStub({ script: { errata: [E1, E2] } });
+    try {
+      assert.deepEqual((await t.client.reassertsAll('x')).map((e) => e.erratumId), ['E-0001', 'E-0002']);
+      assert.equal((await t.client.reasserts('x'))?.erratumId, 'E-0001');
+      t.stub.handlers.reasserts = () => ({ erratum: E2 });
+      assert.deepEqual((await t.client.reassertsAll('x')).map((e) => e.erratumId), ['E-0002']);
+      t.stub.handlers.reasserts = () => ({ erratum: null });
+      assert.deepEqual(await t.client.reassertsAll('x'), []);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('errataNamed sends ids, finds a withdrawn erratum, and is empty when the daemon sends no named', async () => {
+    const t = await withStub({ script: { errata: [E1], withdrawn: [E2] } });
+    try {
+      assert.deepEqual((await t.client.errataNamed(['E-0002', 'E-0001'])).map((e) => e.erratumId), ['E-0001', 'E-0002']);
+      assert.deepEqual((t.stub.requests.at(-1) as Wire).params.ids, ['E-0002', 'E-0001']);
+      t.stub.handlers.errata = () => ({ errata: [], text: '' });
+      assert.deepEqual(await t.client.errataNamed(['E-0001']), []);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('witness sends min_evidence and tool contracts; an old reply has no new members', async () => {
+    const t = await withStub();
+    try {
+      const contract = { effect: 'write', operations: ['refund'], id_arg: 'order_id', done: { path: 'status', equals: ['succeeded'] } } as const;
+      const r = await t.client.witness({ text: 'x', tools: { refund_order: contract, read_order: 'read' }, minEvidence: 'E3' });
+      const params = (t.stub.requests.at(-1) as Wire).params;
+      assert.deepEqual([params.tools, params.context.min_evidence], [{ refund_order: contract, read_order: 'read' }, 'E3']);
+      assert.deepEqual([r.unresolved, r.guardError, r.uncoveredText], [[], undefined, []]);
+      await t.client.witness({ text: 'x' });
+      assert.ok(!('min_evidence' in (t.stub.requests.at(-1) as Wire).params.context));
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('the stub answers capabilities, scripts guard fields, and answers unknown_op for a named op', async () => {
+    const t = await withStub({ script: { witness: { guard_error: 'no salt' } } });
+    try {
+      assert.ok(((await t.client.health()).capabilities as string[]).includes('errata_named'));
+      assert.deepEqual((await t.client.witness({ text: 'x' })).unresolved, ['guard error: no salt']);
+      t.stub.unknownOps.add('unlearn_scan');
+      await assert.rejects(t.client.scanDetailed(['a']), code('unknown_op'));
+    } finally {
+      await t.done();
+    }
+  });
+
+  test('WithsayIncomplete is a WithsayError with code incomplete_check and the reason', () => {
+    const e = new WithsayIncomplete('guard scan was cut');
+    assert.ok(e instanceof WithsayError);
+    assert.deepEqual([e.code, e.why, e.name], ['incomplete_check', 'guard scan was cut', 'WithsayIncomplete']);
+  });
+
+  test('stub unlearn_apply binds a digest, replays an operation_id, and refuses a changed plan', async () => {
+    const t = await withStub();
+    try {
+      const plan = (await t.client.request('unlearn_plan', { subject: 'a' })) as Wire;
+      assert.equal(plan.binds_digest, true);
+      const apply = (p: Wire) => t.client.request('unlearn_apply', { draft: plan.draft, ...p }) as Promise<Wire>;
+      const first = await apply({ expected_plan_sha256: plan.plan_sha256, operation_id: 'op-1' });
+      assert.deepEqual([first.mode, first.replayed, first.plan_sha256], ['bound', false, plan.plan_sha256]);
+      assert.equal((await apply({ expected_plan_sha256: plan.plan_sha256, operation_id: 'op-1' })).replayed, true);
+      await assert.rejects(apply({ expected_plan_sha256: 'f'.repeat(64) }), code('invalid_state'));
+      const other = (await t.client.request('unlearn_plan', { subject: 'b' })) as Wire;
+      await assert.rejects(t.client.request('unlearn_apply', { draft: other.draft, expected_plan_sha256: other.plan_sha256, operation_id: 'op-1' }), code('invalid_state'));
+      assert.equal((await apply({})).mode, 'local');
+      t.stub.script.requirePlanDigest = true;
+      await assert.rejects(apply({}), code('invalid_state'));
+    } finally {
+      await t.done();
+    }
+  });
 });

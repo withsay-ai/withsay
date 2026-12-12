@@ -1,5 +1,5 @@
 // withsay: client for `withsay serve` (frameworks.md §7.2). Imports no agent framework.
-import { Connection, discover, Errata, isBrokenPipe, readServeInfo, toErratum, toHit, WithsayError, WitnessResult, type Erratum, type Hit } from './proto.js';
+import { Connection, discover, Errata, isBrokenPipe, readServeInfo, toErratum, toHit, toScanResult, WithsayError, WitnessResult, type Erratum, type Hit, type ScanResult, type ToolContract } from './proto.js';
 
 export * from './claims.js';
 export { TraceRecorder, type Call, type Coverage, type Effect, type Trace } from './trace.js';
@@ -8,12 +8,18 @@ export {
   Errata,
   WithsayContradicted,
   WithsayError,
+  WithsayIncomplete,
   WithsayUnavailable,
   WitnessResult,
   type Erratum,
+  type EvidenceLevel,
   type Hit,
   type Notice,
+  type ReasonCode,
+  type ScanResult,
   type ServeInfo,
+  type ToolContract,
+  type Uncovered,
   type Verdict,
 } from './proto.js';
 
@@ -42,7 +48,10 @@ export interface WitnessParams {
   claims?: Record<string, unknown>[];
   text?: string;
   trace?: unknown;
-  tools?: Record<string, 'read' | 'write'>;
+  /** A tool's effect, or its contract (`ToolContract`): what it acts on, and when its result counts as done. */
+  tools?: Record<string, 'read' | 'write' | 'unknown' | ToolContract>;
+  /** Verdicts below this evidence level are reported UNVERIFIABLE with `reasonCode: 'evidence_below_minimum'`. */
+  minEvidence?: 'E1' | 'E2' | 'E3' | 'E4';
   harness?: string;
   session?: string | null;
   turn?: string | null;
@@ -66,13 +75,25 @@ export class Client {
   }
 
   async witness(p: WitnessParams = {}): Promise<WitnessResult> {
-    const context = { harness: p.harness ?? 'sdk', session: p.session, turn: p.turn, agent_id: p.agentId, tiers: p.tiers ?? [0] };
+    const context = { harness: p.harness ?? 'sdk', session: p.session, turn: p.turn, agent_id: p.agentId, tiers: p.tiers ?? [0], min_evidence: p.minEvidence };
     const r = await this.request('witness', { claims: p.claims, text: p.text, trace: p.trace, tools: p.tools, sources: p.sources, trace_sources: p.traceSources || undefined, context });
     return new WitnessResult(r as Record<string, unknown>);
   }
 
   async errata(session: string | null = null, opts: { snapshot?: boolean } = {}): Promise<Errata> {
     return new Errata((await this.request('errata', { session, snapshot: opts.snapshot ?? false })) as object);
+  }
+
+  /** Every active erratum `text` re-asserts, ordered by id. Falls back to the single `erratum` of an older daemon. */
+  async reassertsAll(text: string, session: string | null = null): Promise<readonly Erratum[]> {
+    const r = (await this.request('reasserts', { text, session })) as { erratum?: Record<string, unknown> | null; errata?: Record<string, unknown>[] };
+    return Object.freeze((r.errata ?? (r.erratum ? [r.erratum] : [])).map(toErratum));
+  }
+
+  /** The errata with these ids (at most 64) as the ledger holds them, active or withdrawn. Empty when the daemon does not send `named`. */
+  async errataNamed(ids: readonly string[], session: string | null = null): Promise<readonly Erratum[]> {
+    const r = (await this.request('errata', { session, snapshot: false, ids })) as { named?: Record<string, unknown>[] };
+    return Object.freeze((r.named ?? []).map(toErratum));
   }
 
   async reasserts(text: string, session: string | null = null): Promise<Erratum | null> {
@@ -99,9 +120,13 @@ export class Client {
    * default, `output`.
    */
   async scan(texts: readonly string[], opts: ScanOptions = {}): Promise<readonly Hit[]> {
+    return (await this.scanDetailed(texts, opts)).hits;
+  }
+
+  /** `scan`, and whether it read everything: `complete` is false when the daemon cut the scan or warned it cannot match something. */
+  async scanDetailed(texts: readonly string[], opts: ScanOptions = {}): Promise<ScanResult> {
     const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }) };
-    const r = (await this.request('unlearn_scan', params)) as { hits: Record<string, any>[] };
-    return Object.freeze(r.hits.map(toHit));
+    return toScanResult((await this.request('unlearn_scan', params)) as Record<string, any>);
   }
 
   async health(): Promise<Record<string, any>> {

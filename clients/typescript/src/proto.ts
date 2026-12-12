@@ -39,6 +39,26 @@ export class WithsayContradicted extends WithsayError {
   }
 }
 
+/** The check could not be completed and the caller asked to stop (`onIncomplete: 'stop'`). `why` says what was not read. */
+export class WithsayIncomplete extends WithsayError {
+  constructor(readonly why: string) {
+    super('incomplete_check', `withsay: the check was not complete: ${why}`);
+  }
+}
+
+/** How strongly the system of record bears out a verdict: E0 asserted, E1 invoked, E2 accepted, E3 confirmed, E4 reconciled. */
+export type EvidenceLevel = 'E0' | 'E1' | 'E2' | 'E3' | 'E4';
+export type ReasonCode = 'target_mismatch' | 'effect_mismatch' | 'pending_in_body' | 'duplicate_items' | 'evidence_below_minimum';
+
+/** A tool contract declared by the caller (the object form of `tools.<name>`). Only `effect` is required. */
+export interface ToolContract {
+  effect: 'read' | 'write' | 'unknown';
+  operations?: readonly string[];
+  id_arg?: string;
+  done?: { path: string; equals: readonly unknown[] };
+  pending?: { path: string; equals: readonly unknown[] };
+}
+
 export interface Verdict {
   readonly claimId: string;
   readonly type: string;
@@ -53,6 +73,18 @@ export interface Verdict {
   readonly display: string | null;
   readonly erratumId: string | null;
   readonly repeat: boolean;
+  /** Absent (undefined) from a daemon that does not send it. */
+  readonly evidence?: EvidenceLevel;
+  /** Present only on a match. */
+  readonly identity?: 'exact' | 'bounded';
+  readonly reasonCode?: ReasonCode;
+}
+
+/** Text the report did not cover. Advisory and unsigned. */
+export interface Uncovered {
+  readonly type: string;
+  readonly excerpt: string;
+  readonly why: string;
 }
 
 export interface Erratum {
@@ -86,6 +118,23 @@ export function toHit(h: Wire): Hit {
   return Object.freeze({ text: h.text, id: h.id, marker: h.marker, range: h.range ? ([h.range[0], h.range[1]] as const) : null });
 }
 
+/** What `scanDetailed` returns: the hits and whether the scan read everything it was given. */
+export interface ScanResult {
+  readonly hits: readonly Hit[];
+  /** `!truncated && warnings.length === 0` */
+  readonly complete: boolean;
+  readonly truncated: boolean;
+  readonly warnings: readonly string[];
+  /** The `unlearn_scan` result as received. */
+  readonly reply: Wire;
+}
+
+export function toScanResult(r: Wire): ScanResult {
+  const truncated = r.truncated === true;
+  const warnings = Object.freeze([...(r.warnings ?? [])]) as readonly string[];
+  return Object.freeze({ hits: Object.freeze((r.hits ?? []).map(toHit)) as readonly Hit[], complete: !truncated && warnings.length === 0, truncated, warnings, reply: r });
+}
+
 export class WitnessResult {
   readonly verdicts: readonly Verdict[];
   readonly contradicted: boolean;
@@ -99,6 +148,16 @@ export class WitnessResult {
   readonly withheld: readonly Hit[];
   /** The daemon's guard policy ("block", "report", "off"), sent with `withheld`. */
   readonly withheldPolicy: string | null;
+  /** The guard could not run. Absent (undefined) when it did. */
+  readonly guardError?: string;
+  /** True when the guard scan stopped at a bound. */
+  readonly guardTruncated?: boolean;
+  /** Lines saying what the guard cannot match; empty when none. */
+  readonly guardWarnings: readonly string[];
+  /** Report-less text the check did not cover; empty when none. Advisory: never adds to `unresolved`. */
+  readonly uncoveredText: readonly Uncovered[];
+  /** Short reasons the guard did not run in full; empty when it did. */
+  readonly unresolved: readonly string[];
   readonly #wire: string;
 
   constructor(wire: Wire) {
@@ -119,6 +178,9 @@ export class WitnessResult {
           display: v.display ?? null,
           erratumId: v.erratum_id ?? null,
           repeat: Boolean(v.repeat),
+          ...(v.evidence != null && { evidence: v.evidence }),
+          ...(v.identity != null && { identity: v.identity }),
+          ...(v.reason_code != null && { reasonCode: v.reason_code }),
         }),
       ),
     );
@@ -130,6 +192,15 @@ export class WitnessResult {
     this.otel = wire.otel ?? null;
     this.withheld = Object.freeze((wire.withheld ?? []).map(toHit));
     this.withheldPolicy = wire.policy ?? null;
+    if (wire.guard_error != null) this.guardError = wire.guard_error;
+    if (wire.guard_truncated != null) this.guardTruncated = wire.guard_truncated;
+    this.guardWarnings = Object.freeze([...(wire.guard_warnings ?? [])]);
+    this.uncoveredText = Object.freeze((wire.uncovered_text ?? []).map((u: Wire): Uncovered => Object.freeze({ type: u.type, excerpt: u.excerpt, why: u.why })));
+    this.unresolved = Object.freeze([
+      ...(this.guardError === undefined ? [] : [`guard error: ${this.guardError}`]),
+      ...(this.guardTruncated === true ? ['guard scan was cut'] : []),
+      ...this.guardWarnings.map((w) => `guard warning: ${w}`),
+    ]);
   }
 
   /** The wire result, as the daemon sent it. */
