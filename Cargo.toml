@@ -41,7 +41,7 @@ fs4 = "1.1"
 tempfile = "3"
 time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 getrandom = "0.4"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 ureq = { version = "3.6", features = ["json"] }
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
