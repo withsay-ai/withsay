@@ -48,6 +48,14 @@ async def test_locate_honours_limit_and_carries_the_attributes(graphiti: FakeGra
     assert {(i.text, i.metadata["rank"]) for i in full.items} == {(f"fact number {i}", i) for i in range(5)}
 
 
+async def test_locate_fills_source_version_from_the_edge_attribute(graphiti: FakeGraphiti) -> None:
+    graphiti.seed("tagged", source_version="v-7")
+    graphiti.seed("untagged", rank=1)
+    graphiti.seed("not a string", source_version=7)
+    found = {i.text: i.source_version for i in (await conn(graphiti).locate()).items}
+    assert found == {"tagged": "v-7", "untagged": None, "not a string": None}
+
+
 async def test_remove_rewrites_the_fact_re_embeds_and_keeps_the_edge(graphiti: FakeGraphiti) -> None:
     edge = graphiti.seed(FACT, source="chat")
     other = graphiti.seed("Lives in Lisbon.")
@@ -165,6 +173,7 @@ async def test_add_triplet_refuses_withheld_content(graphiti: FakeGraphiti) -> N
             with pytest.raises(WithsayStruck) as exc:
                 await c.add_triplet("a", edge, "b")
             assert exc.value.withheld_id == "W-0042" and graphiti.calls_to("add_triplet") == []
+            assert stub.ops("unlearn_scan")[0]["site"] == "write_back"  # signed as a refused write, not an answer
             stub.on("unlearn_scan", {"hits": []})
             await c.add_triplet("a", edge, "b")
             assert len(graphiti.calls_to("add_triplet")) == 1

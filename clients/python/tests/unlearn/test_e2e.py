@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from withsay import Client
+from withsay import Client, WithsayError
 from withsay import unlearn as U
 from withsay.revocation import Control, Source, retrieval_route
 from withsay.testing import Daemon
@@ -106,3 +106,33 @@ def test_plan_apply_verify_found_restore(client: Client, daemon: Daemon) -> None
     assert rs.status == "restored" and note.read_text() == NOTE and store.rows == before
     assert U.show(client, ap.id).state == "restored"  # type: ignore[union-attr]
     assert daemon.run("verify").returncode == 0
+
+
+class Hinted(Store):
+    not_reached = ("the store's own history rows keep the old text",)
+    vector_column = None
+
+
+def test_a_connectors_hints_reach_the_plan_and_its_route_stands_in_verify(client: Client) -> None:
+    store = Hinted()
+    pl = U.plan(client, SUBJECT, [store])
+    reasons = {n["reason"] for n in pl.not_reached}
+    assert "the store's own history rows keep the old text" in reasons
+    assert any(n["channel"].startswith("vector:") for n in pl.not_reached)  # vector_column null: listed as not reached
+    ap = U.apply(client, pl, [store])
+    # The connector has no probe route (no queries) and the caller gives one: the daemon would refuse both.
+    rows = list(store.rows.items())
+    mine = retrieval_route(store.channel, lambda _q: rows, ["Globex discount"], id=lambda r: r[0], text=lambda r: r[1])
+    res = U.verify(client, ap.id, [store], routes=[mine], control=CONTROL, unobserved=[store.channel])
+    assert store.channel not in res.unobserved and res.routes[0]["name"] == store.channel
+
+
+def test_scan_sites_reach_the_daemon(client: Client) -> None:
+    store = Store()
+    ap = U.apply(client, U.plan(client, SUBJECT, [store]), [store])
+    text = [f"Yes, apply the {MARKER}."]
+    for site in ("context", "tool_result", "write_back", "output", None):
+        assert [h.id for h in client.scan(text, site=site)] == [ap.id]
+    with pytest.raises(WithsayError) as bad:
+        client.scan(text, site="nowhere")
+    assert bad.value.code == "bad_request"

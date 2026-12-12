@@ -258,7 +258,7 @@ class WithsayPlugin(BasePlugin):
         if not texts:
             return
         try:
-            hits = await self._call("scan", texts, session=sid)
+            hits = await self._call("scan", texts, session=sid, site="context")
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return

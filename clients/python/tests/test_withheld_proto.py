@@ -27,6 +27,22 @@ def test_the_stub_finds_nothing_by_default() -> None:
         assert stub.requests[-1]["params"] == {"texts": ["text"], "session": None, "record": True}
 
 
+def test_scan_sends_a_site_only_when_given() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        c.scan(["a"], site="write_back")
+        assert stub.requests[-1]["params"] == {"texts": ["a"], "session": None, "record": True, "site": "write_back"}
+        c.scan(["a"])
+        assert "site" not in stub.requests[-1]["params"]  # the daemon's default stands
+
+
+async def test_async_scan_sends_the_site() -> None:
+    with StubServer() as stub:
+        c = AsyncClient(stub.endpoint)
+        await c.scan(["a"], site="tool_result")
+        assert stub.requests[-1]["params"]["site"] == "tool_result"
+        await c.close()
+
+
 async def test_async_scan() -> None:
     with StubServer() as stub:
         stub.on("unlearn_scan", {"hits": [{"text": 0, "id": "W-0001", "marker": 0, "range": [0, 12]}]})

@@ -20,6 +20,20 @@ describe('withheld content on the wire', () => {
     }
   });
 
+  test('scan sends a site only when given', async () => {
+    const stub = await StubServer.start();
+    const client = new Client({ endpoint: stub.endpoint });
+    try {
+      await client.scan(['a'], { site: 'write_back' });
+      assert.deepEqual((stub.requests.at(-1) as { params: unknown }).params, { texts: ['a'], session: null, record: true, site: 'write_back' });
+      await client.scan(['a']);
+      assert.ok(!('site' in ((stub.requests.at(-1) as { params: object }).params)), 'the daemon default stands');
+    } finally {
+      await client.close();
+      await stub.close();
+    }
+  });
+
   test('the stub finds nothing by default and scan defaults to record', async () => {
     const stub = await StubServer.start();
     const client = new Client({ endpoint: stub.endpoint });

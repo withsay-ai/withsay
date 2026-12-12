@@ -22,7 +22,9 @@ def test_refuse_scans_all_texts_in_one_call_and_names_the_withholding() -> None:
             core.refuse(c, iter(["fine", "repeats the memo"]), "s1", strict=False)
         assert hit.value.withheld_id == "W-0042" and hit.value.code == "struck"
         assert "W-0042" in str(hit.value) and "memo" not in str(hit.value)  # never quotes the text
-        assert stub.ops("unlearn_scan") == [{"texts": ["fine", "repeats the memo"], "session": "s1", "record": True}]
+        assert stub.ops("unlearn_scan") == [
+            {"texts": ["fine", "repeats the memo"], "session": "s1", "record": True, "site": "write_back"}
+        ]  # a refused write is signed as a write_back, not as an answer
 
 
 def test_an_erratum_is_reported_before_withheld_content_and_nothing_is_scanned_for_no_text() -> None:

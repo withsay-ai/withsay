@@ -295,7 +295,7 @@ def _context_filter(st: _State, inner: Any) -> Any:
                 slots += [(b, "text") for b in it["content"] if isinstance(b, dict) and isinstance(b.get("text"), str)]
         texts = [box[key] for box, key in slots]
         try:
-            hits = await _call(st.client, "scan", texts, session=st.session) if texts else ()
+            hits = await _call(st.client, "scan", texts, session=st.session, site="context") if texts else ()
         except WithsayError as e:
             fail_open(e, strict=st.strict)
             return md

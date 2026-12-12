@@ -1,7 +1,7 @@
 // What the three adapters share for withheld content (docs/design/unlearn.md §10.4). Internal: not an export of the package.
 // An adapter reads `withheld` from the witness result and `notices` from the errata result it already receives; with
 // `withholdContext` it also sends texts to `unlearn_scan` and replaces the matched spans before a model reads them.
-import type { Client } from './index.js';
+import type { Client, ScanSite } from './index.js';
 import { WitnessResult, type Errata } from './proto.js';
 import { withholdSpans } from './unlearn.js';
 
@@ -33,9 +33,9 @@ export function injectedText(e: Errata, mode: WithheldMode | null | undefined): 
   return (mode === 'off' ? [e.text] : [e.text, ...e.notices.map((n) => n.text)]).filter(Boolean).join('\n\n');
 }
 
-/** `texts` with every withheld span replaced by its placeholder. One `unlearn_scan` call; none for no text. */
-export async function scrub(client: Client, texts: readonly string[], session: string | null): Promise<string[]> {
+/** `texts` with every withheld span replaced by its placeholder. One `unlearn_scan` call, signed under `site`; none for no text. */
+export async function scrub(client: Client, texts: readonly string[], session: string | null, site: ScanSite): Promise<string[]> {
   if (texts.length === 0) return [];
-  const hits = await client.scan(texts, { session });
+  const hits = await client.scan(texts, { session, site });
   return texts.map((t, i) => (hits.some((h) => h.text === i) ? withholdSpans(t, hits, i) : t));
 }

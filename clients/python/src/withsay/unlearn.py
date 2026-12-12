@@ -350,10 +350,17 @@ def _by_channel(connectors: Sequence[Connector]) -> dict[str, Connector]:
 
 def _channel(c: Connector, scan_: Scan) -> dict[str, Any]:
     items = [{"id": i.id, "text": i.text, "source_version": i.source_version} for i in scan_.items]
-    return {
+    out: dict[str, Any] = {
         "kind": "store", "name": c.channel.removeprefix("store:"), "items": items, "complete": scan_.complete,
         "mode": getattr(c, "mode", "placeholder"), "can": list(c.can),
     }  # fmt: skip
+    # Hints a connector may carry: what it cannot reach, and the vector column it can read and write (None: it names
+    # none, which the daemon lists as not reached). A connector without the attribute says nothing.
+    if hints := getattr(c, "not_reached", ()):
+        out["not_reached"] = list(hints)
+    if hasattr(c, "vector_column"):
+        out["vector_column"] = getattr(c, "vector_column", None)
+    return out
 
 
 def _pages(channels: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:
@@ -548,8 +555,11 @@ def _verify_flow(
     markers: Sequence[str] | None,
 ) -> _Flow[Result]:
     sent = [dict(r) for r in routes]  # a route is sent as given: `complete` is the caller's vouch, never ours
-    skipped = list(unobserved)
+    given = {str(r.get("name")) for r in sent}
+    skipped = [u for u in unobserved if u not in given]  # the daemon refuses a name that is tested and unobserved
     for c in _by_channel(connectors).values():
+        if c.channel in given:
+            continue  # the caller's own route for this channel stands: the connector is not asked, nothing is listed
         route = None
         if queries:
             try:
@@ -675,8 +685,10 @@ def show(client: Client, id: str | None = None) -> Manifest | tuple[Manifest, ..
     return _drive(client, _show_flow(id))
 
 
-def scan(client: Client, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
-    return client.scan(texts, session=session, record=record)
+def scan(
+    client: Client, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+) -> tuple[Hit, ...]:
+    return client.scan(texts, session=session, record=record, site=site)
 
 
 def withhold_spans(text: str, hits: Sequence[Hit], index: int) -> str:
@@ -754,6 +766,11 @@ async def ashow(client: AsyncClient, id: str | None = None) -> Manifest | tuple[
 
 
 async def ascan(
-    client: AsyncClient, texts: Sequence[str], *, session: str | None = None, record: bool = True
+    client: AsyncClient,
+    texts: Sequence[str],
+    *,
+    session: str | None = None,
+    record: bool = True,
+    site: str | None = None,
 ) -> tuple[Hit, ...]:
-    return await client.scan(texts, session=session, record=record)
+    return await client.scan(texts, session=session, record=record, site=site)

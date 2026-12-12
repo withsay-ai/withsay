@@ -109,6 +109,7 @@ describe('Claude Agent SDK hooks', () => {
       assert.equal(t.ops('unlearn_scan').length, 0);
       const out = await fire(withsayHooks({ client: t.client, withholdContext: true }), s.post('t2', `memo: ${MARKER}`));
       assert.deepEqual(out, { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: 'memo: [withheld W-0042]' } });
+      assert.equal(t.ops('unlearn_scan')[0]!.site, 'tool_result');
       assert.deepEqual(await fire(withsayHooks({ client: t.client, withholdContext: true }), s.post('t3', 'nothing here')), {});
     } finally {
       await t.done();
@@ -165,6 +166,7 @@ describe('LangChain middleware', () => {
       assert.ok(seen.includes('please apply the [withheld W-0042]'));
       assert.ok(!seen.includes(MARKER));
       assert.equal(t.ops('unlearn_scan').length, 1);
+      assert.equal(t.ops('unlearn_scan')[0]!.site, 'context');
     } finally {
       await t.done();
     }

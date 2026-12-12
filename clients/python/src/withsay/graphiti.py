@@ -60,6 +60,7 @@ from ._strike import (
     struck_text,
     tag_of,
     unsupported,
+    version_of,
     why,
 )
 from .client import AsyncClient, fail_open
@@ -181,10 +182,14 @@ class GraphitiConnector:
 
     async def locate(self) -> Scan:
         """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. `Item.metadata` is the
-        edge's attribute map, which is what `restore` writes back."""
+        edge's attribute map, which is what `restore` writes back. A string `source_version` attribute is
+        `Item.source_version`, the tag a plan finds an edge by."""
         edges, _, complete = await self._scan()
         self._located = {str(e.uuid): e.fact for e in edges}
-        return Scan(tuple(Item(str(e.uuid), e.fact, None, dict(e.attributes or {})) for e in edges), complete)
+        return Scan(
+            tuple(Item(str(e.uuid), e.fact, version_of(e.attributes or {}), dict(e.attributes or {})) for e in edges),
+            complete,
+        )
 
     async def remove(self, action: Pending) -> Outcome:
         """Rewrite the fact to the placeholder, only if the edge still has the fact `locate` read; the outcome carries
@@ -291,7 +296,7 @@ class GraphitiConnector:
                     break
             if hit is None and strs:
                 try:
-                    hits = await self.client.scan(strs, session=self.session)
+                    hits = await self.client.scan(strs, session=self.session, site="write_back")
                 except WithsayError as e:
                     if e.code != "unknown_op":  # an older daemon has no withholdings to check
                         raise

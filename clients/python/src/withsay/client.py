@@ -92,8 +92,10 @@ def _hits(r: dict[str, Any]) -> tuple[Hit, ...]:
     return tuple(Hit.from_dict(h) for h in r["hits"])
 
 
-def _scan(texts: Sequence[str], session: str | None, record: bool) -> _Req[tuple[Hit, ...]]:
-    return _Req("unlearn_scan", {"texts": list(texts), "session": session, "record": record}, _hits)
+def _scan(texts: Sequence[str], session: str | None, record: bool, site: str | None) -> _Req[tuple[Hit, ...]]:
+    # `site` is left out when not given, so the daemon's default (an output answer) stays what it was.
+    params: dict[str, Any] = {"texts": list(texts), "session": session, "record": record}
+    return _Req("unlearn_scan", params | ({} if site is None else {"site": site}), _hits)
 
 
 class Client:
@@ -149,9 +151,14 @@ class Client:
     def trace(self, claim_id: str) -> list[dict[str, Any]]:
         return self._do(_Req("trace", {"claim_id": claim_id}, _occurrences))
 
-    def scan(self, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
-        """Withheld markers found in `texts`, with byte ranges. `record=False` appends no receipt."""
-        return self._do(_scan(texts, session, record))
+    def scan(
+        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+    ) -> tuple[Hit, ...]:
+        """Withheld markers found in `texts`, with byte ranges. `record=False` appends no receipt. `site` says where
+        the texts were seen, which decides the channel and the reply a recorded sighting is signed with: `context`
+        or `tool_result` (a rewrite before a model reads it), `write_back` (a refused write) or `output` (a final
+        answer). None: the daemon's default, `output`."""
+        return self._do(_scan(texts, session, record, site))
 
     def health(self) -> dict[str, Any]:
         return self._do(_Req("health", {}, _same))
@@ -286,9 +293,11 @@ class AsyncClient:
     async def trace(self, claim_id: str) -> list[dict[str, Any]]:
         return await self._do(_Req("trace", {"claim_id": claim_id}, _occurrences))
 
-    async def scan(self, texts: Sequence[str], *, session: str | None = None, record: bool = True) -> tuple[Hit, ...]:
+    async def scan(
+        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+    ) -> tuple[Hit, ...]:
         """As `Client.scan`."""
-        return await self._do(_scan(texts, session, record))
+        return await self._do(_scan(texts, session, record, site))
 
     async def health(self) -> dict[str, Any]:
         return await self._do(_Req("health", {}, _same))

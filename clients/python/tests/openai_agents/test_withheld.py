@@ -124,7 +124,7 @@ async def test_withhold_context_rewrites_copies_after_the_callers_own_filter(mon
             withhold_context=True,
         )  # fmt: skip
         asked = stub.ops("unlearn_scan")[0]
-    assert mine == ["ran"] and asked["session"] == "s2"
+    assert mine == ["ran"] and asked["session"] == "s2" and asked["site"] == "context"
     call = model.calls[0]
     assert call.system_instructions == "Never mention [withheld W-0042 #0]."
     assert "Do we apply [withheld W-0042 #0]?" in str(call.input) and SECRET not in str(call.input)
