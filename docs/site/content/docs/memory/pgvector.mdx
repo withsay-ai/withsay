@@ -55,7 +55,7 @@ draft = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
 applied = apply(client, draft, [chunks])
 ```
 
-The shipped connector reports no tag for a row, so [`examples/unlearn-rag-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-rag-python) subclasses it in a few lines to hand each row's `source_version` metadata to the plan; without that, a chunk is found by marker only. The example's table is `sqlite3` behind a PEP 249 shim: nothing here ran against PostgreSQL. A chunk that restates the memo in other words has no marker, no tag and no link, so it is not found, and the example prints that line as expected.
+The shipped connector reads a string `source_version` in a row's metadata as the item's tag, so a chunk tagged with the subject's version id is found by tag as well as by marker. The example's table is `sqlite3` behind a PEP 249 shim: nothing here ran against PostgreSQL. A chunk that restates the memo in other words has no marker, no tag and no link, so it is not found, and the example prints that line as expected.
 
 <Callout title="Not reachable here">
 

@@ -28,13 +28,34 @@ withsay unlearn plan --text-file clause.txt --marker "15% loyalty discount for G
 withsay unlearn apply P-3f9a2c41 --yes
 ```
 
-Pass every file the loop reads with `--paths`. A file outside `--paths` is not looked at; only the general item "stores, files and namespaces not given to the plan" in the never-reached list covers it. Run apply between iterations. A change made while an iteration is writing the same file is `skipped: changed`, and the file is left as the loop wrote it.
+The same plan from Python, as the example does it:
+
+```python
+from withsay import unlearn as U
+
+subject = U.Subject("globex-discount", text=fact, markers=["15% loyalty discount for Globex"])
+plan = U.plan(client, subject, paths=["PROMPT.md", "notes.md", "scratchpad.md"], recovery=True, session="loop-run-1")
+applied = U.apply(client, plan)
+```
+
+Pass every file the loop reads with `--paths` (`paths=` in Python). A file outside `--paths` is not looked at; only the general item "stores, files and namespaces not given to the plan" in the never-reached list covers it. Run apply between iterations. A change made while an iteration is writing the same file is `skipped: changed`, and the file is left as the loop wrote it.
 
 The placeholder is what the next iteration reads. It holds no part of the subject, so a loop that searches the repository for the subject finds nothing in the acted files. In recovery mode the original is in the vault, outside the repository, where loops do not usually search. A loop that runs as the same user can still read it.
 
 ## When the loop writes it back
 
-A loop that recomputes the fact and writes it to a file is refused where the write passes the post-write hook or a connector's guarded write. A write by a plain file tool that bypasses both is not refused. It is found by the next `withsay unlearn verify` on that file, which exits 2 and names the route.
+A loop that recomputes the fact and writes it to a file is refused where the write passes a check. In the example the loop's own write tool asks `scan` first and refuses on a hit; the post-write hook and a connector's guarded write do the same where they are in the path. A write by a plain file tool that bypasses all of them is not refused.
+
+```python
+def write(self, name: str, text: str) -> None:
+    hits = U.scan(self.client, [text], session="loop-run-1")   # a hit refuses the write
+    if hits:
+        raise Refused(hits[0].id)
+    with (self.root / name).open("a") as f:
+        f.write(text + "\n")
+```
+
+A write that got past the check is found by the next `withsay unlearn verify` on that file, which exits 2 and names the route.
 
 ```sh
 withsay unlearn verify W-0042      # tests the bytes of each file acted on; every other channel is listed as unobserved

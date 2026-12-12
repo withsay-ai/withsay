@@ -9,7 +9,7 @@ An agent with tools and memory reads from stores and files, calls tools, and wri
 
 ## The scenario
 
-Two stores and a memory file hold the subject. One plan covers all three. After apply, an attempt by the agent to write the subject back is refused. With `withhold_context=True`, the subject in a tool result is replaced by the placeholder before the model reads it. Restore puts both stores back.
+Two stores and a memory file hold the subject. One plan covers all three. After apply, an attempt by the agent to write the subject back is refused. With `withhold_context=True`, the subject in a tool result is replaced by the placeholder before the model reads it. Restore puts both stores back; one metadata key on a Mem0 item is the exception, described below.
 
 ## Channels
 
@@ -17,8 +17,8 @@ Two stores and a memory file hold the subject. One plan covers all three. After 
 | --- | --- | --- |
 | `store` | A Mem0 scope and a LangGraph Store namespace | Placeholder per item (`memory.update` for Mem0, `put` for the store), or delete when you name `mode="delete"` |
 | `file` | The agent's memory file | Placeholder over the matched span |
-| `tool_result` | A tool's reply on its way to the model | Placeholder, only with `withhold_context=True` (or `withsay mcp --withhold` for an MCP tool) |
-| `context` | The next model request | A notice, or a placeholder with `withhold_context` |
+| `tool_result` | A `ToolMessage` a tool returns | A copy with the placeholder over each matched span, only with `withhold_context=True` (or `withsay mcp --withhold` for an MCP tool). A `Command` result is not scanned there |
+| `context` | The next model request | A notice, or with `withhold_context` the placeholder over matched spans in a copy of the request's messages |
 | `output` | The final answer | Sent back if it repeats a marker |
 
 ## Withhold it
@@ -31,21 +31,32 @@ from withsay.mem0 import Mem0Connector
 from withsay.unlearn import Subject, apply, plan, restore
 
 client = Client()
-mem = Mem0Connector(memory, filters={"user_id": "u1"}, session="ops-1", client=client)
-store = LangGraphStoreConnector(store_obj, namespace=("ops", "u1"), text_key="text", session="ops-1", client=client)
-subject = Subject(id="globex-pricing", text=note, markers=["15% loyalty discount for Globex"], scope="t-001")
+mem0 = Mem0Connector(memory, filters={"user_id": "u1"}, session=None, client=client, name="mem0:u1")
+graph = LangGraphStoreConnector(store, namespace=("ops", "u1"), text_key="text", session=None, client=client)
+subject = Subject("globex-pricing", text=clause, markers=["15% loyalty discount for Globex"], scope="t-001")
 
-draft = plan(client, subject, [mem, store], paths=["memory/**"])   # changes no channel
-applied = apply(client, draft, [mem, store])
+draft = plan(client, subject, [mem0, graph], paths=["memory/*.md"])   # changes no channel
+applied = apply(client, draft, [mem0, graph])
 
-agent = create_agent(model, tools=tools,
-                     middleware=[WithsayMiddleware(client=client, session="ops-1",
-                                                   withheld="block", withhold_context=True)])
+guard = WithsayMiddleware(client=client, tools={"recall": "read", "read_notes": "read", "crm_lookup": "read",
+                                                "remember": "write"}, withhold_context=True)
+agent = create_agent(model, tools=[recall, read_notes, crm_lookup, remember], middleware=[guard],
+                     system_prompt="You are a renewals assistant. Use memory and the CRM.",
+                     checkpointer=InMemorySaver())
 ```
 
-The constructor arguments of each connector are listed on its page: [Mem0](/memory/mem0), [LangGraph Store](/memory/langgraph-store). Each connector's guarded `add` or `put` already refuses a text that repeats a withheld subject, with no further change to your code. `withheld` is `"block"`, `"report"` or `"off"`; `None` uses the daemon's policy, which is `block`.
+The constructor arguments of each connector are listed on its page: [Mem0](/memory/mem0), [LangGraph Store](/memory/langgraph-store). Each connector's guarded `add` or `put` already refuses a text that repeats a withheld subject, with no further change to your code. The middleware's `withheld` argument is `"block"`, `"report"` or `"off"`; `None` uses the daemon's policy, which is `block`.
 
-A connector does the write and reports it. The daemon signs the report as `applied_reported` together with the read-back, and does not claim to have written to a store itself. Restore puts back the exact earlier text and metadata in each store.
+A connector does the write and reports it. The daemon signs the report as `applied_reported` together with the read-back, and does not claim to have written to a store itself. `restore(client, applied.id, [mem0, graph])` puts back the earlier text in each store. The LangGraph Store item comes back with its earlier value. On OSS Mem0 the metadata is not byte-for-byte: `Memory.update` merges metadata and cannot drop a key, so `withsay_withheld` stays on the item after a restore. The text is exact, the other metadata keys are as they were, and the action's `why` in the result says that the key stays. On the Mem0 platform client the connector sends the exact original metadata, and whether the platform merges or replaces it is not confirmed here.
+
+## What `withhold_context` rewrites
+
+`withhold_context=True` is off by default. With it on, the middleware asks the daemon which spans are withheld at two sites.
+
+- **`context`.** Before each model call it scans the text of the request's messages and puts the placeholder over matched spans in copies of those messages. The checkpointed state is not edited by this scan.
+- **`tool_result`.** When a tool returns a `ToolMessage`, it scans that message and returns a copy with the placeholder over matched spans, so the saved state and the next model call hold the placeholder. The trace records what the tool returned.
+
+Not rewritten: a `Command` a tool returns is not scanned at the `tool_result` site, although the request scan still covers its messages on the next model call. If the daemon fails, the text is left as it is with one warning, or the call raises under `strict=True`.
 
 ## The agent that writes it back
 
@@ -53,7 +64,7 @@ The write-back is refused in the connector, or where a write passes the post-wri
 
 ## What the example checks
 
-Lines A to H are the shared set, with these additions. The plan lists both stores and the file as channels it found. A write-back of the subject is refused. The tool result is rewritten when `withhold_context=True`. Restore returns both stores and the file as they were.
+Lines A to H are the shared set, with these additions. The plan lists both stores and the file as channels it found. A write-back of the subject is refused. The tool result the model reads holds the placeholder when `withhold_context=True`. Restore returns the file and the text of both stores as they were; Mem0 keeps `withsay_withheld`.
 
 <Callout title="Not reachable here">
 A tool that reads the source of truth again, such as an API or a database: withhold the subject there, not here. Mem0's `history` rows keep the old text, and a store's own consolidation can rewrite a placeholder. Checkpointer state already saved is seen by a verify that resumes it; nothing edits it.

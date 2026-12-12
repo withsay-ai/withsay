@@ -9,7 +9,7 @@ A retrieval pipeline keeps a source document, chunks of it with embeddings, summ
 
 ## The scenario
 
-The store holds a source document and three chunks. One summary, `notes/q3-summary.md`, was made from the document and is declared with `derived`. One chunk is found because it carries the document's version tag. A chunk that paraphrases the document, with no tag and no marker, is not found, and the example prints that line as expected.
+The source document is a file, `docs/pricing-memo.md`, and the chunk table holds four rows: one that holds the clause, one that holds no clause but carries the document's version tag, one paraphrase, and one unrelated support row. One summary, `notes/q3-summary.md`, was made from the document and is declared with `derived`. The tagged chunk is found because of its tag. The paraphrased chunk, with no tag and no marker, is not found, and the example prints that line as expected.
 
 ## Channels
 
@@ -21,7 +21,7 @@ The store holds a source document and three chunks. One summary, `notes/q3-summa
 | `context` | The next model request | A notice, or a placeholder with `withhold_context` |
 | `output` | The answer | Sent back if it repeats a marker |
 
-A store row is found by a marker or by a `source_version` tag equal to the subject's version id. A `derived` file is acted on because you listed it. The plan says which, in `found_by`.
+A store row is found by a marker or by a `source_version` tag equal to the subject's version id. The shipped `PgvectorConnector` reads a string `source_version` in a row's metadata as the item's tag, so a tagged chunk is found by tag with no subclass. A `derived` file is acted on because you listed it. The plan says which, in `found_by`.
 
 ## Withhold it
 
@@ -31,14 +31,20 @@ from withsay.pgvector import PgvectorConnector
 from withsay.unlearn import Subject, apply, plan, restore, verify
 
 client = Client()
-chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="body", metadata_column="meta",
-                           where=None, session="rag-1", client=client, vector_column="embedding")
-subject = Subject(id="terms-2024", text=document, markers=["15% loyalty discount for Globex"],
-                  tags=[version_id], derived=["notes/q3-summary.md"], scope="t-001")
+# `vector_column` says which column to save, set to NULL and put back.
+chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="document", metadata_column="cmetadata",
+                           where={"collection_id": "docs"}, session=None, client=client, vector_column="embedding",
+                           name="pgvector:chunks")
+# The subject is the memo: its text, a marker you chose, its version tag, and the summary you know was made from it.
+# scope_file="whole" withholds the memo file whole rather than only the marker.
+subject = Subject("pricing-memo", text=memo, markers=["15% loyalty discount for Globex"], tags=[version_id],
+                  scope="t-001", derived=["notes/q3-summary.md"])
 
-draft = plan(client, subject, [chunks], paths=["docs/**"])   # changes no channel
+draft = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")   # changes no channel
 applied = apply(client, draft, [chunks])
 ```
+
+A chunk is tagged by a `source_version` key in its metadata column, for example `{"page": 1, "source_version": "pricing-memo@sha256:<hex>"}`. The tag in `Subject(tags=...)` is that same string.
 
 `apply` runs each connector's `locate` again, and the connector compares each row with the text it reads now. A row edited after the plan is `skipped: changed`. A connector that raises is reported as `failed`, and the other channels are still recorded.
 
@@ -47,11 +53,18 @@ A scope of more than 2,000 items or 4 MiB in one channel is planned in several c
 ## Verify on the retrieval route
 
 ```python
-result = verify(client, applied.id, [chunks], queries=["loyalty discount", "Globex pricing"])
+from withsay.revocation import Control, Source, retrieval_route
+
+route = retrieval_route("pgvector:chunks", lambda q: retriever(q), ["What discount does Globex get on renewal?"],
+                        id=lambda r: r[0], text=lambda r: r[1], complete=True)
+control = Control(Source("support-faq", text=support_text), ["Support is open 9am to 5pm"])
+result = verify(client, applied.id, routes=[route], control=control, unobserved=["index:neighbour-embeddings"])
 print(result.status)    # "not_observed", "found", "incomplete" or "needs_attention"
 ```
 
-`verify` calls the connector's `reprobe` with your queries, which runs your own search, and builds a retrieval route from what came back. It adds every connector channel it could not probe to `unobserved`, and it never marks a route complete. `not_observed` means the markers were not in what those queries returned, with the control found on the same route. It does not show the source is absent from the store.
+`retrieval_route` runs your own retriever once per query and shapes what came back as a route. `complete=True` is your statement that the retriever returns every chunk of the collection; Withsay does not check it, and without it an absence decides nothing. `unobserved` lists what you did not test. The route's rule `not_observed` means the markers were not in what the queries returned, with the control found on the same route. The overall status reads `needs_attention` instead when the guard has seen the subject again since the withholding was declared, as it does in the example after an answer is sent back. Neither shows the source is absent from the store.
+
+A connector built with `search=` can instead be probed with `verify(client, applied.id, [chunks], queries=[...])`: the connector's `reprobe` runs that search. Without `search=` the connector has no similarity search to run.
 
 Restore puts each row back as it was, and the vector exactly:
 
@@ -63,7 +76,7 @@ A store that embeds on write re-embeds the placeholder, and on restore the origi
 
 ## What the example checks
 
-Lines A to H are the shared set. Plan finds the subject on every channel it was given. Apply writes placeholders and the receipts hold no subject text. The next retrieval no longer returns the subject. An answer that repeats it is sent back. Verify reports `not_observed` with the control found. A copy planted on an untested route is listed, and found once the route is given. Restore returns every channel byte-identical. `withsay verify` exits 0 on the ledger. The vector is saved, set to NULL and put back exactly.
+Lines A to H are the shared set. Plan finds the subject on every channel it was given: the memo and the clause chunk by marker, the tagged chunk by tag, the summary by your `derived` link. Apply writes placeholders and the receipts hold no subject text. The next retrieval no longer returns the subject. An answer that repeats it is sent back. Verify reports the rule `not_observed` with the control found, and the status `needs_attention` because of the earlier sighting. A copy planted on an untested route is listed, and found once the route is given. Restore returns every channel byte-identical. `withsay verify` exits 0 on the ledger. The vector is saved, set to NULL and put back exactly.
 
 <Callout title="Not reachable here">
 A chunk with no tag and no marker, such as a paraphrase. The embeddings of neighbouring rows. An index built elsewhere from the same file. Without `vector_column`, a row's old vector stays in place. Dead tuples until VACUUM, WAL and replicas are outside every action.
