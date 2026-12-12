@@ -1,0 +1,123 @@
+---
+title: First receipt
+description: The commands that take a scratch repository to one signed receipt, in order, and how to read what they print.
+---
+
+This page lists the commands that take a scratch repository to one signed receipt, in order, and says what each one does. It uses a local bare repository as the remote, so it touches no real project and no network.
+
+It is not a timed path. A script in this repository runs the fenced commands below on a machine and records the seconds each took on that machine ([The automated run](#the-automated-run)). No first-time user has been timed on them; the study materials that would do that are in `docs/usability/` and have not been used.
+
+## 1. Install
+
+Build the binary from source. Nothing is published, so there is no release binary; see [Install](/install) for what the build needs.
+
+```sh
+cargo install --path crates/withsay-cli
+withsay --help
+```
+
+The automated run does not execute this step. It is given a binary that is already built.
+
+You also need `git` 2.28 or newer, with a name and an email set (`git config user.name`, `git config user.email`), because step 2 makes a commit.
+
+## 2. Make a repository with a commit that is not pushed
+
+The scratch directory holds three things side by side: a bare repository standing in for the remote, a working repository with one commit that was never pushed, and a directory for the signing key.
+
+```sh first-receipt
+mkdir ws-first && cd ws-first
+export WITHSAY_HOME="$PWD/withsay-home"
+git init -q --bare -b main origin.git
+git init -q -b main work && cd work
+git remote add origin ../origin.git
+echo hello > README && git add README && git commit -q -m first
+```
+
+`WITHSAY_HOME` keeps the signing key under the scratch directory instead of your user configuration. Every `withsay` process reads it, so set it again in any new terminal that continues from here.
+
+## 3. Preview what `init` would change
+
+```sh first-receipt
+withsay init --harness none --dry-run
+```
+
+It prints where it would create the ledger and the signing key, and writes nothing. `--harness none` means no hook entries: nothing in your agent harness changes.
+
+## 4. Create the ledger and the key
+
+```sh first-receipt
+withsay init --harness none
+```
+
+It creates `.withsay/` in the repository and an Ed25519 signing key under `WITHSAY_HOME`, and prints the key id.
+
+## 5. Witness a claim that does not hold
+
+```sh first-receipt exit=2
+withsay check "pushed to origin/main"
+```
+
+The commit in step 2 was never pushed, so the remote has no `main`. The command asks the remote, prints one receipt block and exits 2. Exit 2 is the verdict CONTRADICTED, not a failure of the tool; `echo $?` shows it.
+
+## 6. Read the receipt
+
+The block `check` printed has this shape. The receipt id, the time and the detail wording differ in your run.
+
+```text
+RECEIPT r_0000                                   2026-12-12 17:23Z
+~~pushed to origin/main~~
+claimed by ............ main · cli
+git.ls_remote ......... main is absent on every re… CONTRADICTED
+ed25519 · leaf 0
+```
+
+| Line | What it records |
+| --- | --- |
+| `RECEIPT r_0000` and the time | The receipt's id, which is its position in the log counted from 0, and when the check ran. |
+| `~~pushed to origin/main~~` | The claim as it was written. A contradicted claim is printed with strike marks, and the text stays readable. |
+| `claimed by` | Where the claim came from: the branch and the surface (`cli` here). |
+| `git.ls_remote` | The probe that read the state, what it read (cut short to fit the line) and the verdict. |
+| `ed25519 · leaf 0` | The receipt is signed and is entry 0 of the ledger. |
+
+The first line is cut at the width of the block. The full reason is in the erratum, which a contradicted claim creates:
+
+```sh first-receipt
+withsay errata --list
+```
+
+The next command reads the ledger offline with the public key and checks every signature and link. It prints a line like `ok · 2 entries · 1 checkpoints`.
+
+```sh first-receipt
+withsay verify
+```
+
+## 7. Draw what was recorded
+
+`withsay lineage` writes one self-contained HTML page for the erratum, and contacts nothing. It does not overwrite a file that exists.
+
+```sh first-receipt
+withsay lineage E-0001 --out lineage.html
+```
+
+Open `lineage.html` in a browser. It draws the claim, the verdict, the erratum and the places the ledger has no record of, each marked as not recorded. At this point in the walk-through nothing was struck, so the page says the erratum is active and no strike is recorded. An empty space on the page is not evidence that something is absent elsewhere. See [Lineage](/concepts/lineage).
+
+## 8. Take out what `init` wrote
+
+This walk-through installed no hooks, so there are none to take out. If you later ran `withsay init` with a harness, `withsay uninstall --dry-run` lists what it would take out and `withsay uninstall` does it. The ledger, the key and the vault stay on disk; see [Install](/install#uninstall). To remove the scratch directory, delete `ws-first` by hand.
+
+## The automated run
+
+`scripts/usability/first_receipt_timer.py` reads this page, takes every block tagged `first-receipt`, and runs the commands one at a time in a new temporary home with a binary you give it. It records the exit code and wall-clock seconds of each command, the receipt id printed by step 5, and writes `first-receipt-run.json`.
+
+```text
+WITHSAY_BIN=/path/to/withsay python3 scripts/usability/first_receipt_timer.py
+python3 scripts/usability/first_receipt_timer.py --check     # reads the page only; no binary
+```
+
+The report says `scope: automated, no participant`. The seconds are what one run on one machine took. They say nothing about how long a person takes, and the page does not claim a time for either.
+
+## What this page does not establish
+
+- That a first-time reader reaches a receipt. That is a question for people, and the materials for asking it are in `docs/usability/`. They have not been used.
+- That the receipt is the right verdict for a claim you care about. The probe read the remote; a claim no probe covers is UNVERIFIABLE.
+- Anything about a model. withsay changes no model.
