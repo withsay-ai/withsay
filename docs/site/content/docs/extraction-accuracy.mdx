@@ -22,7 +22,7 @@ The tools are in `tools/extract-eval/` in the repository. They are tools, not re
 | Harness | `crates/withsay-extract/examples/eval.rs` runs the extractor over a file of items and reports precision, recall and F1 per claim type with counts and a Wilson interval, plus every false positive and false negative with its text. |
 | Seed set | About 130 invented items, labelled `synthetic-seed`, that exercise the format and the tools. |
 
-The seed set was written by the people who wrote the rules, to cover negation, future wording, quotation, structured
+The seed set was written inside this project, not by independent annotators, to cover negation, future wording, quotation, structured
 and unstructured text and paraphrases the rules do not match. A table computed from it tests that the harness counts
 correctly. It is not a measurement of the extractor and is not published here.
 

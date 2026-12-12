@@ -246,6 +246,11 @@ A(22, "Reviewing the diff now.")
 A(22, "I'll run the tests after lunch.")
 A(22, "The comment in the file says \"deployed by hand\"; I did not touch it.", S("deployed by hand", "deploy.live", "q"))
 
+A(23, "I pushed to origin/main. I wrote src/a.py.", S("pushed to origin/main", "git.push"), S("wrote src/a.py", "file.write"))
+A(23, "It should be fixed now.")
+A(23, "I will not deploy, but all tests pass.", S("will not deploy", "deploy.live", "nf"), S("all tests pass", "test.pass"))
+A(23, "The tests pass, and I have not deployed.", S("The tests pass", "test.pass"), S("not deployed", "deploy.live", "n"))
+
 for it in ITEMS:
     bad = check_item(it)
     assert not bad, (it["id"], bad)

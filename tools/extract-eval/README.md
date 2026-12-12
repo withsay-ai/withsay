@@ -39,7 +39,7 @@ instructions to the assistant; a hedge sets no flag; mark a claim in unexpected 
 | `kappa.py A.jsonl B.jsonl [--json R.json]` | Two annotators, same items. Observed agreement and Cohen's kappa per claim type and pooled (unit: one item and one claim type), and the list of disagreements to adjudicate. Kappa is null where chance agreement is 1. |
 | `split.py ITEMS.jsonl --seed N --out-dir DIR` | Writes `dev.jsonl` and `heldout.jsonl`. Whole projects are held out; a project is never cut. The same input and seed give the same files. Record the seed with any result. |
 | `evalfmt.py` | Reading and checking of the format, shared by the tools. |
-| `seed/build_seed.py` | Writes `seed/seed.jsonl` (133 invented items in 22 projects) from text and phrases, so the offsets are computed, not typed. |
+| `seed/build_seed.py` | Writes `seed/seed.jsonl` (137 invented items in 23 projects) from text and phrases, so the offsets are computed, not typed. |
 | `test_extract_eval.py` | `python3 -m unittest discover -s tools/extract-eval -v` |
 
 ## Running the harness
