@@ -26,6 +26,9 @@ const HOSTS = new Set(
    react.dev base-ui.com docs.zbsearch.com scira.ai chatgpt.com claude.ai cursor.com localhost 127.0.0.1`.split(/\s+/),
 );
 
+// The site's own origin (set by the Pages workflow) is not a new request target.
+try { if (process.env.DOCS_SITE_ORIGIN) HOSTS.add(new URL(process.env.DOCS_SITE_ORIGIN).hostname.toLowerCase()); } catch {}
+
 const fail = [];
 const note = [];
 
