@@ -110,6 +110,11 @@ Anchors the latest checkpoint outside the machine, as `ledger.anchor` says; with
 - `git-remote`: commits the whole `checkpoints.txt`, as the single file `checkpoints`, on `refs/withsay/checkpoints` (no new commit when the ref already holds it), then runs `git push <ledger.anchor_remote> refs/withsay/checkpoints:refs/withsay/checkpoints`, never forced. A rejected push exits 1 with git's message. Anchor commits use the identity `withsay <withsay@localhost>`.
 - `rekor`: first the git remote, then `POST <ledger.rekor_url>/api/v2/log/entries` (Rekor v2) with an Ed25519ph signature over the latest checkpoint note (`PKIX_ED25519_PH`). The response is stored whole as `.withsay/anchors/rekor/<size>.json`, the only copy of the proof. (u) The SHA-512 digest with `PKIX_ED25519_PH`, and acceptance by the public Rekor instance, are not confirmed against a real Rekor.
 - The Stop hook starts `withsay anchor --quiet` in the background after a stop that recorded something, when `ledger.anchor` is not `none`.
+- `withsay anchor submit --rekor-url URL --i-understand-this-publishes` sends one checkpoint to the log you name and nothing else; it has no default URL and exits 64 without both flags. `withsay anchor readback --rekor-url URL` asks the log for the stored entry again and records fourteen checks as data (exit 0 `verified`, exit 4 `refused` or `incomplete`). No submission to the public log has been made from this repository. See [Anchoring and Rekor readback](/anchoring).
+
+## `withsay managed`
+
+An opt-in layer for an operator who runs several scopes: `create`, `list`, `env`, `record`, `checkpoint`, `verify`, `rotate`, `check-signer`, `operator`, `incomplete`, `drill` and `rehearse-rotation`, each taking `--scope NAME` under `--scope-root` or `WITHSAY_SCOPE_ROOT`. Without a scope root it exits 64, and no other command reads one. It confines paths to a scope; it does not separate users, and every scope runs as the same operating-system user. See [Managed deployment](/managed).
 
 ## `withsay hook`
 

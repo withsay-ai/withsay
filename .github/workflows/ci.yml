@@ -165,7 +165,7 @@ jobs:
         working-directory: clients/typescript
         run: npm run test:conformance
       - name: Ledger verifier tests
-        run: node --test spec/verifier/verify.test.mjs
+        run: node --test spec/verifier/verify.test.mjs spec/verifier/anchor.test.mjs
 
   examples:
     name: examples (${{ matrix.example }})
