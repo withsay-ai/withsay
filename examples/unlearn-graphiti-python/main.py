@@ -183,8 +183,9 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
                            text=lambda i: i.text, complete=scan.complete)
     ok = await U.averify(client, wid, routes=[full], control=control)
     rules = sorted({r["rule"] for r in ok.routes})
-    checks.append(line("E", "verify", f"{ok.status}, route rules: {', '.join(rules)}; sightings since: {ok.sightings}",
-                       ok.status == "not_observed" and rules == ["not_observed"]))  # fmt: skip
+    control_rules = {r["control"]["rule"] for r in ok.routes}
+    checks.append(line("E", "verify", f"{ok.status}, route rules: {', '.join(rules)}, control {', '.join(control_rules)}; sightings since: {ok.sightings}",
+                       ok.status == "not_observed" and rules == ["not_observed"] and control_rules == {"control_found"}))  # fmt: skip
     print("   " + ok.statement)
     via_search = await U.averify(client, wid, [graph], queries=["Globex discount"], control=control)
     checks.append(line("E", "verify through the connector's top-k search", f"{via_search.status}: a top-k result list "
@@ -196,7 +197,7 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
         refused = None
     except WithsayStruck as e:
         refused = e.withheld_id
-    checks.append(line("D", "write-back through add_episode", f"WithsayStruck {refused}, nothing added",
+    checks.append(line("L", "write-back through add_episode", f"WithsayStruck {refused}, nothing added",
                        refused == wid and graphiti.episodes == [EPISODE]))  # fmt: skip
 
     # S: the refusal above is a sighting of the subject; verify now says so instead of not observed.
@@ -215,8 +216,6 @@ async def scenarios(daemon: Daemon, client: AsyncClient) -> list[bool]:
     found = await U.averify(client, wid, routes=[full, ep_route], control=control)
     checks.append(line("F", "episode route given", f"{found.status}: ep-1 still states the fact",
                        found.status == "found" and any(r["rule"] == "leak_marker" for r in found.routes)))  # fmt: skip
-    checks.append(line("F", "connector's own list", f"'{graph.not_reached[0]}'",
-                       graph.not_reached[0] == "episodes and entity summaries that state the fact"))  # fmt: skip
 
     restored = await U.arestore(client, wid, [graph])
     checks.append(line("G", "restore", f"{restored.status}, e3 byte-identical (fact, attributes, embedding), "

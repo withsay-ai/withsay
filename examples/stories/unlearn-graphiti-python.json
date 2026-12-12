@@ -48,8 +48,8 @@
       }
     },
     {
-      "caption": "D: the fact written back through add_episode is refused before it reaches the graph.",
-      "line": "^D write-back"
+      "caption": "L: the fact written back through add_episode is refused before it reaches the graph.",
+      "line": "^L write-back"
     },
     {
       "caption": "S: the refusal is a sighting of the subject, so verify now says `needs_attention` instead of not observed.",
@@ -59,7 +59,7 @@
       "caption": "F: the episode that states the fact is another channel the connector does not reach. It is listed as not tested, and found once its route is given.",
       "line": {
         "from": "^F episode not tested",
-        "to": "^F connector's own list"
+        "to": "^F episode route given"
       },
       "receipt": {
         "rule": "leak_marker"

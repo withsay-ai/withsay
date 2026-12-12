@@ -163,7 +163,9 @@ cp notes/crash.md "$T/orig/crash.md"
 run unlearn plan --label holiday-surcharge --text "$CRASH" --marker "holiday surcharge of 7.5%" --paths notes/crash.md
 DRAFT3=$(printf '%s\n' "$out" | sed -n 's/^draft \(P-[0-9a-f]*\).*/\1/p')
 V=$(ls -d "$WITHSAY_HOME"/vault/*)
-cp "$V/drafts/$DRAFT3.rec" "$T/draft.rec" # the CLI reads the draft file before it resumes: keep it, as a crash earlier would
+# Workaround: `apply --resume` reads the draft file first, but apply moves it into the vault, so a real resume after
+# this crash point finds no draft. Keep a copy and put it back below.
+cp "$V/drafts/$DRAFT3.rec" "$T/draft.rec"
 run unlearn apply "$DRAFT3" --yes
 W3=$(printf '%s\n' "$out" | sed -n 's/.*nothing was verified; run: withsay unlearn verify \(W-[0-9]*\).*/\1/p')
 J=$V/$W3/journal.jsonl

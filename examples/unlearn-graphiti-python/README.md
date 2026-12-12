@@ -36,12 +36,12 @@ and 1 otherwise.
 | B | `apply` rewrites `e3` to a placeholder, keeps its temporal fields and attributes, re-embeds it once and leaves the other edges alone; the receipts hold no subject text |
 | C | what the next run retrieves holds the placeholder |
 | E | the whole scope, vouched complete by `locate`, searched with a control fact: `not_observed`, with the fixed sentence. The connector's own top-k search says `incomplete` |
-| D | `add_episode` with the fact is refused before it reaches the graph |
+| L | `add_episode` with the fact is refused before it reaches the graph |
 | S | that refusal is a sighting: `verify` now says `needs_attention` |
 | F | the episode that states the fact is listed as not tested, and found once its route is given |
 | G | `restore` makes the stored property map, embedding included, equal to the one before |
 | H | `withsay verify` exits 0, and the vault is under `WITHSAY_HOME`, outside the repository |
 
-Limits: the episode, entity summaries and any other copy stay as they were until you act on them (the connector
-declares `episodes and entity summaries that state the fact` in `GraphitiConnector.not_reached`). The restored
-embedding equals the old one here because the embedder is deterministic.
+There is no line D: nothing here sends an answer back. Limits: the episode, entity summaries and any other copy
+stay as they were until you act on them, and `plan` lists only what the daemon found in the channels it was given. The
+restored embedding equals the old one here because the embedder is deterministic.

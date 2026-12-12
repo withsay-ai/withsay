@@ -38,5 +38,5 @@ and it is deleted at exit. There is no network. The script exits non-zero if a c
 | J | a journal cut after its `intent` line, with the file not yet written: `apply --resume` finishes the edit, and restore returns the original bytes |
 | K | `withsay verify` exits 0 again after every step |
 
-There is no line D: the CLI has no output guard. Step J simulates the crash by editing the journal, and puts back the
-draft file because `apply --resume` reads the draft before it resumes.
+There is no line D: the CLI has no output guard. Step J simulates the crash by editing the journal, and puts back a copy
+of the draft file as a workaround: `apply --resume` reads the draft first, and `apply` has already moved it into the vault.
