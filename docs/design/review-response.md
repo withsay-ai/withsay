@@ -875,3 +875,17 @@ The fixes are specified against doubles and a local daemon. After every package 
 an owner action closes them: behaviour on live Mem0, LangGraph, Graphiti and PostgreSQL stores (O3, O4); extraction
 precision and recall (O8); the bundle format under an independent audit (O5); a real anchor submission (O6); whether
 a first-time user reaches a receipt in five minutes (O7); any customer outcome (O9, O10).
+
+## Appendix. Final check against the reviewer's scripts (12 December 2026, tree at cb97c03)
+
+The reviewer's Python script, run as it came, reports ten unmet expectations at this tree. Eight are the Mem0 and
+LangGraph undo and restore cases, which stop on `AttributeError` because the script's test double implements only
+the old client methods (`reasserts`, `errata`, `scan`) and the connectors now call `reasserts_all` and read
+`health().capabilities`. Two are the scan-completeness and strict-write cases, which test `Client.scan` returning
+hits only and `strict` alone; this round keeps both meanings and adds `scan_detailed` and `on_incomplete="stop"`.
+
+With the double given `reasserts_all`, `errata_named` and `health`, the completeness check read through
+`scan_detailed`, and the strict-write case built with `on_incomplete="stop"`, all 21 checks hold. That adapted copy
+is a check against the plan's own design, not an independent result. The TypeScript cross-check was not run: it
+needs `stripTypeScriptTypes` with `mode: 'transform'`, which the local Node (26) refuses. The TypeScript clients are
+held to the same shared fixtures (`spec/conformance/clients/`) and their own suite instead.
