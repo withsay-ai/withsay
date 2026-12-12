@@ -101,7 +101,7 @@ def test_story_sync(stub: StubServer, exchange: Ex, story: Story, monkeypatch: p
     _script(stub, exchange)
     with Client(stub.endpoint) as c:
         pl = U.plan(c, _subject(exchange), [mem0, lg], paths=["scratch/**"], recovery=True, session="ops-1")
-        ap = U.apply(c, pl, [mem0, lg])
+        ap = U.apply(c, pl, [mem0, lg], bound=False)
         assert mem0.rows["m1"][0] == "[withheld W-0042 #1]" and lg.rows["k7"][0] == "[withheld W-0042 #2]"
         assert mem0.rows["m2"] == originals["store:mem0:u1"]["m2"]  # an item no occurrence names is not touched
         vr = U.verify(
@@ -139,7 +139,7 @@ async def test_story_async(stub: StubServer, exchange: Ex, story: Story, monkeyp
     _script(stub, exchange)
     async with AsyncClient(stub.endpoint) as c:
         pl = await U.aplan(c, _subject(exchange), conns, paths=["scratch/**"], recovery=True, session="ops-1")
-        ap = await U.aapply(c, pl, conns)
+        ap = await U.aapply(c, pl, conns, bound=False)
         vr = await U.averify(
             c, "W-0042", conns, queries=["Globex discount", "warehouse closing"], control=_control(exchange),
             unobserved=["vector-index:quotes"],
@@ -537,3 +537,116 @@ def test_importing_the_module_imports_no_store_package() -> None:
     )
     out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "[]"
+
+
+# --- WP11: an apply bound to the plan digest (review-response.md W5) ---
+
+SHA = "a" * 64
+
+
+def _w5(ex: Ex) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The three exchanges of wire.json that follow the story: a plan that binds, a bound apply, and its replay."""
+    out = []
+    for i in (12, 13, 14):
+        e = ex(i)
+        for part in ("request", "result"):
+            for k in ("expected_plan_sha256", "plan_sha256"):
+                if e[part].get(k) == "<computed>":
+                    e[part][k] = SHA
+        out.append(e)
+    return out[0], out[1], out[2]
+
+
+def _bound_plan(stub: StubServer, ex: Ex, story: Story) -> tuple[U.Plan, FakeConnector]:
+    mem0, _lg = story()
+    plan_ex, _, _ = _w5(ex)
+    stub.on("unlearn_plan", plan_ex["result"])
+    with Client(stub.endpoint) as c:
+        return U.plan(c, _subject(ex), [mem0], paths=["scratch/**"], recovery=True, session="ops-1"), mem0
+
+
+def test_a_bound_apply_sends_the_digest_and_an_operation_id(stub: StubServer, exchange: Ex, story: Story) -> None:
+    pl, mem0 = _bound_plan(stub, exchange, story)
+    _, bound, _ = _w5(exchange)
+    assert pl.binds_digest and pl.plan_sha256 == SHA
+    stub.on("unlearn_apply", bound["result"])
+    stub.on("unlearn_report", exchange(REPORT_APPLY)["result"])
+    with Client(stub.endpoint) as c:
+        ap = U.apply(c, pl, [mem0])
+    (req,) = stub.ops("unlearn_apply")
+    assert req["expected_plan_sha256"] == SHA and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", req["operation_id"])
+    assert (req["draft"], req["resume"]) == ("P-7c41e0aa", False)
+    assert (ap.mode, ap.plan_sha256, ap.replayed) == ("bound", SHA, False)
+    assert mem0.rows["m1"][0] == "[withheld W-0043 #1]"  # the connector acted after the echo was checked
+
+
+def test_the_given_operation_id_is_sent_and_a_replay_calls_no_connector(
+    stub: StubServer, exchange: Ex, story: Story
+) -> None:
+    pl, mem0 = _bound_plan(stub, exchange, story)
+    _, _, again = _w5(exchange)
+    stub.on("unlearn_apply", again["result"])
+    with Client(stub.endpoint) as c:
+        ap = U.apply(c, pl, [mem0], operation_id="renewal-2026-12-12-a")
+    assert stub.ops("unlearn_apply")[0]["operation_id"] == "renewal-2026-12-12-a"
+    assert ap.replayed and ap.mode == "bound"
+    assert "remove" not in mem0.calls and stub.ops("unlearn_report") == []  # nothing was done again
+
+
+def test_a_plan_that_did_not_say_binds_digest_sends_no_apply(stub: StubServer, exchange: Ex, story: Story) -> None:
+    mem0, _lg = story()
+    stub.on("unlearn_plan", exchange(PLAN)["result"])  # a daemon that predates W5
+    with Client(stub.endpoint) as c:
+        pl = U.plan(c, _subject(exchange), [mem0])
+        assert not pl.binds_digest
+        with pytest.raises(WithsayError) as e:
+            U.apply(c, pl, [mem0])
+    assert e.value.code == "unsupported" and "does not bind an apply to a plan digest" in e.value.message
+    assert stub.ops("unlearn_apply") == [] and mem0.calls == ["locate"]
+
+
+def test_bound_false_and_a_bare_draft_id_are_local_mode(stub: StubServer, exchange: Ex, story: Story) -> None:
+    pl, mem0 = _bound_plan(stub, exchange, story)
+    stub.on("unlearn_apply", {**exchange(APPLY)["result"], "pending": []})
+    with Client(stub.endpoint) as c:
+        by_flag = U.apply(c, pl, [mem0], bound=False)
+        by_id = U.apply(c, "P-7c41e0aa", [mem0])
+    for req in stub.ops("unlearn_apply"):
+        assert set(req) == {"draft", "resume", "items"}  # today's request
+    assert (by_flag.mode, by_id.mode) == ("local", "local")
+
+
+def test_a_reply_without_the_digest_echo_raises_before_any_connector_is_called(
+    stub: StubServer, exchange: Ex, story: Story
+) -> None:
+    pl, mem0 = _bound_plan(stub, exchange, story)
+    stub.on("unlearn_apply", exchange(APPLY)["result"])  # pending work, but no plan_sha256: an older daemon
+    with Client(stub.endpoint) as c, pytest.raises(WithsayError) as e:
+        U.apply(c, pl, [mem0])
+    assert e.value.code == "unsupported" and "does not bind an apply to a plan digest" in e.value.message
+    assert "remove" not in mem0.calls and stub.ops("unlearn_report") == []
+
+
+def test_a_changed_plan_surfaces_the_daemons_invalid_state(stub: StubServer, exchange: Ex, story: Story) -> None:
+    mem0, _lg = story()
+    stub.enable_plan_binding()
+    stub.on("unlearn_plan", _w5(exchange)[0]["result"])  # the stub's own plan reply has no status
+    with Client(stub.endpoint) as c:
+        pl = U.plan(c, _subject(exchange), [mem0])
+        stub.plan_sha256 = "b" * 64  # the draft was extended after the plan was read
+        with pytest.raises(WithsayError) as e:
+            U.apply(c, pl, [mem0])
+    assert e.value.code == "invalid_state" and "the plan changed since it was approved" in e.value.message
+    assert "remove" not in mem0.calls
+
+
+async def test_async_twin_binds_and_retries_with_the_same_id(stub: StubServer, exchange: Ex, story: Story) -> None:
+    mem0, _lg = story()
+    stub.enable_plan_binding()
+    stub.on("unlearn_plan", _w5(exchange)[0]["result"])  # the stub's own plan reply has no status
+    async with AsyncClient(stub.endpoint) as c:
+        pl = await U.aplan(c, _subject(exchange), [mem0])
+        first = await U.aapply(c, pl, [mem0], operation_id="op.1")
+        again = await U.aapply(c, pl, [mem0], operation_id="op.1")
+    assert (first.mode, first.replayed, again.replayed) == ("bound", False, True)
+    assert stub.ops("unlearn_apply")[0]["expected_plan_sha256"] == pl.plan_sha256

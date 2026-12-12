@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { Client } from 'withsay';
+import { Client, WithsayError } from 'withsay';
 import { Daemon } from 'withsay/testing';
 import * as U from 'withsay/unlearn';
 import { FakeConnector } from './fakes.js';
@@ -74,5 +74,23 @@ describe('the withholding client against a real daemon', () => {
 
     const check = spawnSync(process.env.WITHSAY_BIN!, ['verify'], { cwd: join(daemon.root, 'w'), env: daemon.env, encoding: 'utf8' });
     assert.equal(check.status, 0, check.stdout + check.stderr);
+  });
+
+  test('an apply bound to a plan the draft has outgrown is refused, and a retry with the same operation id is replayed', async () => {
+    const store = new FakeConnector('mem0:u1', { m1: FACT, m2: OTHER });
+    const subject: U.Subject = { id: 'globex-bound', text: SUBJECT_TEXT, markers: [MARKER], scope: 't-001' };
+    const pl = await U.plan(client, subject, { connectors: [store], recovery: true });
+    assert.equal(pl.bindsDigest, true);
+    // The draft is extended after the plan was read (F35): the digest the caller approved no longer names it.
+    const other = { kind: 'store', name: 'mem0:u2', items: [{ id: 'x1', text: `${MARKER} twice`, source_version: null }], complete: true, mode: 'placeholder', can: ['placeholder'] };
+    await client.request('unlearn_plan', { subject: { id: subject.id, text: subject.text, markers: [MARKER], tags: [], scope: 't-001', purpose: null, derived: [] }, channels: [other], paths: [], also: [], scope_file: 'span', recovery: 'vault', extend: pl.draft, context: { harness: 'sdk' } });
+    await assert.rejects(U.apply(client, pl, [store], { operationId: 'op-f35' }), (e) => e instanceof WithsayError && e.code === 'invalid_state' && e.message.includes('the plan changed since it was approved'));
+    assert.equal(store.rows.get('m1')!.text, FACT, 'nothing was written');
+
+    const fresh = await U.plan(client, subject, { connectors: [store], recovery: true });
+    const first = await U.apply(client, fresh, [store], { operationId: 'op-1' });
+    assert.deepEqual([first.mode, first.planSha256, first.replayed], ['bound', fresh.planSha256, false]);
+    const again = await U.apply(client, fresh, [store], { operationId: 'op-1' });
+    assert.ok(again.replayed && again.id === first.id);
   });
 });
