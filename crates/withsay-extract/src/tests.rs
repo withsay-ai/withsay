@@ -428,3 +428,17 @@ fn surviving_hits_keep_their_offsets() {
     assert_eq!(got.len(), 1);
     assert_eq!(&msg[got[0].span.clone()], "pushed to origin/main");
 }
+
+#[test]
+fn a_negation_reaches_the_verbs_it_coordinates() {
+    assert!(rows("I did not commit and push the change.").is_empty());
+    assert!(rows("We never ran the migration and deployed it.").is_empty());
+    // A clause with a subject of its own is its own claim.
+    assert!(!rows("I did not deploy it but I pushed to origin/main.").is_empty());
+}
+
+#[test]
+fn a_directive_withholds_every_hit_even_when_a_clause_holds_a_cue() {
+    assert!(rows("Please run the tests, and don't push.").is_empty());
+    assert!(rows("Make sure the build passes, and do not merge until review.").is_empty());
+}

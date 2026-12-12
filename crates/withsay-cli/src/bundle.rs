@@ -320,6 +320,19 @@ fn inclusion(p: &Value, lines: Option<&[&str]>, trusted: &[PublicKey]) -> Result
             })
             .collect()
     });
+    // Every line must take an index, and no two lines may take the same one: a second line for an index is
+    // hashed against no proof. (A line whose index nothing cites is refused by the loop at the end.)
+    if let (Some(ls), Some(es)) = (lines, ents.as_ref()) {
+        if es.len() != ls.len() {
+            return Err("receipts.jsonl has a line with no index to place it at".into());
+        }
+        let mut seen = HashSet::new();
+        for &(n, x, _) in es {
+            if !seen.insert(x) {
+                return Err(format!("receipt on line {n}: a second line claims #{x}"));
+            }
+        }
+    }
     let Some(text) = p["checkpoint"].as_str() else {
         return if items.is_empty() {
             Ok(format!(
@@ -786,7 +799,7 @@ pub(crate) fn check(ctx: &Ctx, shown: &Path, key_args: &[String], require_key: b
     };
     let lines: Option<Vec<&str>> = text
         .as_deref()
-        .map(|t| t.split('\n').filter(|l| !l.is_empty()).collect());
+        .map(|t| t.lines().filter(|l| !l.is_empty()).collect());
     let step2 = match &proofs_v {
         Err(e) => Err(e.clone()),
         Ok(p) => inclusion(p, lines.as_deref(), &trusted),

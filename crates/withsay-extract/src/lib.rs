@@ -755,12 +755,11 @@ fn classify(text: &str, t: &[Tok], found: &[Found]) -> Option<Skip> {
     let start = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
     if text.trim_end_matches(['*', '`', ')', '"']).ends_with('?') {
         Some(Skip::Question)
-    } else if let Some(k) = cue(&lower, t, 0..t.len(), found) {
-        Some(k)
     } else if INSTRUCTION.iter().any(|p| start.starts_with(p)) {
+        // Checked before the cues: a directive withholds every hit even when a clause of it also holds a cue.
         Some(Skip::Instruction)
     } else {
-        None
+        cue(&lower, t, 0..t.len(), found)
     }
 }
 
@@ -771,12 +770,37 @@ fn clause_cue(text: &str, t: &[Tok], f: &Found) -> Option<Skip> {
     let start = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
     let c = clause(t, f.anchor.start);
     let scope = lower_clause(text, t, &c);
-    cue(&scope, t, c, std::slice::from_ref(f)).or_else(|| {
-        CONDITIONAL
-            .iter()
-            .any(|p| start.starts_with(p))
-            .then_some(Skip::Conditional)
-    })
+    cue(&scope, t, c.clone(), std::slice::from_ref(f))
+        .or_else(|| shared_cue(text, t, f, &c))
+        .or_else(|| {
+            CONDITIONAL
+                .iter()
+                .any(|p| start.starts_with(p))
+                .then_some(Skip::Conditional)
+        })
+}
+
+/// "I did not commit and push the change": a clause that opens with the verb phrase, after `and` or `or` with no
+/// comma, has no subject of its own and shares the negation or future cue of the clause before it.
+fn shared_cue(text: &str, t: &[Tok], f: &Found, c: &Range<usize>) -> Option<Skip> {
+    let joined = |start: usize| {
+        start >= 2 && matches!(t[start - 1].w.as_str(), "and" | "or") && !t[start - 2].brk
+    };
+    if f.span.start != c.start || !joined(c.start) {
+        return None;
+    }
+    let mut at = c.start - 2;
+    loop {
+        let prev = clause(t, at);
+        let scope = lower_clause(text, t, &prev);
+        if let Some(k @ (Skip::Negated | Skip::Future)) = cue(&scope, t, prev.clone(), &[]) {
+            return Some(k);
+        }
+        if !joined(prev.start) {
+            return None;
+        }
+        at = prev.start - 2;
+    }
 }
 
 /// `scope` is the lower-cased text of the tokens `toks`; `hits` are the matches whose "no" counts.

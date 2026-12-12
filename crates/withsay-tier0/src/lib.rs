@@ -581,7 +581,10 @@ fn leaf_names(leaf: &str, id: &str) -> Option<Ident> {
             l[..at].chars().next_back(),
             l[at + i.len()..].chars().next(),
         );
-        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+        // A bare number also is not read out of a date, a decimal or a version ("2024-12-01", "12.50", "v1.12").
+        let numeric = i.chars().all(|c| c.is_ascii_digit());
+        let inner = |c: char| c.is_alphanumeric() || (numeric && matches!(c, '.' | '-' | ','));
+        !before.is_some_and(inner) && !after.is_some_and(inner)
     };
     (norm(&l) == norm(&i) || l.match_indices(&i).any(|(at, _)| bounded(at)))
         .then_some(Ident::Bounded)

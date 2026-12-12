@@ -1463,3 +1463,17 @@ fn a_read_whose_body_says_pending_is_not_counted_or_contradicted() {
     assert_eq!(read(json!({"items":[1,2]})), CountMet);
     assert_eq!(read(json!({"status":"done","items":[1]})), CountShort);
 }
+
+#[test]
+fn a_bare_number_is_not_read_out_of_a_date_a_decimal_or_a_version() {
+    assert!(leaf_names("2024-12-01", "12").is_none());
+    assert!(leaf_names("price 12.50", "12").is_none());
+    assert!(leaf_names("v1.12", "12").is_none());
+    assert!(matches!(leaf_names("order 12", "12"), Some(Ident::Bounded)));
+    assert!(matches!(leaf_names("12", "12"), Some(Ident::Exact)));
+    // An id with letters keeps its older rule.
+    assert!(matches!(
+        leaf_names("refund A-17 done", "a-17"),
+        Some(Ident::Bounded)
+    ));
+}

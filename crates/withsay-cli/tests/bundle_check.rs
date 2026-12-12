@@ -538,3 +538,48 @@ fn require_key_without_check_bundle_is_a_usage_error() {
     let out = e.run(e.root().as_path(), &["lineage", "--require-key"], None);
     assert_eq!(out.status.code(), Some(64));
 }
+
+/// A copy of the own-key bundle under a temporary directory, with `edit` applied to its receipts.jsonl.
+fn with_edited_receipts(
+    edit: impl FnOnce(String) -> String,
+) -> (tempfile::TempDir, std::path::PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dst = tmp.path().join("bundle");
+    std::fs::create_dir_all(&dst).unwrap();
+    for f in std::fs::read_dir(spec_dir().join("own-key/bundle")).unwrap() {
+        let f = f.unwrap();
+        if f.file_type().unwrap().is_file() {
+            std::fs::copy(f.path(), dst.join(f.file_name())).unwrap();
+        }
+    }
+    let r = dst.join("receipts.jsonl");
+    std::fs::write(&r, edit(std::fs::read_to_string(&r).unwrap())).unwrap();
+    (tmp, dst)
+}
+
+#[test]
+fn a_second_line_for_an_index_and_a_line_no_proof_cites_fail_step_two() {
+    let e = Env::new();
+    // The first line again: two lines claim one index.
+    let (_t, dup) =
+        with_edited_receipts(|s| format!("{}{}", s, s.lines().next().unwrap().to_string() + "\n"));
+    let (v, code) = check_json(&e, &dup, &[]);
+    assert_eq!(code, Some(4), "{v}");
+    assert_eq!(v["steps"][1]["status"], "failed", "{v}");
+    assert!(
+        v["steps"][1]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("a second line claims"),
+        "{v}"
+    );
+    // A line with no index of its own and none left to take.
+    let (_t2, junk) = with_edited_receipts(|s| format!("{s}not a receipt\n"));
+    let (v, code) = check_json(&e, &junk, &[]);
+    assert_eq!(code, Some(4), "{v}");
+    assert_eq!(v["steps"][1]["status"], "failed", "{v}");
+    // CRLF line endings hash the same bytes in both steps.
+    let (_t3, crlf) = with_edited_receipts(|s| s.replace('\n', "\r\n"));
+    let (v, _) = check_json(&e, &crlf, &[]);
+    assert_eq!(v["steps"][1]["status"], "ok", "{v}");
+}
