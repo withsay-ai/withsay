@@ -1,0 +1,5 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_json(&d)
+---
+{"schema":"withsay-lineage/1","generator":"withsay 0.1.0","subject":{"kind":"overview","id":"overview","label":"this ledger"},"input":{"origin":"withsay.local/test","entries":6,"log_sha256":"134a8ff604b6e53bcb7332dbfd2a6afa4f68a6fe04c24dd54659f476bb00ea86","checkpoints_sha256":"1af68f7d0c6618a82a9e9052b41adf3810580f2cf04baea12b3d2d60d34d6c84","local_sha256":null,"since":null,"signed_only":true,"redacted":false,"redacted_by":null,"max_nodes":400},"ledger":{"verify":"ok","failures":[],"checkpoints":2,"unchecked_tail":0,"anchor":{"git_remote":"none","rekor":"none"}},"status":"overview","statement":"1 subject: 0 claims, 1 source","subjects":[{"kind":"source","id":"source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8","label":"pricing-agreement@561ee41b253f","status":"incomplete","statement":"at least one route was not tested or could not be checked","first_seq":0,"last_seq":5,"receipts":6,"last_time":"2026-12-10T11:30:00Z","time_basis":"probe"}],"nodes":[],"edges":[],"evidence":[],"story":[],"folded":{"nodes":0,"evidence":0}}

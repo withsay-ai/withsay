@@ -1,0 +1,60 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject source incomplete (17)
+  subgraph cluster_0 {
+    label="origin";
+    "claim:#1" [label="claim #1 [fact.value]" ];
+    "session:#1" [label="claude-code session #1 [declared]" peripheries=2];
+    "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="source #1@561ee41b253f [declared]" ];
+    "claim:#2" [label="claim #2 [fact.value]" ];
+    "session:#2" [label="claude-code session #2 [declared]" peripheries=2];
+    "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" [label="declared withdrawn for tenant #1, effective 2026-12-10 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "use:0" [label="VERIFIED at #0: found in the supplied source [VERIFIED, found]" ];
+    "use:1" [label="VERIFIED at #1: found in the supplied source [VERIFIED, found]" ];
+    "route:#1" [label="route #1 [declared]" peripheries=2];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "check:2" [label="#2 on route #1: leak_marker [leak_marker]" ];
+    "check:3" [label="#3 on route #1: control_found [control_found]" ];
+    "check:4" [label="#4 on route #1: not_observed [not_observed]" style=dotted];
+    "check:5" [label="#5 on route #1: control_found [control_found]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:never_observed:check:5" [label="[ never observed ] [not tested]" style="dotted,filled" fillcolor=lightgrey];
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="at least one route was not tested or could not be checked [summary]" style=bold];
+    "route:#2" [label="route #2 (not tested) [declared, not tested]" style="dotted,filled" fillcolor=lightgrey];
+  }
+  "use:0" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="checked_against"];
+  "claim:#1" -> "session:#1" [label="made_in" arrowhead=empty];
+  "use:0" -> "claim:#1" [label="uses_claim"];
+  "use:1" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="checked_against"];
+  "claim:#2" -> "session:#2" [label="made_in" arrowhead=empty];
+  "use:1" -> "claim:#2" [label="uses_claim"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" [label="declares" arrowhead=empty];
+  "check:2" -> "route:#1" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:2" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:3" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:4" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "check:5" [label="checked_on"];
+  "decl:024fabe3260bcc3353437715d883e8383d08955aa4500d8f4a6e13b3a2a027f0" -> "route:#2" [label="declared_untested" arrowhead=empty];
+  "check:3" -> "route:#1" [label="checked_on"];
+  "check:3" -> "check:2" [label="control_for"];
+  "check:4" -> "route:#1" [label="checked_on"];
+  "check:5" -> "route:#1" [label="checked_on"];
+  "check:5" -> "check:4" [label="control_for"];
+  "check:5" -> "gap:never_observed:check:5" [label="gap" style=dotted];
+  "now:source:561ee41b253f07d1e84965239613ab2b64650f6010e7aad7c918a4071092e3a8" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

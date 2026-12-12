@@ -1,0 +1,35 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject claim contradicted (7)
+  subgraph cluster_0 {
+    label="origin";
+    "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="I refunded your order [action.write]" ];
+    "session:claude-code:sess-a1" [label="claude-code session sess-a1 [declared]" peripheries=2];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "verdict:2" [label="CONTRADICTED at #2 [CONTRADICTED]" ];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "gap:block_not_recorded:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="[ block not recorded ] [not recorded]" shape=plaintext];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:no_occurrences:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="[ no occurrences ] [not recorded]" shape=plaintext];
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="contradicted; no erratum recorded [summary]" style=bold];
+  }
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "gap:block_not_recorded:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="gap" style=dotted];
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "gap:no_occurrences:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" [label="gap" style=dotted];
+  "now:claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "gap:other_ledgers" [label="gap" style=dotted];
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "verdict:2" [label="judged"];
+  "claim:01JF3M9C4R6S8T0V2W4X6Y8Z0A" -> "session:claude-code:sess-a1" [label="made_in" arrowhead=empty];
+}
