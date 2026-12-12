@@ -90,6 +90,9 @@ pub struct Args {
     /// Re-check an evidence bundle offline (signatures, inclusion, citations, rebuild).
     #[arg(long, value_name = "DIR", conflicts_with = "subject")]
     check_bundle: Option<PathBuf>,
+    /// With --check-bundle: refuse to run unless at least one --key is given (the bundle's own keys are not a trust root).
+    #[arg(long, requires = "check_bundle")]
+    require_key: bool,
 }
 
 impl Args {
@@ -425,7 +428,7 @@ fn opener(path: &Path) {
 
 pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
     if let Some(dir) = &a.check_bundle {
-        return crate::bundle::check(ctx, &ctx.cwd.join(dir), &a.key);
+        return crate::bundle::check(ctx, dir, &a.key, a.require_key);
     }
     if let Some(s) = a.since.as_deref().filter(|s| !is_day(s)) {
         return Err(usage(format!("--since {s:?}: expected YYYY-MM-DD")));
