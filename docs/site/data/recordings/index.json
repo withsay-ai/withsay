@@ -541,11 +541,11 @@
   "title": "RAG pipeline: a source memo, its chunks and a derived summary, and the chunk the plan does not find",
   "problem": "A pricing memo was chunked into a vector table and summarised; which of its copies can be withheld, and which copy does the plan miss?",
   "steps": 10,
-  "receipts": 17,
+  "receipts": 19,
   "verdicts": {
-   "CONTRADICTED": 2,
+   "CONTRADICTED": 3,
    "UNVERIFIABLE": 10,
-   "VERIFIED": 5
+   "VERIFIED": 6
   }
  },
  {

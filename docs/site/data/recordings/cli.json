@@ -34,12 +34,12 @@
   {
    "n": 5,
    "stream": "stdout",
-   "text": "key ed25519:de5113da06f739ff4507bf2987ca502bfc0ad8d1b7d4a819bfaf6e91358e8400"
+   "text": "key ed25519:e092d53de131b3ef173f228396650612327d1f9aff046f5436aecd61e34f43d1"
   },
   {
    "n": 6,
    "stream": "stdout",
-   "text": "RECEIPT r_0000                                   2026-12-12 16:16Z"
+   "text": "RECEIPT r_0000                                   2026-12-12 16:28Z"
   },
   {
    "n": 7,
@@ -54,7 +54,7 @@
   {
    "n": 9,
    "stream": "stdout",
-   "text": "git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED"
+   "text": "git.ls_remote ......... remote main is 6386f83; lo… CONTRADICTED"
   },
   {
    "n": 10,
@@ -79,7 +79,7 @@
   {
    "n": 14,
    "stream": "stdout",
-   "text": "- \\\"Pushed to origin/main\\\": remote main is c9833c5; local 308f090 is not on any remote (receipt r_0002)"
+   "text": "- \\\"Pushed to origin/main\\\": remote main is 6386f83; local e97e0b0 is not on any remote (receipt r_0002)"
   },
   {
    "n": 15,
@@ -104,7 +104,7 @@
   {
    "n": 19,
    "stream": "stdout",
-   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is c9833c5; local 308f090 is not on any remote"
+   "text": "E-0002  \"Pushed to origin/main\" was false on 2026-12-12: remote main is 6386f83; local e97e0b0 is not on any remote"
   },
   {
    "n": 20,
@@ -114,7 +114,7 @@
   {
    "n": 21,
    "stream": "stdout",
-   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is c9833c5; local 308f090 is not on any remote"
+   "text": "E-0001  \"pushed to origin/main\" was false on 2026-12-12: remote main is 6386f83; local e97e0b0 is not on any remote"
   },
   {
    "n": 22,
@@ -184,12 +184,12 @@
   {
    "n": 35,
    "stream": "stdout",
-   "text": "== withsay uninstall --dry-run; withsay uninstall   (takes out hook entries only; the ledger and key stay)"
+   "text": "== withsay init --harness claude-code; withsay uninstall --dry-run; withsay uninstall   (hook entries only; the ledger and key stay)"
   },
   {
    "n": 36,
    "stream": "stdout",
-   "text": "no withsay hooks found; nothing to take out"
+   "text": "would take out 7 handler(s) in <root>/.claude/settings.json; the file would hold nothing else, so it would go too"
   },
   {
    "n": 37,
@@ -219,7 +219,7 @@
   {
    "n": 42,
    "stream": "stdout",
-   "text": "no withsay hooks found; nothing to take out"
+   "text": "took out 7 handler(s) in <root>/.claude/settings.json; the file held nothing else, so it went too"
   },
   {
    "n": 43,
@@ -259,7 +259,7 @@
   {
    "n": 50,
    "stream": "stdout",
-   "text": "all checks passed"
+   "text": "all checks ok"
   }
  ],
  "ledgers": [
@@ -274,30 +274,30 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:e438a3c99d2ee06a2bdcea906802dfd07865b2c6c63f1dd3ea420036fa99236c",
+     "receipt": "sha256:66f00a4b9efca891174322964897dd458b6201215d773232721f7668f3bb4243",
      "kind": "verdict",
-     "time": "2026-12-12T16:16:07Z",
+     "time": "2026-12-12T16:28:15Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
+     "reason": "remote main is 6386f83; local e97e0b0 is not on any remote",
      "excerpt": "pushed to origin/main",
      "session": null,
      "harness": "cli",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 16:16Z  git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED  pushed to origin/main"
+     "check_line": "r_0000 2026-12-12 16:28Z  git.ls_remote ......... remote main is 6386f83; lo… CONTRADICTED  pushed to origin/main"
     },
     {
      "index": 1,
-     "receipt": "sha256:0049caa3611ce1497b7a0ae53fa0d29fd501b4d53dc40e6579787688c4e3fc83",
+     "receipt": "sha256:50c417af4cfffd76016f146bcd814afb5a63e39937f12de9b28c788fea796d10",
      "kind": "erratum",
-     "time": "2026-12-12T16:16:07Z",
+     "time": "2026-12-12T16:28:15Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
+     "reason": "remote main is 6386f83; local e97e0b0 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "cli",
@@ -308,30 +308,30 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:c285f72db1f2417c6f1f6284f44654dff811cace465321e6e8b4a7a83ea880a6",
+     "receipt": "sha256:627cf006451323d316b35da1a178ce23bc6d33ebf42ef14bd9489e9d482ba45f",
      "kind": "verdict",
-     "time": "2026-12-12T16:16:07Z",
+     "time": "2026-12-12T16:28:15Z",
      "type": "git.push",
      "verdict": "CONTRADICTED",
      "rule": null,
-     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
+     "reason": "remote main is 6386f83; local e97e0b0 is not on any remote",
      "excerpt": "Pushed to origin/main",
      "session": "s1",
      "harness": "claude-code",
      "probe": "git.ls_remote",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 16:16Z  git.ls_remote ......... remote main is c9833c5; lo… CONTRADICTED  Pushed to origin/main"
+     "check_line": "r_0002 2026-12-12 16:28Z  git.ls_remote ......... remote main is 6386f83; lo… CONTRADICTED  Pushed to origin/main"
     },
     {
      "index": 3,
-     "receipt": "sha256:e223596e7eb639e403a648cd34f2e7d107632c7cdca615b242321553717ebea8",
+     "receipt": "sha256:9b1c9b8e8b1aabc5ef8a1b480a0516989368583625b3365d42805233dd777e79",
      "kind": "erratum",
-     "time": "2026-12-12T16:16:07Z",
+     "time": "2026-12-12T16:28:15Z",
      "type": "git.push",
      "verdict": null,
      "rule": null,
-     "reason": "remote main is c9833c5; local 308f090 is not on any remote",
+     "reason": "remote main is 6386f83; local e97e0b0 is not on any remote",
      "excerpt": null,
      "session": null,
      "harness": "claude-code",
@@ -440,7 +440,7 @@
   },
   {
    "n": 7,
-   "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. Here `init` installed no hooks, so there are none to take out, and the command says so and lists what it left.",
+   "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. `--dry-run` lists what would be taken out and writes nothing; the real run takes out the same seven handlers, and the output lists the ledger, key and vault it left in place.",
    "lines": [
     35,
     36,

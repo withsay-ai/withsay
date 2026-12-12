@@ -80,7 +80,7 @@
     {
       "caption": "`withsay uninstall` takes out the hook entries that `init` wrote, and nothing else: the ledger, the key and the vault stay, and `withsay verify` still exits 0. `--dry-run` lists what would be taken out and writes nothing; the real run takes out the same seven handlers, and the output lists the ledger, key and vault it left in place.",
       "line": {
-        "from": "^== withsay init --harness",
+        "from": "^== withsay init --harness claude-code; ",
         "to": "^6 uninstall"
       }
     }

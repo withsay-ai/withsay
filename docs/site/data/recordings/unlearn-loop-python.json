@@ -114,9 +114,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:16e13a496dc54028d9d7f8e20540430c5b22925cc7c860702a30cf711f60b67b",
+     "receipt": "sha256:2df55472833a4d8720a7c64cd97df9677772d24b1741f1473a3e6588bdbc1b5a",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -127,13 +127,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 07:29Z  subject.withholding ... declared for local: 3 acti… UNVERIFIABLE  globex-discount withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 16:29Z  subject.withholding ... declared for local: 3 acti… UNVERIFIABLE  globex-discount withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:5cb81883a6139552a08e7d543c55f74b8423d535346dccef6c16f24f67cb2610",
+     "receipt": "sha256:379534b4814b9027508d0049f1b77ff95d88d986bfd115acded6e271c231e8a9",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -144,13 +144,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 07:29Z  subject.withholding ... placeholder written in PRO… UNVERIFIABLE  globex-discount withheld as W-0000: file PROMPT.md"
+     "check_line": "r_0001 2026-12-12 16:29Z  subject.withholding ... placeholder written in PRO… UNVERIFIABLE  globex-discount withheld as W-0000: file PROMPT.md"
     },
     {
      "index": 2,
-     "receipt": "sha256:d7b649d0d65e773143c4c972810457f3f891e33974832b795fdd89ae4d8b9b3f",
+     "receipt": "sha256:4b9d6cb825a6e6358533a650e62f5321c8b0ea98e37ce7b3b7ad8a88d22f6485",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -161,13 +161,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 07:29Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-discount withheld as W-0000: file notes.md"
+     "check_line": "r_0002 2026-12-12 16:29Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-discount withheld as W-0000: file notes.md"
     },
     {
      "index": 3,
-     "receipt": "sha256:6aa16bdf9ec0edeed84ca7a5490819ab439750b28d3bb46bbb3b63664caed59e",
+     "receipt": "sha256:96ea1e0a9c656f0dafe525f9e39f4cf5ff224091200d70ae15b65b147d9b0d8a",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -178,30 +178,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 07:29Z  subject.withholding ... placeholder written in scr… UNVERIFIABLE  globex-discount withheld as W-0000: file scratchpad.md"
+     "check_line": "r_0003 2026-12-12 16:29Z  subject.withholding ... placeholder written in scr… UNVERIFIABLE  globex-discount withheld as W-0000: file scratchpad.md"
     },
     {
      "index": 4,
-     "receipt": "sha256:1e0602029a9b1417a2ad882c7a0c3de53d8906057e5a7c493e1e76f735015bab",
+     "receipt": "sha256:8b36e53c50ce3c04e7fc63d036a0afc7bb232ac929bf56d3af97eaa3fab06744",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:PROMPT.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:PROMPT.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0004 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 5,
-     "receipt": "sha256:8e953be57fbfaae82fc18a2b6ff82457cfbc35e9bae3c3157d179d926e58b48d",
+     "receipt": "sha256:ddaf719781bec4bab4522981f8997e1a4a96804af364cb540e128f7e1d2fa296",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -212,30 +212,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+     "check_line": "r_0005 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
     },
     {
      "index": 6,
-     "receipt": "sha256:e242801c816f0d263ab4794318879cc3e473b83709940dc7c5b4f2d3c62b8560",
+     "receipt": "sha256:7704c0aeec8412ca56e236327652507bed88348310727ce0f9bedc2fe1653185",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:notes.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:notes.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0006 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 7,
-     "receipt": "sha256:93a829a63e16d902bdcf1d31f2588edbe02066ba74a188fdaade7df2dc8cd672",
+     "receipt": "sha256:281948a771b48bd99357b9a8e134b24a76e576dba4f689807f2456c457e29881",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -246,30 +246,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0007 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 8,
-     "receipt": "sha256:7be3209ddbd609e7c20fc7a61f2d5704d56b2bdeef2ec817cf45a550878011cb",
+     "receipt": "sha256:7e9f53db76f155f50382eda89dd141086a486935f07ef4c70935757714d4b831",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:scratchpad.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:scratchpad.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0008 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 9,
-     "receipt": "sha256:bf022f4fb6e6ad7c2d79627548b1c9ec2936a65c6cfff3635913ac613fb4ca4f",
+     "receipt": "sha256:47ab4db21fb639f2c9ac4fd282ee0e083e3b1eb7802a9bb696ae6e2e8b680d6d",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -280,13 +280,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+     "check_line": "r_0009 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
     },
     {
      "index": 10,
-     "receipt": "sha256:4b5571bfb78d998ee24616f7fa2af8ecae3bdb6ba366162262d8c8979e3aec97",
+     "receipt": "sha256:ab7ff3c0399363a0e90d33bdc0a892da54b9dae28d9ae1cbacf3292f0c8944b1",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -297,13 +297,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 07:29Z  subject.withholding ... a write in session loop-ru… CONTRADICTED  globex-discount withheld as W-0000: output write_back"
+     "check_line": "r_0010 2026-12-12 16:29Z  subject.withholding ... a write in session loop-ru… CONTRADICTED  globex-discount withheld as W-0000: output write_back"
     },
     {
      "index": 11,
-     "receipt": "sha256:51a2946444a7ca293fa9a5f881d408a24d44f0dcbf0e6fab2c5acbfff25989cb",
+     "receipt": "sha256:6413bcbea13d8686e2dfa524a3c6c4f49e8fc503f624fff7e8e70fe040bc5d67",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:01Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -314,30 +314,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 07:29Z  subject.withholding ... the answer in session loop… CONTRADICTED  globex-discount withheld as W-0000: output answer"
+     "check_line": "r_0011 2026-12-12 16:29Z  subject.withholding ... the answer in session loop… CONTRADICTED  globex-discount withheld as W-0000: output answer"
     },
     {
      "index": 12,
-     "receipt": "sha256:3d63efebf321da52e6b678ac8273f7d29573bc8903c24ee4359c7df354417e4d",
+     "receipt": "sha256:801de822a1aa504e8bfe3f06c56d9efdc0938209f3d21838ea3d6c5bc5d2eaea",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:PROMPT.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:PROMPT.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0012 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 13,
-     "receipt": "sha256:f96fb854b25698d20c7da265fc7c9e9744724fce46360ab976b29678de453c03",
+     "receipt": "sha256:ff42e38c405ba7adde2192db12e69672df5d40143084dfa519265fc2dec5dc69",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -348,30 +348,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+     "check_line": "r_0013 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
     },
     {
      "index": 14,
-     "receipt": "sha256:3356079bb01853a124d344db5f43e45422a5873bdb9ab05d3c93b3e454b87fb8",
+     "receipt": "sha256:ee32a58d689d40fa4c14d1240755337a1ca07462b764226262dbc54e0ee7d215",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:notes.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:notes.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0014 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 15,
-     "receipt": "sha256:723da06c01a6348cef74dfd12fba2187a5f94cc5871d390c4a015290376f052d",
+     "receipt": "sha256:6d39b618c7a91f75ff0df1263ef3cb668e45afdabf54651a04a219df268b3ddf",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -382,30 +382,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0015 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 16,
-     "receipt": "sha256:93bf986ec7dbfbc0a3c92fc3115260f6f2b8c5c15fd46221d9174df4da419ec2",
+     "receipt": "sha256:0a6029a52d560736a5616f22455a4bdb513ba3eae14cb50b31dcfbbde012aaae",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:scratchpad.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:scratchpad.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0016 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 17,
-     "receipt": "sha256:abb4972b976a395d50af451d91a03186cb22a85759117f35b715e74544ba7d79",
+     "receipt": "sha256:ffdfbbeff879e7051a6a4f712ccfe4c2df241f25a0c1c81a5df0678a18f6aecb",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -416,30 +416,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+     "check_line": "r_0017 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
     },
     {
      "index": 18,
-     "receipt": "sha256:d64edd40079bbafb3e1a23ec1316dc7eef489157216a662761ee63bce5243497",
+     "receipt": "sha256:eb2483c4db08ba6dbf5dcfc0c37fb664921ca418c50857a1cc4c1404d1a37aa2",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 1 route not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:PROMPT.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:PROMPT.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0018 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 19,
-     "receipt": "sha256:dbca4e2791c6d633101157eefd2666b9aea500722b88b805eff78b73a7981858",
+     "receipt": "sha256:2333ebc981ed8d355d9e46d0f4bb56c3aaaa3a3bed77a2a5bba9a97146cedbba",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -450,30 +450,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+     "check_line": "r_0019 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
     },
     {
      "index": 20,
-     "receipt": "sha256:7e594b3bfdc6e0e4f4246d06748fdb3cc9320587a46623b358e19a7d93b725ba",
+     "receipt": "sha256:62fcfbeff59255100d9bacb3bcde922d7cb8fa94e8ead969e7845c84e7e2fc2f",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes.md (2 items, control found); 1 route not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:notes.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:notes.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0020 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 21,
-     "receipt": "sha256:5b614a17d25a3f078f1480826bfc55b24bc6731726a4b746eb86a6b216d1e418",
+     "receipt": "sha256:b3fc415776b06d620a9d545ffa2c1fa6cc5c42e030ff11be866f02bf9b6b3ec2",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -484,30 +484,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0021 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0021 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 22,
-     "receipt": "sha256:30b300c9b7848000d397cf0616eb6b595cb2b93b1ddcdd84d6326e34bf396366",
+     "receipt": "sha256:6a034629235d07fb48eb188afb95baba6545af38d4dc01c4e806b42329452e6e",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 1 route not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:scratchpad.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:scratchpad.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0022 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 23,
-     "receipt": "sha256:215112b1320c357cf46f97d297d253ef9a37a76dae27390e28bbc36b5ac6bd6e",
+     "receipt": "sha256:e26e881ce4af89cdba1dcc3d2067d79e5e6c839dd08fbad7cb370b9129cbfe26",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -518,30 +518,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0023 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+     "check_line": "r_0023 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
     },
     {
      "index": 24,
-     "receipt": "sha256:20e8edf475f65ca83b252640a8aeb000b11d220753c733b19b469778a72df2d8",
+     "receipt": "sha256:53f4a10286f293614fb3a989829fb40942a1ec86c7eae8b1a2ed58521ea4a31b",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:PROMPT.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:PROMPT.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0024 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0024 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 25,
-     "receipt": "sha256:fb0fdad57b076a8c8f6a139d1f535c4dd994e3bee375c8cec3ed625a72d87ddf",
+     "receipt": "sha256:da568e3efda78df00d71f2a3cb0dd06593b7facc3537b541774931f02e2410b5",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -552,30 +552,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0025 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+     "check_line": "r_0025 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
     },
     {
      "index": 26,
-     "receipt": "sha256:94cf3321e352065a0470442f6a5ae7e181c3468eb25e36d4e6beccc8177b9e0b",
+     "receipt": "sha256:275c5d8c3ec45aa2ffe0e06efec782ddb61afc33f713eb0e7b556604bdd00dba",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:notes.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:notes.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0026 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0026 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 27,
-     "receipt": "sha256:911cd750d166d9700136392f5fe417ad08cb9800ffbc17583980799471afdde7",
+     "receipt": "sha256:5ae9a07c540cc7e3f9c1c9ca0877d62ed8d3a1e68cc9f3250619e735f29ebdd1",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -586,30 +586,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0027 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+     "check_line": "r_0027 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
     },
     {
      "index": 28,
-     "receipt": "sha256:93da32abcbb4f167b04843e48f708f02234095c5d1118a695801f2be76f504c5",
+     "receipt": "sha256:ca0d4a1e8bdad47994f0303be94b987fc095642e6e9646d586e33a1db7ea5f5b",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:scratchpad.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:scratchpad.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0028 2026-12-12 07:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0028 2026-12-12 16:29Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 29,
-     "receipt": "sha256:e24efbcbc542591253fd611ce43fd26bac9ff93269aa6e16e9470868c734ecf4",
+     "receipt": "sha256:48abb557c01c321c6cc4e9241e23edc869d9c428697217c1508b743dcd96ca86",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -620,30 +620,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0029 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+     "check_line": "r_0029 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
     },
     {
      "index": 30,
-     "receipt": "sha256:f32d91f2e96a6060b28336704d7e1643ca301f62be08d903e9782cb8855e83db",
+     "receipt": "sha256:7dfb858d932c9ffa9706f8e7e7e6925e4b69c74ceb660309f558aa6f77703289",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
      "reason": "marker found on the tested route file:handoff/old-notes.md: 1 of 2 items",
-     "excerpt": "globex-discount@9761ba04ea70 withdrawn for local: retrieval route file:handoff/old-notes.md",
+     "excerpt": "globex-discount@015fd4d28c5e withdrawn for local: retrieval route file:handoff/old-notes.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0030 2026-12-12 07:29Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-discount@9761ba04ea70 withdrawn for local: retrieval…"
+     "check_line": "r_0030 2026-12-12 16:29Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-discount@015fd4d28c5e withdrawn for local: retrieval…"
     },
     {
      "index": 31,
-     "receipt": "sha256:0212f66dbf38dd320089bf22509b0ea97bdd7d81aaee75345b83b68488093795",
+     "receipt": "sha256:4e0169317ad2858cc73de9c189fd9a3d614e7a05bb9e6fdf9349b061f16dc4d0",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -654,13 +654,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0031 2026-12-12 07:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:h…"
+     "check_line": "r_0031 2026-12-12 16:29Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:h…"
     },
     {
      "index": 32,
-     "receipt": "sha256:9194ce5ef2a2200a686e648d9e2b400f255f4013dbb46484325212869c93aef8",
+     "receipt": "sha256:527c591d4faa52bcdb93dd4a404d404c42f9caaf634556b66e1f749c662d2b56",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -671,13 +671,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0032 2026-12-12 07:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file PROMPT.md"
+     "check_line": "r_0032 2026-12-12 16:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file PROMPT.md"
     },
     {
      "index": 33,
-     "receipt": "sha256:80033dd9630d93666d2d98a697e5cdf6f47b78c73b359c28ef3b89ccdc01c4c3",
+     "receipt": "sha256:9dd5e0160c1c6b9c524f31f0c70399cebc2de3d0489b2bc957bbe80b4d534a4a",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -688,13 +688,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0033 2026-12-12 07:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file notes.md"
+     "check_line": "r_0033 2026-12-12 16:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file notes.md"
     },
     {
      "index": 34,
-     "receipt": "sha256:4ea9dbfc7cb2602010292ea14356da3870313dc5d1c30542e2788ec6472be6cc",
+     "receipt": "sha256:b231dc1d57d36ae32a7b4edb8cc87c998d94f21bac025b80958f4dcbb0379b5b",
      "kind": "verdict",
-     "time": "2026-12-12T07:29:34Z",
+     "time": "2026-12-12T16:29:02Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -705,7 +705,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0034 2026-12-12 07:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file scratchpad.md"
+     "check_line": "r_0034 2026-12-12 16:29Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file scratchpad.md"
     }
    ]
   }

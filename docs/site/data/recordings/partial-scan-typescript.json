@@ -69,9 +69,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:e90b701813f81cef6e3ead2c1ae66829ffaa8e93aff0961966d965c442738c49",
+     "receipt": "sha256:0093536b38705e5b834252f4dd21049e088a4e7dd5b8b2453fc9b9e50b674284",
      "kind": "verdict",
-     "time": "2026-12-12T16:12:35Z",
+     "time": "2026-12-12T16:28:38Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -82,13 +82,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 16:12Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 16:28Z  subject.withholding ... declared for local: 1 acti… UNVERIFIABLE  globex-pricing withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:b19a1798251e56eb37044128ce1de1f3c6ec757925f2474a8cf547ebb82e0165",
+     "receipt": "sha256:581da65c08a4d26a1a204ed175f21964f2262af6a3bc354346a3c32c068d5a99",
      "kind": "verdict",
-     "time": "2026-12-12T16:12:35Z",
+     "time": "2026-12-12T16:28:38Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -99,7 +99,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 16:12Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes.md"
+     "check_line": "r_0001 2026-12-12 16:28Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-pricing withheld as W-0000: file notes.md"
     }
    ]
   }
