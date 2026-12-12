@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "next build",
+    "build": "node scripts/build-demo.mjs && next build",
+    "build:demo": "node scripts/build-demo.mjs",
+    "test:demo": "node --test demo/tests/demo.test.mjs",
     "dev": "next dev",
     "start": "next start",
     "types:check": "next typegen && tsc --noEmit",

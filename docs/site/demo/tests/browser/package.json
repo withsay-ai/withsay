@@ -1,0 +1,14 @@
+{
+  "name": "withsay-demo-browser-tests",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser checks (D9) for the walkthrough page. Dev-only, own install: never built into anything shipped. From this directory: npm install && npx playwright test",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "axe-core": "4.14.1"
+  }
+}
