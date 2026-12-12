@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Writes docs/site/data/compat.json from the manifests; with --check, exits 1 when that file is stale.
 
+The `live` block lists the memory providers and what the live-provider modules recorded for each, read from
+docs/site/data/live-results.json (or the file given with --live). Without that file every row reads `not run`.
+
 Standard library only (Python 3.11 or newer, for tomllib). Every value is read from the file named beside it; none is typed here, so a version
 bumped in a manifest shows up as a stale table until this script runs again. It changes no number.
 """
@@ -15,6 +18,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "docs/site/data/compat.json"
+LIVE = ROOT / "docs/site/data/live-results.json"  # written by tools/live-stores/results.py; absent until someone runs the modules
+LIVE_SCHEMA = "withsay.live-results/1"
+# id, label, the connector file each row is about. A row reads "not run" unless the results file has an entry for its id.
+PROVIDERS = [
+    ("mem0-oss", "Mem0 OSS", "clients/python/src/withsay/mem0.py"),
+    ("mem0-platform", "Mem0 platform", "clients/python/src/withsay/mem0.py"),
+    ("langgraph-inmemory", "LangGraph store, in memory", "clients/python/src/withsay/langgraph_store.py"),
+    ("langgraph-sqlite", "LangGraph store, SQLite", "clients/python/src/withsay/langgraph_store.py"),
+    ("graphiti", "Graphiti", "clients/python/src/withsay/graphiti.py"),
+    ("pgvector", "pgvector", "clients/python/src/withsay/pgvector.py"),
+]
 
 
 def text(rel: str) -> str:
@@ -56,15 +70,48 @@ def labels() -> list[dict[str, str]]:
     ]
 
 
-def render() -> str:
-    return json.dumps({"labels": labels()}, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+def live_run(found: list[dict], date: str) -> str:
+    """One cell of the `live run` column: what the results file says about one provider, or `not run`."""
+    ran = [e for e in found if e["held"] + e["failed"] > 0]
+    if not ran:
+        return "not run"
+    cells = []
+    for e in ran:
+        counts = f"{e['held']} held, {e['failed']} failed, {e['skipped']} skipped"
+        if e["kind"] == "double":
+            cells.append(f"stand-in only, not a provider run ({e['language']}, {date}): {e['outcome']}, {counts}")
+        else:
+            cells.append(f"{e['outcome']} ({e['language']}, {date}, provider version {e['provider_version']}): {counts}")
+    return "; ".join(cells)
+
+
+def live_rows(results: Path = LIVE) -> list[dict[str, str]]:
+    data = json.loads(results.read_text(encoding="utf-8")) if results.exists() else None
+    if data is not None and data.get("schema") != LIVE_SCHEMA:
+        sys.exit(f"compat: {results} does not carry the schema {LIVE_SCHEMA}")
+    entries = data["entries"] if data else []
+    date = data["date"] if data else ""
+    rows = []
+    for pid, label, source in PROVIDERS:
+        if not (ROOT / source).exists():
+            sys.exit(f"compat: {source} does not exist")
+        rows.append({"id": pid, "label": label, "source": source,
+                     "live_run": live_run([e for e in entries if e["provider"] == pid], date)})
+    return rows
+
+
+def render(results: Path = LIVE) -> str:
+    return json.dumps({"labels": labels(), "live": live_rows(results)}, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def main(argv: list[str]) -> int:
+    results = LIVE
+    if argv[:1] == ["--live"] and len(argv) >= 2:  # a results file to read in place of the default one
+        results, argv = Path(argv[1]).resolve(), argv[2:]
     if argv not in ([], ["--check"]):
-        print("usage: compat.py [--check]", file=sys.stderr)
+        print("usage: compat.py [--live RESULTS.json] [--check]", file=sys.stderr)
         return 64
-    want = render()
+    want = render(results)
     if argv:
         have = OUT.read_text(encoding="utf-8") if OUT.exists() else None
         if have != want:
