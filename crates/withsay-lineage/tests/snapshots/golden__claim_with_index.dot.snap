@@ -15,8 +15,8 @@ digraph lineage {
   }
   subgraph cluster_1 {
     label="found";
-    "occ:49e1f05607bcdf1a" [label="notes/deploy.md bytes 300-321 [memory, unsigned]" style=dashed];
     "occ:95e09f3e7793504c" [label="MEMORY.md bytes 120-141 [memory, unsigned]" style=dashed];
+    "occ:49e1f05607bcdf1a" [label="notes/deploy.md bytes 300-321 [memory, unsigned]" style=dashed];
   }
   subgraph cluster_2 {
     label="action";
@@ -45,20 +45,20 @@ digraph lineage {
   "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "verdict:0" [label="judged"];
   "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "session:claude-code:sess-a1" [label="made_in" arrowhead=empty];
   "verdict:0" -> "erratum:E-0001" [label="corrected_by"];
-  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:49e1f05607bcdf1a" [label="found_at" style=dashed];
   "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:95e09f3e7793504c" [label="found_at" style=dashed];
+  "claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "occ:49e1f05607bcdf1a" [label="found_at" style=dashed];
   "verdict:0" -> "verdict:4" [label="seen_again"];
   "erratum:E-0001" -> "gap:inject_not_recorded:erratum:E-0001" [label="gap" style=dotted];
   "erratum:E-0001" -> "gap:refusal_not_recorded:erratum:E-0001" [label="gap" style=dotted];
   "erratum:E-0001" -> "gap:store_strike_not_recorded:erratum:E-0001" [label="gap" style=dotted];
   "erratum:E-0001" -> "act:3" [label="acted"];
   "erratum:E-0001" -> "act:5" [label="acted"];
+  "occ:95e09f3e7793504c" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "occ:49e1f05607bcdf1a" -> "gap:files_not_reread" [label="gap" style=dotted];
   "loc:d23a57fd112c656c" -> "gap:files_not_reread" [label="gap" style=dotted];
   "loc:e30931aa815fd011" -> "gap:files_not_reread" [label="gap" style=dotted];
-  "occ:49e1f05607bcdf1a" -> "gap:files_not_reread" [label="gap" style=dotted];
-  "occ:95e09f3e7793504c" -> "gap:files_not_reread" [label="gap" style=dotted];
-  "occ:49e1f05607bcdf1a" -> "loc:e30931aa815fd011" [label="same_place" style=dashed];
   "occ:95e09f3e7793504c" -> "loc:d23a57fd112c656c" [label="same_place" style=dashed];
+  "occ:49e1f05607bcdf1a" -> "loc:e30931aa815fd011" [label="same_place" style=dashed];
   "act:3" -> "loc:d23a57fd112c656c" [label="struck_at"];
   "act:3" -> "loc:e30931aa815fd011" [label="struck_at"];
   "now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D" -> "gap:other_ledgers" [label="gap" style=dotted];

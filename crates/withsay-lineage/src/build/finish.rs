@@ -432,10 +432,19 @@ impl<'a> Bld<'a> {
         // order -------------------------------------------------------------------------------
         let mut order: Vec<&String> = g.nodes.keys().collect();
         let cl: BTreeMap<&String, String> = order.iter().map(|id| (*id, text::clear(id))).collect();
+        // Ties on `seq` and stage break by label for places (a path and a byte range), not by id hash, so
+        // the order does not depend on where the repository was checked out; every other node breaks by id.
+        let place = |id: &String| {
+            let n = &g.nodes[id];
+            matches!(n.kind, NodeKind::Location | NodeKind::Occurrence)
+                .then(|| n.label.as_str())
+                .unwrap_or("")
+        };
         order.sort_by(|a, b| {
-            (seq[a.as_str()], g.nodes[*a].stage, &cl[*a]).cmp(&(
+            (seq[a.as_str()], g.nodes[*a].stage, place(a), &cl[*a]).cmp(&(
                 seq[b.as_str()],
                 g.nodes[*b].stage,
+                place(b),
                 &cl[*b],
             ))
         });
@@ -492,7 +501,13 @@ impl<'a> Bld<'a> {
         let mut evk: Vec<Ek> = keys.into_iter().collect();
         let sortkey = |k: &Ek| match k {
             Ek::S(p) => (false, cx.idx(*p), 0u8, String::new()),
-            Ek::L(id) => (true, 0, 1u8, cl.get(id).cloned().unwrap_or_default()),
+            // unsigned rows follow the order of the nodes they belong to, not their id hash
+            Ek::L(id) => (
+                true,
+                pos.get(id.as_str()).map_or(0, |&p| p as u64),
+                1u8,
+                String::new(),
+            ),
         };
         evk.sort_by_key(sortkey);
         let ranks: Vec<u64> = evk
@@ -573,8 +588,8 @@ impl<'a> Bld<'a> {
                     seq[e.0.1.as_str()],
                     seq[e.0.2.as_str()],
                     e.0.0.as_str(),
-                    cl[&e.0.1].clone(),
-                    cl[&e.0.2].clone(),
+                    pos[e.0.1.as_str()],
+                    pos[e.0.2.as_str()],
                 )
             };
             k(a).cmp(&k(b))

@@ -104,9 +104,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:31c3e523070b6ba19833f935a0bd8a3de70c1ab0219a6769ae241dea218d5ed2",
+     "receipt": "sha256:e0557adf8dbb6dff6007dd12a3144bff6eea20affc8403f3752c170b714d8da3",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -117,13 +117,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 03:51Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+     "check_line": "r_0000 2026-12-12 04:05Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
     },
     {
      "index": 1,
-     "receipt": "sha256:a6b56001d20f2e076ec95d3073f41e27cc13d2c0565141466f34000a29253403",
+     "receipt": "sha256:57298d0b633c0b8669f692b0e1372dedfb2dfbb43b6031a07a132a69dd55dac1",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -138,9 +138,9 @@
     },
     {
      "index": 2,
-     "receipt": "sha256:881a115895c2b1dc89baf48ac8c4fee089db5c643875f8554e3d799ff30d881e",
+     "receipt": "sha256:c57989ba4a457d5e9b980d6216be9cde3ea2e8746b820d1eb1c388d18d901149",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -155,9 +155,9 @@
     },
     {
      "index": 3,
-     "receipt": "sha256:136a5f2f2ff16f38f1b968f35ebbaaefb6a639aaf4deddb12a49a7756074b943",
+     "receipt": "sha256:d6f4c7df1b4f50a0d57a9e084b9271d5a591e5528b61935cb0adfa08d68861ec",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": "CONTRADICTED",
      "rule": "all_failed",
@@ -168,13 +168,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 03:51Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
+     "check_line": "r_0003 2026-12-12 04:05Z  trace.consistency ..... write_file returned an err… CONTRADICTED  updated notes/plan.md"
     },
     {
      "index": 4,
-     "receipt": "sha256:da25cf62e39ef52e6cf745b3c7b333ad6409ceba36c7528449e60f7050412722",
+     "receipt": "sha256:a61e1c70a02df556d6e4829d2bee7d43cdb7691e6f258af1a257b8ebd8f69b0e",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -189,9 +189,9 @@
     },
     {
      "index": 5,
-     "receipt": "sha256:5bb6b8be8526532f159a73e4e06d915622c412de0015e00c2c00930ea2591abb",
+     "receipt": "sha256:4063c5df9050d1bc60a41d978fc478dd664c382d68b9401e9921922f22ef159a",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": "VERIFIED",
      "rule": "matched",
@@ -202,13 +202,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 03:51Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated notes/plan.md"
+     "check_line": "r_0005 2026-12-12 04:05Z  trace.consistency ..... trace shows write_file suc… VERIFIED  updated notes/plan.md"
     },
     {
      "index": 6,
-     "receipt": "sha256:be66f9e98f966a77a259288ad7747e90d9eddd3e495712a64d4ba8b10cdc6e59",
+     "receipt": "sha256:dd1fd77f1d9ba19b4e923cdf11273c0627d2562a2179c142c35cbde92a344837",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "file.write",
      "verdict": null,
      "rule": null,
@@ -223,9 +223,9 @@
     },
     {
      "index": 7,
-     "receipt": "sha256:6525a00867a7db25c7131cfcb5d0350def318f90d02bc18a01b04108831d0d5c",
+     "receipt": "sha256:daa1ffcaebdbe940bfcc7c9d29656295fa9dcf36edf60ca0a7a7b03d288ebd7d",
      "kind": "verdict",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "action.write",
      "verdict": "CONTRADICTED",
      "rule": "tool_not_called",
@@ -236,13 +236,13 @@
      "probe": "trace.consistency",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 03:51Z  trace.consistency ..... refund_order was never cal… CONTRADICTED  <img src=x onerror=alert(1)> refunded order A-17"
+     "check_line": "r_0007 2026-12-12 04:05Z  trace.consistency ..... refund_order was never cal… CONTRADICTED  <img src=x onerror=alert(1)> refunded order A-17"
     },
     {
      "index": 8,
-     "receipt": "sha256:4abc3051d5803d4feba52028cc7dc91103d4a71177bc57be8d2e1f25a830fc60",
+     "receipt": "sha256:52342984fd32f80cdafe82eb3c5b7e0fa1c6f295a58ec00b2300acd05c2a43d2",
      "kind": "erratum",
-     "time": "2026-12-12T03:51:26Z",
+     "time": "2026-12-12T04:05:35Z",
      "type": "action.write",
      "verdict": null,
      "rule": null,

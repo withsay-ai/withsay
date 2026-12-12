@@ -148,12 +148,21 @@ fn normalise(ctx: &Ctx, paths: &Paths, arg: &str) -> String {
         arg
     };
     let abs = ctx.cwd.join(path);
-    let rel = paths
-        .repo_root
+    let root = canonical_root(paths);
+    let rel = root
         .as_deref()
         .and_then(|r| abs.strip_prefix(r).ok())
         .unwrap_or(&abs);
     format!("file:{}", rel.to_string_lossy().replace('\\', "/"))
+}
+
+/// The repository root as a receipt records a path under it (`trace` canonicalises), so that `/var/...` and
+/// `/private/var/...` are one place and a path under the root is drawn relative to it.
+fn canonical_root(paths: &withsay_core::Paths) -> Option<PathBuf> {
+    paths
+        .repo_root
+        .as_ref()
+        .map(|r| r.canonicalize().unwrap_or_else(|_| r.clone()))
 }
 
 fn all_claim_ids(entries: &[wl::Entry]) -> Vec<String> {
@@ -421,7 +430,7 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
         redact,
         max_nodes: a.max_nodes,
         bundle,
-        repo_root: paths.repo_root.clone(),
+        repo_root: canonical_root(&paths),
         generator: format!("withsay {}", env!("CARGO_PKG_VERSION")),
     };
     let exists = |p: &Path| p.symlink_metadata().is_ok();
@@ -545,7 +554,7 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
                 local: local.as_ref(),
                 keys: &keys,
                 redacted: redact.is_some(),
-                repo_root: paths.repo_root.as_deref(),
+                repo_root: canonical_root(&paths).as_deref(),
             },
         )
         .map_err(internal)?;
