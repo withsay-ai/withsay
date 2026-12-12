@@ -50,7 +50,7 @@ The daemon (or the CLI in-process) acts on files it can read. A memory store liv
 
 Only `apply` and `restore` change a channel.
 
-**1. Plan.** `withsay unlearn plan` runs a trace for each marker over the configured targets and any `--paths`, scans the ledger index and any `--otel-file`, and prints one line per occurrence: the channel, the locator, how it was found (`marker`, `tag`, `declared`, or `near`) and what would be done. It lists channels found and not reached, the live sessions that hold a marker (restart or compact them; a resume reloads the transcript), and the three lists. It ends with a draft id, `P-3f9a2c41`, and the line `changes nothing`. A second person can approve exactly that draft.
+**1. Plan.** `withsay unlearn plan` runs a trace for each marker over the configured targets and any `--paths`, scans the ledger index and any `--otel-file`, and prints one line per occurrence: the channel, the locator, how it was found (`marker`, `tag`, `declared`, or `near`) and what would be done. It lists channels found and not reached, the live sessions that hold a marker (restart or compact them; a resume reloads the transcript), and the twelve lines that are never reached. It ends with a draft id, `P-3f9a2c41`, and the line `changes nothing`. A second person can approve exactly that draft.
 
 An occurrence found only by similarity is listed as `near` and is acted on only when you name it with `--also <n>`. A near match in a non-Markdown, non-plain-text file needs `--also` for the same reason: a placeholder can break JSON or code.
 
@@ -58,11 +58,11 @@ An occurrence found only by similarity is listed as `near` and is acted on only 
 
 The placeholder is `[withheld W-0042 #3]`. It holds no excerpt, no hash of the content and no original. Apply prints `nothing was verified; run: withsay unlearn verify W-0042`.
 
-**3. Verify.** `withsay unlearn verify W-0042` runs the same engine as [`revocation-check`](/concepts/revocation) over the routes you give it, with the markers and the declaration time taken from the vault. The result is `found on the tested route <name>`, or `not observed on the tested routes; this does not show the source is gone`. Verify exits 2 for found and 3 for everything else. It never exits 0.
+**3. Verify.** `withsay unlearn verify W-0042` runs the same engine as [`revocation-check`](/concepts/revocation) over the routes you give it, with the markers and the declaration time taken from the vault. When a marker is found, the output says `found on the tested route`, with no route name in that line; the route's own line above it names the route. Otherwise the statement reads `not observed on the tested routes; this does not show the source is gone`, or says that a route was not tested or could not be checked. Verify exits 2 for found and 3 for everything else. It never exits 0. It prints its own list of nine things it never observed (see [the lists](#the-three-lists)).
 
 **4. Restore.** `withsay unlearn restore W-0042` puts a channel back only if it still holds exactly what apply wrote. If it changed since, the action is `not_restored: changed since it was withheld` and the channel is left alone. A file is read back after the write; `restored byte-identical` is recorded only when it matches the original. `--release-only` stops the guard and the notice and leaves every channel as it is.
 
-`withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` draws one withholding's record (see [Lineage](/concepts/lineage)). The flags and exit codes of each are in the [CLI reference](/cli).
+`withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` is reserved: in this version `withsay unlearn lineage` exits 64 with `not available in this version`, and `withsay lineage` does not draw withholdings. A withholding's receipts are in the ledger, and `withsay verify` checks them there. The flags and exit codes of each are in the [CLI reference](/cli).
 
 ## The vault
 
@@ -89,11 +89,13 @@ Each match appends one signed `found_in_output` receipt, at most one per withhol
 
 ## The three lists
 
-Every result carries three lists, and they are separate on purpose.
+A withholding keeps three kinds of statement apart on purpose.
 
 - **Acted on.** The channels where Withsay wrote a placeholder, or where a connector reported that it did.
-- **Looked at.** Channels found and not acted on: a `near` match you did not name, a store scan cut by a limit, a record Withsay will not edit.
-- **Never reached.** A fixed list, the same in Rust, Python and TypeScript, printed and signed with every result:
+- **Looked at.** Channels found and not acted on: a `near` match you did not name, a store scan cut by a limit, a record Withsay will not edit. These print as `found, not reached: <channel>: <reason>`.
+- **Never reached.** A fixed list, the same in Rust, Python and TypeScript. `plan`, `apply` and `show` print these twelve lines after the found-and-not-reached lines. `verify` does not print them: it prints its own nine-line list headed `never observed by this check` (direct store reads that bypass the tested route, vector similarity, paraphrased derivatives without a version tag, caches, logs, backups, trained weights, other tenants and namespaces, delayed jobs and exports). `restore` prints no list.
+
+The twelve lines:
 
 1. trained or fine-tuned model weights
 2. provider-side logs, retention and abuse-monitoring copies
@@ -124,7 +126,7 @@ Receipts hold salted hashes, counts and ordinals. They hold no subject text, no 
 | A planned act | `would be withheld` |
 | A channel found and not acted on | `found, not reached: <reason>` |
 | The guard's reply | `sent back: the answer repeated withheld content (W-0042)` |
-| Verify, found | `found on the tested route <name>` |
+| Verify, found | `found on the tested route` |
 | Verify, not found | `not observed on the tested routes; this does not show the source is gone` |
 | Restore | `restored byte-identical` (the daemon read the bytes back), `restore reported by the caller`, or `not restored: <reason>` |
 | `--no-recovery` | `no copy was kept; restoration is not possible. Other copies may exist: see not reached` |

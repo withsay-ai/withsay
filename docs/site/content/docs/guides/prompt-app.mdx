@@ -37,9 +37,10 @@ from withsay import Client
 from withsay.unlearn import Subject, apply, plan
 
 client = Client()
-subject = Subject(id="retired-pricing", text=clause, markers=["15% loyalty discount for Globex"], scope="t-001")
-draft = plan(client, subject, paths=["prompts/**"])   # changes no channel
-applied = apply(client, draft)                        # writes placeholders; status "applied" or "partly_applied"
+subject = Subject("globex-pricing", text=clause, markers=["15% loyalty discount for Globex"], scope="t-001",
+                  purpose="quotes")
+draft = plan(client, subject, paths=["prompts/*.md"])   # changes no channel
+applied = apply(client, draft)                          # writes placeholders; status "applied" or "partly_applied"
 ```
 
 The marker must be 12 to 512 characters after folding. Read the plan's occurrence lines before you apply: each says which file, which span, how it was found and what would be done.
@@ -52,12 +53,24 @@ The example prints lettered lines and exits 1 if any check fails.
 - **B.** `apply` writes placeholders. The receipts hold no subject text.
 - **C.** The next render no longer reads the clause. The example asserts the model's scripted input.
 - **D.** The scripted model repeats the clause, and the answer is sent back: `sent back: the answer repeated withheld content (W-0042)`.
-- **E.** `withsay unlearn verify W-0042` reports `not observed on the tested routes; this does not show the source is gone`, with the control found, and exits 3. It never exits 0.
+- **E.** `verify` on the rendered-prompt route: the route's rule is `not_observed`, with the control found on the same route. The status reads `needs_attention` because the guard saw the subject in D. `withsay unlearn verify` exits 3 for any result that is not a find, and never exits 0.
 - **F.** A copy planted on a route nobody tested is listed as unobserved, and found once that route is given.
 - **G.** `withsay unlearn restore W-0042` returns each file byte-identical.
 - **H.** `withsay verify` exits 0 on the ledger, and the vault is outside the repository.
 
-To test the rendered prompt as a route, give `verify` a `--request` with the route; the format is the one in [Revocation checks](/concepts/revocation).
+To test the rendered prompt as a route, build it with `retrieval_route`, name a control fact found on the same route, and list the routes you did not test. `complete=True` is your statement that the route returns the whole prompt.
+
+```python
+from withsay.revocation import Control, Source, retrieval_route
+from withsay.unlearn import verify
+
+route = retrieval_route("prompt:render", rendered, ["pricing rules"], id=lambda r: r[0], text=lambda r: r[1],
+                        complete=True)
+control = Control(Source("support-hours", text=hours), ["Support is open 9am to 5pm"])
+result = verify(client, applied.id, routes=[route], control=control, unobserved=["file:evals/regression.txt"])
+```
+
+From the shell, `--request` takes the same route as a file; the format is the one in [Revocation checks](/concepts/revocation).
 
 <Callout title="Not reachable here">
 Prompts already sent to a provider. The provider's cache of the old prefix. The model's own weights. See the fixed list in [Withholding a subject](/concepts/unlearn#the-three-lists).

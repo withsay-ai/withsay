@@ -22,22 +22,32 @@ A sub-agent returns the subject to the agent that called it. The guard sends tha
 
 ## Withhold it
 
-Plan once for the shared stores and files, then attach the middleware to the agent and to each sub-agent. A sub-agent built without the middleware has no guard.
+Plan once for the shared stores and files, then attach `WithsayMiddleware` to the agent and to each sub-agent. Deep Agents does not give a sub-agent its parent's middleware, so each sub-agent lists its own in its spec. A sub-agent built without it has no notice and no gate.
 
 ```python
 from withsay import Client
+from withsay import unlearn as U
 from withsay.langchain import WithsayMiddleware
-from withsay.unlearn import Subject, apply, plan
 
 client = Client()
-subject = Subject(id="globex-pricing", text=note, markers=["15% loyalty discount for Globex"], scope="t-001")
-draft = plan(client, subject, [shared_memory], paths=["workspace/**"], session="lead-1")
-applied = apply(client, draft, [shared_memory])
+subject = U.Subject("globex-renewal-credit", text=note, markers=["Globex renewal credit of 400 euros"])
+draft = U.plan(client, subject, [shared_memory], paths=["notes/**"], recovery=True)
+applied = U.apply(client, draft, [shared_memory])
 
-guard = lambda: WithsayMiddleware(client=client, withheld="block", withhold_context=True)
-lead = create_deep_agent(model, tools=tools, middleware=[guard()],
-                         subagents=[{"name": "pricing", "description": "...", "system_prompt": "...", "middleware": [guard()]}])
+effects = {"read_note": "read", "recall": "read"}
+researcher = {"name": "researcher", "description": "Looks things up in the account notes and the team memory.",
+              "system_prompt": "You research account questions with your tools and answer briefly.",
+              "model": helper_model, "tools": [read_note, recall],
+              "middleware": [WithsayMiddleware(client=client, session="researcher", tools=effects)]}
+lead = create_deep_agent(model=lead_model, tools=[recall], subagents=[researcher],
+                         middleware=[WithsayMiddleware(client=client, session="coordinator", tools=effects)])
 ```
+
+`withhold_context` is off here: the notice and the answer gate are enough for this run, and the tool results already hold the placeholder. Add `withhold_context=True` to a middleware to also rewrite a returned `ToolMessage` and the model request copy, as in [a tool-calling agent with memory](/guides/agent-memory).
+
+## The gate is a retry, not a block
+
+When a final answer repeats the subject, the middleware sends the reply back to the model and the model writes again. It does this up to `max_retries` times (2 by default). If the model still repeats the subject after that, `on_exhausted="allow"` (the default) releases the answer as it is, and `on_exhausted="raise"` raises `WithsayContradicted` instead. The match was already recorded as a signed `found_in_output` receipt. The gate is therefore not a guarantee that no answer repeats the subject, and the next `verify` reads `needs_attention` after a sighting. Each sub-agent has its own counter, because each has its own middleware.
 
 The plan lists every session whose transcript holds a marker, with the advice to restart or compact it: a resume reloads the transcript. The notice that reaches each agent is fixed text that does not quote the subject: "Content the operator withheld as `W-0042` (`<label>`) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it."
 

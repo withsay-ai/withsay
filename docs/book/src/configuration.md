@@ -21,6 +21,7 @@ A SHA-256 of the effective configuration (all layers except flags) is signed int
 [policy]
 strike = "propose"                 # propose | auto | off                       [v0.3]
 block_stop_on = ["CONTRADICTED"]   # verdicts that keep the agent working
+withheld = "block"                 # block | report | off: what the guard does with an answer that repeats withheld content
 
 [probes.test]                      # [v0.2]
 command = "cargo nextest run --profile ci"   # default: unset; test.pass is then UNVERIFIABLE
@@ -47,12 +48,16 @@ anchor = "none"                    # none | git-remote | rekor (rekor: user conf
 store_excerpts = true
 excerpt_max = 160
 redact = ["secrets", "emails"]
+
+[unlearn]
+vault_key_env = "WITHSAY_VAULT_KEY"   # user config only; default: unset (vault records are not encrypted)
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `policy.strike` | `propose` | `propose` shows strikes and waits; `auto` applies them; `off` refuses to strike |
 | `policy.block_stop_on` | `["CONTRADICTED"]` | Verdicts that make the stop hook keep the agent working |
+| `policy.withheld` | `block` | What the output guard does when an answer repeats content a withholding names: `block` sends it back, `report` records it only, `off` does nothing |
 | `probes.test.command` | unset | Shell command for the test re-run; without it `test.pass` has no probe |
 | `probes.test.timeout_s` | `300` | Test re-run timeout in seconds |
 | `probes.test.network` | `false` | Allow network inside the sandbox |
@@ -70,6 +75,7 @@ redact = ["secrets", "emails"]
 | `privacy.store_excerpts` | `true` | Store a short excerpt of each claim; `false` stores only its hash |
 | `privacy.excerpt_max` | `160` | Maximum excerpt length in characters |
 | `privacy.redact` | `["secrets", "emails"]` | Patterns that replace an excerpt with its hash |
+| `unlearn.vault_key_env` | unset | The name of an environment variable holding 64 hex characters. When set, vault records are sealed with XChaCha20-Poly1305. Read from the user config only |
 
 ## The repository layer can tighten, never loosen
 
@@ -79,6 +85,7 @@ An agent can edit files in the repository, so `.withsay/config.toml` cannot swit
 | --- | --- |
 | `policy.strike` | Applied only to change `auto` into `propose`; otherwise ignored |
 | `policy.block_stop_on` | Added to the base list; nothing is removed |
+| `policy.withheld` | Applied only towards `block` (`off` < `report` < `block`); otherwise ignored |
 | `probes.test.command` | Applied only if the base has no command |
 | `probes.test.format`, `probes.test.report` | Applied only if the base did not set `command` |
 | `probes.test.timeout_s` | The larger of base and repository, capped at 3600 |
@@ -93,6 +100,7 @@ An agent can edit files in the repository, so `.withsay/config.toml` cannot swit
 | `privacy.store_excerpts` | `base && repo`: can only switch excerpts off |
 | `privacy.excerpt_max` | The smaller of base and repository |
 | `privacy.redact` | Added to the base list |
+| `unlearn.vault_key_env` | Ignored with a warning: it is read from the user config only |
 
 Residual risk: when no test command is set at user or system level, a repository can set one, including one that always succeeds. The command is recorded in every test receipt's probe inputs, and the config hash is in every checkpoint. Set `probes.test.command` at user level to close this.
 
