@@ -59,7 +59,6 @@
   "match": "whole words, case ignored",
   "words": [
    "clean",
-   "cleaned",
    "deleted",
    "erased",
    "purged",
@@ -71,22 +70,26 @@
    "blocked",
    "resolved",
    "fixed",
-   "gone",
-   "enforced",
-   "breach",
-   "violation"
+   "gone"
   ],
   "stems": [
    "unlearn",
    "forgot"
   ],
-  "phrases": [
+  "words_note": "words and stems are design T12 verbatim (gone and withdrawn are conditional, below). Everything named extra_* is added by this file from design 3 (never say) and the 'Not claimed' paragraph; a runner that wants exactly T12 uses words and stems only.",
+  "extra_words": [
+   "cleaned",
+   "enforced",
+   "breach",
+   "violation"
+  ],
+  "extra_phrases": [
    "kept out",
    "revoked by Withsay",
    "no copies",
    "still in"
   ],
-  "regulations": [
+  "extra_regulations": [
    "GDPR",
    "CCPA",
    "HIPAA",

@@ -69,10 +69,11 @@ CLAIM_TYPES = {"git.commit", "git.push", "git.clean", "file.write", "test.pass",
 VERDICTS = {"VERIFIED", "CONTRADICTED", "UNVERIFIABLE", "STALE"}
 HARNESS = {"claude-code", "codex", "opencode", "cli", "claude-agent-sdk", "langchain", "openai-agents", "adk", "mcp", "sdk"}
 RULES = {"leak_tagged", "leak_marker", "not_observed", "truncated", "route_unproven", "unreadable", "empty", "echo", "not_effective", "control_found", "control_not_observed"}
+ARTIFACT_KINDS = {"memory", "instructions", "transcript", "commit", "pr", "code"}  # withsay-core ArtifactKind
 ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 RFC3339 = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-OPT_KEYS = {"since", "session", "redact", "signed_only", "max_nodes"}
+OPT_KEYS = {"since", "session", "redact", "max_nodes"}
 EXPECT_KEYS = {"status", "statement", "nodes", "edges", "absent", "absent_edges", "exact", "exit", "error", "folded", "counts", "order", "evidence", "ledger",
                "subjects", "forbid_text", "forbid_chars", "forbid_substrings", "story_contains", "max_label", "same_shape_as", "same_doc_as",
                "same_doc_except", "redacted_by", "query_absent"}
@@ -99,8 +100,8 @@ GAP_TEXT = {
     "no_check": "No revocation check is recorded for this source version.",
     "other_ledgers": "Other ledger roots, machines and tenants are not part of this picture."}
 
-BANNED_WORDS = {"clean", "cleaned", "deleted", "erased", "purged", "removed", "compliant", "compliance", "safe", "passed", "blocked", "resolved", "fixed", "gone",
-                "enforced", "breach", "violation"}
+T12_WORDS = {"clean", "deleted", "erased", "purged", "removed", "compliant", "compliance", "safe", "passed", "blocked", "resolved", "fixed", "gone"}
+BANNED_WORDS = T12_WORDS | {"cleaned", "enforced", "breach", "violation"}  # T12 plus the design 3 "never say" words
 BANNED_STEMS = ("unlearn", "forgot")
 BANNED_PHRASES = ("kept out", "revoked by withsay", "no copies", "still in")
 ALLOWED_STRINGS = [SENT, "this does not show the source is gone", "declared withdrawn", "source.withdrawn"]
@@ -130,7 +131,7 @@ def walk_strings(o, path=""):
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://")
 EMAIL = re.compile(r"[\w.+\-]+@[\w\-]+\.[\w.\-]+")
 ABSPATH = re.compile(r"(^|[\s'\"(=])(/(Users|home|tmp|var|etc|private|opt|usr)/|[A-Za-z]:\\\\)")
-NAMES = ("rushabh", "patel", "/users/", "/home/")
+NAMES = ("/users/", "/home/")  # home directories; a person's name cannot be listed here without committing it
 
 
 def hygiene_scan(label, o, allow_url=False):
@@ -142,7 +143,7 @@ def hygiene_scan(label, o, allow_url=False):
         if not allow_url and ABSPATH.search(s):
             err(f"{label}{p}: absolute path")
         if any(n in s.lower() for n in NAMES):
-            err(f"{label}{p}: real name or home path")
+            err(f"{label}{p}: home path")
 
 
 # ---------------------------------------------------------------- cases
@@ -198,6 +199,8 @@ def check_entry(cid, i, e, n, tags):
         for loc in er.get("locations", []):
             if not (isinstance(loc.get("path"), str) and len(loc.get("byte_range", [])) == 2 and HEX64.match(str(loc.get("pre_sha256"))) and HEX64.match(str(loc.get("post_sha256")))):
                 err(f"{where}: location")
+        if er.get("status") != ("withdrawn" if e.get("action") in ("undo", "withdraw") else "active"):
+            err(f"{where}: the erratum record is the state after the action (create and strike active, undo and withdraw withdrawn)")
         if e["action"] == "strike" and not er.get("locations"):
             err(f"{where}: a strike needs locations")
     else:
@@ -223,31 +226,37 @@ def check_case(c, seen_ids):
     for i, e in enumerate(ents):
         check_entry(cid, i, e, len(ents), tags)
     o = c["options"]
-    if set(o) != OPT_KEYS or not isinstance(o["signed_only"], bool) or not (isinstance(o["max_nodes"], int) and 50 <= o["max_nodes"] <= 2000) \
+    if set(o) != OPT_KEYS or not (isinstance(o["max_nodes"], int) and 50 <= o["max_nodes"] <= 2000) \
             or o["redact"] not in (None, "flag", "config") or not (o["since"] is None or re.match(r"^\d{4}-\d{2}-\d{2}$", o["since"])):
         err(f"{cid}: options")
     loc = c["local"]
-    if loc is None:
-        if not o["signed_only"]:
-            err(f"{cid}: local null requires options.signed_only")
-    else:
-        if o["signed_only"]:
-            err(f"{cid}: signed_only requires local null")
+    if loc is not None:  # null means the index was not read (--signed-only)
         if set(loc) != {"occurrences", "strikes"}:
             err(f"{cid}: local keys")
         for r in loc.get("occurrences", []):
-            if set(r) != {"id", "claim_id", "artifact_kind", "locator", "byte_start", "byte_end", "stage", "similarity", "first_seen", "derived_from"} or not RFC3339.match(r["first_seen"]):
+            if set(r) != {"id", "claim_id", "artifact_kind", "locator", "byte_start", "byte_end", "stage", "similarity", "first_seen", "derived_from"} \
+                    or not RFC3339.match(r["first_seen"]) or not isinstance(r["id"], int) or r["artifact_kind"] not in ARTIFACT_KINDS or r["stage"] not in ("exact", "minhash", "embedding") \
+                    or not (isinstance(r["byte_start"], int) and isinstance(r["byte_end"], int)) or not ULID.match(r["claim_id"]):
                 err(f"{cid}: occurrence row {r.get('id')}")
         ids = {r["id"] for r in loc.get("occurrences", [])}
+        if len(ids) != len(loc.get("occurrences", [])):
+            err(f"{cid}: duplicate occurrence ids")
         for r in loc.get("occurrences", []):
             if r["derived_from"] is not None and r["derived_from"] not in ids:
                 err(f"{cid}: derived_from {r['derived_from']} not a row")
+        for r in loc.get("strikes", []):
+            if not (isinstance(r, list) and len(r) == 3 and isinstance(r[0], str) and isinstance(r[1], int) and r[2] in ("PROPOSED", "APPLIED", "DECLINED", "WITHDRAWN")):
+                err(f"{cid}: strike row {r}")
     v = c["verified"]
-    if v.get("state") not in ("ok", "failed", "not_run") or not isinstance(v.get("checkpoints"), int) or not isinstance(v.get("unchecked_tail"), int) \
-            or v["unchecked_tail"] > len(ents) or not isinstance(v.get("failures"), list):
+    if set(v) != {"state", "checkpoints", "unchecked_tail", "first_failed_index", "failures"} or v.get("state") not in ("ok", "failed", "not_run") \
+            or not isinstance(v.get("checkpoints"), int) or not isinstance(v.get("unchecked_tail"), int) or v["unchecked_tail"] > len(ents) or not isinstance(v.get("failures"), list):
         err(f"{cid}: verified")
-    if v.get("state") == "failed" and not v.get("failures"):
-        err(f"{cid}: failed verification needs a failure")
+    elif v["state"] == "failed":
+        f0 = v["failures"][:1]
+        if not f0 or v["first_failed_index"] != int(f0[0]["at"]) or not 0 <= v["first_failed_index"] < len(ents):
+            err(f"{cid}: failed verification needs a failure whose at is first_failed_index")
+    elif v["first_failed_index"] is not None or v["failures"]:
+        err(f"{cid}: only a failed verification has failures")
     for f in v.get("failures", []):
         if set(f) != {"step", "at", "message"}:
             err(f"{cid}: failure shape")
@@ -436,7 +445,7 @@ def cases():
         for ev in ex.get("evidence", []):
             bump(chains, ev.get("chain"), cid)
             bump(tbs, ev.get("time_basis"), cid)
-        if c["options"]["signed_only"] and any(n["key"].startswith("gap:no_occurrences") for n in ex.get("nodes", [])):
+        if c["local"] is None and any(n["key"].startswith("gap:no_occurrences") for n in ex.get("nodes", [])):
             bump(gaps, "no_occurrences_signed_only", cid)
         if c["options"]["since"] and any(n["kind"] == "boundary" for n in ex.get("nodes", [])):
             bump(nk, "boundary_window", cid)
@@ -479,8 +488,10 @@ def wording():
     if len(w.get("never_observed_list", [])) != 9:
         err("wording.json: never_observed_list must hold the nine fixed strings")
     b = w.get("banned", {})
-    if not (BANNED_WORDS <= set(b.get("words", [])) and set(BANNED_STEMS) <= set(b.get("stems", []))):
-        err("wording.json: banned list is missing a word of design T12")
+    if set(b.get("words", [])) != T12_WORDS or set(b.get("stems", [])) != set(BANNED_STEMS):
+        err("wording.json: banned.words and banned.stems must be design T12's list verbatim; additions go under extra_*")
+    if not set(b.get("extra_words", [])) >= BANNED_WORDS - T12_WORDS:
+        err("wording.json: extra_words")
     texts = [w["header"]] + list(w["gap_text"].values()) + list(w["statements"].values()) + list(w["sentences"].values())
     for t in texts:
         h = banned_in(t)
@@ -551,8 +562,8 @@ def xss():
             err(f"xss.json{p}: email-like text")
     hygiene_scan("xss.json", [v for v in vals if True][:0])  # payload values are hostile on purpose and are not scanned for URLs
     for v in vals:
-        if EMAIL.search(v) or any(n in v.lower() for n in NAMES[:2]):
-            err("xss.json: a payload holds an email or a real name")
+        if EMAIL.search(v):
+            err("xss.json: a payload holds an email")
 
 
 def main():

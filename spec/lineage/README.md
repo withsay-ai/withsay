@@ -14,6 +14,12 @@ the merge the design (section 4) settles any disagreement.
 
 `lint_cases.py` reads the closed vocabularies from `model.rs` itself, so it stays right when a variant is added.
 
+**This corpus extends the shape the work package named** (`expect: {status, nodes[{kind,standing,key}], edges, absent, folded?}`). The runner (LG) must
+implement, or the cases are only half checked: the extra `expect` keys and the `tags`/`contains` of a node (table below), `status: null` with `error`, the `*`
+wildcards in keys and edge ends, the key grammar (the design defines ids, not keys), `@N` receipt references in `entries`, the unreadable-line forms, and the
+JSON projections of `Options`, `Verified` and `Local` (design 8). All of it is plain JSON kept by hand: the files were produced once by a throwaway script that
+is not in the repo, and are formatted one entry, node and edge per line so that they can be edited and diffed.
+
 ## cases.json
 
 A JSON array of cases. Every case has exactly these keys.
@@ -36,15 +42,17 @@ A JSON array of cases. Every case has exactly these keys.
   - **Unreadable line**: `{"unreadable":"<line text>"}` stands for a log line that does not decode. A verdict whose `claim.type` is not in the closed list
     (the cases tagged `unreadable-entry` use `future.thing`) must also come out as an unreadable line, as a real older binary would see it.
   - Harness values avoid a dash (`sdk`, `cli`, `codex`) because the design does not say how `claude-code` is spelled inside a node id (see ambiguities).
-- `local`: `{"occurrences":[row],"strikes":[row]}` or `null`. `null` if and only if `options.signed_only` (the index was not read). An occurrence row is
-  `{id,claim_id,artifact_kind,locator,byte_start,byte_end,stage,similarity,first_seen,derived_from}`; `id` is a case-local name (`derived_from` refers to it);
-  the real id is the design's `h16`. A strike row is `{erratum_id,path,state}`.
-- `verified`: what `withsay_ledger::verify` returned, as `{state:"ok|failed|not_run",checkpoints,unchecked_tail,failures:[{step,at,message}]}`.
-  `unchecked_tail` is the number of last entries after the newest checkpoint (chain `unchecked_tail`). For `failed`, `at` is the index of the first failing
-  entry as a decimal string; that entry and every later one has chain `failed`, earlier ones `ok`. `not_run` gives chain `not_run` everywhere; stored rows
-  (index null) always have chain `unsigned`.
+- `local`: `{"occurrences":[row],"strikes":[row]}` or `null`. `null` is `local: None` of design 8 and is `--signed-only` (the index was not read; the
+  document's `input.signed_only` is true). An occurrence row is the JSON of `withsay_core::Occurrence`:
+  `{id,claim_id,artifact_kind,locator,byte_start,byte_end,stage,similarity,first_seen,derived_from}` with `id` an integer (case-local; `derived_from` is
+  another row's id or `null`), `artifact_kind` one of `memory|instructions|transcript|commit|pr|code`, `stage` one of `exact|minhash|embedding`. A strike
+  row is the tuple of design 8, `[erratum_id, strike_id, "PROPOSED|APPLIED|DECLINED|WITHDRAWN"]`.
+- `verified`: the `Verified` of design 8, projected: `{state:"ok|failed|not_run",checkpoints,unchecked_tail,first_failed_index,failures:[{step,at,message}]}`
+  (`rekor` and `git_remote` are left at their defaults). `unchecked_tail` is the number of last entries after the newest checkpoint (chain `unchecked_tail`).
+  For `failed`, `first_failed_index` is the index of the first failing entry (also `failures[0].at` as a decimal string); that entry and every later one has
+  chain `failed`, earlier ones `ok`. `not_run` gives chain `not_run` everywhere; stored rows (index null) always have chain `unsigned`.
 - `subject`: the argument as typed (`E-0001`, `claim:<prefix>`, `source:sha256:<hex>`, `source:<id>@sha256:<hex>`, `file:<path>`), or `null` for the overview.
-- `options`: `{since: "YYYY-MM-DD"|null, session: id|null, redact: null|"flag"|"config", signed_only: bool, max_nodes: 50..2000}`.
+- `options`: the `Options` of design 8 without `bundle` (false), `repo_root` and `generator`: `{since: "YYYY-MM-DD"|null, session: id|null, redact: null|"flag"|"config", max_nodes: 50..2000}`.
 
 ### expect
 
@@ -132,7 +140,7 @@ a leak or a not-observed result, and that no word of a pass appears). The remain
 4. **`folded` counts** members not held, not counting the aggregate node (as in `fixtures/capped.json`: 138 + 32 = 170). T4's "counts plus folded equal the uncapped counts" reads differently if the aggregate is counted.
 5. **Status under `--since`** is computed from the whole closure, not only the window. 4.7 says "newest evidence wins" and 6.3 only draws a boundary node.
 6. **"struck at N signed locations"**: N counts the locations of the newest strike that is not followed by an undo. After strike, undo, strike, the older strike's locations are still drawn but are not counted.
-7. **`seen_again`** runs from the earliest verdict of the claim to each later-index verdict of another session with the same type and text hash. A repeat in the same session, or with another claim type, is not joined. The later verdict is a node with its session in `fields`, as in `fixtures/claim-struck.json`; no claim or session node is made for it.
+7. **`seen_again`** runs from the earliest verdict of the claim to each later-index verdict of another session with the same type and text hash. A repeat in the same session, or with another claim type, is not joined. The later verdict is a node; no claim node is made for it. Design 4.6 says the closure holds "every `seen_again` verdict with its session" while `fixtures/claim-struck.json` carries the session only in `fields`: the cases neither require nor forbid a session node for the later verdict (and `claim-struck-full` is therefore not `exact`).
 8. **Harness in node ids.** The receipt spec says `claude-code`; `fixtures/claim-struck.json` has `session:claude_code:sess-a1`. The cases avoid dashed harnesses so they do not depend on the spelling.
 9. **Local strike rows** build no node: `location` is "built from `locations[]` of a `strike` receipt" only.
 10. **Unreadable lines** appear as evidence rows (kind `unreadable`) in every document, whether or not the closure would have reached them.
@@ -141,3 +149,6 @@ a leak or a not-observed result, and that no word of a pass appears). The remain
 13. **Overview statement** is not in 4.7; the shape `<N> subjects: <n> claims, <n> sources` is the fixture's. `{n} claims` with n = 1 in the `listed` statement is taken literally from the template.
 14. **File subject closure.** "Other files of those claims are folded into one aggregate per claim" is read as covering both stored rows and signed locations on other paths.
 15. **`erratum.receipt` as `@N`** and the unreadable-line forms are inventions of this corpus for the fixture builder (LG): the design asks for "predicate JSON" but not for how a receipt names an earlier receipt before any hash exists.
+16. **`derived time` tag.** Design 14.2 item 15 and 5 (tag vocabulary) say a node built from inherited or missing time carries the tag; the erratum node in `fixtures/claim-struck.json` (inherited time) has tags `create`, `active` only. The cases `derived-time-*` assert the tag (14.2).
+17. **Erratum record status.** Following spec 6.1 ("the full erratum after this action"), `undo` and `withdraw` receipts carry `status: "withdrawn"` and `create` and `strike` carry `active`; the lint enforces it. A builder may read status from the receipt or derive it from the action; both give the same answer here.
+18. **Banned list.** `wording.json` keeps T12's list verbatim under `words` and `stems`; the extras taken from design 3 and the "Not claimed" paragraph are under `extra_*`. The words `restored` and `withdrawn` are conditional (design 3), not banned outright.
