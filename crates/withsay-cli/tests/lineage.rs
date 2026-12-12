@@ -1153,6 +1153,8 @@ fn t11_runs_beside_a_live_serve_that_is_appending() {
                     request(if n % 2 == 0 { NOT_HELD } else { HOLDS }),
                 );
                 n += 1;
+                // paced: an unbounded loop grows the ledger faster than a slow runner can read it
+                std::thread::sleep(std::time::Duration::from_millis(25));
             }
             n
         })
