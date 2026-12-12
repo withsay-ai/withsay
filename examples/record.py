@@ -115,6 +115,7 @@ class Fail(Exception):
 # ---- normalisation (S5) ----------------------------------------------------------------------------------------
 
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+_CLOCK = re.compile(r"\b\d{2}:\d{2}(?::\d{2})? ?(?:UTC|Z)\b")  # the page shows a time of day apart from its date
 _DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _ULID = re.compile(r"\b[0-9A-HJKMNP-TV-Z]{26}\b")
 _ORIGIN = re.compile(r"(?<=withsay\.local/)[0-9a-hjkmnp-tv-z]{26}\b")  # the ledger origin spells its ULID in lower case
@@ -146,6 +147,7 @@ def normalise(text: str) -> str:
     text = _ULID.sub(lambda m: number("id", m.group(0)), text)
     text = _ORIGIN.sub(lambda m: number("id", m.group(0).upper()), text)
     text = _TIME.sub("<time>", text)
+    text = _CLOCK.sub("<time>", text)
     text = _DAY.sub("<day>", text)
     text = _B64.sub(b64, text)
     text = _HEX.sub(lambda m: number("hex", m.group(0)), text)
