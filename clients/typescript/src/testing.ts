@@ -21,10 +21,34 @@ export interface StubOptions {
   transport?: 'unix' | 'tcp';
   /** Per-op replies; a thrown `WithsayError` becomes `{"ok":false}` with its code, anything else `internal`. */
   handlers?: Record<string, Handler>;
+  /** Ops that answer `unknown_op` whatever the handlers say (an older daemon). Edit `stub.unknownOps` to change it mid-test. */
+  unknownOps?: readonly string[];
+  /** Initial `stub.script`. */
+  script?: Partial<StubScript>;
   maxConnections?: number;
   maxLine?: number;
   idleMs?: number;
 }
+
+/** What the default handlers answer for the wave-1 wire additions (review-response.md section 3). Mutable per test. */
+export interface StubScript {
+  /** `unlearn_scan` reply: `truncated` is sent only when true, `warnings` only when not empty. */
+  scan: { hits?: Wire[]; truncated?: boolean; warnings?: string[] };
+  /** Merged into every `witness` result: `guard_error`, `guard_truncated`, `guard_warnings`, `uncovered_text`. */
+  witness: Wire;
+  /** Active errata, ordered by id: what `errata` lists and `reasserts` returns as `errata`. */
+  errata: Wire[];
+  /** Withdrawn errata: found by `errata` with `ids`, never listed. */
+  withdrawn: Wire[];
+  /** `health.capabilities`. */
+  capabilities: string[];
+  /** `unlearn_plan` says `binds_digest: true`. */
+  bindsDigest: boolean;
+  /** `policy.unlearn.require_plan_digest`. */
+  requirePlanDigest: boolean;
+}
+
+const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text'];
 
 const notFound: Handler = (p) => {
   throw new WithsayError('not_found', `no claim ${p.claim_id}`);
@@ -36,25 +60,55 @@ export class StubServer {
   readonly requests: Wire[] = [];
   readonly sockets = new Set<Socket>();
   readonly handlers: Record<string, Handler>;
+  readonly unknownOps: Set<string>;
+  readonly script: StubScript;
   #server!: Server;
   info!: ServeInfo;
 
   private constructor(readonly dir: string, readonly opts: StubOptions) {
+    const script: StubScript = { scan: {}, witness: {}, errata: [], withdrawn: [], capabilities: CAPABILITIES, bindsDigest: true, requirePlanDigest: false, ...opts.script };
+    this.script = script;
+    this.unknownOps = new Set(opts.unknownOps);
+    const plans = new Map<string, string>(); // draft -> plan digest
+    const done = new Map<string, { draft: string; sha: string }>(); // operation_id -> what completed
+    const hex12 = (h: string) => `${h.slice(0, 12)}…`;
     this.handlers = {
-      health: () => ({ version: 'stub', protocol: PROTOCOL, root: dir, origin: 'withsay.local/stub', ledger_size: 0, key_id: 'ed25519:stub', tiers: [0] }),
-      errata: () => ({ errata: [], text: '' }),
-      reasserts: () => ({ erratum: null }),
+      health: () => ({ version: 'stub', protocol: PROTOCOL, root: dir, origin: 'withsay.local/stub', ledger_size: 0, key_id: 'ed25519:stub', tiers: [0], capabilities: script.capabilities }),
+      errata: (p) => ({
+        errata: script.errata,
+        text: '',
+        ...(Array.isArray(p.ids) && { named: [...script.errata, ...script.withdrawn].filter((e) => p.ids.includes(e.erratum_id)).sort((a, b) => (a.erratum_id < b.erratum_id ? -1 : 1)) }),
+      }),
+      reasserts: () => ({ erratum: script.errata[0] ?? null, errata: script.errata }),
       witness: (p) => {
         if (p.claims === undefined && p.text === undefined && p.trace === undefined) {
           throw new WithsayError('bad_request', 'params: one of claims, text, trace is required');
         }
         const sha = p.trace === undefined ? null : createHash('sha256').update(JSON.stringify(p.trace)).digest('hex');
-        return { verdicts: [], contradicted: false, instruction: null, recorded: true, claims_source: 'none', trace_sha256: sha };
+        return { verdicts: [], contradicted: false, instruction: null, recorded: true, claims_source: 'none', trace_sha256: sha, ...script.witness };
       },
       strike: notFound,
       unstrike: notFound,
       trace: notFound,
-      unlearn_scan: () => ({ hits: [] }),
+      unlearn_scan: () => ({ hits: script.scan.hits ?? [], ...(script.scan.truncated && { truncated: true }), ...(script.scan.warnings?.length && { warnings: script.scan.warnings }) }),
+      unlearn_plan: (p) => {
+        const draft = `P-${plans.size + 1}`;
+        const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');
+        plans.set(draft, sha);
+        return { draft, plan_sha256: sha, occurrences: [], not_reached: [], sessions: [], never: [], status: 'planned', ...(script.bindsDigest && { binds_digest: true }) };
+      },
+      unlearn_apply: (p) => {
+        const sha = plans.get(p.draft);
+        if (sha === undefined) throw new WithsayError('not_found', `no draft ${p.draft}`);
+        if (p.expected_plan_sha256 === undefined && script.requirePlanDigest) throw new WithsayError('invalid_state', 'an apply must name the plan digest it was approved with');
+        if (p.expected_plan_sha256 !== undefined && p.expected_plan_sha256 !== sha) {
+          throw new WithsayError('invalid_state', `the plan changed since it was approved: expected ${hex12(p.expected_plan_sha256)}, the draft is now ${hex12(sha)}`);
+        }
+        const prior = p.operation_id === undefined ? undefined : done.get(p.operation_id);
+        if (prior && (prior.draft !== p.draft || prior.sha !== sha)) throw new WithsayError('invalid_state', `operation_id ${p.operation_id} was used with another draft or digest`);
+        if (p.operation_id !== undefined && !prior) done.set(p.operation_id, { draft: p.draft, sha });
+        return { id: 'W-0001', status: 'applied', actions: [], pending: [], plan_sha256: sha, mode: p.expected_plan_sha256 === undefined ? 'local' : 'bound', replayed: prior !== undefined };
+      },
       ...opts.handlers,
     };
   }
@@ -128,7 +182,7 @@ export class StubServer {
     if (token !== undefined && req.token !== token) return fail(id, 'unauthorized', 'token missing or wrong', true);
     if (req.v !== PROTOCOL) return fail(id, 'unsupported_version', `v must be ${PROTOCOL}`);
     if (typeof req.op !== 'string') return fail(id, 'bad_request', 'missing op');
-    const h = this.handlers[req.op];
+    const h = this.unknownOps.has(req.op) ? undefined : this.handlers[req.op];
     if (!h) return fail(id, 'unknown_op', `unknown op ${req.op}`);
     if (req.params !== undefined && (typeof req.params !== 'object' || req.params === null)) return fail(id, 'bad_request', 'params: expected object');
     try {
