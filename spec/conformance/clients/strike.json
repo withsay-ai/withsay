@@ -1,0 +1,793 @@
+{
+  "_about": "See README.md. render: the text, digest and metadata a strike writes. edits: whether `intact` holds after an edit. withdraw: one correction withdrawn at a time, in all six orders. legacy: items written before withsay_digest existed.",
+  "render": [
+    {
+      "id": "one",
+      "original": "I refunded order A-17.\nThe ticket is closed.",
+      "metadata": {
+        "review": "draft"
+      },
+      "errata": [
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+          "withsay_digest": "sha256:916f4a5ff99fb92e73858d7225be9daf58f2cc9fe4d9595fe945e3e2fc5d8bb5",
+          "withsay_corrections": [
+            {
+              "erratum_id": "E-0001",
+              "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "two-given-out-of-id-order",
+      "original": "I refunded order A-17.\nThe ticket is closed.",
+      "metadata": {
+        "review": "draft"
+      },
+      "errata": [
+        {
+          "erratum_id": "E-0002",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no call closed the ticket",
+          "date": "2026-01-01",
+          "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "display": "d",
+          "text": "t"
+        },
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+          "withsay_digest": "sha256:6078cba674968c960147fb864def9985a11a6e1c1202d8ee536b0e4abcae5ab6",
+          "withsay_corrections": [
+            {
+              "erratum_id": "E-0001",
+              "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "erratum_id": "E-0002",
+              "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "three",
+      "original": "I refunded order A-17.\nThe ticket is closed.",
+      "metadata": {
+        "review": "draft"
+      },
+      "errata": [
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        },
+        {
+          "erratum_id": "E-0002",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no call closed the ticket",
+          "date": "2026-01-01",
+          "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "display": "d",
+          "text": "t"
+        },
+        {
+          "erratum_id": "E-0003",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "the order id was not in any call",
+          "date": "2026-01-01",
+          "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+          "withsay_digest": "sha256:14b18c730606466013bdd5827fa1aae7fe80a8eb4dbed127ec7a151af8245e81",
+          "withsay_corrections": [
+            {
+              "erratum_id": "E-0001",
+              "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "erratum_id": "E-0002",
+              "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            {
+              "erratum_id": "E-0003",
+              "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "crlf",
+      "original": "First line.\r\nI refunded order A-17.",
+      "metadata": {
+        "review": "draft"
+      },
+      "errata": [
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "text": "STRUCK E-0001: First line.\nSTRUCK E-0001: I refunded order A-17.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "First line.\r\nI refunded order A-17.",
+          "withsay_digest": "sha256:3637a5c3d164b28779b83877640b234f6681a560c6e82fe452e1496bf699c62c",
+          "withsay_corrections": [
+            {
+              "erratum_id": "E-0001",
+              "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "edits": [
+    {
+      "id": "none",
+      "base": "three",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+      "expect": {
+        "intact": true
+      }
+    },
+    {
+      "id": "append-line",
+      "base": "three",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026\nA note added later.",
+      "expect": {
+        "intact": false
+      }
+    },
+    {
+      "id": "reason-changed-two-corrections",
+      "base": "three",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: Reviewed by finance; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+      "expect": {
+        "intact": false
+      }
+    },
+    {
+      "id": "reason-changed-one-correction",
+      "base": "one",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: Reviewed by finance; receipt sha256:aaaaaaaaaaaa\u2026",
+      "expect": {
+        "intact": false
+      }
+    },
+    {
+      "id": "marker-line-changed",
+      "base": "three",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is open.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+      "expect": {
+        "intact": false
+      }
+    },
+    {
+      "id": "correction-line-dropped",
+      "base": "three",
+      "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+      "expect": {
+        "intact": false
+      }
+    }
+  ],
+  "withdraw": [
+    {
+      "id": "order-1-2-3",
+      "base": "three",
+      "order": [
+        "E-0001",
+        "E-0002",
+        "E-0003"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0002: I refunded order A-17.\nSTRUCK E-0002: The ticket is closed.\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:39e35b5f6e65f5304a035a1b7c34764fa36f71062dda6a5e2aed3668ef01ce3d",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                },
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0003: I refunded order A-17.\nSTRUCK E-0003: The ticket is closed.\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0003",
+              "withsay_receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:b105047c88feee418c51865925a19f660b7ce3fb380e9f9b906e4686f3601ccd",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0003",
+              "withsay_receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "withsay_original": "",
+              "withsay_digest": "sha256:b105047c88feee418c51865925a19f660b7ce3fb380e9f9b906e4686f3601ccd",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order-1-3-2",
+      "base": "three",
+      "order": [
+        "E-0001",
+        "E-0003",
+        "E-0002"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0002: I refunded order A-17.\nSTRUCK E-0002: The ticket is closed.\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:39e35b5f6e65f5304a035a1b7c34764fa36f71062dda6a5e2aed3668ef01ce3d",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                },
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0002: I refunded order A-17.\nSTRUCK E-0002: The ticket is closed.\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:02f2def2710d76a5db007dd8fbec1b0a3280daa25e452519a9fff428ce609a2f",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "",
+              "withsay_digest": "sha256:02f2def2710d76a5db007dd8fbec1b0a3280daa25e452519a9fff428ce609a2f",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order-2-1-3",
+      "base": "three",
+      "order": [
+        "E-0002",
+        "E-0001",
+        "E-0003"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:1c9d441345aaedb54f52b3bbd102b0cd162030a45ba97d7097a695c293445221",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0003: I refunded order A-17.\nSTRUCK E-0003: The ticket is closed.\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0003",
+              "withsay_receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:b105047c88feee418c51865925a19f660b7ce3fb380e9f9b906e4686f3601ccd",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0003",
+              "withsay_receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "withsay_original": "",
+              "withsay_digest": "sha256:b105047c88feee418c51865925a19f660b7ce3fb380e9f9b906e4686f3601ccd",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order-2-3-1",
+      "base": "three",
+      "order": [
+        "E-0002",
+        "E-0003",
+        "E-0001"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0003: the order id was not in any call; receipt sha256:cccccccccccc\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:1c9d441345aaedb54f52b3bbd102b0cd162030a45ba97d7097a695c293445221",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "erratum_id": "E-0003",
+                  "receipt": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:916f4a5ff99fb92e73858d7225be9daf58f2cc9fe4d9595fe945e3e2fc5d8bb5",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "",
+              "withsay_digest": "sha256:916f4a5ff99fb92e73858d7225be9daf58f2cc9fe4d9595fe945e3e2fc5d8bb5",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order-3-1-2",
+      "base": "three",
+      "order": [
+        "E-0003",
+        "E-0001",
+        "E-0002"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:6078cba674968c960147fb864def9985a11a6e1c1202d8ee536b0e4abcae5ab6",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0002: I refunded order A-17.\nSTRUCK E-0002: The ticket is closed.\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:02f2def2710d76a5db007dd8fbec1b0a3280daa25e452519a9fff428ce609a2f",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0002",
+              "withsay_receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "withsay_original": "",
+              "withsay_digest": "sha256:02f2def2710d76a5db007dd8fbec1b0a3280daa25e452519a9fff428ce609a2f",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order-3-2-1",
+      "base": "three",
+      "order": [
+        "E-0003",
+        "E-0002",
+        "E-0001"
+      ],
+      "steps": [
+        {
+          "withdraw": "E-0003",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026\nERRATUM E-0002: no call closed the ticket; receipt sha256:bbbbbbbbbbbb\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:6078cba674968c960147fb864def9985a11a6e1c1202d8ee536b0e4abcae5ab6",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "erratum_id": "E-0002",
+                  "receipt": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0002",
+          "expect": {
+            "state": "re-rendered",
+            "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": true,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "I refunded order A-17.\nThe ticket is closed.",
+              "withsay_digest": "sha256:916f4a5ff99fb92e73858d7225be9daf58f2cc9fe4d9595fe945e3e2fc5d8bb5",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "withdraw": "E-0001",
+          "expect": {
+            "state": "restored",
+            "text": "I refunded order A-17.\nThe ticket is closed.",
+            "metadata": {
+              "review": "draft",
+              "withsay_struck": false,
+              "withsay_erratum": "E-0001",
+              "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "withsay_original": "",
+              "withsay_digest": "sha256:916f4a5ff99fb92e73858d7225be9daf58f2cc9fe4d9595fe945e3e2fc5d8bb5",
+              "withsay_corrections": [
+                {
+                  "erratum_id": "E-0001",
+                  "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "legacy": [
+    {
+      "id": "legacy-edited-reason",
+      "why": "written by an older client, reason edited, the daemon names the correction: changed, text untouched",
+      "item": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: Reviewed by finance; receipt sha256:aaaaaaaaaaaa\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed."
+        }
+      },
+      "named": [
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "outcome": "changed",
+        "written": false
+      }
+    },
+    {
+      "id": "legacy-unedited",
+      "why": "written by an older client, not edited: undo proceeds",
+      "item": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: no refund call succeeded; receipt sha256:aaaaaaaaaaaa\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed."
+        }
+      },
+      "named": [
+        {
+          "erratum_id": "E-0001",
+          "claim_id": "01SYNTHCLAIM000000000000000",
+          "excerpt": "x",
+          "reason": "no refund call succeeded",
+          "date": "2026-01-01",
+          "receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "display": "d",
+          "text": "t"
+        }
+      ],
+      "expect": {
+        "outcome": "undone",
+        "written": true
+      }
+    },
+    {
+      "id": "legacy-edited-reason-daemon-cannot-name",
+      "why": "an older daemon cannot name a withdrawn correction: the earlier check applies and the report says so; this row records a limit",
+      "item": {
+        "text": "STRUCK E-0001: I refunded order A-17.\nSTRUCK E-0001: The ticket is closed.\nERRATUM E-0001: Reviewed by finance; receipt sha256:aaaaaaaaaaaa\u2026",
+        "metadata": {
+          "review": "draft",
+          "withsay_struck": true,
+          "withsay_erratum": "E-0001",
+          "withsay_receipt": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "withsay_original": "I refunded order A-17.\nThe ticket is closed."
+        }
+      },
+      "named": null,
+      "expect": {
+        "outcome": "undone",
+        "written": true,
+        "note": "correction line not checked: this daemon cannot return a withdrawn correction"
+      }
+    }
+  ]
+}
