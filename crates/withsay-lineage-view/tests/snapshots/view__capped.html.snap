@@ -1,0 +1,2354 @@
+---
+source: crates/withsay-lineage-view/tests/view.rs
+expression: normalised(&to_html(&d))
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="[csp: hashes of the embedded script and style]">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lineage: pushed to origin/main</title>
+<style>[viewer.css]</style>
+</head>
+<body>
+<header id="wl-header">
+<h1>Lineage <span class="sub">what this ledger recorded</span>
+</h1>
+<p class="subj">
+<span class="tagk">claim</span> <strong>pushed to origin/main</strong> <span class="tagk">status: contradicted</span>
+</p>
+<p id="wl-statement" class="stmt">contradicted; no erratum recorded</p>
+<p id="wl-asof" class="stmt" hidden>
+</p>
+<p class="counts">recorded (signed) 10 · declared 1 · unsigned (local index) 12 · derived summary 1 · not recorded 3 · not shown 3</p>
+<p class="vline">ledger verified: 200 entries, 3 after the last checkpoint · anchors: git remote: none; rekor: none</p>
+<p class="win">window: since 2026-12-05 · not shown: 170 nodes and 170 evidence rows are folded or outside the window · node cap 50</p>
+<p class="fixed">Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
+<p class="unsigned">This page is an unsigned rendering of one ledger and can be edited after it is made. These commands check the ledger and the evidence bundle:</p>
+<ul class="cmds">
+<li>
+<code>withsay verify</code>
+</li>
+<li>
+<code>withsay lineage SUBJECT --bundle DIR</code>
+</li>
+<li>
+<code>withsay lineage --check-bundle DIR</code>
+</li>
+</ul>
+<details class="legend">
+<summary>Legend</summary>
+<svg class="wl-legend" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 108" width="1244" height="108" aria-hidden="true" focusable="false">
+<text class="lg" x="24" y="12" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">Legend</text>
+<rect class="bx" x="24" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<text x="70" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">solid: recorded (signed)</text>
+<rect class="bx" x="424" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx2" x="427" y="27" width="30" height="12" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
+<text x="470" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">double: declared</text>
+<rect class="bx" x="824" y="24" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="870" y="37" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dashed: unsigned</text>
+<rect class="bx open" x="24" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
+<text x="70" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dotted: not observed</text>
+<rect class="bx open" x="424" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
+<circle class="dt" cx="431" cy="59" r="1" fill="#5d584d"/>
+<circle class="dt" cx="445" cy="59" r="1" fill="#5d584d"/>
+<circle class="dt" cx="459" cy="59" r="1" fill="#5d584d"/>
+<text x="470" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">dots: checked, nothing decided</text>
+<rect class="bx open" x="824" y="52" width="36" height="18" rx="3" fill="#f7f4ee" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="1.5 3"/>
+<line class="ht" x1="834" y1="52" x2="824" y2="62" stroke="#5d584d" stroke-width="0.6"/>
+<line class="ht" x1="844" y1="52" x2="826" y2="70" stroke="#5d584d" stroke-width="0.6"/>
+<line class="ht" x1="854" y1="52" x2="836" y2="70" stroke="#5d584d" stroke-width="0.6"/>
+<line class="ht" x1="860" y1="56" x2="846" y2="70" stroke="#5d584d" stroke-width="0.6"/>
+<line class="ht" x1="860" y1="66" x2="856" y2="70" stroke="#5d584d" stroke-width="0.6"/>
+<text x="870" y="65" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">hatch: not tested</text>
+<rect class="hit" x="24" y="80" width="36" height="18" fill="transparent" stroke="none"/>
+<path class="bk" d="M32 80 L24 80 L24 98 L32 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<path class="bk" d="M52 80 L60 80 L60 98 L52 98" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<text x="70" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">brackets: not recorded</text>
+<rect class="bx st" x="430" y="86" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx st" x="427" y="83" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx" x="424" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<text x="470" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">stack: not shown</text>
+<rect class="bx" x="824" y="80" width="36" height="18" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
+<text x="870" y="93" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">heavy outline: CONTRADICTED, or found on a tested route</text>
+</svg>
+</details>
+</header>
+<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+</section>
+<div id="wl-live" class="sr" role="status" aria-live="polite">
+</div>
+<div class="wl-body">
+<nav id="wl-nav" aria-label="Outline">
+<h2>Outline</h2>
+<div id="wl-outline">
+<ol class="og">
+<li class="gh" data-seq="0">
+<h3>At ledger position #0</h3>
+<ol>
+<li id="o-0" class="on s-not_shown k-boundary">
+<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin 5 earlier receipts of this subject are outside the window not shown, not shown, no receipt, chain verified">
+<span class="os">origin</span> <span class="ol">5 earlier receipts of this subject are outside the window</span> <span class="ot">not shown</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>count</dt>
+<dd>5</dd>
+<dt>since</dt>
+<dd>2026-12-05</dd>
+</dl>
+<ul class="oe">
+</ul>
+<ul class="ov">
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="30">
+<h3>At ledger position #30</h3>
+<ol>
+<li id="o-1" class="on s-recorded k-claim">
+<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin pushed to origin/main git.push, recorded (signed), receipt #30, chain verified">
+<span class="os">origin</span> <span class="ol">pushed to origin/main</span> <span class="ot">git.push</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>type</dt>
+<dd>git.push</dd>
+<dt>text hash</dt>
+<dd>sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2</dd>
+</dl>
+<ul class="oe">
+<li>found at <em>notes/n08.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n06.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n05.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n09.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n00.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n10.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n01.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n03.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n07.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n11.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n04.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>found at <em>notes/n02.md bytes 40-61</em>: joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+<li>has a gap <em>[ block not recorded ]</em>: joined by <code>none</code> (none)</li>
+<li>judged by <em>CONTRADICTED at #30</em>: joined by <code>claim.id</code> (signed)</li>
+<li>made in <em>claude_code session sess-a1</em>: joined by <code>claim.source.session</code> (declared)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f">evidence 0 · #30 · signed <code>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</code> · 2026-12-10T09:20:11Z · chain verified</li>
+</ul>
+</details>
+</li>
+<li id="o-2" class="on s-declared k-session">
+<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin claude_code session sess-a1 declared, declared, receipt #30, chain verified">
+<span class="os">origin</span> <span class="ol">claude_code session sess-a1</span> <span class="ot">declared</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>harness</dt>
+<dd>claude_code</dd>
+<dt>session</dt>
+<dd>sess-a1</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>pushed to origin/main</em> (made in): joined by <code>claim.source.session</code> (declared)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f">evidence 0 · #30 · signed <code>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</code> · 2026-12-10T09:20:11Z · chain verified</li>
+</ul>
+</details>
+</li>
+<li id="o-3" class="on s-not_shown k-aggregate">
+<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found +138 occurrences not shown not shown, unsigned, not shown, no receipt, chain verified">
+<span class="os">found</span> <span class="ol">+138 occurrences not shown</span> <span class="ot">not shown, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>members</dt>
+<dd>138</dd>
+<dt>standing counts</dt>
+<dd>local: 138</dd>
+<dt>index ranges</dt>
+<dd>none (unsigned rows)</dd>
+<dt>show alone</dt>
+<dd>withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --max-nodes 2000</dd>
+</dl>
+<ul class="oe">
+<li>folds <em>notes/n11.md bytes 40-61</em>: joined by <code>members</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+</ul>
+</details>
+</li>
+<li id="o-4" class="on s-local k-occurrence">
+<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found notes/n08.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n08.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n08.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 17 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-5" class="on s-local k-occurrence">
+<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found notes/n06.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n06.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n06.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 15 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-6" class="on s-local k-occurrence">
+<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found notes/n05.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n05.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n05.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 14 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-7" class="on s-local k-occurrence">
+<button type="button" id="ob-7" class="ob" data-node="7" aria-label="found notes/n09.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n09.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n09.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 18 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-8" class="on s-local k-occurrence">
+<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found notes/n00.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n00.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n00.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 9 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-9" class="on s-local k-occurrence">
+<button type="button" id="ob-9" class="ob" data-node="9" aria-label="found notes/n10.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n10.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n10.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 19 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-10" class="on s-local k-occurrence">
+<button type="button" id="ob-10" class="ob" data-node="10" aria-label="found notes/n01.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n01.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n01.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 10 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-11" class="on s-local k-occurrence">
+<button type="button" id="ob-11" class="ob" data-node="11" aria-label="found notes/n03.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n03.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n03.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 12 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-12" class="on s-local k-occurrence">
+<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found notes/n07.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n07.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n07.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 16 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-13" class="on s-local k-occurrence">
+<button type="button" id="ob-13" class="ob" data-node="13" aria-label="found notes/n11.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n11.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n11.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>+138 occurrences not shown</em> (folds): joined by <code>members</code> (unsigned (local))</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 20 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-14" class="on s-local k-occurrence">
+<button type="button" id="ob-14" class="ob" data-node="14" aria-label="found notes/n04.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n04.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n04.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 13 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-15" class="on s-local k-occurrence">
+<button type="button" id="ob-15" class="ob" data-node="15" aria-label="found notes/n02.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
+<span class="os">found</span> <span class="ol">notes/n02.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>artifact kind</dt>
+<dd>memory</dd>
+<dt>locator</dt>
+<dd>notes/n02.md</dd>
+<dt>placed</dt>
+<dd>placed by an unsigned clock</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ files not reread ]</em>: joined by <code>none</code> (none)</li>
+<li>reached from <em>pushed to origin/main</em> (found at): joined by <code>occurrence.claim_id</code> (unsigned (local))</li>
+</ul>
+<ul class="ov">
+<li>evidence 11 · no index · unsigned (local) · 2026-12-10T09:31:00Z (derived time) · unsigned</li>
+</ul>
+</details>
+</li>
+<li id="o-16" class="on s-recorded k-verdict alarm">
+<button type="button" id="ob-16" class="ob" data-node="16" aria-label="action CONTRADICTED at #30 CONTRADICTED, recorded (signed), receipt #30, chain verified">
+<span class="os">action</span> <span class="ol">CONTRADICTED at #30</span> <span class="ot">CONTRADICTED</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>CONTRADICTED</dd>
+<dt>rule</dt>
+<dd>ref_not_found</dd>
+<dt>receipt</dt>
+<dd>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</dd>
+</dl>
+<ul class="oe">
+<li>same text hash seen again in <em>VERIFIED at #32 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #34 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #36 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #38 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #40 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #42 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #44 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>same text hash seen again in <em>VERIFIED at #46 in a later session</em>: joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>reached from <em>pushed to origin/main</em> (judged by): joined by <code>claim.id</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f">evidence 0 · #30 · signed <code>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</code> · 2026-12-10T09:20:11Z · chain verified</li>
+</ul>
+</details>
+</li>
+<li id="o-17" class="on s-not_recorded k-gap">
+<button type="button" id="ob-17" class="ob" data-node="17" aria-label="output [ block not recorded ] not recorded, not recorded, receipt #30, chain verified">
+<span class="os">output</span> <span class="ol">[ block not recorded ]</span> <span class="ot">not recorded</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>code</dt>
+<dd>block_not_recorded</dd>
+<dt>text</dt>
+<dd>Whether a hook or adapter sent this answer back is not recorded in the ledger.</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>pushed to origin/main</em> (has a gap): joined by <code>none</code> (none)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f">evidence 0 · #30 · signed <code>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</code> · 2026-12-10T09:20:11Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="31">
+<h3>At ledger position #31</h3>
+<ol>
+<li id="o-18" class="on s-not_shown k-aggregate">
+<button type="button" id="ob-18" class="ob" data-node="18" aria-label="output +32 later verdicts not shown not shown, same text hash, not shown, no receipt, chain verified">
+<span class="os">output</span> <span class="ol">+32 later verdicts not shown</span> <span class="ot">not shown, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>members</dt>
+<dd>32</dd>
+<dt>standing counts</dt>
+<dd>recorded: 32</dd>
+<dt>verdicts</dt>
+<dd>VERIFIED: 30, CONTRADICTED: 2</dd>
+<dt>index ranges</dt>
+<dd>#47-#190</dd>
+<dt>show alone</dt>
+<dd>withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --since 2026-12-11</dd>
+</dl>
+<ul class="oe">
+<li>folds <em>VERIFIED at #32 in a later session</em>: joined by <code>members</code> (signed)</li>
+</ul>
+<ul class="ov">
+</ul>
+</details>
+</li>
+<li id="o-19" class="on s-not_recorded k-gap">
+<button type="button" id="ob-19" class="ob" data-node="19" aria-label="output [ files not reread ] not recorded, not recorded, no receipt, chain verified">
+<span class="os">output</span> <span class="ol">[ files not reread ]</span> <span class="ot">not recorded</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>code</dt>
+<dd>files_not_reread</dd>
+<dt>text</dt>
+<dd>Files were not re-read; they may have changed since.</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>notes/n08.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n06.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n05.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n09.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n00.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n10.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n01.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n03.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n07.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n11.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n04.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+<li>reached from <em>notes/n02.md bytes 40-61</em> (has a gap): joined by <code>none</code> (none)</li>
+</ul>
+<ul class="ov">
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="32">
+<h3>At ledger position #32</h3>
+<ol>
+<li id="o-20" class="on s-recorded k-verdict">
+<button type="button" id="ob-20" class="ob" data-node="20" aria-label="output VERIFIED at #32 in a later session VERIFIED, same text hash, recorded (signed), receipt #32, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #32 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c0</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+<li>reached from <em>+32 later verdicts not shown</em> (folds): joined by <code>members</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c">evidence 1 · #32 · signed <code>sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c</code> · 2026-12-11T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="34">
+<h3>At ledger position #34</h3>
+<ol>
+<li id="o-21" class="on s-recorded k-verdict">
+<button type="button" id="ob-21" class="ob" data-node="21" aria-label="output VERIFIED at #34 in a later session VERIFIED, same text hash, recorded (signed), receipt #34, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #34 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c1</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e">evidence 2 · #34 · signed <code>sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e</code> · 2026-12-11T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="36">
+<h3>At ledger position #36</h3>
+<ol>
+<li id="o-22" class="on s-recorded k-verdict">
+<button type="button" id="ob-22" class="ob" data-node="22" aria-label="output VERIFIED at #36 in a later session VERIFIED, same text hash, recorded (signed), receipt #36, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #36 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c2</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52">evidence 3 · #36 · signed <code>sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52</code> · 2026-12-11T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="38">
+<h3>At ledger position #38</h3>
+<ol>
+<li id="o-23" class="on s-recorded k-verdict">
+<button type="button" id="ob-23" class="ob" data-node="23" aria-label="output VERIFIED at #38 in a later session VERIFIED, same text hash, recorded (signed), receipt #38, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #38 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c3</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f">evidence 4 · #38 · signed <code>sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f</code> · 2026-12-12T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="40">
+<h3>At ledger position #40</h3>
+<ol>
+<li id="o-24" class="on s-recorded k-verdict">
+<button type="button" id="ob-24" class="ob" data-node="24" aria-label="output VERIFIED at #40 in a later session VERIFIED, same text hash, recorded (signed), receipt #40, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #40 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c4</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9">evidence 5 · #40 · signed <code>sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9</code> · 2026-12-12T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="42">
+<h3>At ledger position #42</h3>
+<ol>
+<li id="o-25" class="on s-recorded k-verdict">
+<button type="button" id="ob-25" class="ob" data-node="25" aria-label="output VERIFIED at #42 in a later session VERIFIED, same text hash, recorded (signed), receipt #42, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #42 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c5</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5">evidence 6 · #42 · signed <code>sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5</code> · 2026-12-12T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="44">
+<h3>At ledger position #44</h3>
+<ol>
+<li id="o-26" class="on s-recorded k-verdict">
+<button type="button" id="ob-26" class="ob" data-node="26" aria-label="output VERIFIED at #44 in a later session VERIFIED, same text hash, recorded (signed), receipt #44, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #44 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c6</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db">evidence 7 · #44 · signed <code>sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db</code> · 2026-12-13T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+<li class="gh" data-seq="46">
+<h3>At ledger position #46</h3>
+<ol>
+<li id="o-27" class="on s-recorded k-verdict">
+<button type="button" id="ob-27" class="ob" data-node="27" aria-label="output VERIFIED at #46 in a later session VERIFIED, same text hash, recorded (signed), receipt #46, chain verified">
+<span class="os">output</span> <span class="ol">VERIFIED at #46 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>verdict</dt>
+<dd>VERIFIED</dd>
+<dt>receipt</dt>
+<dd>sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a</dd>
+<dt>session</dt>
+<dd>claude_code:sess-c7</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>CONTRADICTED at #30</em> (same text hash seen again in): joined by <code>claim.type+claim.text_sha256</code> (signed)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a">evidence 8 · #46 · signed <code>sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a</code> · 2026-12-13T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+<li id="o-28" class="on s-not_recorded k-gap">
+<button type="button" id="ob-28" class="ob" data-node="28" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
+<span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>code</dt>
+<dd>other_ledgers</dd>
+<dt>text</dt>
+<dd>Other ledger roots, machines and tenants are not part of this picture.</dd>
+</dl>
+<ul class="oe">
+<li>reached from <em>contradicted; no erratum recorded</em> (has a gap): joined by <code>none</code> (none)</li>
+</ul>
+<ul class="ov">
+</ul>
+</details>
+</li>
+<li id="o-29" class="on s-derived k-summary">
+<button type="button" id="ob-29" class="ob" data-node="29" aria-label="now contradicted; no erratum recorded summary, derived summary, receipt #46, chain verified">
+<span class="os">now</span> <span class="ol">contradicted; no erratum recorded</span> <span class="ot">summary</span>
+</button>
+<details class="od">
+<summary>Details</summary>
+<dl class="of">
+<dt>newest evidence</dt>
+<dd>#46 (ok)</dd>
+<dt>not shown</dt>
+<dd>170 members folded into 2 aggregates</dd>
+</dl>
+<ul class="oe">
+<li>has a gap <em>[ other ledgers ]</em>: joined by <code>none</code> (none)</li>
+</ul>
+<ul class="ov">
+<li data-receipt="sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a">evidence 8 · #46 · signed <code>sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a</code> · 2026-12-13T08:00:00Z · chain verified</li>
+</ul>
+</details>
+</li>
+</ol>
+</li>
+</ol>
+</div>
+</nav>
+<main id="wl-main">
+<section id="wl-graphwrap" class="z-fit">
+<h2>Graph</h2>
+<svg id="wl-graph" class="wl-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 1392" width="1244" height="1392" aria-hidden="true" focusable="false">
+<g class="cols">
+<text class="ch" x="24" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">origin: where did it enter?</text>
+<text class="ch" x="268" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">found: where was it seen?</text>
+<text class="ch" x="512" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">action: what was done?</text>
+<text class="ch" x="756" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">output: recorded on output side</text>
+<text class="ch" x="1000" y="18" font-size="11" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#5d584d">now: last recorded, not observed</text>
+</g>
+<g class="edges">
+<g class="ed c-local k-folds" data-edge="0">
+<path class="ln" d="M468 64 L474 64 L474 704 L468 704" fill="none" stroke="#1c1b19" stroke-width="0.8" stroke-dasharray="5 3"/>
+<path class="ar" d="M468 704 L475 701 L475 707 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="1">
+<path class="ln" d="M224 128 L268 128" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 128 L261 131 L261 125 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="2">
+<path class="ln" d="M224 128 L250 128 L250 192 L268 192" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 192 L261 195 L261 189 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="3">
+<path class="ln" d="M224 128 L245 128 L245 256 L268 256" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 256 L261 259 L261 253 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="4">
+<path class="ln" d="M224 128 L260 128 L260 320 L268 320" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 320 L261 323 L261 317 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="5">
+<path class="ln" d="M224 128 L255 128 L255 384 L268 384" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 384 L261 387 L261 381 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="6">
+<path class="ln" d="M224 128 L250 128 L250 448 L268 448" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 448 L261 451 L261 445 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="7">
+<path class="ln" d="M224 128 L245 128 L245 512 L268 512" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 512 L261 515 L261 509 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="8">
+<path class="ln" d="M224 128 L260 128 L260 576 L268 576" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 576 L261 579 L261 573 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="9">
+<path class="ln" d="M224 128 L255 128 L255 640 L268 640" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 640 L261 643 L261 637 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="10">
+<path class="ln" d="M224 128 L250 128 L250 704 L268 704" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 704 L261 707 L261 701 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="11">
+<path class="ln" d="M224 128 L245 128 L245 768 L268 768" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 768 L261 771 L261 765 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-local k-found_at" data-edge="12">
+<path class="ln" d="M224 128 L260 128 L260 832 L268 832" fill="none" stroke="#1c1b19" stroke-width="1.2" stroke-dasharray="5 3"/>
+<path class="ar" d="M268 832 L261 835 L261 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="13">
+<path class="ln" d="M224 128 L484 128 M496 128 L756 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="490" y="132" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 128 L749 131 L749 125 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-signed k-judged" data-edge="14">
+<path class="ln" d="M224 128 L512 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M512 128 L505 131 L505 125 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-declared k-made_in" data-edge="15">
+<path class="ln" d="M224 128 L242 128 L242 192 L224 192" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar ao" d="M231 189 L224 192 L231 195" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+</g>
+<g class="ed c-none k-gap" data-edge="16">
+<path class="ln" d="M468 128 L748 128 L748 474 M748 486 L748 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="748" y="484" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="17">
+<path class="ln" d="M468 192 L743 192 L743 506 M743 518 L743 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="743" y="516" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="18">
+<path class="ln" d="M468 256 L738 256 L738 538 M738 550 L738 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="738" y="548" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="19">
+<path class="ln" d="M468 320 L733 320 L733 570 M733 582 L733 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="733" y="580" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="20">
+<path class="ln" d="M468 384 L748 384 L748 602 M748 614 L748 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="748" y="612" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="21">
+<path class="ln" d="M468 448 L743 448 L743 634 M743 646 L743 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="743" y="644" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="22">
+<path class="ln" d="M468 512 L738 512 L738 666 M738 678 L738 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="738" y="676" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="23">
+<path class="ln" d="M468 576 L594 576 M606 576 L733 576 L733 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="600" y="580" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="24">
+<path class="ln" d="M468 640 L602 640 M614 640 L748 640 L748 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="608" y="644" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="25">
+<path class="ln" d="M468 704 L599 704 M611 704 L743 704 L743 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="605" y="708" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="26">
+<path class="ln" d="M468 768 L597 768 M609 768 L738 768 L738 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="603" y="772" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="27">
+<path class="ln" d="M468 832 L606 832 M618 832 L756 832" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="612" y="836" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M756 832 L749 835 L749 829 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="28">
+<path class="ln" d="M712 128 L748 128 L748 896 L756 896" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 896 L749 899 L749 893 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="29">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">1</text>
+<path class="ln" d="M742 960 L756 960" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 960 L749 963 L749 957 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="960" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="963" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">1</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="30">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">2</text>
+<path class="ln" d="M742 1024 L756 1024" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1024 L749 1027 L749 1021 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1024" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1027" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">2</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="31">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">3</text>
+<path class="ln" d="M742 1088 L756 1088" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1088 L749 1091 L749 1085 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1088" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1091" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">3</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="32">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">4</text>
+<path class="ln" d="M742 1152 L756 1152" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1152 L749 1155 L749 1149 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1152" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1155" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">4</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="33">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">5</text>
+<path class="ln" d="M742 1216 L756 1216" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1216 L749 1219 L749 1213 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1216" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1219" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">5</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="34">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">6</text>
+<path class="ln" d="M742 1280 L756 1280" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1280 L749 1283 L749 1277 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1280" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1283" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">6</text>
+</g>
+<g class="ed c-signed k-seen_again" data-edge="35">
+<path class="ln" d="M712 128 L726 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<circle class="mk" cx="726" cy="128" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="726" y="131" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">7</text>
+<path class="ln" d="M742 1344 L756 1344" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<path class="ar" d="M756 1344 L749 1347 L749 1341 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+<circle class="mk" cx="742" cy="1344" r="8" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<text class="mn" x="742" y="1347" text-anchor="middle" font-size="9" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">7</text>
+</g>
+<g class="ed c-signed k-folds" data-edge="36">
+<path class="ln" d="M956 192 L962 192 L962 896 L956 896" fill="none" stroke="#1c1b19" stroke-width="0.8"/>
+<path class="ar" d="M956 896 L963 893 L963 899 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+<g class="ed c-none k-gap" data-edge="37">
+<path class="ln" d="M1200 64 L1210 64 L1210 90 M1210 102 L1210 128 L1200 128" fill="none" stroke="#1c1b19" stroke-width="1.2"/>
+<text class="qm" x="1210" y="100" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">?</text>
+<path class="ar" d="M1200 128 L1207 125 L1207 131 Z" fill="#1c1b19" stroke="#1c1b19" stroke-width="1"/>
+</g>
+</g>
+<g class="nodes">
+<g id="n-0" data-node="0" class="nd s-not_shown k-boundary">
+<title>origin, 5 earlier receipts of this subject are outside the window, not shown, not shown, no receipt, chain verified</title>
+<desc>count: 5; since: 2026-12-05</desc>
+<rect class="bx st" x="30" y="46" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx st" x="27" y="43" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx" x="24" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="24" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="20" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="34" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#0</text>
+<text class="tg" x="68" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">+? not shown</text>
+<text class="lb" x="34" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">5 earlier receipts of thi…</text>
+</g>
+<g id="n-1" data-node="1" class="nd s-recorded k-claim">
+<title>origin, pushed to origin/main, recorded (signed), git.push, receipt #30, chain verified</title>
+<desc>type: git.push; text hash: sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2</desc>
+<rect class="bx" x="24" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="24" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="20" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="34" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="68" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">git.push</text>
+<text class="lb" x="34" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">pushed to origin/main</text>
+</g>
+<g id="n-2" data-node="2" class="nd s-declared k-session">
+<title>origin, claude_code session sess-a1, declared, declared, receipt #30, chain verified</title>
+<desc>harness: claude_code; session: sess-a1</desc>
+<rect class="bx" x="24" y="168" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx2" x="27" y="171" width="194" height="42" rx="3" fill="none" stroke="#1c1b19" stroke-width="1"/>
+<rect class="hlr" x="24" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="20" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="34" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="68" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">declared</text>
+<text class="lb" x="34" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">claude_code session sess-…</text>
+</g>
+<g id="n-3" data-node="3" class="nd s-not_shown k-aggregate">
+<title>found, +138 occurrences not shown, not shown, not shown, unsigned, no receipt, chain verified</title>
+<desc>members: 138; standing counts: local: 138; index ranges: none (unsigned rows); show alone: withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --max-nodes 2000</desc>
+<rect class="bx st" x="274" y="46" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx st" x="271" y="43" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx" x="268" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="268" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">+138 not shown</text>
+<text class="lb" x="278" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">+138 occurrences not shown</text>
+</g>
+<g id="n-4" data-node="4" class="nd s-local k-occurrence">
+<title>found, notes/n08.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n08.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n08.md bytes 40-61</text>
+</g>
+<g id="n-5" data-node="5" class="nd s-local k-occurrence">
+<title>found, notes/n06.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n06.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="168" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n06.md bytes 40-61</text>
+</g>
+<g id="n-6" data-node="6" class="nd s-local k-occurrence">
+<title>found, notes/n05.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n05.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="232" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="232" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="228" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="247" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="263" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n05.md bytes 40-61</text>
+</g>
+<g id="n-7" data-node="7" class="nd s-local k-occurrence">
+<title>found, notes/n09.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n09.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="296" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="296" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="292" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="311" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="327" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n09.md bytes 40-61</text>
+</g>
+<g id="n-8" data-node="8" class="nd s-local k-occurrence">
+<title>found, notes/n00.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n00.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="360" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="360" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="356" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="375" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="391" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n00.md bytes 40-61</text>
+</g>
+<g id="n-9" data-node="9" class="nd s-local k-occurrence">
+<title>found, notes/n10.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n10.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="424" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="424" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="420" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="439" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="455" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n10.md bytes 40-61</text>
+</g>
+<g id="n-10" data-node="10" class="nd s-local k-occurrence">
+<title>found, notes/n01.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n01.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="488" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="488" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="484" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="503" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="519" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n01.md bytes 40-61</text>
+</g>
+<g id="n-11" data-node="11" class="nd s-local k-occurrence">
+<title>found, notes/n03.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n03.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="552" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="552" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="548" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="567" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="567" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="583" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n03.md bytes 40-61</text>
+</g>
+<g id="n-12" data-node="12" class="nd s-local k-occurrence">
+<title>found, notes/n07.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n07.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="616" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="616" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="612" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="631" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="631" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="647" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n07.md bytes 40-61</text>
+</g>
+<g id="n-13" data-node="13" class="nd s-local k-occurrence">
+<title>found, notes/n11.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n11.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="680" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="680" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="676" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="695" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="695" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="711" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n11.md bytes 40-61</text>
+</g>
+<g id="n-14" data-node="14" class="nd s-local k-occurrence">
+<title>found, notes/n04.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n04.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="744" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="744" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="740" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="759" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="759" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="775" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n04.md bytes 40-61</text>
+</g>
+<g id="n-15" data-node="15" class="nd s-local k-occurrence">
+<title>found, notes/n02.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned</title>
+<desc>artifact kind: memory; locator: notes/n02.md; placed: placed by an unsigned clock</desc>
+<rect class="bx" x="268" y="808" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect class="hlr" x="268" y="808" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="264" y="804" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="278" y="823" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="312" y="823" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">unsigned</text>
+<text class="lb" x="278" y="839" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">notes/n02.md bytes 40-61</text>
+</g>
+<g id="n-16" data-node="16" class="nd s-recorded k-verdict alarm">
+<title>action, CONTRADICTED at #30, recorded (signed), CONTRADICTED, receipt #30, chain verified</title>
+<desc>verdict: CONTRADICTED; rule: ref_not_found; receipt: sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</desc>
+<rect class="bx" x="512" y="104" width="200" height="48" rx="3" fill="#fffdf8" stroke="#b5301a" stroke-width="2.5"/>
+<rect class="hlr" x="512" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="508" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="522" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="556" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">CONTRADICTED</text>
+<text class="lb" x="522" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">CONTRADICTED at #30</text>
+</g>
+<g id="n-17" data-node="17" class="nd s-not_recorded k-gap">
+<title>output, [ block not recorded ], not recorded, not recorded, receipt #30, chain verified</title>
+<desc>code: block_not_recorded; text: Whether a hook or adapter sent this answer back is not recorded in the ledger.</desc>
+<rect class="hit" x="756" y="104" width="200" height="48" fill="transparent" stroke="none"/>
+<path class="bk" d="M764 104 L756 104 L756 152 L764 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<path class="bk" d="M948 104 L956 104 L956 152 L948 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#30</text>
+<text class="tg" x="800" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
+<text class="lb" x="766" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ block not recorded ]</text>
+</g>
+<g id="n-18" data-node="18" class="nd s-not_shown k-aggregate">
+<title>output, +32 later verdicts not shown, not shown, not shown, same text hash, no receipt, chain verified</title>
+<desc>members: 32; standing counts: recorded: 32; verdicts: VERIFIED: 30, CONTRADICTED: 2; index ranges: #47-#190; show alone: withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --since 2026-12-11</desc>
+<rect class="bx st" x="762" y="174" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx st" x="759" y="171" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1"/>
+<rect class="bx" x="756" y="168" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="168" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="164" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#31</text>
+<text class="tg" x="800" y="183" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">+32 not shown</text>
+<text class="lb" x="766" y="199" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">+32 later verdicts not sh…</text>
+</g>
+<g id="n-19" data-node="19" class="nd s-not_recorded k-gap">
+<title>output, [ files not reread ], not recorded, not recorded, no receipt, chain verified</title>
+<desc>code: files_not_reread; text: Files were not re-read; they may have changed since.</desc>
+<rect class="hit" x="756" y="808" width="200" height="48" fill="transparent" stroke="none"/>
+<path class="bk" d="M764 808 L756 808 L756 856 L764 856" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<path class="bk" d="M948 808 L956 808 L956 856 L948 856" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="808" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="804" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="823" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#31</text>
+<text class="tg" x="800" y="823" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
+<text class="lb" x="766" y="839" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ files not reread ]</text>
+</g>
+<g id="n-20" data-node="20" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #32 in a later session, recorded (signed), VERIFIED, same text hash, receipt #32, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c; session: claude_code:sess-c0</desc>
+<rect class="bx" x="756" y="872" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="872" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="868" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="887" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#32</text>
+<text class="tg" x="800" y="887" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="903" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #32 in a late…</text>
+</g>
+<g id="n-21" data-node="21" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #34 in a later session, recorded (signed), VERIFIED, same text hash, receipt #34, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e; session: claude_code:sess-c1</desc>
+<rect class="bx" x="756" y="936" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="936" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="932" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="951" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#34</text>
+<text class="tg" x="800" y="951" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="967" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #34 in a late…</text>
+</g>
+<g id="n-22" data-node="22" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #36 in a later session, recorded (signed), VERIFIED, same text hash, receipt #36, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52; session: claude_code:sess-c2</desc>
+<rect class="bx" x="756" y="1000" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1000" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="996" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1015" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#36</text>
+<text class="tg" x="800" y="1015" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1031" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #36 in a late…</text>
+</g>
+<g id="n-23" data-node="23" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #38 in a later session, recorded (signed), VERIFIED, same text hash, receipt #38, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f; session: claude_code:sess-c3</desc>
+<rect class="bx" x="756" y="1064" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1064" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="1060" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1079" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#38</text>
+<text class="tg" x="800" y="1079" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1095" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #38 in a late…</text>
+</g>
+<g id="n-24" data-node="24" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #40 in a later session, recorded (signed), VERIFIED, same text hash, receipt #40, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9; session: claude_code:sess-c4</desc>
+<rect class="bx" x="756" y="1128" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1128" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="1124" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1143" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#40</text>
+<text class="tg" x="800" y="1143" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1159" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #40 in a late…</text>
+</g>
+<g id="n-25" data-node="25" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #42 in a later session, recorded (signed), VERIFIED, same text hash, receipt #42, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5; session: claude_code:sess-c5</desc>
+<rect class="bx" x="756" y="1192" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1192" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="1188" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1207" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#42</text>
+<text class="tg" x="800" y="1207" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1223" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #42 in a late…</text>
+</g>
+<g id="n-26" data-node="26" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #44 in a later session, recorded (signed), VERIFIED, same text hash, receipt #44, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db; session: claude_code:sess-c6</desc>
+<rect class="bx" x="756" y="1256" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1256" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="1252" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1271" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#44</text>
+<text class="tg" x="800" y="1271" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1287" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #44 in a late…</text>
+</g>
+<g id="n-27" data-node="27" class="nd s-recorded k-verdict">
+<title>output, VERIFIED at #46 in a later session, recorded (signed), VERIFIED, same text hash, receipt #46, chain verified</title>
+<desc>verdict: VERIFIED; receipt: sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a; session: claude_code:sess-c7</desc>
+<rect class="bx" x="756" y="1320" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="756" y="1320" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="752" y="1316" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="766" y="1335" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#46</text>
+<text class="tg" x="800" y="1335" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">VERIFIED</text>
+<text class="lb" x="766" y="1351" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">VERIFIED at #46 in a late…</text>
+</g>
+<g id="n-28" data-node="28" class="nd s-not_recorded k-gap">
+<title>now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified</title>
+<desc>code: other_ledgers; text: Other ledger roots, machines and tenants are not part of this picture.</desc>
+<rect class="hit" x="1000" y="104" width="200" height="48" fill="transparent" stroke="none"/>
+<path class="bk" d="M1008 104 L1000 104 L1000 152 L1008 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<path class="bk" d="M1192 104 L1200 104 L1200 152 L1192 152" fill="none" stroke="#1c1b19" stroke-width="1.5"/>
+<rect class="hlr" x="1000" y="104" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="996" y="100" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="1010" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#46</text>
+<text class="tg" x="1044" y="119" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">not recorded</text>
+<text class="lb" x="1010" y="135" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">[ other ledgers ]</text>
+</g>
+<g id="n-29" data-node="29" class="nd s-derived k-summary">
+<title>now, contradicted; no erratum recorded, derived summary, summary, receipt #46, chain verified</title>
+<desc>newest evidence: #46 (ok); not shown: 170 members folded into 2 aggregates</desc>
+<rect class="bx" x="1000" y="40" width="200" height="48" rx="3" fill="#fffdf8" stroke="#1c1b19" stroke-width="1.5"/>
+<line class="tr" x1="1000" y1="40" x2="1200" y2="40" stroke="#1c1b19" stroke-width="5"/>
+<rect class="hlr" x="1000" y="40" width="200" height="48" rx="3" fill="#f2dd7e" opacity="0"/>
+<rect class="ring" x="996" y="36" width="208" height="56" rx="5" fill="none" stroke="#1f4fb5" stroke-width="3" opacity="0"/>
+<text class="sq" x="1010" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#5d584d">#46</text>
+<text class="tg" x="1044" y="55" font-size="10" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#1c1b19">summary</text>
+<text class="lb" x="1010" y="71" font-size="12" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#1c1b19">contradicted; no erratum …</text>
+</g>
+</g>
+</svg>
+</section>
+<section id="wl-storywrap">
+<h2>Story</h2>
+<ol id="wl-story">
+<li data-step="1">In a claude code session, the agent wrote: &#39;pushed to origin/main&#39;.</li>
+<li data-step="2">Withsay checked it with git.remote_ref and recorded CONTRADICTED: the remote did not contain a71b3f2. (Receipt #30.)</li>
+<li data-step="3">Whether the answer was sent back to the agent is not recorded in the ledger.</li>
+<li data-step="4">A trace found the same text in 150 places (memory). This list is unsigned and was not re-read.</li>
+<li data-step="5">The same text hash was witnessed again in 40 later sessions: 38 VERIFIED, 2 CONTRADICTED.</li>
+<li data-step="6">contradicted; no erratum recorded. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.</li>
+</ol>
+</section>
+<section id="wl-audit">
+<h2>Evidence</h2>
+<table id="wl-evidence" class="tb">
+<caption>Evidence</caption>
+<thead>
+<tr>
+<th scope="col">#</th>
+<th scope="col">index</th>
+<th scope="col">receipt</th>
+<th scope="col">kind</th>
+<th scope="col">action or verdict</th>
+<th scope="col">rule</th>
+<th scope="col">class</th>
+<th scope="col">chain</th>
+<th scope="col">time</th>
+<th scope="col">basis</th>
+<th scope="col">cited by</th>
+</tr>
+</thead>
+<tbody>
+<tr data-class="signed" data-chain="ok">
+<td>0</td>
+<td>30</td>
+<td>
+<code>sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f</code>
+</td>
+<td>verdict</td>
+<td>CONTRADICTED</td>
+<td>ref_not_found</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-10T09:20:11Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button> <button type="button" class="lnk" data-node="2">claude_code session sess-a1</button> <button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button> <button type="button" class="lnk" data-node="17">[ block not recorded ]</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>1</td>
+<td>32</td>
+<td>
+<code>sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-11T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="20">VERIFIED at #32 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>2</td>
+<td>34</td>
+<td>
+<code>sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-11T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="21">VERIFIED at #34 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>3</td>
+<td>36</td>
+<td>
+<code>sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-11T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="22">VERIFIED at #36 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>4</td>
+<td>38</td>
+<td>
+<code>sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-12T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="23">VERIFIED at #38 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>5</td>
+<td>40</td>
+<td>
+<code>sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-12T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="24">VERIFIED at #40 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>6</td>
+<td>42</td>
+<td>
+<code>sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-12T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="25">VERIFIED at #42 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>7</td>
+<td>44</td>
+<td>
+<code>sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-13T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="26">VERIFIED at #44 in a later session</button> </td>
+</tr>
+<tr data-class="signed" data-chain="ok">
+<td>8</td>
+<td>46</td>
+<td>
+<code>sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a</code>
+</td>
+<td>verdict</td>
+<td>VERIFIED</td>
+<td>
+</td>
+<td>signed</td>
+<td>chain verified</td>
+<td>2026-12-13T08:00:00Z</td>
+<td>probe time</td>
+<td>
+<button type="button" class="lnk" data-node="27">VERIFIED at #46 in a later session</button> <button type="button" class="lnk" data-node="29">contradicted; no erratum recorded</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>9</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="8">notes/n00.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>10</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="10">notes/n01.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>11</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="15">notes/n02.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>12</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="11">notes/n03.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>13</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="14">notes/n04.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>14</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="6">notes/n05.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>15</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="5">notes/n06.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>16</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="12">notes/n07.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>17</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="4">notes/n08.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>18</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="7">notes/n09.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>19</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="9">notes/n10.md bytes 40-61</button> </td>
+</tr>
+<tr data-class="local" data-chain="unsigned">
+<td>20</td>
+<td>none</td>
+<td>
+<code>none</code>
+</td>
+<td>occurrence</td>
+<td>
+</td>
+<td>
+</td>
+<td>unsigned (local)</td>
+<td>unsigned</td>
+<td>2026-12-10T09:31:00Z (derived time)</td>
+<td>inherited time</td>
+<td>
+<button type="button" class="lnk" data-node="13">notes/n11.md bytes 40-61</button> </td>
+</tr>
+</tbody>
+</table>
+<table id="wl-edges" class="tb">
+<caption>Edges</caption>
+<thead>
+<tr>
+<th scope="col">id</th>
+<th scope="col">kind</th>
+<th scope="col">from</th>
+<th scope="col">to</th>
+<th scope="col">basis</th>
+<th scope="col">class</th>
+</tr>
+</thead>
+<tbody>
+<tr data-class="local">
+<td>e0</td>
+<td>folds</td>
+<td>
+<button type="button" class="lnk" data-node="3">+138 occurrences not shown</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="13">notes/n11.md bytes 40-61</button>
+</td>
+<td>
+<code>members</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e1</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="4">notes/n08.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e2</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="5">notes/n06.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e3</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="6">notes/n05.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e4</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="7">notes/n09.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e5</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="8">notes/n00.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e6</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="9">notes/n10.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e7</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="10">notes/n01.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e8</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="11">notes/n03.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e9</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="12">notes/n07.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e10</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="13">notes/n11.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e11</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="14">notes/n04.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="local">
+<td>e12</td>
+<td>found_at</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="15">notes/n02.md bytes 40-61</button>
+</td>
+<td>
+<code>occurrence.claim_id</code>
+</td>
+<td>unsigned (local)</td>
+</tr>
+<tr data-class="none">
+<td>e13</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="17">[ block not recorded ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="signed">
+<td>e14</td>
+<td>judged</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<code>claim.id</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="declared">
+<td>e15</td>
+<td>made_in</td>
+<td>
+<button type="button" class="lnk" data-node="1">pushed to origin/main</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="2">claude_code session sess-a1</button>
+</td>
+<td>
+<code>claim.source.session</code>
+</td>
+<td>declared</td>
+</tr>
+<tr data-class="none">
+<td>e16</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="4">notes/n08.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e17</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="5">notes/n06.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e18</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="6">notes/n05.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e19</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="7">notes/n09.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e20</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="8">notes/n00.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e21</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="9">notes/n10.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e22</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="10">notes/n01.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e23</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="11">notes/n03.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e24</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="12">notes/n07.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e25</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="13">notes/n11.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e26</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="14">notes/n04.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="none">
+<td>e27</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="15">notes/n02.md bytes 40-61</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="19">[ files not reread ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+<tr data-class="signed">
+<td>e28</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="20">VERIFIED at #32 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e29</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="21">VERIFIED at #34 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e30</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="22">VERIFIED at #36 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e31</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="23">VERIFIED at #38 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e32</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="24">VERIFIED at #40 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e33</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="25">VERIFIED at #42 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e34</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="26">VERIFIED at #44 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e35</td>
+<td>seen_again</td>
+<td>
+<button type="button" class="lnk" data-node="16">CONTRADICTED at #30</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="27">VERIFIED at #46 in a later session</button>
+</td>
+<td>
+<code>claim.type+claim.text_sha256</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="signed">
+<td>e36</td>
+<td>folds</td>
+<td>
+<button type="button" class="lnk" data-node="18">+32 later verdicts not shown</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="20">VERIFIED at #32 in a later session</button>
+</td>
+<td>
+<code>members</code>
+</td>
+<td>signed</td>
+</tr>
+<tr data-class="none">
+<td>e37</td>
+<td>gap</td>
+<td>
+<button type="button" class="lnk" data-node="29">contradicted; no erratum recorded</button>
+</td>
+<td>
+<button type="button" class="lnk" data-node="28">[ other ledgers ]</button>
+</td>
+<td>
+<code>none</code>
+</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+<aside id="wl-details" aria-label="Details" hidden>
+<h2>Details</h2>
+<div id="wl-details-body">
+</div>
+</aside>
+</div>
+<footer id="wl-footer">
+<h2>Ledger fingerprints</h2>
+<dl>
+<dt>entries</dt>
+<dd>200</dd>
+<dt>log_sha256</dt>
+<dd>
+<code>836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213</code>
+</dd>
+<dt>checkpoints_sha256</dt>
+<dd>
+<code>e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1</code>
+</dd>
+<dt>local_sha256</dt>
+<dd>
+<code>25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6</code>
+</dd>
+<dt>ledger origin</dt>
+<dd>withsay.local/181fdd46</dd>
+<dt>generator</dt>
+<dd>withsay 0.1.0</dd>
+</dl>
+<p>Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.</p>
+</footer>
+<script type="application/json" id="withsay-lineage">{"schema":"withsay-lineage/1","generator":"withsay 0.1.0","subject":{"kind":"claim","id":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","label":"pushed to origin/main","query":"01JF3M8Q"},"input":{"origin":"withsay.local/181fdd46","entries":200,"log_sha256":"836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213","checkpoints_sha256":"e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1","local_sha256":"25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6","since":"2026-12-05","signed_only":false,"redacted":false,"redacted_by":null,"max_nodes":50},"ledger":{"verify":"ok","failures":[],"checkpoints":2,"unchecked_tail":3,"anchor":{"git_remote":"none","rekor":"none"}},"status":"contradicted","statement":"contradicted; no erratum recorded","nodes":[{"id":"boundary:since","kind":"boundary","stage":"origin","standing":"not_shown","seq":0,"row":1,"label":"5 earlier receipts of this subject are outside the window","tags":["not shown"],"fields":[["count","5"],["since","2026-12-05"]],"evidence":[]},{"id":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","kind":"claim","stage":"origin","standing":"recorded","seq":30,"row":2,"label":"pushed to origin/main","tags":["git.push"],"fields":[["type","git.push"],["text hash","sha256:58390f7357ac338c0806d14ea4a3c382018fcce53942149f03d97e8dff1b72f2"]],"evidence":[0]},{"id":"session:claude_code:sess-a1","kind":"session","stage":"origin","standing":"declared","seq":30,"row":3,"label":"claude_code session sess-a1","tags":["declared"],"fields":[["harness","claude_code"],["session","sess-a1"]],"evidence":[0]},{"id":"agg:found:occurrence_cap:efeeb42eef6f3559","kind":"aggregate","stage":"found","standing":"not_shown","seq":30,"row":1,"label":"+138 occurrences not shown","tags":["not shown","unsigned"],"fields":[["members","138"],["standing counts","local: 138"],["index ranges","none (unsigned rows)"],["show alone","withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --max-nodes 2000"]],"evidence":[]},{"id":"occ:1bb5c8cc7d6c1614","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":2,"label":"notes/n08.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n08.md"],["placed","placed by an unsigned clock"]],"evidence":[17]},{"id":"occ:2767c7ce027efda8","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":3,"label":"notes/n06.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n06.md"],["placed","placed by an unsigned clock"]],"evidence":[15]},{"id":"occ:4e61d6f4b113bac8","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":4,"label":"notes/n05.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n05.md"],["placed","placed by an unsigned clock"]],"evidence":[14]},{"id":"occ:64aa8f64126883f3","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":5,"label":"notes/n09.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n09.md"],["placed","placed by an unsigned clock"]],"evidence":[18]},{"id":"occ:77ec8601795575ee","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":6,"label":"notes/n00.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n00.md"],["placed","placed by an unsigned clock"]],"evidence":[9]},{"id":"occ:89138c0820262724","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":7,"label":"notes/n10.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n10.md"],["placed","placed by an unsigned clock"]],"evidence":[19]},{"id":"occ:9bc11ad203962982","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":8,"label":"notes/n01.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n01.md"],["placed","placed by an unsigned clock"]],"evidence":[10]},{"id":"occ:b1b5200e6318692f","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":9,"label":"notes/n03.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n03.md"],["placed","placed by an unsigned clock"]],"evidence":[12]},{"id":"occ:c25cce32c7f7cd4e","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":10,"label":"notes/n07.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n07.md"],["placed","placed by an unsigned clock"]],"evidence":[16]},{"id":"occ:e9187a85785ac619","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":11,"label":"notes/n11.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n11.md"],["placed","placed by an unsigned clock"]],"evidence":[20]},{"id":"occ:f1e285a09d739647","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":12,"label":"notes/n04.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n04.md"],["placed","placed by an unsigned clock"]],"evidence":[13]},{"id":"occ:f24dbefd436c36e1","kind":"occurrence","stage":"found","standing":"local","seq":30,"row":13,"label":"notes/n02.md bytes 40-61","tags":["memory","unsigned"],"fields":[["artifact kind","memory"],["locator","notes/n02.md"],["placed","placed by an unsigned clock"]],"evidence":[11]},{"id":"verdict:30","kind":"verdict","stage":"action","standing":"recorded","seq":30,"row":2,"label":"CONTRADICTED at #30","tags":["CONTRADICTED"],"fields":[["verdict","CONTRADICTED"],["rule","ref_not_found"],["receipt","sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f"]],"evidence":[0]},{"id":"gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","kind":"gap","stage":"output","standing":"not_recorded","seq":30,"row":2,"label":"[ block not recorded ]","tags":["not recorded"],"fields":[["code","block_not_recorded"],["text","Whether a hook or adapter sent this answer back is not recorded in the ledger."]],"evidence":[0]},{"id":"agg:output:seen_again_cap:9e8d62a2f20c3836","kind":"aggregate","stage":"output","standing":"not_shown","seq":31,"row":3,"label":"+32 later verdicts not shown","tags":["not shown","same text hash"],"fields":[["members","32"],["standing counts","recorded: 32"],["verdicts","VERIFIED: 30, CONTRADICTED: 2"],["index ranges","#47-#190"],["show alone","withsay lineage claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D --since 2026-12-11"]],"evidence":[]},{"id":"gap:files_not_reread","kind":"gap","stage":"output","standing":"not_recorded","seq":31,"row":13,"label":"[ files not reread ]","tags":["not recorded"],"fields":[["code","files_not_reread"],["text","Files were not re-read; they may have changed since."]],"evidence":[]},{"id":"verdict:32","kind":"verdict","stage":"output","standing":"recorded","seq":32,"row":14,"label":"VERIFIED at #32 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c"],["session","claude_code:sess-c0"]],"evidence":[1]},{"id":"verdict:34","kind":"verdict","stage":"output","standing":"recorded","seq":34,"row":15,"label":"VERIFIED at #34 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e"],["session","claude_code:sess-c1"]],"evidence":[2]},{"id":"verdict:36","kind":"verdict","stage":"output","standing":"recorded","seq":36,"row":16,"label":"VERIFIED at #36 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52"],["session","claude_code:sess-c2"]],"evidence":[3]},{"id":"verdict:38","kind":"verdict","stage":"output","standing":"recorded","seq":38,"row":17,"label":"VERIFIED at #38 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f"],["session","claude_code:sess-c3"]],"evidence":[4]},{"id":"verdict:40","kind":"verdict","stage":"output","standing":"recorded","seq":40,"row":18,"label":"VERIFIED at #40 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9"],["session","claude_code:sess-c4"]],"evidence":[5]},{"id":"verdict:42","kind":"verdict","stage":"output","standing":"recorded","seq":42,"row":19,"label":"VERIFIED at #42 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5"],["session","claude_code:sess-c5"]],"evidence":[6]},{"id":"verdict:44","kind":"verdict","stage":"output","standing":"recorded","seq":44,"row":20,"label":"VERIFIED at #44 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db"],["session","claude_code:sess-c6"]],"evidence":[7]},{"id":"verdict:46","kind":"verdict","stage":"output","standing":"recorded","seq":46,"row":21,"label":"VERIFIED at #46 in a later session","tags":["VERIFIED","same text hash"],"fields":[["verdict","VERIFIED"],["receipt","sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a"],["session","claude_code:sess-c7"]],"evidence":[8]},{"id":"gap:other_ledgers","kind":"gap","stage":"now","standing":"not_recorded","seq":46,"row":2,"label":"[ other ledgers ]","tags":["not recorded"],"fields":[["code","other_ledgers"],["text","Other ledger roots, machines and tenants are not part of this picture."]],"evidence":[]},{"id":"now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","kind":"summary","stage":"now","standing":"derived","seq":46,"row":1,"label":"contradicted; no erratum recorded","tags":["summary"],"fields":[["newest evidence","#46 (ok)"],["not shown","170 members folded into 2 aggregates"]],"evidence":[8]}],"edges":[{"id":"e0","kind":"folds","from":"agg:found:occurrence_cap:efeeb42eef6f3559","to":"occ:e9187a85785ac619","basis":"members","class":"local"},{"id":"e1","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:1bb5c8cc7d6c1614","basis":"occurrence.claim_id","class":"local"},{"id":"e2","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:2767c7ce027efda8","basis":"occurrence.claim_id","class":"local"},{"id":"e3","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:4e61d6f4b113bac8","basis":"occurrence.claim_id","class":"local"},{"id":"e4","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:64aa8f64126883f3","basis":"occurrence.claim_id","class":"local"},{"id":"e5","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:77ec8601795575ee","basis":"occurrence.claim_id","class":"local"},{"id":"e6","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:89138c0820262724","basis":"occurrence.claim_id","class":"local"},{"id":"e7","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:9bc11ad203962982","basis":"occurrence.claim_id","class":"local"},{"id":"e8","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:b1b5200e6318692f","basis":"occurrence.claim_id","class":"local"},{"id":"e9","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:c25cce32c7f7cd4e","basis":"occurrence.claim_id","class":"local"},{"id":"e10","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:e9187a85785ac619","basis":"occurrence.claim_id","class":"local"},{"id":"e11","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:f1e285a09d739647","basis":"occurrence.claim_id","class":"local"},{"id":"e12","kind":"found_at","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"occ:f24dbefd436c36e1","basis":"occurrence.claim_id","class":"local"},{"id":"e13","kind":"gap","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","basis":"none","class":"none"},{"id":"e14","kind":"judged","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"verdict:30","basis":"claim.id","class":"signed"},{"id":"e15","kind":"made_in","from":"claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"session:claude_code:sess-a1","basis":"claim.source.session","class":"declared"},{"id":"e16","kind":"gap","from":"occ:1bb5c8cc7d6c1614","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e17","kind":"gap","from":"occ:2767c7ce027efda8","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e18","kind":"gap","from":"occ:4e61d6f4b113bac8","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e19","kind":"gap","from":"occ:64aa8f64126883f3","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e20","kind":"gap","from":"occ:77ec8601795575ee","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e21","kind":"gap","from":"occ:89138c0820262724","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e22","kind":"gap","from":"occ:9bc11ad203962982","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e23","kind":"gap","from":"occ:b1b5200e6318692f","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e24","kind":"gap","from":"occ:c25cce32c7f7cd4e","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e25","kind":"gap","from":"occ:e9187a85785ac619","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e26","kind":"gap","from":"occ:f1e285a09d739647","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e27","kind":"gap","from":"occ:f24dbefd436c36e1","to":"gap:files_not_reread","basis":"none","class":"none"},{"id":"e28","kind":"seen_again","from":"verdict:30","to":"verdict:32","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e29","kind":"seen_again","from":"verdict:30","to":"verdict:34","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e30","kind":"seen_again","from":"verdict:30","to":"verdict:36","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e31","kind":"seen_again","from":"verdict:30","to":"verdict:38","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e32","kind":"seen_again","from":"verdict:30","to":"verdict:40","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e33","kind":"seen_again","from":"verdict:30","to":"verdict:42","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e34","kind":"seen_again","from":"verdict:30","to":"verdict:44","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e35","kind":"seen_again","from":"verdict:30","to":"verdict:46","basis":"claim.type+claim.text_sha256","class":"signed"},{"id":"e36","kind":"folds","from":"agg:output:seen_again_cap:9e8d62a2f20c3836","to":"verdict:32","basis":"members","class":"signed"},{"id":"e37","kind":"gap","from":"now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","to":"gap:other_ledgers","basis":"none","class":"none"}],"evidence":[{"n":0,"class":"signed","index":30,"receipt":"sha256:d1dab91eaa5dcd0dfd7c3e8bbad68a84316068505950073cfa05818e4bc0db4f","kind":"verdict","time":"2026-12-10T09:20:11Z","time_basis":"probe","chain":"ok"},{"n":1,"class":"signed","index":32,"receipt":"sha256:8fa6331230236a604a8f9ba05e7e3309ad64877f23c3deb0bbd567833e46373c","kind":"verdict","time":"2026-12-11T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":2,"class":"signed","index":34,"receipt":"sha256:5c4381ad73e0d2cd0a728cc3dd1cbb3464007f0b8add9682c600e0c6dcdcae2e","kind":"verdict","time":"2026-12-11T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":3,"class":"signed","index":36,"receipt":"sha256:f145a283800ca14ed1e0cbf0e90a72d42ca089a7df5589167fb32fdf54aaaf52","kind":"verdict","time":"2026-12-11T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":4,"class":"signed","index":38,"receipt":"sha256:4848446ea3367a43118b772b5b52dbe348286becfe8eaa10dd3a9f0c5f23d19f","kind":"verdict","time":"2026-12-12T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":5,"class":"signed","index":40,"receipt":"sha256:4a412169f36d3ceed126c804e8231260c12ed6fb27f782fd4b9cb52677cc30f9","kind":"verdict","time":"2026-12-12T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":6,"class":"signed","index":42,"receipt":"sha256:5ed7c18f69b41b239b8759fde0519836412470872401dda32dca77e4ed05d5b5","kind":"verdict","time":"2026-12-12T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":7,"class":"signed","index":44,"receipt":"sha256:12cb96fe9e934dc8734d48f04226aeed06fa25bae9b5bc48430d08f6555246db","kind":"verdict","time":"2026-12-13T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":8,"class":"signed","index":46,"receipt":"sha256:a1cdf6df7363e178245fb4ac5394bed1eee0cbe833f2239aed23b19b22e0811a","kind":"verdict","time":"2026-12-13T08:00:00Z","time_basis":"probe","chain":"ok"},{"n":9,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":10,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":11,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":12,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":13,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":14,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":15,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":16,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":17,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":18,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":19,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"},{"n":20,"class":"local","index":null,"receipt":null,"kind":"occurrence","time":"2026-12-10T09:31:00Z","time_basis":"inherited","chain":"unsigned"}],"story":[{"n":1,"text":"In a claude code session, the agent wrote: 'pushed to origin/main'.","nodes":["session:claude_code:sess-a1","claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D"]},{"n":2,"text":"Withsay checked it with git.remote_ref and recorded CONTRADICTED: the remote did not contain a71b3f2. (Receipt #30.)","nodes":["verdict:30"]},{"n":3,"text":"Whether the answer was sent back to the agent is not recorded in the ledger.","nodes":["gap:block_not_recorded:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D"]},{"n":4,"text":"A trace found the same text in 150 places (memory). This list is unsigned and was not re-read.","nodes":["occ:77ec8601795575ee","agg:found:occurrence_cap:efeeb42eef6f3559"]},{"n":5,"text":"The same text hash was witnessed again in 40 later sessions: 38 VERIFIED, 2 CONTRADICTED.","nodes":["verdict:32","agg:output:seen_again_cap:9e8d62a2f20c3836"]},{"n":6,"text":"contradicted; no erratum recorded. Withsay changes no model and deletes nothing. An empty space here is not evidence of absence.","nodes":["now:claim:01JF3M8Q2T5V7W9X1Y2Z3A4B5D","gap:other_ledgers"]}],"folded":{"nodes":170,"evidence":170}}</script>
+<script>[viewer.js]</script>
+</body>
+</html>
