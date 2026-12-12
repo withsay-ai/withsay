@@ -55,6 +55,7 @@ select{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid va
 .on.alarm .ob{border-left-color:var(--verm);border-left-width:6px}
 .on.sel .ob{outline:3px solid var(--blue);outline-offset:1px}
 .on.hl .ob{background:var(--yel)}
+.on.hl .ob .os,.on.hl .ob .ot{color:var(--ink)}
 .on.dim,.nd.dim,.ed.dim{opacity:.25}
 .on.later,.nd.later,.ed.later{opacity:.25}
 .od{margin:.1rem 0 .3rem .6rem;font-size:.85rem}

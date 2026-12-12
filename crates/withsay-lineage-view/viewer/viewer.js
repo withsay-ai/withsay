@@ -624,7 +624,11 @@ function boot() {
     if (e.key === 'Escape') {
       if (!help.hidden) { help.hidden = true; return; }
       if (followBox) { closeFollow(); focusSel(); return; }
-      if (st.mode !== 'graph') { dispatch({ t: 'mode', mode: 'graph' }); return; }
+      if (st.mode !== 'graph') {
+        dispatch({ t: 'mode', mode: 'graph' });
+        if (st.sel !== null) { focusSel(); } else { modeBtns.graph.focus(); }
+        return;
+      }
       if (typing && t.blur) { t.blur(); }
       return;
     }

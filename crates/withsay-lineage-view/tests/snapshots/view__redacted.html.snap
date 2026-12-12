@@ -77,8 +77,8 @@ expression: normalised(&to_html(&d))
 </svg>
 </details>
 </header>
-<div id="wl-tools" class="tools" role="toolbar" aria-label="View controls" hidden>
-</div>
+<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+</section>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
 <div class="wl-body">
@@ -90,7 +90,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #0</h3>
 <ol>
 <li id="o-0" class="on s-recorded k-claim">
-<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin, claim #1, recorded (signed), git.push, receipt #0, chain verified">
+<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin claim #1 git.push, recorded (signed), receipt #0, chain verified">
 <span class="os">origin</span> <span class="ol">claim #1</span> <span class="ot">git.push</span>
 </button>
 <details class="od">
@@ -114,7 +114,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-1" class="on s-declared k-session">
-<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin, session #1, declared, declared, receipt #0, chain verified">
+<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin session #1 declared, declared, receipt #0, chain verified">
 <span class="os">origin</span> <span class="ol">session #1</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -132,7 +132,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-2" class="on s-recorded k-verdict alarm">
-<button type="button" id="ob-2" class="ob" data-node="2" aria-label="action, CONTRADICTED at #0, recorded (signed), CONTRADICTED, receipt #0, chain verified">
+<button type="button" id="ob-2" class="ob" data-node="2" aria-label="action CONTRADICTED at #0 CONTRADICTED, recorded (signed), receipt #0, chain verified">
 <span class="os">action</span> <span class="ol">CONTRADICTED at #0</span> <span class="ot">CONTRADICTED</span>
 </button>
 <details class="od">
@@ -156,7 +156,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-3" class="on s-not_recorded k-gap">
-<button type="button" id="ob-3" class="ob" data-node="3" aria-label="output, [ block not recorded ], not recorded, not recorded, receipt #0, chain verified">
+<button type="button" id="ob-3" class="ob" data-node="3" aria-label="output [ block not recorded ] not recorded, not recorded, receipt #0, chain verified">
 <span class="os">output</span> <span class="ol">[ block not recorded ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -181,7 +181,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #1</h3>
 <ol>
 <li id="o-4" class="on s-local k-occurrence">
-<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found, file #2, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found file #2 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">file #2</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -209,7 +209,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-5" class="on s-local k-occurrence">
-<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found, file #1, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found file #1 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">file #1</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -237,7 +237,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-6" class="on s-recorded k-erratum">
-<button type="button" id="ob-6" class="ob" data-node="6" aria-label="action, erratum #1 active, recorded (signed), create, active, receipt #1, chain verified">
+<button type="button" id="ob-6" class="ob" data-node="6" aria-label="action erratum #1 active create, active, recorded (signed), receipt #1, chain verified">
 <span class="os">action</span> <span class="ol">erratum #1 active</span> <span class="ot">create, active</span>
 </button>
 <details class="od">
@@ -261,7 +261,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-7" class="on s-not_recorded k-gap">
-<button type="button" id="ob-7" class="ob" data-node="7" aria-label="output, [ inject not recorded ], not recorded, not recorded, receipt #1, chain verified">
+<button type="button" id="ob-7" class="ob" data-node="7" aria-label="output [ inject not recorded ] not recorded, not recorded, receipt #1, chain verified">
 <span class="os">output</span> <span class="ol">[ inject not recorded ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -281,7 +281,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-8" class="on s-not_recorded k-gap">
-<button type="button" id="ob-8" class="ob" data-node="8" aria-label="output, [ refusal not recorded ], not recorded, not recorded, receipt #1, chain verified">
+<button type="button" id="ob-8" class="ob" data-node="8" aria-label="output [ refusal not recorded ] not recorded, not recorded, receipt #1, chain verified">
 <span class="os">output</span> <span class="ol">[ refusal not recorded ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -301,7 +301,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-9" class="on s-not_recorded k-gap">
-<button type="button" id="ob-9" class="ob" data-node="9" aria-label="output, [ store strike not recorded ], not recorded, not recorded, receipt #1, chain verified">
+<button type="button" id="ob-9" class="ob" data-node="9" aria-label="output [ store strike not recorded ] not recorded, not recorded, receipt #1, chain verified">
 <span class="os">output</span> <span class="ol">[ store strike not recorded ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -326,7 +326,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #2</h3>
 <ol>
 <li id="o-10" class="on s-recorded k-act">
-<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action, struck at 2 locations (signed), recorded (signed), strike, receipt #2, chain verified">
+<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action struck at 2 locations (signed) strike, recorded (signed), receipt #2, chain verified">
 <span class="os">action</span> <span class="ol">struck at 2 locations (signed)</span> <span class="ot">strike</span>
 </button>
 <details class="od">
@@ -346,7 +346,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-11" class="on s-not_recorded k-gap">
-<button type="button" id="ob-11" class="ob" data-node="11" aria-label="output, [ files not reread ], not recorded, not recorded, no receipt, chain verified">
+<button type="button" id="ob-11" class="ob" data-node="11" aria-label="output [ files not reread ] not recorded, not recorded, no receipt, chain verified">
 <span class="os">output</span> <span class="ol">[ files not reread ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -368,7 +368,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-12" class="on s-recorded k-location">
-<button type="button" id="ob-12" class="ob" data-node="12" aria-label="output, file #1, recorded (signed), strike, receipt #2, chain verified">
+<button type="button" id="ob-12" class="ob" data-node="12" aria-label="output file #1 strike, recorded (signed), receipt #2, chain verified">
 <span class="os">output</span> <span class="ol">file #1</span> <span class="ot">strike</span>
 </button>
 <details class="od">
@@ -392,7 +392,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-13" class="on s-recorded k-location">
-<button type="button" id="ob-13" class="ob" data-node="13" aria-label="output, file #2, recorded (signed), strike, receipt #2, chain verified">
+<button type="button" id="ob-13" class="ob" data-node="13" aria-label="output file #2 strike, recorded (signed), receipt #2, chain verified">
 <span class="os">output</span> <span class="ol">file #2</span> <span class="ot">strike</span>
 </button>
 <details class="od">
@@ -421,7 +421,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #3</h3>
 <ol>
 <li id="o-14" class="on s-recorded k-verdict">
-<button type="button" id="ob-14" class="ob" data-node="14" aria-label="output, VERIFIED at #3 in a later session, recorded (signed), VERIFIED, same text hash, receipt #3, chain verified">
+<button type="button" id="ob-14" class="ob" data-node="14" aria-label="output VERIFIED at #3 in a later session VERIFIED, same text hash, recorded (signed), receipt #3, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #3 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -441,7 +441,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-15" class="on s-not_recorded k-gap">
-<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified">
+<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
 <span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -460,7 +460,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-16" class="on s-derived k-summary">
-<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now, struck at 2 signed locations; erratum active, derived summary, summary, receipt #3, chain verified">
+<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now struck at 2 signed locations; erratum active summary, derived summary, receipt #3, chain verified">
 <span class="os">now</span> <span class="ol">struck at 2 signed locations; erratum active</span> <span class="ot">summary</span>
 </button>
 <details class="od">

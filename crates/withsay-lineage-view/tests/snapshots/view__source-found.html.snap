@@ -76,8 +76,8 @@ expression: normalised(&to_html(&d))
 </svg>
 </details>
 </header>
-<div id="wl-tools" class="tools" role="toolbar" aria-label="View controls" hidden>
-</div>
+<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+</section>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
 <div class="wl-body">
@@ -89,7 +89,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #4</h3>
 <ol>
 <li id="o-0" class="on s-recorded k-claim">
-<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin, loyalty discount is 15%, recorded (signed), fact.value, receipt #4, chain verified">
+<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin loyalty discount is 15% fact.value, recorded (signed), receipt #4, chain verified">
 <span class="os">origin</span> <span class="ol">loyalty discount is 15%</span> <span class="ot">fact.value</span>
 </button>
 <details class="od">
@@ -110,7 +110,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-1" class="on s-declared k-session">
-<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin, claude_code session sess-a1, declared, declared, receipt #4, chain verified">
+<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin claude_code session sess-a1 declared, declared, receipt #4, chain verified">
 <span class="os">origin</span> <span class="ol">claude_code session sess-a1</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -130,7 +130,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-2" class="on s-recorded k-source">
-<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin, pricing-agreement@561ee41b253f, recorded (signed), declared, receipt #4, chain verified">
+<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin pricing-agreement@561ee41b253f declared, recorded (signed), receipt #4, chain verified">
 <span class="os">origin</span> <span class="ol">pricing-agreement@561ee41b253f</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -156,7 +156,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-3" class="on s-recorded k-use">
-<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found, VERIFIED at #4: found in the supplied source, recorded (signed), VERIFIED, found, receipt #4, chain verified">
+<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found VERIFIED at #4: found in the supplied source VERIFIED, found, recorded (signed), receipt #4, chain verified">
 <span class="os">found</span> <span class="ol">VERIFIED at #4: found in the supplied source</span> <span class="ot">VERIFIED, found</span>
 </button>
 <details class="od">
@@ -184,7 +184,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #6</h3>
 <ol>
 <li id="o-4" class="on s-recorded k-claim">
-<button type="button" id="ob-4" class="ob" data-node="4" aria-label="origin, the discount applies to annual plans, recorded (signed), fact.value, receipt #6, chain verified">
+<button type="button" id="ob-4" class="ob" data-node="4" aria-label="origin the discount applies to annual plans fact.value, recorded (signed), receipt #6, chain verified">
 <span class="os">origin</span> <span class="ol">the discount applies to annual plans</span> <span class="ot">fact.value</span>
 </button>
 <details class="od">
@@ -205,7 +205,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-5" class="on s-declared k-session">
-<button type="button" id="ob-5" class="ob" data-node="5" aria-label="origin, claude_code session sess-b2, declared, declared, receipt #6, chain verified">
+<button type="button" id="ob-5" class="ob" data-node="5" aria-label="origin claude_code session sess-b2 declared, declared, receipt #6, chain verified">
 <span class="os">origin</span> <span class="ol">claude_code session sess-b2</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -225,7 +225,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-6" class="on s-recorded k-use">
-<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found, VERIFIED at #6: found in the supplied source, recorded (signed), VERIFIED, found, receipt #6, chain verified">
+<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found VERIFIED at #6: found in the supplied source VERIFIED, found, recorded (signed), receipt #6, chain verified">
 <span class="os">found</span> <span class="ol">VERIFIED at #6: found in the supplied source</span> <span class="ot">VERIFIED, found</span>
 </button>
 <details class="od">
@@ -253,7 +253,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #9</h3>
 <ol>
 <li id="o-7" class="on s-declared k-declaration">
-<button type="button" id="ob-7" class="ob" data-node="7" aria-label="origin, declared withdrawn for t-001, effective 2026-12-10, declared, declared, receipt #9, chain verified">
+<button type="button" id="ob-7" class="ob" data-node="7" aria-label="origin declared withdrawn for t-001, effective 2026-12-10 declared, declared, receipt #9, chain verified">
 <span class="os">origin</span> <span class="ol">declared withdrawn for t-001, effective 2026-12-10</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -282,7 +282,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-8" class="on s-declared k-route">
-<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found, route retrieval, declared, declared, receipt #9, chain verified">
+<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found route retrieval declared, declared, receipt #9, chain verified">
 <span class="os">found</span> <span class="ol">route retrieval</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -306,7 +306,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-9" class="on s-not_observed k-check">
-<button type="button" id="ob-9" class="ob" data-node="9" aria-label="action, #9 on retrieval: not_observed, not observed, not_observed, receipt #9, chain verified">
+<button type="button" id="ob-9" class="ob" data-node="9" aria-label="action #9 on retrieval: not_observed not_observed, not observed, receipt #9, chain verified">
 <span class="os">action</span> <span class="ol">#9 on retrieval: not_observed</span> <span class="ot">not_observed</span>
 </button>
 <details class="od">
@@ -336,7 +336,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #13</h3>
 <ol>
 <li id="o-10" class="on s-recorded k-check">
-<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action, #13 on retrieval: control_found, recorded (signed), control_found, receipt #13, chain verified">
+<button type="button" id="ob-10" class="ob" data-node="10" aria-label="action #13 on retrieval: control_found control_found, recorded (signed), receipt #13, chain verified">
 <span class="os">action</span> <span class="ol">#13 on retrieval: control_found</span> <span class="ot">control_found</span>
 </button>
 <details class="od">
@@ -367,7 +367,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #14</h3>
 <ol>
 <li id="o-11" class="on s-recorded k-check alarm">
-<button type="button" id="ob-11" class="ob" data-node="11" aria-label="action, #14 on retrieval: leak_marker, recorded (signed), leak_marker, receipt #14, chain verified">
+<button type="button" id="ob-11" class="ob" data-node="11" aria-label="action #14 on retrieval: leak_marker leak_marker, recorded (signed), receipt #14, chain verified">
 <span class="os">action</span> <span class="ol">#14 on retrieval: leak_marker</span> <span class="ot">leak_marker</span>
 </button>
 <details class="od">
@@ -398,7 +398,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #16</h3>
 <ol>
 <li id="o-12" class="on s-declared k-route">
-<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found, route resume, declared, declared, receipt #16, chain verified">
+<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found route resume declared, declared, receipt #16, chain verified">
 <span class="os">found</span> <span class="ol">route resume</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -418,7 +418,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-13" class="on s-not_observed k-check">
-<button type="button" id="ob-13" class="ob" data-node="13" aria-label="action, #16 on resume: not_observed, not observed, not_observed, receipt #16, chain verified">
+<button type="button" id="ob-13" class="ob" data-node="13" aria-label="action #16 on resume: not_observed not_observed, not observed, receipt #16, chain verified">
 <span class="os">action</span> <span class="ol">#16 on resume: not_observed</span> <span class="ot">not_observed</span>
 </button>
 <details class="od">
@@ -444,7 +444,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-14" class="on s-not_recorded k-gap">
-<button type="button" id="ob-14" class="ob" data-node="14" aria-label="now, [ never observed ], not recorded, not recorded, receipt #16, chain verified">
+<button type="button" id="ob-14" class="ob" data-node="14" aria-label="now [ never observed ] not recorded, not recorded, receipt #16, chain verified">
 <span class="os">now</span> <span class="ol">[ never observed ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -466,7 +466,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-15" class="on s-not_recorded k-gap">
-<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified">
+<button type="button" id="ob-15" class="ob" data-node="15" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
 <span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -485,7 +485,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-16" class="on s-derived k-summary">
-<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now, found on a tested route at the newest check, derived summary, summary, receipt #16, chain verified">
+<button type="button" id="ob-16" class="ob" data-node="16" aria-label="now found on a tested route at the newest check summary, derived summary, receipt #16, chain verified">
 <span class="os">now</span> <span class="ol">found on a tested route at the newest check</span> <span class="ot">summary</span>
 </button>
 <details class="od">
@@ -507,7 +507,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-17" class="on s-not_tested k-route">
-<button type="button" id="ob-17" class="ob" data-node="17" aria-label="now, vector-index:quotes (not tested), not tested, declared, not tested, receipt #16, chain verified">
+<button type="button" id="ob-17" class="ob" data-node="17" aria-label="now vector-index:quotes (not tested) declared, not tested, not tested, receipt #16, chain verified">
 <span class="os">now</span> <span class="ol">vector-index:quotes (not tested)</span> <span class="ot">declared, not tested</span>
 </button>
 <details class="od">

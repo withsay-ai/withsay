@@ -247,7 +247,7 @@ fn t5_static_page_is_complete_without_script() {
         for (name, attrs) in &t {
             if attrs.iter().any(|a| a == "hidden") {
                 assert!(
-                    ["div", "aside", "p"].contains(&name.as_str()),
+                    ["div", "aside", "p", "section"].contains(&name.as_str()),
                     "{n}: <{name}> is hidden"
                 );
             }

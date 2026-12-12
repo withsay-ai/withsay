@@ -204,7 +204,7 @@ fn outline(doc: &Doc, ids: &BTreeMap<&str, usize>) -> String {
             "<li id=\"o-{k}\" class=\"on s-{} k-{}{alarm}\"><button type=\"button\" id=\"ob-{k}\" class=\"ob\" data-node=\"{k}\" aria-label=\"{}\"><span class=\"os\">{}</span> <span class=\"ol\">{}</span> <span class=\"ot\">{}</span></button>",
             n.standing.as_str(),
             n.kind.as_str(),
-            attr(&node_name(doc, n)),
+            attr(&node_name(doc, n, true)),
             s::stage_words(n.stage),
             text(&n.label),
             text(&n.tags.join(", "))
@@ -481,7 +481,9 @@ pub fn to_html(doc: &Doc) -> String {
         VIEWER_CSS
     );
     o.push_str(&header(doc));
-    o.push_str("<div id=\"wl-tools\" class=\"tools\" role=\"toolbar\" aria-label=\"View controls\" hidden></div>");
+    o.push_str(
+        "<section id=\"wl-tools\" class=\"tools\" aria-label=\"View controls\" hidden></section>",
+    );
     o.push_str("<div id=\"wl-live\" class=\"sr\" role=\"status\" aria-live=\"polite\"></div>");
     o.push_str("<div class=\"wl-body\">");
     p!(

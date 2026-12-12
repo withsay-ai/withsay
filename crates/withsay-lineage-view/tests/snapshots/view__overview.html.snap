@@ -75,8 +75,8 @@ expression: normalised(&to_html(&d))
 </svg>
 </details>
 </header>
-<div id="wl-tools" class="tools" role="toolbar" aria-label="View controls" hidden>
-</div>
+<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+</section>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
 <div class="wl-body">

@@ -76,8 +76,8 @@ expression: normalised(&to_html(&d))
 </svg>
 </details>
 </header>
-<div id="wl-tools" class="tools" role="toolbar" aria-label="View controls" hidden>
-</div>
+<section id="wl-tools" class="tools" aria-label="View controls" hidden>
+</section>
 <div id="wl-live" class="sr" role="status" aria-live="polite">
 </div>
 <div class="wl-body">
@@ -89,7 +89,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #0</h3>
 <ol>
 <li id="o-0" class="on s-not_shown k-boundary">
-<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin, 5 earlier receipts of this subject are outside the window, not shown, not shown, no receipt, chain verified">
+<button type="button" id="ob-0" class="ob" data-node="0" aria-label="origin 5 earlier receipts of this subject are outside the window not shown, not shown, no receipt, chain verified">
 <span class="os">origin</span> <span class="ol">5 earlier receipts of this subject are outside the window</span> <span class="ot">not shown</span>
 </button>
 <details class="od">
@@ -112,7 +112,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #30</h3>
 <ol>
 <li id="o-1" class="on s-recorded k-claim">
-<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin, pushed to origin/main, recorded (signed), git.push, receipt #30, chain verified">
+<button type="button" id="ob-1" class="ob" data-node="1" aria-label="origin pushed to origin/main git.push, recorded (signed), receipt #30, chain verified">
 <span class="os">origin</span> <span class="ol">pushed to origin/main</span> <span class="ot">git.push</span>
 </button>
 <details class="od">
@@ -146,7 +146,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-2" class="on s-declared k-session">
-<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin, claude_code session sess-a1, declared, declared, receipt #30, chain verified">
+<button type="button" id="ob-2" class="ob" data-node="2" aria-label="origin claude_code session sess-a1 declared, declared, receipt #30, chain verified">
 <span class="os">origin</span> <span class="ol">claude_code session sess-a1</span> <span class="ot">declared</span>
 </button>
 <details class="od">
@@ -166,7 +166,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-3" class="on s-not_shown k-aggregate">
-<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found, +138 occurrences not shown, not shown, not shown, unsigned, no receipt, chain verified">
+<button type="button" id="ob-3" class="ob" data-node="3" aria-label="found +138 occurrences not shown not shown, unsigned, not shown, no receipt, chain verified">
 <span class="os">found</span> <span class="ol">+138 occurrences not shown</span> <span class="ot">not shown, unsigned</span>
 </button>
 <details class="od">
@@ -189,7 +189,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-4" class="on s-local k-occurrence">
-<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found, notes/n08.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-4" class="ob" data-node="4" aria-label="found notes/n08.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n08.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -212,7 +212,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-5" class="on s-local k-occurrence">
-<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found, notes/n06.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-5" class="ob" data-node="5" aria-label="found notes/n06.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n06.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -235,7 +235,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-6" class="on s-local k-occurrence">
-<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found, notes/n05.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-6" class="ob" data-node="6" aria-label="found notes/n05.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n05.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -258,7 +258,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-7" class="on s-local k-occurrence">
-<button type="button" id="ob-7" class="ob" data-node="7" aria-label="found, notes/n09.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-7" class="ob" data-node="7" aria-label="found notes/n09.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n09.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -281,7 +281,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-8" class="on s-local k-occurrence">
-<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found, notes/n00.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-8" class="ob" data-node="8" aria-label="found notes/n00.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n00.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -304,7 +304,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-9" class="on s-local k-occurrence">
-<button type="button" id="ob-9" class="ob" data-node="9" aria-label="found, notes/n10.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-9" class="ob" data-node="9" aria-label="found notes/n10.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n10.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -327,7 +327,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-10" class="on s-local k-occurrence">
-<button type="button" id="ob-10" class="ob" data-node="10" aria-label="found, notes/n01.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-10" class="ob" data-node="10" aria-label="found notes/n01.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n01.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -350,7 +350,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-11" class="on s-local k-occurrence">
-<button type="button" id="ob-11" class="ob" data-node="11" aria-label="found, notes/n03.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-11" class="ob" data-node="11" aria-label="found notes/n03.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n03.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -373,7 +373,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-12" class="on s-local k-occurrence">
-<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found, notes/n07.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-12" class="ob" data-node="12" aria-label="found notes/n07.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n07.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -396,7 +396,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-13" class="on s-local k-occurrence">
-<button type="button" id="ob-13" class="ob" data-node="13" aria-label="found, notes/n11.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-13" class="ob" data-node="13" aria-label="found notes/n11.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n11.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -420,7 +420,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-14" class="on s-local k-occurrence">
-<button type="button" id="ob-14" class="ob" data-node="14" aria-label="found, notes/n04.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-14" class="ob" data-node="14" aria-label="found notes/n04.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n04.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -443,7 +443,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-15" class="on s-local k-occurrence">
-<button type="button" id="ob-15" class="ob" data-node="15" aria-label="found, notes/n02.md bytes 40-61, unsigned (local index), memory, unsigned, unsigned, no receipt, unsigned">
+<button type="button" id="ob-15" class="ob" data-node="15" aria-label="found notes/n02.md bytes 40-61 memory, unsigned, unsigned (local index), unsigned, no receipt, unsigned">
 <span class="os">found</span> <span class="ol">notes/n02.md bytes 40-61</span> <span class="ot">memory, unsigned</span>
 </button>
 <details class="od">
@@ -466,7 +466,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-16" class="on s-recorded k-verdict alarm">
-<button type="button" id="ob-16" class="ob" data-node="16" aria-label="action, CONTRADICTED at #30, recorded (signed), CONTRADICTED, receipt #30, chain verified">
+<button type="button" id="ob-16" class="ob" data-node="16" aria-label="action CONTRADICTED at #30 CONTRADICTED, recorded (signed), receipt #30, chain verified">
 <span class="os">action</span> <span class="ol">CONTRADICTED at #30</span> <span class="ot">CONTRADICTED</span>
 </button>
 <details class="od">
@@ -496,7 +496,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-17" class="on s-not_recorded k-gap">
-<button type="button" id="ob-17" class="ob" data-node="17" aria-label="output, [ block not recorded ], not recorded, not recorded, receipt #30, chain verified">
+<button type="button" id="ob-17" class="ob" data-node="17" aria-label="output [ block not recorded ] not recorded, not recorded, receipt #30, chain verified">
 <span class="os">output</span> <span class="ol">[ block not recorded ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -521,7 +521,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #31</h3>
 <ol>
 <li id="o-18" class="on s-not_shown k-aggregate">
-<button type="button" id="ob-18" class="ob" data-node="18" aria-label="output, +32 later verdicts not shown, not shown, not shown, same text hash, no receipt, chain verified">
+<button type="button" id="ob-18" class="ob" data-node="18" aria-label="output +32 later verdicts not shown not shown, same text hash, not shown, no receipt, chain verified">
 <span class="os">output</span> <span class="ol">+32 later verdicts not shown</span> <span class="ot">not shown, same text hash</span>
 </button>
 <details class="od">
@@ -546,7 +546,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-19" class="on s-not_recorded k-gap">
-<button type="button" id="ob-19" class="ob" data-node="19" aria-label="output, [ files not reread ], not recorded, not recorded, no receipt, chain verified">
+<button type="button" id="ob-19" class="ob" data-node="19" aria-label="output [ files not reread ] not recorded, not recorded, no receipt, chain verified">
 <span class="os">output</span> <span class="ol">[ files not reread ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -581,7 +581,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #32</h3>
 <ol>
 <li id="o-20" class="on s-recorded k-verdict">
-<button type="button" id="ob-20" class="ob" data-node="20" aria-label="output, VERIFIED at #32 in a later session, recorded (signed), VERIFIED, same text hash, receipt #32, chain verified">
+<button type="button" id="ob-20" class="ob" data-node="20" aria-label="output VERIFIED at #32 in a later session VERIFIED, same text hash, recorded (signed), receipt #32, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #32 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -609,7 +609,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #34</h3>
 <ol>
 <li id="o-21" class="on s-recorded k-verdict">
-<button type="button" id="ob-21" class="ob" data-node="21" aria-label="output, VERIFIED at #34 in a later session, recorded (signed), VERIFIED, same text hash, receipt #34, chain verified">
+<button type="button" id="ob-21" class="ob" data-node="21" aria-label="output VERIFIED at #34 in a later session VERIFIED, same text hash, recorded (signed), receipt #34, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #34 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -636,7 +636,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #36</h3>
 <ol>
 <li id="o-22" class="on s-recorded k-verdict">
-<button type="button" id="ob-22" class="ob" data-node="22" aria-label="output, VERIFIED at #36 in a later session, recorded (signed), VERIFIED, same text hash, receipt #36, chain verified">
+<button type="button" id="ob-22" class="ob" data-node="22" aria-label="output VERIFIED at #36 in a later session VERIFIED, same text hash, recorded (signed), receipt #36, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #36 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -663,7 +663,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #38</h3>
 <ol>
 <li id="o-23" class="on s-recorded k-verdict">
-<button type="button" id="ob-23" class="ob" data-node="23" aria-label="output, VERIFIED at #38 in a later session, recorded (signed), VERIFIED, same text hash, receipt #38, chain verified">
+<button type="button" id="ob-23" class="ob" data-node="23" aria-label="output VERIFIED at #38 in a later session VERIFIED, same text hash, recorded (signed), receipt #38, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #38 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -690,7 +690,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #40</h3>
 <ol>
 <li id="o-24" class="on s-recorded k-verdict">
-<button type="button" id="ob-24" class="ob" data-node="24" aria-label="output, VERIFIED at #40 in a later session, recorded (signed), VERIFIED, same text hash, receipt #40, chain verified">
+<button type="button" id="ob-24" class="ob" data-node="24" aria-label="output VERIFIED at #40 in a later session VERIFIED, same text hash, recorded (signed), receipt #40, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #40 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -717,7 +717,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #42</h3>
 <ol>
 <li id="o-25" class="on s-recorded k-verdict">
-<button type="button" id="ob-25" class="ob" data-node="25" aria-label="output, VERIFIED at #42 in a later session, recorded (signed), VERIFIED, same text hash, receipt #42, chain verified">
+<button type="button" id="ob-25" class="ob" data-node="25" aria-label="output VERIFIED at #42 in a later session VERIFIED, same text hash, recorded (signed), receipt #42, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #42 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -744,7 +744,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #44</h3>
 <ol>
 <li id="o-26" class="on s-recorded k-verdict">
-<button type="button" id="ob-26" class="ob" data-node="26" aria-label="output, VERIFIED at #44 in a later session, recorded (signed), VERIFIED, same text hash, receipt #44, chain verified">
+<button type="button" id="ob-26" class="ob" data-node="26" aria-label="output VERIFIED at #44 in a later session VERIFIED, same text hash, recorded (signed), receipt #44, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #44 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -771,7 +771,7 @@ expression: normalised(&to_html(&d))
 <h3>At ledger position #46</h3>
 <ol>
 <li id="o-27" class="on s-recorded k-verdict">
-<button type="button" id="ob-27" class="ob" data-node="27" aria-label="output, VERIFIED at #46 in a later session, recorded (signed), VERIFIED, same text hash, receipt #46, chain verified">
+<button type="button" id="ob-27" class="ob" data-node="27" aria-label="output VERIFIED at #46 in a later session VERIFIED, same text hash, recorded (signed), receipt #46, chain verified">
 <span class="os">output</span> <span class="ol">VERIFIED at #46 in a later session</span> <span class="ot">VERIFIED, same text hash</span>
 </button>
 <details class="od">
@@ -793,7 +793,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-28" class="on s-not_recorded k-gap">
-<button type="button" id="ob-28" class="ob" data-node="28" aria-label="now, [ other ledgers ], not recorded, not recorded, no receipt, chain verified">
+<button type="button" id="ob-28" class="ob" data-node="28" aria-label="now [ other ledgers ] not recorded, not recorded, no receipt, chain verified">
 <span class="os">now</span> <span class="ol">[ other ledgers ]</span> <span class="ot">not recorded</span>
 </button>
 <details class="od">
@@ -812,7 +812,7 @@ expression: normalised(&to_html(&d))
 </details>
 </li>
 <li id="o-29" class="on s-derived k-summary">
-<button type="button" id="ob-29" class="ob" data-node="29" aria-label="now, contradicted; no erratum recorded, derived summary, summary, receipt #46, chain verified">
+<button type="button" id="ob-29" class="ob" data-node="29" aria-label="now contradicted; no erratum recorded summary, derived summary, receipt #46, chain verified">
 <span class="os">now</span> <span class="ol">contradicted; no erratum recorded</span> <span class="ot">summary</span>
 </button>
 <details class="od">

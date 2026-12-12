@@ -95,18 +95,31 @@ fn note_text(doc: &Doc, n: &Node) -> String {
     }
 }
 
-/// The accessible description of a node, also its `<title>`.
-pub fn node_name(doc: &Doc, n: &Node) -> String {
-    let mut o = format!(
-        "{}, {}, {}",
-        s::stage_words(n.stage),
-        n.label,
-        s::standing_words(n.standing)
-    );
-    for t in &n.tags {
-        o.push_str(", ");
-        o.push_str(t);
-    }
+/// The accessible description of a node: its `<title>` (`button == false`) or the name of its
+/// outline button (`button == true`), which starts with the visible text so the name contains it.
+pub fn node_name(doc: &Doc, n: &Node, button: bool) -> String {
+    let mut o = if button {
+        let mut v = format!("{} {}", s::stage_words(n.stage), n.label);
+        if !n.tags.is_empty() {
+            v.push(' ');
+            v.push_str(&n.tags.join(", "));
+        }
+        v.push_str(", ");
+        v.push_str(s::standing_words(n.standing));
+        v
+    } else {
+        let mut v = format!(
+            "{}, {}, {}",
+            s::stage_words(n.stage),
+            n.label,
+            s::standing_words(n.standing)
+        );
+        for t in &n.tags {
+            v.push_str(", ");
+            v.push_str(t);
+        }
+        v
+    };
     let mut receipt = String::from("no receipt");
     for &e in &n.evidence {
         if let Some(ev) = doc.evidence.iter().find(|x| x.n == e) {
@@ -398,7 +411,7 @@ fn node_group(doc: &Doc, k: usize, b: &NodeBox) -> String {
         if alarm { " alarm" } else { "" },
         if struck { " struck" } else { "" }
     );
-    p!(o, "<title>{}</title>", text(&node_name(doc, n)));
+    p!(o, "<title>{}</title>", text(&node_name(doc, n, false)));
     let desc: Vec<String> = n.fields.iter().map(|(a, v)| format!("{a}: {v}")).collect();
     p!(o, "<desc>{}</desc>", text(&desc.join("; ")));
     o.push_str(&shapes(n.standing, alarm, b.x, b.y, b.w, b.h));
