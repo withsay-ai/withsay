@@ -47,6 +47,8 @@ pub struct Sinks {
     /// None once a write failed: the file sink is off for the rest of the process.
     file: Option<Mutex<Option<File>>>,
     http: Option<Http>,
+    /// The `--otel-file` path as given, so a withholding plan can list the file as a log channel.
+    path: Option<PathBuf>,
 }
 
 struct Http {
@@ -72,7 +74,13 @@ impl Sinks {
             None => None,
         };
         let http = a.otel_endpoint.clone().map(sender);
-        Ok((file.is_some() || http.is_some()).then_some(Sinks { file, http }))
+        let path = a.otel_file.clone();
+        Ok((file.is_some() || http.is_some()).then_some(Sinks { file, http, path }))
+    }
+
+    /// The `--otel-file` path, when one was given.
+    pub fn file_path(&self) -> Option<&Path> {
+        self.path.as_deref()
     }
 
     /// The §14.4 hook: `result` is the finished witness result, left untouched.

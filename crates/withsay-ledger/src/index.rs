@@ -310,10 +310,17 @@ fn withholding_rows(
     probe: &withsay_core::ProbeRecord,
     created: &str,
 ) -> rusqlite::Result<()> {
-    let id = probe.inputs.pointer("/withholding/id").and_then(|v| v.as_str());
+    let id = probe
+        .inputs
+        .pointer("/withholding/id")
+        .and_then(|v| v.as_str());
     match (probe.kind.as_str(), id) {
         (WITHHOLDING_KIND, Some(id)) => {
-            let rule = probe.observed.get("rule").and_then(|v| v.as_str()).unwrap_or("");
+            let rule = probe
+                .observed
+                .get("rule")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             let s = |p: &str| {
                 probe
                     .inputs
@@ -338,7 +345,12 @@ fn withholding_rows(
                         ),
                     )?;
                     let markers = probe.inputs.pointer("/withholding/markers");
-                    for (i, m) in markers.and_then(|m| m.as_array()).into_iter().flatten().enumerate() {
+                    for (i, m) in markers
+                        .and_then(|m| m.as_array())
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                    {
                         let n = |k: &str| m.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
                         c.execute(
                             "INSERT OR IGNORE INTO withheld_marker VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -353,7 +365,10 @@ fn withholding_rows(
                     }
                 }
                 "found_in_output" => {
-                    c.execute("UPDATE withholding SET sightings = sightings + 1 WHERE id = ?1", [id])?;
+                    c.execute(
+                        "UPDATE withholding SET sightings = sightings + 1 WHERE id = ?1",
+                        [id],
+                    )?;
                 }
                 "released" => {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
@@ -367,10 +382,18 @@ fn withholding_rows(
             }
         }
         (REVOCATION_KIND, _) => {
-            let Some(w) = probe.inputs.pointer("/withdrawal/ref").and_then(|v| v.as_str()) else {
+            let Some(w) = probe
+                .inputs
+                .pointer("/withdrawal/ref")
+                .and_then(|v| v.as_str())
+            else {
                 return Ok(());
             };
-            let rule = probe.observed.get("rule").and_then(|v| v.as_str()).unwrap_or("");
+            let rule = probe
+                .observed
+                .get("rule")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             let status = match rule {
                 "leak_tagged" | "leak_marker" => "found",
                 "not_observed" | "control_found" => "not_observed",
@@ -380,8 +403,16 @@ fn withholding_rows(
             if rule.starts_with("control_") {
                 return Ok(());
             }
-            let unobserved = probe.observed.get("unobserved").and_then(|v| v.as_array()).is_some_and(|a| !a.is_empty());
-            let status = if status == "not_observed" && unobserved { "incomplete" } else { status };
+            let unobserved = probe
+                .observed
+                .get("unobserved")
+                .and_then(|v| v.as_array())
+                .is_some_and(|a| !a.is_empty());
+            let status = if status == "not_observed" && unobserved {
+                "incomplete"
+            } else {
+                status
+            };
             let prev: Option<(Option<String>, Option<String>)> = c
                 .query_row(
                     "SELECT last_verify, last_verify_at FROM withholding WHERE id = ?1",
@@ -389,9 +420,14 @@ fn withholding_rows(
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
-            let Some((last, at)) = prev else { return Ok(()) };
+            let Some((last, at)) = prev else {
+                return Ok(());
+            };
             let same = at.as_deref() == Some(probe.started.as_str());
-            let keep = same && last.as_deref().is_some_and(|l| verify_rank(l) > verify_rank(status));
+            let keep = same
+                && last
+                    .as_deref()
+                    .is_some_and(|l| verify_rank(l) > verify_rank(status));
             if !keep {
                 c.execute(
                     "UPDATE withholding SET last_verify = ?2, last_verify_at = ?3 WHERE id = ?1",
@@ -780,7 +816,9 @@ impl Index {
     pub fn claim_excerpts(&self) -> Result<Vec<(u64, String)>, LedgerError> {
         let rows = self
             .conn
-            .prepare("SELECT idx, claim_json FROM receipt WHERE claim_json IS NOT NULL ORDER BY idx")?
+            .prepare(
+                "SELECT idx, claim_json FROM receipt WHERE claim_json IS NOT NULL ORDER BY idx",
+            )?
             .query_map([], |r| Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?)))?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows
@@ -809,7 +847,11 @@ impl Index {
     pub fn withholding_of_draft(&self, draft: &str) -> Result<Option<WithholdingRow>, LedgerError> {
         Ok(self
             .conn
-            .query_row(&format!("{WCOLS} WHERE draft = ?1"), [draft], withholding_row)
+            .query_row(
+                &format!("{WCOLS} WHERE draft = ?1"),
+                [draft],
+                withholding_row,
+            )
             .optional()?)
     }
 
@@ -863,8 +905,17 @@ mod withholding_tests {
     use std::time::Duration;
     use withsay_core::{Claim, ProbeRecord, ReceiptBody, Verdict};
 
-    fn receipt(kind: &str, inputs: serde_json::Value, observed: serde_json::Value, started: &str) -> ReceiptBody {
-        let ty = if kind == "source.revocation" { "source.withdrawn" } else { "subject.withheld" };
+    fn receipt(
+        kind: &str,
+        inputs: serde_json::Value,
+        observed: serde_json::Value,
+        started: &str,
+    ) -> ReceiptBody {
+        let ty = if kind == "source.revocation" {
+            "source.withdrawn"
+        } else {
+            "subject.withheld"
+        };
         let claim: Claim = serde_json::from_value(serde_json::json!({
             "id": format!("c{}", started.len() + inputs.to_string().len()), "type": ty, "text_sha256": "ab", "excerpt": "x",
             "hedged": false, "object": {}, "extracted_by": "t@0",
@@ -889,7 +940,9 @@ mod withholding_tests {
 
     fn w(rule: &str, extra: serde_json::Value) -> ReceiptBody {
         let mut obs = serde_json::json!({"rule": rule});
-        obs.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        obs.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         receipt(
             "subject.withholding",
             serde_json::json!({"withholding": {"id": "W-0000", "draft": "P-1", "subject": {"id": "lbl"}, "scope": "s",
@@ -921,15 +974,22 @@ mod withholding_tests {
             wr.append(&w("declared", serde_json::json!({}))).unwrap();
             assert_eq!(wr.index().next_index().unwrap(), 1);
             assert_eq!(wr.index().active_markers().unwrap().len(), 2);
-            wr.append(&w("found_in_output", serde_json::json!({}))).unwrap();
-            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z")).unwrap();
-            wr.append(&verify("leak_marker", "2026-12-11T01:00:00Z")).unwrap();
-            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z")).unwrap();
+            wr.append(&w("found_in_output", serde_json::json!({})))
+                .unwrap();
+            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z"))
+                .unwrap();
+            wr.append(&verify("leak_marker", "2026-12-11T01:00:00Z"))
+                .unwrap();
+            wr.append(&verify("not_observed", "2026-12-11T01:00:00Z"))
+                .unwrap();
         }
         let check = |l: &Ledger| {
             let rows = l.index().withholdings().unwrap();
             assert_eq!(rows.len(), 1);
-            assert_eq!((rows[0].id.as_str(), rows[0].sightings, rows[0].declared_idx), ("W-0000", 1, 0));
+            assert_eq!(
+                (rows[0].id.as_str(), rows[0].sightings, rows[0].declared_idx),
+                ("W-0000", 1, 0)
+            );
             // The worst result of one request stands; a later request replaces it.
             assert_eq!(rows[0].last_verify.as_deref(), Some("found"));
             assert!(rows[0].active);
@@ -939,14 +999,28 @@ mod withholding_tests {
         l.rebuild_index().unwrap();
         check(&l);
         let mut wr = l.writer(&signer, Duration::from_millis(200)).unwrap();
-        wr.append(&verify("not_observed", "2026-12-11T02:00:00Z")).unwrap();
-        wr.append(&w("restored_identical", serde_json::json!({"remaining": 1}))).unwrap();
+        wr.append(&verify("not_observed", "2026-12-11T02:00:00Z"))
+            .unwrap();
+        wr.append(&w(
+            "restored_identical",
+            serde_json::json!({"remaining": 1}),
+        ))
+        .unwrap();
         assert!(wr.index().withholding("W-0000").unwrap().unwrap().active);
         assert_eq!(
-            wr.index().withholding("W-0000").unwrap().unwrap().last_verify.as_deref(),
+            wr.index()
+                .withholding("W-0000")
+                .unwrap()
+                .unwrap()
+                .last_verify
+                .as_deref(),
             Some("not_observed")
         );
-        wr.append(&w("restored_identical", serde_json::json!({"remaining": 0}))).unwrap();
+        wr.append(&w(
+            "restored_identical",
+            serde_json::json!({"remaining": 0}),
+        ))
+        .unwrap();
         assert!(!wr.index().withholding("W-0000").unwrap().unwrap().active);
         assert!(wr.index().active_markers().unwrap().is_empty());
     }

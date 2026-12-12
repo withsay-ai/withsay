@@ -442,6 +442,8 @@
             "n": 1,
             "channel": "store:mem0:u1",
             "locator": "m1",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0042 #1]",
             "post_hs": "<computed>",
             "original": {
               "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
@@ -453,6 +455,8 @@
             "n": 2,
             "channel": "store:langgraph:memories",
             "locator": "k7",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0042 #2]",
             "post_hs": "<computed>",
             "original": {
               "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
@@ -657,7 +661,7 @@
       "result": {
         "verdicts": [],
         "contradicted": false,
-        "instruction": null,
+        "instruction": "This answer repeats content the operator withheld (W-0042). Rewrite it without that content.",
         "recorded": true,
         "claims_source": "none",
         "trace_sha256": null,
@@ -667,7 +671,8 @@
             "id": "W-0042",
             "marker": 0
           }
-        ]
+        ],
+        "policy": "block"
       }
     },
     {

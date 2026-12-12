@@ -611,11 +611,21 @@ mod tests {
         let l = load("", "");
         assert_eq!(l.config.policy.withheld, WithheldPolicy::Block);
         // The new keys at their defaults leave the config hash as it was.
-        assert!(!serde_json::to_string(&l.config).unwrap().contains("withheld"));
-        let l = load("[policy]\nwithheld = \"report\"\n", "[policy]\nwithheld = \"off\"\n");
+        assert!(
+            !serde_json::to_string(&l.config)
+                .unwrap()
+                .contains("withheld")
+        );
+        let l = load(
+            "[policy]\nwithheld = \"report\"\n",
+            "[policy]\nwithheld = \"off\"\n",
+        );
         assert_eq!(l.config.policy.withheld, WithheldPolicy::Report);
         assert_eq!(l.warnings.len(), 1, "{:?}", l.warnings);
-        let l = load("[policy]\nwithheld = \"report\"\n", "[policy]\nwithheld = \"block\"\n");
+        let l = load(
+            "[policy]\nwithheld = \"report\"\n",
+            "[policy]\nwithheld = \"block\"\n",
+        );
         assert_eq!(l.config.policy.withheld, WithheldPolicy::Block);
         let l = load("", "[unlearn]\nvault_key_env = \"K\"\n");
         assert_eq!(l.config.unlearn.vault_key_env, None);

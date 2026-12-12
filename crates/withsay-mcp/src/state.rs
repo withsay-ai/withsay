@@ -167,6 +167,79 @@ impl State {
         FromClient::Forward
     }
 
+    /// `--withhold`: the response to a `tools/call` with each matched span of its text blocks replaced by
+    /// `[withheld W-id]`; None when it is not such a response, nothing matched, or the scan could not run (the
+    /// line then goes on as it came). Only the text blocks are read: the proxy does not look into images,
+    /// resources or `structuredContent`.
+    pub(crate) fn withhold_result(&self, line: &[u8], scan: &mut crate::Scan) -> Option<Vec<u8>> {
+        let Ok(Value::Object(mut m)) = serde_json::from_slice::<Value>(line) else {
+            return None;
+        };
+        let id = m.get("id").filter(|id| !id.is_null())?;
+        if !matches!(self.asked.get(&id.to_string()), Some(Asked::ToolsCall(_))) {
+            return None;
+        }
+        let blocks = m
+            .get_mut("result")?
+            .get_mut("content")?
+            .as_array_mut()?
+            .iter_mut()
+            .filter(|b| b["type"] == "text" && b["text"].is_string())
+            .collect::<Vec<_>>();
+        let texts: Vec<String> = blocks
+            .iter()
+            .map(|b| b["text"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        if texts.iter().all(String::is_empty) {
+            return None;
+        }
+        let spans = match scan(&texts) {
+            Ok(s) if !s.is_empty() => s,
+            Ok(_) => return None,
+            Err(e) => {
+                eprintln!("withsay mcp: --withhold: {e}; the result is forwarded as it came");
+                return None;
+            }
+        };
+        let mut changed = false;
+        for (i, block) in blocks.into_iter().enumerate() {
+            let mut mine: Vec<&crate::Span> = spans.iter().filter(|s| s.text == i).collect();
+            mine.sort_by_key(|s| s.range);
+            // Overlapping spans become one, named by the first.
+            let mut merged: Vec<(usize, usize, &str)> = Vec::new();
+            for s in mine {
+                match merged.last_mut() {
+                    Some(last) if s.range.0 < last.1 => last.1 = last.1.max(s.range.1),
+                    _ => merged.push((s.range.0, s.range.1, &s.id)),
+                }
+            }
+            let text = &texts[i];
+            let mut out = String::new();
+            let mut at = 0;
+            for (a, b, id) in merged {
+                if a < at
+                    || b > text.len()
+                    || !text.is_char_boundary(a)
+                    || !text.is_char_boundary(b)
+                {
+                    continue;
+                }
+                out.push_str(&text[at..a]);
+                out.push_str(&format!("[withheld {id}]"));
+                at = b;
+                changed = true;
+            }
+            out.push_str(&text[at..]);
+            block["text"] = Value::String(out);
+        }
+        if !changed {
+            return None;
+        }
+        let mut out = serde_json::to_vec(&m).ok()?;
+        out.push(b'\n');
+        Some(out)
+    }
+
     /// Returns a replacement line only for the last page of a `tools/list` result (§9.2 (a)).
     pub(crate) fn upstream_line(&mut self, line: &[u8]) -> Option<Vec<u8>> {
         let Ok(Value::Object(mut m)) = serde_json::from_slice::<Value>(line) else {

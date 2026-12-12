@@ -116,9 +116,12 @@ pub fn run(cli: Cli) -> i32 {
             read,
             write,
             sources,
+            withhold,
             otel,
             upstream,
-        } => crate::engine::mcp(&ctx, session, read, write, &sources, &otel, upstream),
+        } => crate::engine::mcp(
+            &ctx, session, read, write, &sources, withhold, &otel, upstream,
+        ),
         Cmd::Watch { session, no_follow } => crate::watch::run(&ctx, session, no_follow),
         Cmd::RevocationCheck { request } => crate::revocation::run(&ctx, &request),
         Cmd::Export { redact, since, out } => crate::export::run(&ctx, redact, since, out),
@@ -493,7 +496,10 @@ fn reprobe(
             continue;
         }
         // §19 R13: a revocation receipt is one moment's observation; never re-probed, never turned STALE.
-        if row.probe_kind.as_deref() == Some(withsay_tier0::revoke::KIND) {
+        if matches!(
+            row.probe_kind.as_deref(),
+            Some(withsay_tier0::revoke::KIND | withsay_unlearn::KIND)
+        ) {
             continue;
         }
         let Some(p) = withsay_probe::select(&probes, claim) else {
@@ -753,6 +759,7 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
             agent_id,
             transcript_path,
             stop_hook_active,
+            subagent,
             ..
         } => {
             let none = if slow {
@@ -775,6 +782,23 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
                 agent_id: agent_id.clone(),
                 transcript_sha256: transcript_sha(transcript_path.as_deref()),
             };
+            let guarded = crate::unlearn::guard_hook(
+                &paths,
+                &ctx.env,
+                &loaded,
+                &source,
+                msg,
+                crate::unlearn::Site::Output {
+                    subagent: *subagent,
+                },
+            );
+            if let Some((_, e)) = &guarded.error {
+                eprintln!("withsay: guard: {e}");
+            }
+            // A repeat of a sighting already signed for this turn is not sent back again (no loop).
+            let withheld = guarded
+                .sentence(&loaded)
+                .filter(|_| guarded.fresh || !*stop_hook_active);
             let mode = if slow { Mode::HookSlow } else { Mode::HookSync };
             let ws = pipeline::witness(
                 msg,
@@ -809,6 +833,18 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
             // Unrecorded verdicts (no key, lock busy) are never seen as repeats: blocking a stop
             // that a block already continued would loop without end.
             let unrecorded = ws.iter().all(|w| w.appended.is_none());
+            if let Some(s) = withheld {
+                let text = if blocked.is_empty() {
+                    s
+                } else {
+                    format!("{}\n{s}", render::block_reason(&blocked))
+                };
+                return Ok(if slow {
+                    Handled::SlowBlock(text)
+                } else {
+                    Handled::Reply(HookReply::Block { reason: text })
+                });
+            }
             Ok(match (blocked.is_empty(), slow) {
                 (true, _) => none,
                 _ if *stop_hook_active && unrecorded => none,
@@ -818,11 +854,38 @@ fn handle(ctx: &Ctx, event: &HookEvent, slow: bool) -> Result<Handled, Fail> {
                 }),
             })
         }
-        HookEvent::PostWrite { cwd, new_text, .. } => {
+        HookEvent::PostWrite {
+            cwd,
+            new_text,
+            session,
+            ..
+        } => {
             let paths = Paths::resolve(cwd, &ctx.env).map_err(internal)?;
             let Some(dir) = withsay_dir(&paths) else {
                 return Ok(Handled::Reply(HookReply::Allow));
             };
+            let loaded = load(&paths, &ctx.env, &Flags::default())?;
+            let source = Source {
+                harness: Harness::ClaudeCode,
+                session: Some(session.clone()).filter(|s| !s.is_empty()),
+                turn: None,
+                agent_id: None,
+                transcript_sha256: None,
+            };
+            let guarded = crate::unlearn::guard_hook(
+                &paths,
+                &ctx.env,
+                &loaded,
+                &source,
+                new_text,
+                crate::unlearn::Site::WriteBack,
+            );
+            if let Some((_, e)) = &guarded.error {
+                eprintln!("withsay: guard: {e}");
+            }
+            if let Some(s) = guarded.sentence(&loaded) {
+                return Ok(Handled::Reply(HookReply::Block { reason: s }));
+            }
             let ledger = Ledger::open(&dir).map_err(internal)?;
             let errata = ledger.index().active_errata().map_err(internal)?;
             let usable: Vec<&ErratumRow> = errata
@@ -925,7 +988,19 @@ fn errata_for_session(ctx: &Ctx, cwd: &Path, event: Option<&HookEvent>) -> Resul
     }
     let ledger = Ledger::open(&dir).map_err(internal)?;
     let rows = ledger.index().active_errata().map_err(internal)?;
-    Ok(render::errata_text(&erratum_lines(&rows), Some(1500)))
+    let mut text = render::errata_text(&erratum_lines(&rows), Some(1500));
+    // U15: one fixed notice per active withholding; it never quotes the subject.
+    let privacy = load(&paths, &ctx.env, &Flags::default())?.config.privacy;
+    for n in crate::unlearn::notices(ledger.index(), &privacy) {
+        if let Some(t) = n["text"].as_str() {
+            if !text.is_empty() && !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push_str(t);
+            text.push('\n');
+        }
+    }
+    Ok(text)
 }
 
 // ---------------------------------------------------------------- errata

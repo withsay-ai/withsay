@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use withsay_core::{
-    ArtifactKind, Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Config, Flags, Harness,
-    Loaded, Paths, Privacy, ProbeRecord, ReceiptBody, Source, Stage, VERSION, Verdict,
-    WithheldPolicy, exit, new_id, now_rfc3339, redact_excerpt, sha256_hex,
+    ArtifactKind, Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Harness, Loaded, Paths,
+    Privacy, ProbeRecord, ReceiptBody, Source, Stage, VERSION, Verdict, WithheldPolicy, exit,
+    new_id, now_rfc3339, redact_excerpt, sha256_hex,
 };
 use withsay_ledger::{Ledger, Signer, Writer};
 use withsay_tier0::revoke;
@@ -259,14 +259,19 @@ fn valid_draft_id(s: &str) -> bool {
 }
 
 fn valid_w_id(s: &str) -> bool {
-    s.len() >= 6 && s.len() <= 24 && s.starts_with("W-") && s[2..].bytes().all(|b| b.is_ascii_digit())
+    s.len() >= 6
+        && s.len() <= 24
+        && s.starts_with("W-")
+        && s[2..].bytes().all(|b| b.is_ascii_digit())
 }
 
 fn b64(bytes: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
         for i in 0..4 {
             if i <= c.len() {
                 out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
@@ -313,6 +318,9 @@ struct Meta {
     restore_pending: Vec<u32>,
     /// `channel#state` pairs already receipted, so a resume signs only what is new.
     receipted: Vec<String>,
+    /// The sightings counted when the newest verify ran: later ones make the next result `needs_attention`.
+    #[serde(default)]
+    verified_sightings: u32,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -430,7 +438,13 @@ fn found_by_counts<'a>(occs: impl Iterator<Item = &'a wu::Occurrence>) -> Value 
     json!({"marker": m, "tag": t, "declared": d, "near": n})
 }
 
-fn claim_sha(ty: ClaimType, id: &str, kind: &str, name: &str, session: Option<&(String, String)>) -> String {
+fn claim_sha(
+    ty: ClaimType,
+    id: &str,
+    kind: &str,
+    name: &str,
+    session: Option<&(String, String)>,
+) -> String {
     let mut ident = format!("{}\n{id}\n{kind}\n{name}", ty.as_str());
     if let Some((s, t)) = session {
         ident += &format!("\n{s}\n{t}");
@@ -469,7 +483,11 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         source: Source {
             harness: Harness::Sdk,
             session: r.session.as_ref().map(|s| s.0.clone()),
-            turn: r.session.as_ref().map(|s| s.1.clone()).filter(|t| !t.is_empty()),
+            turn: r
+                .session
+                .as_ref()
+                .map(|s| s.1.clone())
+                .filter(|t| !t.is_empty()),
             agent_id: None,
             transcript_sha256: None,
         },
@@ -494,6 +512,19 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         "channel": r.channel.as_ref().map(|c| json!({"kind": c.kind.as_str(), "name": red(privacy, &c.name)})),
         "action": r.action.map(|(n, act, actor)| json!({"n": n, "act": act, "actor": actor, "mode": act})),
     });
+    // The reason templates name the scope and the channel: with excerpts off they go out as the ordinals too.
+    let mut reason = r.reason;
+    for raw in r
+        .channel
+        .iter()
+        .map(|c| c.name.as_str())
+        .chain([who.scope.as_str()])
+    {
+        let shown = red(privacy, raw);
+        if shown != raw && !raw.is_empty() {
+            reason = reason.replace(raw, &shown);
+        }
+    }
     ReceiptBody::Verdict {
         claim,
         probe: Some(ProbeRecord {
@@ -505,7 +536,7 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
             duration_ms: 0,
         }),
         verdict,
-        reason: r.reason,
+        reason: reason.chars().take(200).collect(),
     }
 }
 
@@ -554,14 +585,28 @@ struct ChannelP {
     can: Vec<String>,
     /// A connector's hints of what it cannot reach, for example a store's own history rows.
     #[serde(default)]
-    not_reached: Vec<String>,
-    /// The connector's knowledge that the vector column is reachable; `false` lists the vectors as not reached.
-    #[serde(default)]
-    vector_column: Option<bool>,
+    not_reached: Vec<Hint>,
+    /// The connector's knowledge of the vector column: its name when it can read and write it; `null` or `false`
+    /// lists the vectors as not reached; absent says nothing.
+    #[serde(default, deserialize_with = "present")]
+    vector_column: Option<Value>,
 }
 
 fn yes() -> bool {
     true
+}
+
+/// A member that may be `null` and still be told apart from one that is absent.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}
+
+/// A connector's hint: a reason alone (the channel is the store's history), or `{channel, reason}`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Hint {
+    Reason(String),
+    Named { channel: String, reason: String },
 }
 
 #[derive(Deserialize)]
@@ -640,6 +685,9 @@ struct ShowP {
     drafts: bool,
     #[serde(default)]
     state: Option<String>,
+    /// With `drafts`: stop keeping the drafts that were never applied.
+    #[serde(default)]
+    prune: bool,
 }
 
 #[derive(Deserialize)]
@@ -937,7 +985,13 @@ impl Engine {
         };
         let salt = match env.salt() {
             Some(s) => s,
-            None if !env.ledger.index().withholdings().map_err(internal)?.is_empty() => {
+            None if !env
+                .ledger
+                .index()
+                .withholdings()
+                .map_err(internal)?
+                .is_empty() =>
+            {
                 return Err(salt_missing());
             }
             None => wu::load_or_create_salt(&self.paths.key_dir).map_err(vmap)?,
@@ -952,7 +1006,7 @@ impl Engine {
         for c in p.channels {
             if c.kind != ChannelKind::Store {
                 return Err(bad(
-                    "params.channels[].kind: only store channels are passed to a plan",
+                    "params.channels[].kind: only store channels are given to a plan",
                 ));
             }
             if !chars_between(&c.name, 1, 100) || !plain_name(&c.name) {
@@ -986,18 +1040,27 @@ impl Engine {
             if !c.complete {
                 truncated.push(channel_label(&ch));
             }
-            if c.vector_column == Some(false) {
+            if matches!(c.vector_column, Some(Value::Null | Value::Bool(false))) {
                 no_vector.push(ch.clone());
             }
-            hints.extend(c.not_reached.into_iter().map(|r| {
-                (
-                    Channel {
-                        kind: ChannelKind::History,
-                        name: format!("{}:history", ch.name),
-                    },
-                    r,
-                )
-            }));
+            for h in c.not_reached {
+                hints.push(match h {
+                    Hint::Reason(r) => (
+                        Channel {
+                            kind: ChannelKind::History,
+                            name: format!("{}:history", ch.name),
+                        },
+                        r,
+                    ),
+                    Hint::Named { channel, reason } => (
+                        parse_channel(&channel).unwrap_or(Channel {
+                            kind: ChannelKind::History,
+                            name: channel,
+                        }),
+                        reason,
+                    ),
+                });
+            }
             stores.push((ch, c.items, c.complete));
         }
 
@@ -1126,6 +1189,29 @@ impl Engine {
                 }
             }
         }
+        // The daemon's own `--otel-file` is a log channel: found when it quotes a marker, never edited.
+        if let Some(p) = self.otel.as_ref().and_then(|o| o.file_path()) {
+            let abs = if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                self.ctx.cwd.join(p)
+            };
+            if let Ok(t) = std::fs::read_to_string(&abs)
+                && t.len() <= MAX_TEXT
+                && {
+                    let f = revoke::fold(&t);
+                    folded.iter().any(|m| f.contains(m.as_str()))
+                }
+            {
+                extra.push((
+                    Channel {
+                        kind: ChannelKind::Log,
+                        name: rel_to(&env.root, &abs.display().to_string()),
+                    },
+                    "logs and traces written before the withholding are not edited".into(),
+                ));
+            }
+        }
         extra.extend(hints);
         for c in &no_vector {
             let hit = stores.iter().any(|(s, items, _)| {
@@ -1141,7 +1227,8 @@ impl Engine {
                         kind: ChannelKind::Vector,
                         name: c.name.clone(),
                     },
-                    "the embedding of a withheld item stays: the vector column was not named".into(),
+                    "the embedding of a withheld item stays: the vector column was not named"
+                        .into(),
                 ));
             }
         }
@@ -1162,6 +1249,18 @@ impl Engine {
             delete: delete.clone(),
         };
         let mut plan = wu::plan(&subject, &files, &stores, &extra, &opts, &salt);
+        if p.extend.is_none() {
+            // Two subjects with the same text but another label, scope or purpose are two drafts.
+            let who = format!(
+                "{}\n{}\n{}\n{}",
+                plan.draft,
+                subject.id,
+                subject.scope,
+                subject.purpose.as_deref().unwrap_or("")
+            );
+            plan.draft = format!("P-{}", &sha256_hex(who.as_bytes())[..8]);
+            reseal(&mut plan);
+        }
         let mut truncated_all = truncated;
         let mut meta = Meta {
             label: subject.id.clone(),
@@ -1377,7 +1476,8 @@ fn actions_json(actions: &[Action], receipts: &BTreeMap<u32, String>) -> Vec<Val
         .iter()
         .filter(|a| !matches!(a.state, ActionState::Planned | ActionState::Intent))
         .map(|a| {
-            let mut v = json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n)});
+            let mut v =
+                json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n)});
             if let Some(w) = state_why(&a.state) {
                 v["why"] = json!(w);
             }
@@ -1401,7 +1501,8 @@ impl Engine {
         }
         let _g = lock();
         let mut env = self.uenv()?;
-        let salt = env.salt().ok_or_else(salt_missing)?;
+        // A draft that does not exist is not_found before a missing salt is reported.
+        let salt_opt = env.salt();
         let mut vault = env.open_vault()?;
         let privacy = env.loaded.config.privacy.clone();
         let sha = env.loaded.config_sha256.clone();
@@ -1448,6 +1549,7 @@ impl Engine {
                 (plan, meta, w, None)
             }
         };
+        let salt = salt_opt.ok_or_else(salt_missing)?;
         let mut meta_now = meta.clone();
         // Caller occurrences: what the client read now must still be what the plan saw (§5).
         let mut intent: BTreeMap<u32, &ApplyItem> = BTreeMap::new();
@@ -1593,11 +1695,27 @@ impl Engine {
 
 // ------------------------------------------------------------------------------------------------ unlearn_report
 
-fn open_withholding(env: &Env, vault: &Vault, w: &str) -> Result<(wu::vault::Manifest, Meta), OpError> {
+fn open_withholding(
+    env: &Env,
+    vault: &Vault,
+    w: &str,
+) -> Result<(wu::vault::Manifest, Meta), OpError> {
+    if valid_draft_id(w) {
+        return Err(op_err(
+            "not_found",
+            format!("{w} is a draft, not a withholding"),
+        ));
+    }
     if !valid_w_id(w) {
         return Err(bad("params.id: expected W-<digits>"));
     }
-    if env.ledger.index().withholding(w).map_err(internal)?.is_none() {
+    if env
+        .ledger
+        .index()
+        .withholding(w)
+        .map_err(internal)?
+        .is_none()
+    {
         return Err(op_err("not_found", format!("no withholding {w}")));
     }
     let m = vault.manifest(w).map_err(vmap)?;
@@ -1630,7 +1748,10 @@ impl Engine {
             let ok_state = if applying {
                 matches!(r.state.as_str(), "applied" | "skipped" | "failed")
             } else {
-                matches!(r.state.as_str(), "restored" | "restored_new_id" | "not_restored")
+                matches!(
+                    r.state.as_str(),
+                    "restored" | "restored_new_id" | "not_restored"
+                )
             };
             let pending = a.is_some_and(|a| {
                 if applying {
@@ -1687,7 +1808,11 @@ impl Engine {
                 (None, _) => Readback::None,
             };
             readbacks.insert(r.n, rb.as_str());
-            a.post = r.readback.as_deref().map(|t| wu::hs(&salt, t)).or(a.post.take());
+            a.post = r
+                .readback
+                .as_deref()
+                .map(|t| wu::hs(&salt, t))
+                .or(a.post.take());
             a.state = match r.state.as_str() {
                 "applied" => ActionState::Applied,
                 "skipped" => ActionState::Skipped(why),
@@ -1709,68 +1834,83 @@ impl Engine {
             if mine.is_empty() {
                 continue;
             }
-            let has = |f: fn(&ActionState) -> bool| mine.iter().any(|a| f(&a.state));
-            let rule = if applying {
-                if has(|s| matches!(s, ActionState::Failed(_))) {
-                    Rule::Failed
-                } else if has(|s| matches!(s, ActionState::Skipped(_))) {
-                    Rule::Skipped
+            // An apply report is one receipt per channel; a restore report is one per action (each has its own
+            // outcome: restored, restored under a new id, not restored).
+            let units: Vec<Vec<&Action>> = if applying {
+                vec![mine]
+            } else {
+                mine.into_iter().map(|a| vec![a]).collect()
+            };
+            for mine in units {
+                let has = |f: fn(&ActionState) -> bool| mine.iter().any(|a| f(&a.state));
+                let rule = if applying {
+                    if has(|s| matches!(s, ActionState::Failed(_))) {
+                        Rule::Failed
+                    } else if has(|s| matches!(s, ActionState::Skipped(_))) {
+                        Rule::Skipped
+                    } else {
+                        Rule::AppliedReported
+                    }
+                } else if has(|s| matches!(s, ActionState::NotRestored(_))) {
+                    Rule::NotRestored
+                } else if has(|s| matches!(s, ActionState::RestoredNewId)) {
+                    Rule::RestoredNewId
                 } else {
-                    Rule::AppliedReported
+                    Rule::RestoredReported
+                };
+                let rbs: Vec<&str> = mine.iter().map(|a| readbacks[&a.n]).collect();
+                let readback = if rbs.contains(&"differs") {
+                    Readback::Differs
+                } else if rbs.iter().all(|r| *r == "match") {
+                    Readback::Match
+                } else {
+                    Readback::None
+                };
+                let count = |f: fn(&ActionState) -> bool| {
+                    mine.iter().filter(|a| f(&a.state)).count() as u32
+                };
+                let counts = Counts {
+                    items: mine.len() as u32,
+                    readback,
+                    occurrences: group.len() as u32,
+                    applied: count(|s| matches!(s, ActionState::Applied)),
+                    ..Counts::default()
+                };
+                let why = mine.iter().find_map(|a| state_why(&a.state));
+                let mut o = base_observed(rule);
+                set(&mut o, "occurrences", json!(mine.len()));
+                set(&mut o, "applied", json!(counts.applied));
+                set(
+                    &mut o,
+                    "skipped",
+                    json!(count(|s| matches!(s, ActionState::Skipped(_)))),
+                );
+                set(
+                    &mut o,
+                    "failed",
+                    json!(count(|s| matches!(s, ActionState::Failed(_)))),
+                );
+                set(&mut o, "readback", json!(readback.as_str()));
+                set(
+                    &mut o,
+                    "found_by",
+                    found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
+                );
+                if !applying {
+                    set(&mut o, "remaining", json!(left));
                 }
-            } else if has(|s| matches!(s, ActionState::NotRestored(_))) {
-                Rule::NotRestored
-            } else if has(|s| matches!(s, ActionState::RestoredNewId)) {
-                Rule::RestoredNewId
-            } else {
-                Rule::RestoredReported
-            };
-            let rbs: Vec<&str> = mine.iter().map(|a| readbacks[&a.n]).collect();
-            let readback = if rbs.contains(&"differs") {
-                Readback::Differs
-            } else if rbs.iter().all(|r| *r == "match") {
-                Readback::Match
-            } else {
-                Readback::None
-            };
-            let count = |f: fn(&ActionState) -> bool| mine.iter().filter(|a| f(&a.state)).count() as u32;
-            let counts = Counts {
-                items: mine.len() as u32,
-                readback,
-                occurrences: group.len() as u32,
-                applied: count(|s| matches!(s, ActionState::Applied)),
-                ..Counts::default()
-            };
-            let why = mine.iter().find_map(|a| state_why(&a.state));
-            let mut o = base_observed(rule);
-            set(&mut o, "occurrences", json!(mine.len()));
-            set(&mut o, "applied", json!(counts.applied));
-            set(
-                &mut o,
-                "skipped",
-                json!(count(|s| matches!(s, ActionState::Skipped(_)))),
-            );
-            set(
-                &mut o,
-                "failed",
-                json!(count(|s| matches!(s, ActionState::Failed(_)))),
-            );
-            set(&mut o, "readback", json!(readback.as_str()));
-            set(&mut o, "found_by", found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))));
-            if !applying {
-                set(&mut o, "remaining", json!(left));
-            }
-            let (_, hash) = tx.put(Rcpt {
-                rule,
-                channel: Some(ch.clone()),
-                session: None,
-                action: first_action(&mine),
-                observed: o,
-                reason: wu::reason(rule, &ch, &counts, why),
-                markers: None,
-            })?;
-            for a in &mine {
-                receipts.insert(a.n, hash.clone());
+                let (_, hash) = tx.put(Rcpt {
+                    rule,
+                    channel: Some(ch.clone()),
+                    session: None,
+                    action: first_action(&mine),
+                    observed: o,
+                    reason: wu::reason(rule, &ch, &counts, why),
+                    markers: None,
+                })?;
+                for a in &mine {
+                    receipts.insert(a.n, hash.clone());
+                }
             }
         }
         let done = tx.finish(&sha)?;
@@ -1866,8 +2006,17 @@ impl Engine {
         let todo: Vec<&Action> = m0
             .actions
             .iter()
-            .filter(|a| chosen(a) && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_)))
+            .filter(|a| {
+                chosen(a) && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
+            })
             .collect();
+        // A wrong key is refused up front, with nothing changed (U13).
+        if let Some(a) = todo.first()
+            && let Err(e) = vault.original(&p.id, a.n)
+            && e.starts_with("invalid_state")
+        {
+            return Err(vmap(e));
+        }
         if p.dry_run {
             let actions: Vec<Value> = todo
                 .iter()
@@ -1954,7 +2103,9 @@ impl Engine {
             let file = mine.iter().all(|a| a.actor == Actor::Daemon);
             let all_back = mine.iter().all(|a| a.state == ActionState::Restored);
             let (pre, post) = file_span(&lines, &mine);
-            let now = file.then(|| file_hash(&env.root.join(&occ_of(&m.plan, mine[0]).locator))).flatten();
+            let now = file
+                .then(|| file_hash(&env.root.join(&occ_of(&m.plan, mine[0]).locator)))
+                .flatten();
             let identical = file && all_back && pre.is_some() && now == pre;
             let rule = if identical {
                 Rule::RestoredIdentical
@@ -1970,10 +2121,18 @@ impl Engine {
             set(
                 &mut o,
                 "applied",
-                json!(mine.iter().filter(|a| a.state == ActionState::Restored).count()),
+                json!(
+                    mine.iter()
+                        .filter(|a| a.state == ActionState::Restored)
+                        .count()
+                ),
             );
             set(&mut o, "remaining", json!(left));
-            set(&mut o, "found_by", found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))));
+            set(
+                &mut o,
+                "found_by",
+                found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
+            );
             if file {
                 set(&mut o, "pre_sha256", json!(pre));
                 set(&mut o, "post_sha256", json!(post));
@@ -2049,6 +2208,24 @@ impl Engine {
         let rows = env.ledger.index().withholdings().map_err(internal)?;
         let Some(id) = p.id else {
             if p.drafts {
+                let mut pruned = 0;
+                if p.prune {
+                    for d in vault.drafts().map_err(vmap)? {
+                        let applied = env
+                            .ledger
+                            .index()
+                            .withholding_of_draft(&d)
+                            .map_err(internal)?
+                            .is_some();
+                        if !applied {
+                            let _ = std::fs::remove_file(
+                                vault.dir().join("drafts").join(format!("{d}.rec")),
+                            );
+                            let _ = std::fs::remove_file(meta_path(&env.vault, &d));
+                            pruned += 1;
+                        }
+                    }
+                }
                 let drafts: Vec<Value> = vault
                     .drafts()
                     .map_err(vmap)?
@@ -2058,7 +2235,11 @@ impl Engine {
                         json!({"draft": d, "label": label})
                     })
                     .collect();
-                return Ok(json!({"drafts": drafts}));
+                let mut out = json!({"drafts": drafts});
+                if p.prune {
+                    out["pruned"] = json!(pruned);
+                }
+                return Ok(out);
             }
             let mut out = Vec::new();
             for r in &rows {
@@ -2215,6 +2396,7 @@ impl Guarded {
 
 /// Matches `texts` against the active markers of the ledger and, with `record`, signs one sighting per (withholding,
 /// session, turn). Never opens the vault. The caller must not hold the engine lock.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn guard(
     paths: &Paths,
     env: &withsay_core::Env,
@@ -2279,7 +2461,16 @@ pub(crate) fn guard(
         return g;
     };
     let _g = lock();
-    match record_sightings(&mut ledger, &signer, loaded, &g.hits, src, site, reply, wait) {
+    match record_sightings(
+        &mut ledger,
+        &signer,
+        loaded,
+        &g.hits,
+        src,
+        site,
+        reply,
+        wait,
+    ) {
         Ok(fresh) => g.fresh = fresh,
         Err(m) => g.error = Some(("internal", format!("not recorded: {m}"))),
     }
@@ -2387,7 +2578,16 @@ pub(crate) fn guard_hook(
     text: &str,
     site: Site,
 ) -> Guarded {
-    guard(paths, env, loaded, &[tail(text, HOOK_BOUND)], src, site, true, HOOK_WAIT)
+    guard(
+        paths,
+        env,
+        loaded,
+        &[tail(text, HOOK_BOUND)],
+        src,
+        site,
+        true,
+        HOOK_WAIT,
+    )
 }
 
 fn hits_json(hits: &[wu::Sighting], ranges: bool) -> Vec<Value> {
@@ -2404,11 +2604,26 @@ fn hits_json(hits: &[wu::Sighting], ranges: bool) -> Vec<Value> {
 
 impl Engine {
     /// `witness` gains `withheld`: the hit list without ranges.
-    pub(crate) fn witness_guard(&self, loaded: &Loaded, source: &Source, text: &str, result: &mut Value) {
+    pub(crate) fn witness_guard(
+        &self,
+        loaded: &Loaded,
+        source: &Source,
+        text: &str,
+        result: &mut Value,
+    ) {
         let site = Site::Output {
             subagent: source.agent_id.is_some(),
         };
-        let g = guard(&self.paths, &self.ctx.env, loaded, &[text], source, site, true, WRITER_WAIT);
+        let g = guard(
+            &self.paths,
+            &self.ctx.env,
+            loaded,
+            &[text],
+            source,
+            site,
+            true,
+            WRITER_WAIT,
+        );
         if !g.hits.is_empty() {
             let policy = loaded.config.policy.withheld;
             result["withheld"] = json!(hits_json(&g.hits, false));
@@ -2463,6 +2678,9 @@ impl Engine {
         if g.truncated {
             out["truncated"] = json!(true);
         }
+        if !g.hits.is_empty() {
+            out["reply"] = json!(g.reply);
+        }
         Ok(out)
     }
 }
@@ -2473,7 +2691,7 @@ impl Engine {
     pub(crate) fn unlearn_verify(&self, p: &Value) -> Result<Value, OpError> {
         let p: VerifyP = params(p)?;
         // What the vault and the index know, read under the lock; the check takes its own.
-        let (req, salt, sightings, unreached, acted) = {
+        let (req, salt, sightings, unreached, acted, attention) = {
             let _g = lock();
             let env = self.uenv()?;
             let vault = env.open_vault()?;
@@ -2484,7 +2702,26 @@ impl Engine {
                 .withholding(&p.id)
                 .map_err(internal)?
                 .ok_or_else(|| op_err("not_found", format!("no withholding {}", p.id)))?;
-            let salt = env.salt().ok_or_else(salt_missing)?;
+            // Without the salt the check still runs (its hashes are salted with a throwaway one) and the result
+            // is `needs_attention`: the guard cannot match this withholding (§17 red-team 17).
+            let salt_opt = env.salt();
+            let salt = match salt_opt {
+                Some(s) => s,
+                None if m.recovery == RecoveryMode::None => return Err(salt_missing()),
+                None => {
+                    let mut b = [0u8; 32];
+                    getrandom::fill(&mut b).map_err(|e| internal(e.to_string()))?;
+                    b
+                }
+            };
+            let attention = salt_opt.is_none()
+                || row.sightings > meta.verified_sightings
+                || m.actions.iter().any(|a| {
+                    !matches!(
+                        a.state,
+                        ActionState::Applied | ActionState::Restored | ActionState::RestoredNewId
+                    )
+                });
             let registered: BTreeSet<String> = env
                 .ledger
                 .index()
@@ -2495,7 +2732,7 @@ impl Engine {
                 .collect();
             let markers: Vec<String> = if m.recovery == RecoveryMode::None {
                 let given = p.markers.clone().ok_or_else(|| {
-                    bad("params.markers: this withholding kept no copy, so the markers must be passed again")
+                    bad("params.markers: this withholding kept no copy, so the markers must be given again")
                 })?;
                 for (i, g) in given.iter().enumerate() {
                     if !registered.contains(&wu::hs(&salt, &revoke::fold(g))) {
@@ -2511,7 +2748,12 @@ impl Engine {
                     .subject(&p.id)
                     .map_err(vmap)?
                     .map(|s| s.markers)
-                    .ok_or_else(|| op_err("invalid_state", "the vault holds no subject for this withholding"))?
+                    .ok_or_else(|| {
+                        op_err(
+                            "invalid_state",
+                            "the vault holds no subject for this withholding",
+                        )
+                    })?
             };
             let req = json!({
                 "withdrawal": {
@@ -2527,14 +2769,23 @@ impl Engine {
                 .iter()
                 .map(|a| channel_label(&occ_of(&m.plan, a).channel))
                 .collect();
-            (req, salt, row.sightings, m.plan.not_reached.clone(), acted)
+            (
+                req,
+                salt,
+                row.sightings,
+                m.plan.not_reached.clone(),
+                acted,
+                attention,
+            )
         };
         let mut req = req;
         if req["context"].is_null() {
             req.as_object_mut().map(|o| o.remove("context"));
         }
         if req["withdrawal"]["purpose"].is_null() {
-            req["withdrawal"].as_object_mut().map(|o| o.remove("purpose"));
+            req["withdrawal"]
+                .as_object_mut()
+                .map(|o| o.remove("purpose"));
         }
         if req["control"].is_null() {
             req.as_object_mut().map(|o| o.remove("control"));
@@ -2543,7 +2794,7 @@ impl Engine {
         let leak = res["status"] == "leak";
         res["status"] = json!(if leak {
             "found"
-        } else if !unreached.is_empty() {
+        } else if !unreached.is_empty() || attention {
             "needs_attention"
         } else if res["status"] == "incomplete" {
             "incomplete"
@@ -2556,6 +2807,14 @@ impl Engine {
             .filter_map(|r| r["name"].as_str().map(String::from))
             .chain(p.unobserved.iter().cloned())
             .collect();
+        {
+            let _g = lock();
+            let env = self.uenv()?;
+            if let Some(mut meta) = load_meta(&env.vault, &p.id) {
+                meta.verified_sightings = sightings;
+                save_meta(&env.vault, &p.id, &meta)?;
+            }
+        }
         res["id"] = json!(p.id);
         res["sightings"] = json!(sightings);
         res["not_tested"] = json!(acted.difference(&tested).collect::<Vec<_>>());
@@ -2575,11 +2834,803 @@ pub struct Args {
 }
 
 #[derive(clap::Subcommand)]
+#[allow(clippy::large_enum_variant)]
 enum Sub {
-    Todo,
+    /// Find where a subject appears and write a draft. Changes nothing.
+    Plan(PlanA),
+    /// Apply a draft: write placeholders into the files it names and sign what was done.
+    Apply(ApplyA),
+    /// Look for the subject in what tested routes return.
+    Verify(VerifyA),
+    /// Put back what a withholding replaced, byte for byte, or stop its guard.
+    Restore(RestoreA),
+    /// Print one withholding or draft.
+    Show(ShowA),
+    /// List withholdings, newest first, or drafts.
+    List(ListA),
+    /// Draw a withholding (not available in this version).
+    Lineage(LineageA),
 }
 
-pub(crate) fn run(_ctx: &Ctx, _a: Args) -> Out {
-    let _ = (Fail(0, String::new()), cmd::usage(""), exit::OK, Verdict::Verified, b64(b""));
-    Ok(0)
+#[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("subject").required(true).args(["text", "text_file", "file", "source", "claim"])))]
+struct PlanA {
+    /// The subject as text; it is its own marker unless --marker is given.
+    #[arg(long, value_name = "STR")]
+    text: Option<String>,
+    #[arg(long, value_name = "PATH")]
+    text_file: Option<PathBuf>,
+    /// A file, or a byte range of it (PATH:START-END).
+    #[arg(long, value_name = "PATH[:START-END]")]
+    file: Option<String>,
+    /// A document: its hash stays the plain join key of a source check.
+    #[arg(long, value_name = "NAME=PATH")]
+    source: Option<String>,
+    /// A recorded claim; its stored excerpt is the subject.
+    #[arg(long, value_name = "ID")]
+    claim: Option<String>,
+    /// A passage whose presence marks the subject (12 to 512 characters after folding). Repeatable.
+    #[arg(long, value_name = "STR")]
+    marker: Vec<String>,
+    /// A file with one marker per line.
+    #[arg(long, value_name = "PATH")]
+    marker_file: Option<PathBuf>,
+    #[arg(long, value_name = "VERSION")]
+    tag: Vec<String>,
+    #[arg(long, value_name = "NAME")]
+    label: Option<String>,
+    #[arg(long, value_name = "NAME")]
+    scope: Option<String>,
+    #[arg(long, value_name = "NAME")]
+    purpose: Option<String>,
+    #[arg(long, value_name = "GLOB")]
+    paths: Vec<String>,
+    #[arg(long, value_name = "PATH")]
+    derived: Vec<String>,
+    /// Act on a near match too, by its number.
+    #[arg(long, value_name = "N")]
+    also: Vec<u32>,
+    #[arg(long, value_enum, default_value = "span")]
+    scope_file: ScopeFileArg,
+    #[arg(long, conflicts_with = "no_recovery")]
+    recovery: bool,
+    #[arg(long)]
+    no_recovery: bool,
+    /// Also write the plan as JSON (it never holds subject text).
+    #[arg(long, value_name = "PATH")]
+    out: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ScopeFileArg {
+    Span,
+    Whole,
+}
+
+#[derive(clap::Args)]
+struct ApplyA {
+    draft: String,
+    #[arg(long)]
+    yes: bool,
+    #[arg(long)]
+    dry_run: bool,
+    #[arg(long)]
+    resume: bool,
+}
+
+#[derive(clap::Args)]
+struct VerifyA {
+    id: String,
+    /// Routes, control and unobserved as JSON: a file, or `-` for stdin.
+    #[arg(long, value_name = "PATH|-")]
+    request: Option<String>,
+    /// The markers again, one per line (needed when no copy was kept).
+    #[arg(long, value_name = "PATH")]
+    marker_file: Option<PathBuf>,
+}
+
+#[derive(clap::Args)]
+struct RestoreA {
+    id: String,
+    #[arg(long, value_name = "NAME")]
+    channel: Vec<String>,
+    #[arg(long)]
+    dry_run: bool,
+    /// Stop the guard and the notice without restoring anything.
+    #[arg(long)]
+    release_only: bool,
+}
+
+#[derive(clap::Args)]
+struct ShowA {
+    id: String,
+    /// Print the withheld bytes: to a terminal or --out only, never with --json.
+    #[arg(long)]
+    content: bool,
+    #[arg(long, value_name = "PATH", requires = "content")]
+    out: Option<PathBuf>,
+}
+
+#[derive(clap::Args)]
+struct ListA {
+    #[arg(long, value_name = "STATE")]
+    state: Option<String>,
+    #[arg(long)]
+    drafts: bool,
+    /// With --drafts: stop keeping drafts that were never applied.
+    #[arg(long, requires = "drafts")]
+    prune: bool,
+}
+
+#[derive(clap::Args)]
+struct LineageA {
+    id: String,
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    rest: Vec<String>,
+}
+
+/// An op's error as the command's exit: 64 for a bad request and for the named states, 1 otherwise.
+fn fail(e: OpError, usage_codes: &[&str]) -> Fail {
+    if e.message.contains("not initialised") {
+        return Fail(exit::INTERNAL, e.message);
+    }
+    if e.code == "bad_request" || usage_codes.contains(&e.code) {
+        return cmd::usage(e.message);
+    }
+    Fail(exit::INTERNAL, e.message)
+}
+
+struct View {
+    redact: bool,
+    json: bool,
+    color: bool,
+}
+
+impl View {
+    /// A label, locator or name; with --redact a salted-free short hash stands in.
+    fn s(&self, v: &str) -> String {
+        if self.redact {
+            format!("#{}", &sha256_hex(v.as_bytes())[..8])
+        } else {
+            v.chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect()
+        }
+    }
+}
+
+fn s_of(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+
+fn print_lists(v: &View, plan: &Value) -> String {
+    let mut out = String::new();
+    let nr = plan["not_reached"].as_array().cloned().unwrap_or_default();
+    if nr.is_empty() {
+        out += "found, not reached: none\n";
+    }
+    for r in &nr {
+        out += &format!(
+            "found, not reached: {}: {}\n",
+            v.s(s_of(&r["channel"])),
+            s_of(&r["reason"])
+        );
+    }
+    if let Some(ss) = plan["sessions"].as_array().filter(|s| !s.is_empty()) {
+        for s in ss {
+            out += &format!(
+                "session {}: restart or compact this session (a resume reloads it)\n",
+                v.s(s_of(s))
+            );
+        }
+    }
+    out += "never reached by any withholding:\n";
+    for n in wu::NOT_REACHED {
+        out += &format!("  {n}\n");
+    }
+    out
+}
+
+fn plan_text(v: &View, plan: &Value) -> String {
+    let mut out = format!("{}\n", wu::HEADER);
+    for o in plan["occurrences"].as_array().into_iter().flatten() {
+        let act = match s_of(&o["act"]) {
+            "none" => "not acted on".to_string(),
+            a => format!("{a} (would be withheld)"),
+        };
+        out += &format!(
+            "{} {} {} {} -> {act}\n",
+            o["n"],
+            v.s(s_of(&o["channel"])),
+            v.s(s_of(&o["locator"])),
+            s_of(&o["found_by"]),
+        );
+    }
+    out += "stores: none passed\n";
+    out + &print_lists(v, plan)
+}
+
+fn receipt_lines(v: &View, res: &Value) -> String {
+    let now = now_rfc3339();
+    let mut out = String::new();
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        let verdict = serde_json::from_value::<Verdict>(r["verdict"].clone())
+            .unwrap_or(Verdict::Unverifiable);
+        let line = crate::render::Line {
+            label: wu::KIND.into(),
+            detail: s_of(&r["rule"]).into(),
+            verdict,
+        };
+        out += &crate::render::watch_line(
+            r["index"].as_u64().unwrap_or_default(),
+            &now,
+            &line,
+            &v.s(s_of(&r["channel"])),
+            v.color,
+        );
+        out.push('\n');
+    }
+    out
+}
+
+fn recovery_line(word: &str) -> &'static str {
+    match word {
+        "vault" => "recovery: vault",
+        "vault_encrypted" => "recovery: vault (encrypted)",
+        _ => "recovery: none",
+    }
+}
+
+fn read_lines(ctx: &Ctx, p: &Path) -> Result<Vec<String>, Fail> {
+    let t = std::fs::read_to_string(ctx.cwd.join(p))
+        .map_err(|e| cmd::usage(format!("{}: {e}", p.display())))?;
+    Ok(t.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect())
+}
+
+fn clip_chars(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
+    let engine = Engine::new(ctx)?;
+    let privacy_off = engine
+        .config()
+        .map(|l| !l.config.privacy.store_excerpts)
+        .unwrap_or(false);
+    let v = View {
+        redact: a.redact || privacy_off,
+        json: ctx.g.json,
+        color: ctx.color(),
+    };
+    if v.redact && !ctx.g.json {
+        eprintln!("redacted: labels, locators, channel names and paths are shown as hashes");
+    }
+    match a.cmd {
+        Sub::Plan(p) => plan_cmd(ctx, &engine, &v, p),
+        Sub::Apply(p) => apply_cmd(ctx, &engine, &v, p),
+        Sub::Verify(p) => verify_cmd(ctx, &engine, &v, p),
+        Sub::Restore(p) => restore_cmd(ctx, &engine, &v, p),
+        Sub::Show(p) => show_cmd(ctx, &engine, &v, p),
+        Sub::List(p) => list_cmd(ctx, &engine, &v, p),
+        Sub::Lineage(_) => Err(cmd::usage(
+            "withsay unlearn lineage is not available in this version",
+        )),
+    }
+}
+
+fn emit(ctx: &Ctx, v: &View, json: &Value, text: String) {
+    if v.json {
+        ctx.say(&json.to_string());
+    } else if !ctx.g.quiet {
+        print!("{text}");
+    }
+}
+
+fn plan_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: PlanA) -> Out {
+    let read = |p: &Path| {
+        std::fs::read_to_string(ctx.cwd.join(p))
+            .map_err(|e| cmd::usage(format!("{}: {e}", p.display())))
+    };
+    let mut document = None;
+    let (text, mut label): (String, Option<String>) = if let Some(t) = a.text {
+        (t, None)
+    } else if let Some(p) = &a.text_file {
+        (
+            read(p)?,
+            p.file_name().map(|n| n.to_string_lossy().into_owned()),
+        )
+    } else if let Some(f) = &a.file {
+        let (path, range) = match f.rsplit_once(':') {
+            Some((p, r))
+                if r.split_once('-').is_some_and(|(x, y)| {
+                    x.parse::<usize>().is_ok() && y.parse::<usize>().is_ok()
+                }) =>
+            {
+                (
+                    p,
+                    r.split_once('-').map(|(x, y)| {
+                        (
+                            x.parse::<usize>().unwrap_or(0),
+                            y.parse::<usize>().unwrap_or(0),
+                        )
+                    }),
+                )
+            }
+            _ => (f.as_str(), None),
+        };
+        let all = read(Path::new(path))?;
+        let t = match range {
+            Some((s, e)) => all
+                .get(s..e)
+                .ok_or_else(|| {
+                    cmd::usage("--file: the range is outside the file or splits a character")
+                })?
+                .to_string(),
+            None => all,
+        };
+        (
+            t,
+            Path::new(path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()),
+        )
+    } else if let Some(s) = &a.source {
+        let (name, path) = s
+            .split_once('=')
+            .ok_or_else(|| cmd::usage("--source: expected NAME=PATH"))?;
+        let t = read(Path::new(path))?;
+        document = Some(sha256_hex(t.as_bytes()));
+        (t, Some(name.to_string()))
+    } else if let Some(id) = &a.claim {
+        let (_, claim) = cmd::find_claim(
+            &Ledger::open(&withsay_dir(&ctx.paths()?).ok_or_else(|| {
+                Fail(
+                    exit::INTERNAL,
+                    "withsay is not initialised here (run withsay init)".into(),
+                )
+            })?)
+            .map_err(cmd::internal)?,
+            id,
+        )?;
+        (claim.excerpt.clone(), None)
+    } else {
+        return Err(cmd::usage("a subject is needed"));
+    };
+    let mut markers = a.marker.clone();
+    if let Some(p) = &a.marker_file {
+        markers.extend(read_lines(ctx, p)?);
+    }
+    if markers.is_empty() {
+        if document.is_some() {
+            return Err(cmd::usage(
+                "--source: a document needs at least one --marker",
+            ));
+        }
+        markers.push(text.trim().to_string());
+    }
+    label = label.or_else(|| Some(format!("passage-{}", &sha256_hex(text.as_bytes())[..8])));
+    let params = json!({
+        "subject": {
+            "id": clip_chars(&label.unwrap_or_default(), 64), "text": text, "sha256": document,
+            "markers": markers, "tags": a.tag, "scope": a.scope.unwrap_or_else(|| "local".into()),
+            "purpose": a.purpose, "derived": a.derived,
+        },
+        "channels": [], "paths": a.paths, "also": a.also,
+        "scope_file": match a.scope_file { ScopeFileArg::Span => "span", ScopeFileArg::Whole => "whole" },
+        "recovery": if a.recovery { Some("vault") } else if a.no_recovery { Some("none") } else { None },
+        "context": {"harness": "cli"},
+    });
+    let res = engine.unlearn_plan(&params).map_err(|e| fail(e, &[]))?;
+    if let Some(out) = &a.out {
+        let mut f = std::fs::OpenOptions::new();
+        f.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut f, 0o600);
+        use std::io::Write;
+        f.open(ctx.cwd.join(out))
+            .and_then(|mut f| f.write_all(res.to_string().as_bytes()))
+            .map_err(|e| cmd::usage(format!("--out {}: {e}", out.display())))?;
+    }
+    let d = s_of(&res["draft"]).to_string();
+    let text = format!(
+        "{}draft {d} (changes nothing; apply with: withsay unlearn apply {d})\n",
+        plan_text(v, &res)
+    );
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
+}
+
+fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ApplyA) -> Out {
+    let shown = engine
+        .unlearn_show(&json!({"id": a.draft}))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    if !a.resume {
+        if shown["occurrences"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|o| o["actor"] == "caller" && o["act"] != "none")
+        {
+            return Err(cmd::usage(
+                "this draft acts on stores: apply it through the client that made it",
+            ));
+        }
+        // With --yes the result is the only output: its header is the one header.
+        if !v.json && !ctx.g.quiet && (a.dry_run || !a.yes) {
+            print!("{}", plan_text(v, &shown));
+        }
+        if a.dry_run {
+            ctx.say("dry run: nothing was changed");
+            return Ok(exit::OK);
+        }
+        if !a.yes {
+            use std::io::{BufRead, IsTerminal, Write};
+            if !std::io::stdin().is_terminal() {
+                return Err(cmd::usage(
+                    "apply asks for confirmation: pass --yes when stdin is not a terminal",
+                ));
+            }
+            print!("type yes to apply {}: ", a.draft);
+            let _ = std::io::stdout().flush();
+            let mut line = String::new();
+            let _ = std::io::stdin().lock().read_line(&mut line);
+            if line.trim() != "yes" {
+                return Err(cmd::usage("not applied"));
+            }
+        }
+    }
+    let res = engine
+        .unlearn_apply(&json!({"draft": a.draft, "resume": a.resume, "items": []}))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let id = s_of(&res["id"]).to_string();
+    let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    text += &format!("status: {}\n", s_of(&res["status"]));
+    text += &format!("{}\n", recovery_line(s_of(&res["recovery"])));
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        let ch = v.s(s_of(&r["channel"]));
+        match s_of(&r["rule"]) {
+            "applied" => text += &format!("withheld: replaced by a placeholder in {ch}\n"),
+            "skipped" | "failed" => text += &format!("{}: {ch}\n", s_of(&r["rule"])),
+            _ => {}
+        }
+    }
+    for x in res["actions"].as_array().into_iter().flatten() {
+        if let Some(why) = x["why"].as_str() {
+            text += &format!("action {} {}: {why}\n", x["n"], s_of(&x["state"]));
+        }
+    }
+    let pending = res["pending"].as_array().cloned().unwrap_or_default();
+    if !pending.is_empty() {
+        text += &format!("waiting for a client's report: {} actions\n", pending.len());
+    }
+    text += &print_lists(v, &res);
+    text += &format!("nothing was verified; run: withsay unlearn verify {id}\n");
+    emit(ctx, v, &res, text);
+    let ok = res["status"] == "applied"
+        && pending.is_empty()
+        && res["not_reached"].as_array().is_none_or(|n| n.is_empty());
+    Ok(if ok { exit::OK } else { exit::UNVERIFIABLE })
+}
+
+fn verify_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: VerifyA) -> Out {
+    let mut req = match &a.request {
+        Some(r) => {
+            let mut raw = String::new();
+            match r.as_str() {
+                "-" => std::io::Read::read_to_string(&mut std::io::stdin(), &mut raw).map(drop),
+                path => std::fs::read_to_string(ctx.cwd.join(path)).map(|s| raw = s),
+            }
+            .map_err(|e| cmd::usage(format!("--request {r}: {e}")))?;
+            serde_json::from_str::<Value>(&raw)
+                .map_err(|e| cmd::usage(format!("--request {r}: not JSON: {e}")))?
+        }
+        None => {
+            let shown = engine
+                .unlearn_show(&json!({"id": a.id}))
+                .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+            let root = engine
+                .paths
+                .repo_root
+                .clone()
+                .unwrap_or_else(|| ctx.cwd.clone());
+            let mut routes = Vec::new();
+            let mut unobserved = BTreeSet::new();
+            for x in shown["actions"].as_array().into_iter().flatten() {
+                let (ch, loc) = (s_of(&x["channel"]), s_of(&x["locator"]));
+                if x["actor"] == "daemon" && x["state"] == "applied" {
+                    let Ok(bytes) = std::fs::read_to_string(root.join(loc)) else {
+                        unobserved.insert(ch.to_string());
+                        continue;
+                    };
+                    let name = clip_chars(ch, 100);
+                    if !routes.iter().any(|r: &Value| r["name"] == name) {
+                        routes.push(json!({
+                            "kind": "resume", "name": name,
+                            "checkpoint_b64": b64(json!({"text": bytes}).to_string().as_bytes()),
+                        }));
+                    }
+                } else {
+                    unobserved.insert(clip_chars(ch, 100));
+                }
+            }
+            for r in shown["not_reached"].as_array().into_iter().flatten() {
+                unobserved.insert(clip_chars(s_of(&r["channel"]), 100));
+            }
+            unobserved.retain(|n| !routes.iter().any(|r| r["name"] == *n));
+            if routes.is_empty() {
+                return Err(cmd::usage(
+                    "no file channel was applied here to test: pass --request with routes",
+                ));
+            }
+            json!({"routes": routes, "unobserved": unobserved})
+        }
+    };
+    let Some(top) = req.as_object_mut() else {
+        return Err(cmd::usage("--request: expected a JSON object"));
+    };
+    top.insert("id".into(), json!(a.id));
+    if let Some(p) = &a.marker_file {
+        top.insert("markers".into(), json!(read_lines(ctx, p)?));
+    }
+    top.entry("context")
+        .or_insert_with(|| json!({"harness": "cli"}));
+    let res = engine
+        .unlearn_verify(&req)
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let status = s_of(&res["status"]).to_string();
+    let mut text = format!("{}\n", wu::HEADER);
+    let now = now_rfc3339();
+    for r in res["routes"].as_array().into_iter().flatten() {
+        for (what, part) in [("tested", r), ("control", &r["control"])] {
+            if part.is_null() {
+                continue;
+            }
+            let line = crate::render::Line {
+                label: revoke::KIND.into(),
+                detail: s_of(&part["rule"]).into(),
+                verdict: serde_json::from_value(part["verdict"].clone())
+                    .unwrap_or(Verdict::Unverifiable),
+            };
+            text += &crate::render::watch_line(
+                part["index"].as_u64().unwrap_or_default(),
+                &now,
+                &line,
+                &format!("{what}: {}", v.s(s_of(&r["name"]))),
+                v.color,
+            );
+            text.push('\n');
+        }
+    }
+    if status == "found" {
+        text += "found on the tested route\n";
+    }
+    text += &format!("status: {status}\n{}\n", s_of(&res["statement"]));
+    for (k, title) in [
+        ("unobserved", "routes not observed"),
+        ("not_tested", "not tested"),
+    ] {
+        let l: Vec<String> = res[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|x| v.s(s_of(x)))
+            .collect();
+        text += &format!(
+            "{title}: {}\n",
+            if l.is_empty() {
+                "none".into()
+            } else {
+                l.join(", ")
+            }
+        );
+    }
+    text += &format!("sightings since the declaration: {}\n", res["sightings"]);
+    text += "never observed by this check:\n";
+    for n in res["never_observed"].as_array().into_iter().flatten() {
+        text += &format!("  {}\n", s_of(n));
+    }
+    emit(ctx, v, &res, text);
+    Ok(if status == "found" {
+        exit::CONTRADICTED
+    } else {
+        exit::UNVERIFIABLE
+    })
+}
+
+fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
+    let res = engine
+        .unlearn_restore(&json!({
+            "id": a.id, "channels": (!a.channel.is_empty()).then_some(&a.channel),
+            "dry_run": a.dry_run, "release_only": a.release_only,
+        }))
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    let acts = res["actions"].as_array().cloned().unwrap_or_default();
+    for r in res["receipts"].as_array().into_iter().flatten() {
+        if s_of(&r["rule"]) == "restored_identical" {
+            text += &format!("restored byte-identical in {}\n", v.s(s_of(&r["channel"])));
+        }
+    }
+    for x in &acts {
+        let why = x["why"]
+            .as_str()
+            .map(|w| format!("not restored: {w}"))
+            .unwrap_or_default();
+        let place = x["channel"]
+            .as_str()
+            .map(|c| format!(" {}", v.s(c)))
+            .unwrap_or_default();
+        text += &format!(
+            "{}{place} {}{}\n",
+            x["n"],
+            s_of(&x["state"]),
+            if why.is_empty() {
+                String::new()
+            } else {
+                format!(" ({why})")
+            }
+        );
+    }
+    if let Some(p) = res["pending"].as_array().filter(|p| !p.is_empty()) {
+        text += &format!(
+            "restore reported by the caller: {} actions wait for a client\n",
+            p.len()
+        );
+    }
+    let back = acts.iter().filter(|x| x["state"] == "restored").count();
+    let pending = res["pending"].as_array().map_or(0, Vec::len);
+    if res["status"] == "released" {
+        text += "released: the guard and the notice stopped; channels were left as they are\n";
+    } else if res["dry_run"] == true {
+        text += &format!("dry run: {back} of {} would be restored\n", acts.len());
+        let would = acts
+            .iter()
+            .filter(|x| x["state"] == "would_restore")
+            .count();
+        text = text.replace(&format!("{back} of"), &format!("{would} of"));
+    } else {
+        text += &format!("restored {back} of {}\n", acts.len() + pending);
+    }
+    emit(ctx, v, &res, text);
+    let clean_run = res["status"] == "released"
+        || (res["dry_run"] != true
+            && pending == 0
+            && acts.iter().all(|x| x["state"] == "restored"))
+        || (res["dry_run"] == true && acts.iter().all(|x| x["state"] == "would_restore"));
+    Ok(if clean_run {
+        exit::OK
+    } else {
+        exit::UNVERIFIABLE
+    })
+}
+
+fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
+    if a.content {
+        return show_content(ctx, engine, a);
+    }
+    let res = engine
+        .unlearn_show(&json!({"id": a.id}))
+        .map_err(|e| fail(e, &["not_found"]))?;
+    let mut text = format!("{}\n", wu::HEADER);
+    if res["status"] == "planned" {
+        text += &plan_text(v, &res);
+    } else {
+        text += &format!(
+            "{} {} {}\n  declared: {}\n  {}\n  salt: {}\n  sightings: {}\n  last verify: {}\n",
+            s_of(&res["id"]),
+            s_of(&res["state"]),
+            v.s(s_of(&res["label"])),
+            s_of(&res["declared"]),
+            recovery_line(s_of(&res["recovery"])),
+            if res["salt_present"] == true {
+                "present"
+            } else {
+                "missing: the guard cannot match this withholding"
+            },
+            res["sightings"],
+            res["last_verify"].as_str().unwrap_or("none"),
+        );
+        for x in res["actions"].as_array().into_iter().flatten() {
+            let why = x["why"]
+                .as_str()
+                .map(|w| format!(": {w}"))
+                .unwrap_or_default();
+            text += &format!(
+                "  {} {} {} {} {}{why}\n",
+                x["n"],
+                v.s(s_of(&x["channel"])),
+                v.s(s_of(&x["locator"])),
+                s_of(&x["act"]),
+                s_of(&x["state"]),
+            );
+        }
+        text += &print_lists(v, &res);
+    }
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
+}
+
+/// `show --content`: the withheld bytes, to a terminal or a new 0600 file, never as JSON, never recorded.
+fn show_content(ctx: &Ctx, engine: &Engine, a: ShowA) -> Out {
+    use std::io::{IsTerminal, Write};
+    if ctx.g.json {
+        return Err(cmd::usage("--content is not allowed with --json"));
+    }
+    if !valid_w_id(&a.id) {
+        return Err(cmd::usage("--content: expected W-<digits>"));
+    }
+    let fail_op = |e: OpError| fail(e, &["not_found", "invalid_state"]);
+    let _g = lock();
+    let env = engine.uenv().map_err(fail_op)?;
+    let vault = env.open_vault().map_err(fail_op)?;
+    let (m, _) = open_withholding(&env, &vault, &a.id).map_err(fail_op)?;
+    if m.recovery == RecoveryMode::None {
+        return Err(cmd::usage(wu::NO_COPY));
+    }
+    if a.out.is_none() && !std::io::stdout().is_terminal() {
+        return Err(cmd::usage(
+            "--content prints to a terminal or to --out PATH",
+        ));
+    }
+    let mut out = String::new();
+    if let Some(s) = vault.subject(&a.id).map_err(|e| fail_op(vmap(e)))? {
+        out += &format!("subject {}:\n{}\n", s.id, s.text.unwrap_or_default());
+    }
+    for x in &m.actions {
+        match vault.original(&a.id, x.n).map_err(|e| fail_op(vmap(e)))? {
+            Some(Original::Bytes(b)) => {
+                out += &format!("action {}:\n{}\n", x.n, String::from_utf8_lossy(&b))
+            }
+            Some(Original::Item { text, .. }) => out += &format!("action {}:\n{text}\n", x.n),
+            None => {}
+        }
+    }
+    match &a.out {
+        Some(p) => {
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+            let dest = ctx.cwd.join(p);
+            if let Some(parent) = dest.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            o.open(dest)
+                .and_then(|mut f| f.write_all(out.as_bytes()))
+                .map_err(|e| cmd::usage(format!("--out {}: {e}", p.display())))?;
+        }
+        None => print!("{out}"),
+    }
+    Ok(exit::OK)
+}
+
+fn list_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ListA) -> Out {
+    let res = engine
+        .unlearn_show(&json!({"id": null, "drafts": a.drafts, "state": a.state, "prune": a.prune}))
+        .map_err(|e| fail(e, &[]))?;
+    let mut text = String::new();
+    if let Some(n) = res["pruned"].as_u64() {
+        text += &format!("pruned {n} drafts\n");
+    }
+    for d in res["drafts"].as_array().into_iter().flatten() {
+        text += &format!("{} {}\n", s_of(&d["draft"]), v.s(s_of(&d["label"])));
+    }
+    for w in res["withholdings"].as_array().into_iter().flatten() {
+        text += &format!(
+            "{} {} {} {} {} {} {}\n",
+            s_of(&w["id"]),
+            s_of(&w["state"]),
+            v.s(s_of(&w["label"])),
+            s_of(&w["declared"]),
+            w["actions"],
+            w["sightings"],
+            w["last_verify"].as_str().unwrap_or("none"),
+        );
+    }
+    emit(ctx, v, &res, text);
+    Ok(exit::OK)
 }

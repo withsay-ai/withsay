@@ -344,3 +344,76 @@ proptest! {
         prop_assert_eq!(echo(input.clone()), input);
     }
 }
+
+/// `--withhold`: the text blocks of a `tools/call` result come back with each matched span replaced; the other
+/// blocks, the other results and an unmatched result are as the upstream sent them.
+#[test]
+fn withhold_replaces_matched_spans_in_text_results() {
+    let call = |id: u32, name: &str| {
+        format!(
+            r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"{name}","arguments":{{}}}}}}"#
+        )
+    };
+    let hit = r#"{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"rate: SECRET-RATE, and SECRET-RATE again"},{"type":"image","data":"SECRET-RATE"},{"type":"text","text":"plain"}]}}"#;
+    let miss =
+        r#"{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"nothing here"}]}}"#;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("scenario.json");
+    let steps = serde_json::json!([
+        {"expect_upstream": call(1, "get_note")}, {"upstream": hit},
+        {"expect_upstream": call(2, "get_other")}, {"upstream": miss},
+        {"client_eof": true}
+    ]);
+    std::fs::write(&path, serde_json::json!({"steps": steps}).to_string()).unwrap();
+    let opts = Options {
+        upstream: vec![
+            example("stub_upstream").display().to_string(),
+            path.display().to_string(),
+        ],
+        session: "mcp-withhold".into(),
+        withhold: true,
+        ..Options::default()
+    };
+    let (cin_r, mut cin_w) = std::io::pipe().unwrap();
+    let (cout_r, cout_w) = std::io::pipe().unwrap();
+    let proxy = std::thread::spawn(move || {
+        let mut witness = |_: Value| Err("unused".to_string());
+        let mut scan = |texts: &[String]| -> Result<Vec<withsay_mcp::Span>, String> {
+            Ok(texts
+                .iter()
+                .enumerate()
+                .flat_map(|(i, t)| {
+                    t.match_indices("SECRET-RATE")
+                        .map(move |(s, m)| withsay_mcp::Span {
+                            text: i,
+                            range: (s, s + m.len()),
+                            id: "W-0042".into(),
+                        })
+                })
+                .collect())
+        };
+        withsay_mcp::run_with_scan(&opts, cin_r, cout_w, &mut witness, Some(&mut scan))
+    });
+    let mut out = BufReader::new(cout_r);
+    let mut read = || {
+        let mut l = String::new();
+        out.read_line(&mut l).unwrap();
+        serde_json::from_str::<Value>(&l).unwrap()
+    };
+    for line in [call(1, "get_note"), call(2, "get_other")] {
+        writeln!(cin_w, "{line}").unwrap();
+    }
+    let a = read();
+    assert_eq!(
+        a["result"]["content"][0]["text"],
+        "rate: [withheld W-0042], and [withheld W-0042] again"
+    );
+    assert_eq!(
+        a["result"]["content"][1]["data"], "SECRET-RATE",
+        "only text blocks are rewritten"
+    );
+    assert_eq!(a["result"]["content"][2]["text"], "plain");
+    assert_eq!(read(), serde_json::from_str::<Value>(miss).unwrap());
+    drop(cin_w);
+    assert_eq!(proxy.join().unwrap().unwrap(), 0);
+}

@@ -945,12 +945,14 @@ fn mcp_sources(args: &[String]) -> Result<Vec<(String, String)>, Fail> {
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn mcp(
     ctx: &Ctx,
     session: Option<String>,
     read: Vec<String>,
     write: Vec<String>,
     sources: &[String],
+    withhold: bool,
     otel: &otel::Args,
     upstream: Vec<String>,
 ) -> Out {
@@ -994,6 +996,7 @@ pub fn mcp(
         read,
         write,
         sources,
+        withhold,
     };
     let mut witness = |params: Value| -> Result<Value, String> {
         if init.is_none() {
@@ -1012,8 +1015,39 @@ pub fn mcp(
                 _ => Err(e.message),
             })
     };
-    let res = withsay_mcp::run(&opts, std::io::stdin(), std::io::stdout(), &mut witness)
-        .map_err(|e| Fail(exit::INTERNAL, format!("mcp: {e}")));
+    // `--withhold` (U17): the unlearn_scan op, site tool_result; the proxy puts the placeholder over the spans.
+    let scan_session = opts.session.clone();
+    let mut scan = |texts: &[String]| -> Result<Vec<withsay_mcp::Span>, String> {
+        if init.is_none() {
+            return Err("not initialised".into());
+        }
+        let r = engine
+            .unlearn_scan(&json!({"texts": texts, "session": scan_session, "site": "tool_result"}))
+            .map_err(|e| e.message)?;
+        Ok(r["hits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|h| {
+                Some(withsay_mcp::Span {
+                    text: h["text"].as_u64()? as usize,
+                    range: (
+                        h["range"][0].as_u64()? as usize,
+                        h["range"][1].as_u64()? as usize,
+                    ),
+                    id: h["id"].as_str()?.to_owned(),
+                })
+            })
+            .collect())
+    };
+    let res = withsay_mcp::run_with_scan(
+        &opts,
+        std::io::stdin(),
+        std::io::stdout(),
+        &mut witness,
+        Some(&mut scan),
+    )
+    .map_err(|e| Fail(exit::INTERNAL, format!("mcp: {e}")));
     if let Some(o) = engine.otel.take() {
         o.finish(Duration::from_secs(1));
     }
