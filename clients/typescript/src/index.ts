@@ -27,6 +27,17 @@ export interface ClientOptions {
   timeout?: number;
 }
 
+/** Where a scanned text was seen: it decides the channel and the reply a recorded sighting is signed with. */
+export type ScanSite = 'context' | 'tool_result' | 'write_back' | 'output';
+
+export interface ScanOptions {
+  session?: string | null;
+  /** False: no receipt is appended. */
+  record?: boolean;
+  /** Left out: the daemon's default, `output`. */
+  site?: ScanSite;
+}
+
 export interface WitnessParams {
   claims?: Record<string, unknown>[];
   text?: string;
@@ -81,9 +92,15 @@ export class Client {
     return ((await this.request('trace', { claim_id: claimId })) as { occurrences: Record<string, any>[] }).occurrences;
   }
 
-  /** Withheld markers found in `texts`, with byte ranges. `record: false` appends no receipt. */
-  async scan(texts: readonly string[], opts: { session?: string | null; record?: boolean } = {}): Promise<readonly Hit[]> {
-    const r = (await this.request('unlearn_scan', { texts, session: opts.session ?? null, record: opts.record ?? true })) as { hits: Record<string, any>[] };
+  /**
+   * Withheld markers found in `texts`, with byte ranges. `record: false` appends no receipt. `site` says where the texts
+   * were seen, which decides the channel and the reply a recorded sighting is signed with: `context` or `tool_result` (a
+   * rewrite before a model reads it), `write_back` (a refused write) or `output` (a final answer). Left out: the daemon's
+   * default, `output`.
+   */
+  async scan(texts: readonly string[], opts: ScanOptions = {}): Promise<readonly Hit[]> {
+    const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }) };
+    const r = (await this.request('unlearn_scan', params)) as { hits: Record<string, any>[] };
     return Object.freeze(r.hits.map(toHit));
   }
 

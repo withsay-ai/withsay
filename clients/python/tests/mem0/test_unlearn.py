@@ -56,6 +56,13 @@ def test_locate_honours_limit_and_says_so(mem: FakeMemory) -> None:
     assert full.items[1].metadata == {"k": 1} and full.items[1].text == "fact number 1"
 
 
+def test_locate_fills_source_version_from_the_metadata_tag(mem: FakeMemory) -> None:
+    mem.seed("tagged", {"source_version": "v-7"})
+    mem.seed("untagged", {"k": 1})
+    mem.seed("not a string", {"source_version": 7})
+    assert [i.source_version for i in conn(mem).locate().items] == ["v-7", None, None]
+
+
 def test_locate_pages_a_platform(plat: FakePlatform) -> None:
     ids = [plat.seed(f"fact number {i}") for i in range(230)]
     scan = conn(plat, platform=True).locate()

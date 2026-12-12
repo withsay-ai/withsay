@@ -7,10 +7,11 @@ from typing import Any
 
 import pytest
 from langchain.agents import create_agent
-from langchain.messages import HumanMessage, SystemMessage
+from langchain.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.messages import AIMessage
+from langchain_core.tools import StructuredTool
 
-from withsay import Client
+from withsay import AsyncClient, Client
 from withsay._proto import Hit
 from withsay.langchain import WithsayMiddleware
 from withsay.testing import StubServer
@@ -113,7 +114,12 @@ def test_withhold_context_rewrites_copies_before_the_model_reads_them(
     out = agent.invoke({"messages": [HumanMessage(f"Do we apply {SECRET}?")]}, CFG)
     assert model.seen[0][-1].text == "Do we apply [withheld W-0042 #0]?"
     assert out["messages"][0].text == f"Do we apply {SECRET}?"  # the state keeps what it holds
-    assert stub.ops("unlearn_scan")[0] == {"texts": [f"Do we apply {SECRET}?"], "session": "t1", "record": True}
+    assert stub.ops("unlearn_scan")[0] == {
+        "texts": [f"Do we apply {SECRET}?"],
+        "session": "t1",
+        "record": True,
+        "site": "context",
+    }
 
 
 def test_withhold_context_off_by_default_sends_no_scan(stub: StubServer, make_model: Any) -> None:
@@ -126,3 +132,67 @@ def test_withhold_context_fails_open_when_the_daemon_is_down(make_model: Any) ->
     mw = WithsayMiddleware(client=Client("/nonexistent"), withhold_context=True)
     out = create_agent(model, tools=[], middleware=[mw]).invoke({"messages": [HumanMessage("go")]}, CFG)
     assert out["messages"][-1].text == "ok" and model.seen[0][-1].text == "go"
+
+
+def lookup(order: str) -> str:
+    """Read an order."""
+    return f"Order {order}: apply {SECRET} at renewal."
+
+
+def scan_for_secret(p: dict[str, Any]) -> dict[str, Any]:
+    hits = []
+    for i, t in enumerate(p["texts"]):
+        if (at := t.find(SECRET)) >= 0:
+            hits.append({"text": i, "id": "W-0042", "marker": 0, "range": [at, at + len(SECRET)]})
+    return {"hits": hits}
+
+
+CALL = AIMessage(content="", tool_calls=[{"name": "lookup", "args": {"order": "A-1"}, "id": "c1", "type": "tool_call"}])
+PLACED = "Order A-1: apply [withheld W-0042 #0] at renewal."
+
+
+def tool_agent(model: Any, mw: WithsayMiddleware) -> Any:
+    return create_agent(model, tools=[StructuredTool.from_function(lookup)], middleware=[mw])
+
+
+def returned(out: Any) -> ToolMessage:
+    return next(m for m in out["messages"] if isinstance(m, ToolMessage))
+
+
+def test_withhold_context_rewrites_the_returned_tool_message(
+    stub: StubServer, make_model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("withsay._strike.withhold_spans", fake_spans)
+    stub.on("unlearn_scan", scan_for_secret)
+    model = make_model(CALL, AIMessage(content="ok"))
+    mw = WithsayMiddleware(client=Client(stub.endpoint), withhold_context=True)
+    out = tool_agent(model, mw).invoke({"messages": [HumanMessage("go")]}, CFG)
+    assert returned(out).text == PLACED and returned(out).tool_call_id == "c1"  # the state holds the placeholder
+    assert model.seen[1][-1].text == PLACED
+    sites = [(p["site"], p["texts"]) for p in stub.ops("unlearn_scan")]
+    assert ("tool_result", [f"Order A-1: apply {SECRET} at renewal."]) in sites
+    assert {s for s, _ in sites} == {"tool_result", "context"}
+
+
+def test_a_tool_message_is_left_alone_without_the_option(stub: StubServer, make_model: Any) -> None:
+    mw = WithsayMiddleware(client=Client(stub.endpoint))
+    out = tool_agent(make_model(CALL, AIMessage(content="ok")), mw).invoke({"messages": [HumanMessage("go")]}, CFG)
+    assert SECRET in returned(out).text and stub.ops("unlearn_scan") == []
+
+
+async def test_withhold_context_rewrites_the_returned_tool_message_async(
+    stub: StubServer, make_model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("withsay._strike.withhold_spans", fake_spans)
+    stub.on("unlearn_scan", scan_for_secret)
+    mw = WithsayMiddleware(client=AsyncClient(stub.endpoint), withhold_context=True)
+    agent = tool_agent(make_model(CALL, AIMessage(content="ok")), mw)
+    out = await agent.ainvoke({"messages": [HumanMessage("go")]}, CFG)
+    assert returned(out).text == PLACED
+    assert "tool_result" in {p["site"] for p in stub.ops("unlearn_scan")}
+
+
+def test_a_failed_scan_leaves_the_tool_message_as_it_is(make_model: Any) -> None:
+    mw = WithsayMiddleware(client=Client("/nonexistent"), withhold_context=True)
+    out = tool_agent(make_model(CALL, AIMessage(content="ok")), mw).invoke({"messages": [HumanMessage("go")]}, CFG)
+    assert SECRET in returned(out).text

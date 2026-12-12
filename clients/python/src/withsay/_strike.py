@@ -25,6 +25,7 @@ META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
 )
 
 
+META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
 META_WITHHELD = "withsay_withheld"  # "W-0042#3": the withholding and the action that wrote the placeholder
 META_VECTOR = "withsay_vector"  # pgvector only: the saved vector travels in `Item.metadata`, which has no vector field
 _PLACEHOLDER = re.compile(r"\[withheld (W-\d{4,}) #(\d+)\]")
@@ -111,7 +112,7 @@ def refuse(client: Client, texts: Iterable[str], session: str | None, *, strict:
             if (hit := client.reasserts(text, session)) is not None:
                 break
         if hit is None and texts:
-            hits = _scan_or_none(client.scan, texts, session)
+            hits = _scan_or_none(client.scan, texts, session)  # a refused write: signed as `write_back`
     except WithsayError as e:
         fail_open(e, strict=strict)
     if hit is not None:
@@ -122,11 +123,17 @@ def refuse(client: Client, texts: Iterable[str], session: str | None, *, strict:
 
 def _scan_or_none(scan: Any, texts: list[str], session: str | None) -> Sequence[Hit]:
     try:
-        return tuple(scan(texts, session=session))
+        return tuple(scan(texts, session=session, site="write_back"))
     except WithsayError as e:
         if e.code == "unknown_op":
             return ()
         raise
+
+
+def version_of(meta: Mapping[str, Any]) -> str | None:
+    """The item's `source_version` tag from its metadata (R7a: a tag equal to the subject's version id finds it)."""
+    v = meta.get(META_VERSION)
+    return v if isinstance(v, str) else None
 
 
 def why(e: BaseException) -> str:
@@ -206,6 +213,7 @@ __all__ = [
     "META_RECEIPT",
     "META_STRUCK",
     "META_VECTOR",
+    "META_VERSION",
     "META_WITHHELD",
     "Change",
     "Report",
@@ -222,6 +230,7 @@ __all__ = [
     "struck_text",
     "tag_of",
     "unsupported",
+    "version_of",
     "why",
     "withheld_instruction",
     "withheld_sentence",

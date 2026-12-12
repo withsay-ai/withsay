@@ -227,6 +227,15 @@ describe('Mem0Connector as a withholding connector', () => {
     assert.equal(text(memory, ids[0]!), FACT);
   });
 
+  test('locate fills sourceVersion from a string `source_version` in the metadata', async () => {
+    const { c } = oss([['tagged', { source_version: 'v-7' }], ['untagged', { k: 1 }], ['not a string', { source_version: 7 }]]);
+    assert.deepEqual((await c.locate()).items.map((i) => i.sourceVersion), ['v-7', null, null]);
+  });
+
+  test('the connector declares what it cannot reach, for plan to print', () => {
+    assert.ok(oss().c.notReached.some((n) => n.includes('history rows')));
+  });
+
   test('Mem0 history keeps the replaced text: the connector says nothing of it and the fake shows it', async () => {
     const { memory, ids, c } = oss();
     await c.locate();
@@ -250,7 +259,7 @@ describe('guarded writes refuse withheld content', () => {
       await assert.rejects(c.add(`remember: ${FACT}`, { userId: 'u1' }), (e) => e instanceof WithsayStruck && e.withheldId === 'W-0042' && !e.message.includes('loyalty'));
       assert.equal(memory.callsTo('add').length, 0);
       const scans = t.stub.requests.filter((r) => r.op === 'unlearn_scan');
-      assert.deepEqual(scans.map((r) => r.params), [{ texts: [`remember: ${FACT}`], session: 's', record: true }]);
+      assert.deepEqual(scans.map((r) => r.params), [{ texts: [`remember: ${FACT}`], session: 's', record: true, site: 'write_back' }]);
     } finally {
       await t.done();
     }

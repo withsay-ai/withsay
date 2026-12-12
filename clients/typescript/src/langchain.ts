@@ -242,6 +242,6 @@ async function scrubMessages(client: Client, messages: any[], session: string | 
       });
     }
   });
-  (await scrub(client, texts, session)).forEach((v, i) => slots[i]!(v));
+  (await scrub(client, texts, session, 'context')).forEach((v, i) => slots[i]!(v));
   return copies;
 }
