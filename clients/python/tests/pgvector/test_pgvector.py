@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -43,7 +44,10 @@ def marked(text: str, e: Erratum) -> str:
 
 
 def flags(e: Erratum, original: str, **meta: Any) -> dict[str, Any]:
-    return {**meta, META_STRUCK: True, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original}
+    digest = "sha256:" + hashlib.sha256(marked(original, e).encode()).hexdigest()
+    return {**meta, META_STRUCK: True, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original,
+            "withsay_digest": digest,
+            "withsay_corrections": [{"erratum_id": e.erratum_id, "receipt": e.receipt}]}  # fmt: skip
 
 
 def connector(pg: Any, client: Client, **kwargs: Any) -> PgvectorConnector:
@@ -96,13 +100,13 @@ def test_apply_writes_exactly_the_marker_and_metadata(
     assert all(pg.row(f"o{i}")["text"] == t and pg.row(f"o{i}")["meta"] is None for i, t in enumerate(OTHER))
     # Idempotent: the struck row is skipped without asking the daemon, so a second run writes nothing.
     asked: list[str] = []
-    real = client.reasserts
+    real = client.reasserts_all
 
-    def reasserts(text: str, session: str | None = None) -> Erratum | None:
+    def reasserts_all(text: str, session: str | None = None) -> tuple[Erratum, ...]:
         asked.append(text)
         return real(text, session)
 
-    monkeypatch.setattr(client, "reasserts", reasserts)
+    monkeypatch.setattr(client, "reasserts_all", reasserts_all)
     pg.statements.clear()
     assert connector(pg, client).strike(apply=True).changes == ()
     assert kinds(pg) == ["SELECT"]
@@ -121,8 +125,8 @@ def test_multiline_struck_copy_no_longer_reasserts_and_undo_is_exact(
     u = only(connector(pg, client).undo(erratum.erratum_id))
     assert (u.id, u.before, u.after, u.applied, u.skipped) == ("r1", struck, text, True, None)
     assert pg.row("r1")["text"] == text
-    assert pg.row("r1")["meta"] == {"source": "chat", META_STRUCK: False, META_ERRATUM: erratum.erratum_id,
-                                    META_RECEIPT: erratum.receipt, META_ORIGINAL: ""}  # fmt: skip
+    # the flags stay as the trail, with the digest and the corrections; only the copy of the claim is cleared
+    assert pg.row("r1")["meta"] == {**flags(erratum, text, source="chat"), META_STRUCK: False, META_ORIGINAL: ""}
     assert only(connector(pg, client).strike()).id == "r1"  # live again
 
 
@@ -404,11 +408,18 @@ def test_import_loads_no_driver() -> None:
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
+def test_reprobe_version_tag_comes_from_the_metadata_a_search_returns(pg: FakePg, client: Client) -> None:
+    rows: list[Any] = [("a", "Refund issued.", '{"source_version": "v3"}'), ("b", "Ticket 88."), ("c", "Other.", None)]
+    items = connector(pg, client, search=lambda _q: rows).reprobe(["refund"])["items"]
+    assert [i.get("source_version") for i in items] == ["v3", None, None]
+
+
 def test_undo_skips_a_non_str_erratum_flag(pg: FakePg, client: Client, erratum: Erratum) -> None:
     pg.seed("r1", HIT)
     connector(pg, client).strike(apply=True)
-    pg.seed("r2", marked(HIT, erratum), {**flags(erratum, HIT), META_ERRATUM: [erratum.erratum_id]})
-    pg.seed("r3", marked(HIT, erratum), {**flags(erratum, HIT), META_ERRATUM: {"id": 1}})
+    older = {k: v for k, v in flags(erratum, HIT).items() if k not in ("withsay_digest", "withsay_corrections")}
+    pg.seed("r2", marked(HIT, erratum), {**older, META_ERRATUM: [erratum.erratum_id]})  # an older client's flags
+    pg.seed("r3", marked(HIT, erratum), {**older, META_ERRATUM: {"id": 1}})
     pg.statements.clear()
     report = connector(pg, client).undo()  # E-0001 is active: only the bad rows are taken, and reported
     assert sorted((c.id, c.applied, c.skipped) for c in report.changes) == [("r2", False, "changed"),
