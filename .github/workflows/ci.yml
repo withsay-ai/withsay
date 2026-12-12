@@ -118,6 +118,8 @@ jobs:
           uv run --python ${{ matrix.python }} --all-extras mypy
       - name: Revocation corpus lint
         run: python3 spec/conformance/revocation/lint.py
+      - name: Unlearn corpus lint
+        run: python3 spec/conformance/unlearn/lint.py
       - name: Lineage corpus lint
         run: python3 spec/lineage/lint_cases.py
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
@@ -189,6 +191,18 @@ jobs:
           - revocation-typescript
           - lineage-python
           - support-rag-python
+          - unlearn-prompt-python
+          - unlearn-agent-python
+          - unlearn-rag-python
+          - unlearn-loop-python
+          - unlearn-cli
+          - unlearn-claude-agent-sdk-python
+          - unlearn-openai-agents-python
+          - unlearn-adk-python
+          - unlearn-graphiti-python
+          - unlearn-mem0-typescript
+          - unlearn-multiagent-python
+          - unlearn-mcp-otel-python
     steps:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"

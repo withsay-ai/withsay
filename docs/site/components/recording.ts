@@ -1,8 +1,8 @@
 // Types for `withsay-recording/1` (spec/recording/recording.schema.json) and the runtime guard used at build time.
 // Plain erasable TypeScript with no imports, so scripts/check-recordings.mjs can load this same file with Node.
 
-export type Family = 'framework' | 'memory' | 'grounding' | 'revocation' | 'cli' | 'lineage';
-export const FAMILIES: Family[] = ['framework', 'memory', 'grounding', 'revocation', 'cli', 'lineage'];
+export type Family = 'framework' | 'memory' | 'grounding' | 'revocation' | 'cli' | 'lineage' | 'withholding';
+export const FAMILIES: Family[] = ['framework', 'memory', 'grounding', 'revocation', 'cli', 'lineage', 'withholding'];
 
 export type OutputLine = { n: number; stream: 'stdout' | 'stderr'; text: string };
 

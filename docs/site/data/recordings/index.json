@@ -315,5 +315,173 @@
    "UNVERIFIABLE": 1,
    "VERIFIED": 3
   }
+ },
+ {
+  "example": "unlearn-adk-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Google ADK: withhold a pricing memo, with a request rewrite and an answer gate",
+  "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+  "steps": 10,
+  "receipts": 18,
+  "verdicts": {
+   "CONTRADICTED": 3,
+   "UNVERIFIABLE": 9,
+   "VERIFIED": 6
+  }
+ },
+ {
+  "example": "unlearn-agent-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Tool-calling agent: two memory stores and a notes file in one plan, a refused write-back and a rewritten tool result",
+  "problem": "A LangChain agent keeps a retired pricing clause in a Mem0 store, a LangGraph Store and a notes file, and a tool can read it again from the CRM; what does withholding reach?",
+  "steps": 10,
+  "receipts": 32,
+  "verdicts": {
+   "CONTRADICTED": 6,
+   "UNVERIFIABLE": 16,
+   "VERIFIED": 10
+  }
+ },
+ {
+  "example": "unlearn-claude-agent-sdk-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Claude Agent SDK: withhold a pricing memo from an agent's files and memory",
+  "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+  "steps": 10,
+  "receipts": 17,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 9,
+   "VERIFIED": 6
+  }
+ },
+ {
+  "example": "unlearn-cli",
+  "family": "withholding",
+  "language": "shell",
+  "title": "Withholding from the shell: plan, apply, verify, restore, and what a crash leaves",
+  "problem": "A fact must stop appearing in the files a workflow re-reads, and the change must be reversible. What does withsay do, and what does it say it did not reach?",
+  "steps": 12,
+  "receipts": 26,
+  "verdicts": {
+   "CONTRADICTED": 1,
+   "UNVERIFIABLE": 15,
+   "VERIFIED": 10
+  }
+ },
+ {
+  "example": "unlearn-graphiti-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "A Graphiti edge fact is withheld and re-embedded; the episode that states it is listed as not reached",
+  "problem": "A knowledge graph keeps a fact on an edge, and the episode it came from keeps the same words. What does withholding the edge change, and what does withsay say it left alone?",
+  "steps": 9,
+  "receipts": 16,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 8,
+   "VERIFIED": 6
+  }
+ },
+ {
+  "example": "unlearn-loop-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "An agent loop re-reads its files: withhold a fact between two iterations",
+  "problem": "A ralph-style loop re-reads PROMPT.md, notes.md and a scratchpad on every iteration. How does a fact stop reaching the model on the next iteration, and what does withsay say it did not reach?",
+  "steps": 9,
+  "receipts": 34,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 16,
+   "VERIFIED": 16
+  }
+ },
+ {
+  "example": "unlearn-mcp-otel-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "MCP and OpenTelemetry: a placeholder in a tool result, an export that quotes the subject",
+  "problem": "An MCP server still returns a retired offer and an OpenTelemetry export quotes it; what can `withsay mcp --withhold` replace, and what does the plan only report?",
+  "steps": 8,
+  "receipts": 29,
+  "verdicts": {
+   "CONTRADICTED": 4,
+   "UNVERIFIABLE": 13,
+   "VERIFIED": 12
+  }
+ },
+ {
+  "example": "unlearn-mem0-typescript",
+  "family": "withholding",
+  "language": "typescript",
+  "title": "Withhold a retired price from a note and two Mem0 scopes (TypeScript)",
+  "problem": "A retired price sits in a note file and in two Mem0 scopes; can the app stop showing it to a model, say exactly what it checked, and put it back?",
+  "steps": 8,
+  "receipts": 34,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 18,
+   "VERIFIED": 14
+  }
+ },
+ {
+  "example": "unlearn-multiagent-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Deep Agents: a sub-agent that returns a withheld subject is sent back",
+  "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, what happens when a sub-agent still returns it, and what was already delivered?",
+  "steps": 8,
+  "receipts": 24,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 12,
+   "VERIFIED": 10
+  }
+ },
+ {
+  "example": "unlearn-openai-agents-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "OpenAI Agents SDK: withhold a pricing memo, with an output guardrail and a notice",
+  "problem": "A pricing memo must stop being supplied to an agent: where is it held, what was changed, and what was not reached?",
+  "steps": 10,
+  "receipts": 17,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 9,
+   "VERIFIED": 6
+  }
+ },
+ {
+  "example": "unlearn-prompt-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "Prompt app: a retired pricing clause replaced in the template and the few-shot file",
+  "problem": "A pricing clause was retired but still sits in a prompt template and a few-shot file; what can be withheld from the prompt, and what is never reached?",
+  "steps": 8,
+  "receipts": 14,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 7,
+   "VERIFIED": 5
+  }
+ },
+ {
+  "example": "unlearn-rag-python",
+  "family": "withholding",
+  "language": "python",
+  "title": "RAG pipeline: a source memo, its chunks and a derived summary, and the chunk the plan does not find",
+  "problem": "A pricing memo was chunked into a vector table and summarised; which of its copies can be withheld, and which copy does the plan miss?",
+  "steps": 9,
+  "receipts": 17,
+  "verdicts": {
+   "CONTRADICTED": 2,
+   "UNVERIFIABLE": 10,
+   "VERIFIED": 5
+  }
  }
 ]
