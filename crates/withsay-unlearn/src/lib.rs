@@ -11,7 +11,7 @@ pub mod vault;
 
 pub use files::{NO_COPY, apply_files, restore_files, resume};
 pub use model::*;
-pub use plan::{folded_words, hs, placeholder, plan, reason, validate};
+pub use plan::{folded_words, hs, placeholder, plan, reason, tighten, validate};
 pub use vault::{key_from_hex, load_or_create_salt};
 
 #[cfg(test)]

@@ -42,6 +42,12 @@ pub fn now_rfc3339() -> String {
         .unwrap_or_default()
 }
 
+/// `1 route`, `2 routes`: a count with its regular noun, for the sentences receipts and reasons are made of.
+pub fn plural(n: impl TryInto<u64>, noun: &str) -> String {
+    let n = n.try_into().unwrap_or(u64::MAX);
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
 /// Lower-case hex SHA-256.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
