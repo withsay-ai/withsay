@@ -376,7 +376,13 @@ impl<'a> Bld<'a> {
             let h = hyg(eid);
             let eslot = key(Cat::Erratum, &h, &h);
             let enode = format!("erratum:{eslot}");
-            let create = ps[0];
+            // Section 4.2: an erratum is built from its `create` receipt; without one there is nothing to draw.
+            let Some(&create) = ps
+                .iter()
+                .find(|&&i| matches!(self.cx.fx.f[i].action(), Some(ErratumAction::Create)))
+            else {
+                continue;
+            };
             if self.take(create) {
                 let f = &self.cx.fx.f[create];
                 let cites = f.erratum().map_or(String::new(), |e| sha_label(&e.receipt));

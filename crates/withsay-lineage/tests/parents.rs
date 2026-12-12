@@ -761,7 +761,6 @@ fn a_missing_event_makes_no_edge() {
 }
 
 #[test]
-#[ignore = "defect: erratum_nodes takes the first receipt of an erratum id as its create, so a strike whose create receipt is absent still draws an erratum node and an act (build/mod.rs, `let create = ps[0]`); section 4.2 builds an erratum from its `create` receipt"]
 fn a_strike_without_its_create_receipt_draws_no_erratum() {
     let mut l = Led::new();
     let vc = contradicted(&mut l, CLAIM_C, "s2", "2026-12-11T09:00:00Z");
