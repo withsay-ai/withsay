@@ -9,7 +9,9 @@ import zlib from 'node:zlib';
 
 const out = path.resolve(process.argv[2] ?? 'out');
 const KB = 1024;
-const BASELINE_PAGE = 'quick-start/index.html'; // a plain docs page: the JS every page already ships
+const BASELINE_PAGE = 'quick-start/index.html'; // a plain docs page: it must not grow either
+const BASELINE_ROUTE_GZ = 284_232; // gzip bytes of JS a plain docs page loaded before this round (measured on the same build)
+const PLAIN_PAGE_GROWTH_KB = 2;
 const BASELINE_OUT_BYTES = 10_788_228; // out/ before this round (measured with `next build`, no recordings)
 const GROWTH_LIMIT = 12 * KB * KB;
 // Hosts found in the pre-round build: fonts, the repository, doc links, SVG namespaces, and the "open in" menu of the
@@ -39,16 +41,24 @@ const gz = (rel) => {
 };
 const page = (rel) => (fs.existsSync(path.join(out, rel)) ? fs.readFileSync(path.join(out, rel), 'utf8') : undefined);
 
+const total = (html) => scriptsOf(html).reduce((n, s) => n + gz(s), 0);
+// Added JS is measured against the figure from before this round, not against another page of the same build, so a
+// component that leaks into every page (a shared chunk) is caught too.
+const added = (html) => total(html) - BASELINE_ROUTE_GZ;
+
 const baseHtml = page(BASELINE_PAGE);
-if (!baseHtml) fail.push(`baseline page ${BASELINE_PAGE} is missing`);
-const base = new Set(baseHtml ? scriptsOf(baseHtml) : []);
-const added = (html) => scriptsOf(html).filter((s) => !base.has(s)).reduce((n, s) => n + gz(s), 0);
+if (!baseHtml) fail.push(`plain page ${BASELINE_PAGE} is missing`);
+else {
+  const a = added(baseHtml);
+  note.push(`${BASELINE_PAGE}: ${a >= 0 ? '+' : ''}${(a / KB).toFixed(1)} KB gzip JS over the pre-round figure (limit ${PLAIN_PAGE_GROWTH_KB})`);
+  if (a > PLAIN_PAGE_GROWTH_KB * KB) fail.push(`a plain docs page grew by ${(a / KB).toFixed(1)} KB gzip of JS; a component is shipping with every page`);
+}
 
 function budget(rel, limitKb, htmlLimitKb) {
   const html = page(rel);
   if (!html) return fail.push(`${rel} was not built`);
   const a = added(html);
-  note.push(`${rel}: +${(a / KB).toFixed(1)} KB gzip JS over ${BASELINE_PAGE} (limit ${limitKb}), html ${(html.length / KB).toFixed(0)} KB${htmlLimitKb ? ` (limit ${htmlLimitKb})` : ''}`);
+  note.push(`${rel}: ${a >= 0 ? '+' : ''}${(a / KB).toFixed(1)} KB gzip JS over the pre-round route (limit ${limitKb}), html ${(html.length / KB).toFixed(0)} KB${htmlLimitKb ? ` (limit ${htmlLimitKb})` : ''}`);
   if (a > limitKb * KB) fail.push(`${rel}: ${(a / KB).toFixed(1)} KB gzip of added route JS exceeds ${limitKb} KB`);
   if (htmlLimitKb && Buffer.byteLength(html) > htmlLimitKb * KB) fail.push(`${rel}: html is ${(Buffer.byteLength(html) / KB).toFixed(0)} KB, over ${htmlLimitKb} KB`);
 }
@@ -60,9 +70,9 @@ const examples = fs.existsSync(exDir) ? fs.readdirSync(exDir, { withFileTypes: t
 for (const e of examples) budget(`examples/${e}/index.html`, 45, 350);
 note.push(`${examples.length} example pages`);
 
-const total = files.reduce((n, f) => n + fs.statSync(f).size, 0);
-const growth = total - BASELINE_OUT_BYTES;
-note.push(`out/ is ${(total / KB / KB).toFixed(1)} MiB, ${(growth / KB / KB).toFixed(1)} MiB over the baseline (limit 12)`);
+const outBytes = files.reduce((n, f) => n + fs.statSync(f).size, 0);
+const growth = outBytes - BASELINE_OUT_BYTES;
+note.push(`out/ is ${(outBytes / KB / KB).toFixed(1)} MiB, ${(growth / KB / KB).toFixed(1)} MiB over the baseline (limit 12)`);
 if (growth > GROWTH_LIMIT) fail.push(`out/ grew ${(growth / KB / KB).toFixed(1)} MiB, over 12 MiB`);
 
 const hosts = new Map();

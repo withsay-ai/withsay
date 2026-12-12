@@ -6,6 +6,7 @@ import { allRecordings, pick, source } from '@/lib/recordings';
 import type { Receipt, Recording } from './recording';
 import { ReceiptHead } from './ReceiptCard';
 import { Stamp, Struck } from './stamp';
+import { HowItWorks } from './HowItWorks';
 import { Stepper } from './Stepper';
 
 // The tour is authored explanation (labelled so) wrapped around slices of real recordings (labelled with where they
@@ -401,6 +402,17 @@ export function Tour() {
           />
         ) : (
           <p className="wx-note">The pipeline needs a recording with a contradicted claim; none is in this build.</p>
+        )}
+      {main && (
+          <>
+            <Expl>
+              <p>
+                The same flow drawn for a whole run: this is how the <code>{main.example}</code> example is wired, boxes on the left are the
+                caller&apos;s side and boxes on the right are withsay.
+              </p>
+            </Expl>
+            <HowItWorks rec={main} />
+          </>
         )}
       </section>
 

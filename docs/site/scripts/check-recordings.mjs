@@ -15,8 +15,10 @@ const fixtureDir = path.join(repo, 'spec', 'recording', 'fixtures');
 const dir = arg ? path.resolve(arg) : fs.existsSync(path.join(dataDir, 'index.json')) ? dataDir : fixtureDir;
 const fixture = !fs.existsSync(path.join(dir, 'index.json'));
 const schemaFile = path.join(repo, 'spec', 'recording', 'recording.schema.json');
-const examplesDir = path.join(repo, 'examples');
+const examplesDir = process.env.EXAMPLES_DIR ?? path.join(repo, 'examples'); // EXAMPLES_DIR: for tests only
 
+// zero verdict counts carry no information; ignore them on both sides
+const norm = (e) => ({ ...e, verdicts: Object.fromEntries(Object.entries(e.verdicts ?? {}).filter(([, n]) => n > 0)) });
 const errors = [];
 const bad = (where, msg) => errors.push(`${where}: ${msg}`);
 
@@ -97,7 +99,7 @@ if (fixture) {
   for (const e of index) {
     const r = recs.get(e.example);
     if (!r) bad('index.json', `lists "${e.example}", which has no recording file`);
-    else if (!isDeepStrictEqual(e, indexEntry(r)))
+    else if (!isDeepStrictEqual(norm(e), norm(indexEntry(r))))
       bad('index.json', `entry "${e.example}" does not match its recording (stale: regenerate with examples/record.py --write)`);
   }
   for (const name of recs.keys()) if (!names.has(name)) bad(name, 'is missing from index.json');
