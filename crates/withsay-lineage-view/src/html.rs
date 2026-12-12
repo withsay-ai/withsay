@@ -106,22 +106,33 @@ fn stamp_html(n: &Node) -> String {
     })
 }
 
-/// Everything after the stamp on a row: the standing tag, the rule of an undecided check, the chain notice.
-fn tags_html(doc: &Doc, n: &Node) -> String {
-    let mut o = String::new();
+/// Everything after the stamp on a row, as (class, text): the standing tag, the rule of an undecided
+/// check, the chain notice.
+fn tag_list(doc: &Doc, n: &Node) -> Vec<(&'static str, String)> {
+    let mut v = vec![];
     if n.kind == NodeKind::Erratum {
-        o.push_str("<span class=\"tg d\">ERRATUM</span>");
+        v.push(("d", "ERRATUM".to_string()));
     } else {
         let (c, w) = tag_of(n.standing);
-        p!(o, "<span class=\"tg {c}\">{w}</span>");
+        v.push((c, w.to_string()));
     }
     if let (Standing::Undecided, Some(t)) = (n.standing, n.tags.first()) {
-        p!(o, "<span class=\"tg m\">{}</span>", text(t));
+        v.push(("m", t.clone()));
     }
     if let Some(t) = s::chain_tag(node_chain(doc, n)) {
-        p!(o, "<span class=\"tg m\">{t}</span>");
+        v.push(("m", t.to_string()));
     }
-    o
+    v
+}
+
+/// The tags as spans. A space between them keeps the visible text readable as one phrase, so that
+/// a row's accessible name can begin with exactly what is shown.
+fn tags_html(doc: &Doc, n: &Node) -> String {
+    tag_list(doc, n)
+        .iter()
+        .map(|(c, t)| format!("<span class=\"tg {c}\">{}</span>", text(t)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn time_text(ev: &Evidence) -> String {
@@ -197,7 +208,7 @@ fn top_bar() -> String {
     let mut o = String::from("<header class=\"top\"><div class=\"wrap\">");
     p!(
         o,
-        "<button type=\"button\" id=\"wl-brand\" class=\"brand go\" disabled>{}<span class=\"wm\">with<b>say</b><i>.ai</i></span><span class=\"wm-tag\">{}</span></button>",
+        "<button type=\"button\" id=\"wl-brand\" class=\"brand go\" disabled>{}<span class=\"wm\">with<b>say</b><i>.ai</i></span> <span class=\"wm-tag\">{}</span></button>",
         logo(),
         s::BRAND_TAG
     );
@@ -368,19 +379,24 @@ fn bars_and_notes(doc: &Doc) -> String {
 // the trail
 // ---------------------------------------------------------------------------------------------
 
-/// The accessible name of a row: the label, the stamp, the standing in words, the ledger number.
+/// The accessible name of a row: first the text the row shows (the kind, the ledger number, the
+/// label, the stamp and the tags, so that the name contains the visible label), then the standing
+/// in words and the ledger number.
 fn row_name(doc: &Doc, n: &Node) -> String {
-    let mut v = format!("{}. ", n.label);
+    let mut v = format!("{} · #{} {}", kind_word(n), n.seq, n.label);
     if let Some((w, _)) = stamp_of(n) {
+        v.push(' ');
         v.push_str(w);
-        v.push_str(", ");
     }
+    if !matches!(n.kind, NodeKind::Aggregate | NodeKind::Boundary) {
+        for (_, t) in tag_list(doc, n) {
+            v.push(' ');
+            v.push_str(&t);
+        }
+    }
+    v.push_str(". ");
     v.push_str(s::standing_words(n.standing));
     p!(v, ", ledger #{}", n.seq);
-    if let Some(t) = s::chain_tag(node_chain(doc, n)) {
-        v.push_str(", ");
-        v.push_str(t);
-    }
     v
 }
 
@@ -403,18 +419,20 @@ fn row(doc: &Doc, k: usize, sub: bool) -> String {
     if n.kind == NodeKind::Erratum {
         cls.push_str(" slip");
     }
+    let stamp = stamp_html(n);
     let tags = if matches!(n.kind, NodeKind::Aggregate | NodeKind::Boundary) {
         String::new()
-    } else {
+    } else if stamp.is_empty() {
         tags_html(doc, n)
+    } else {
+        format!(" {}", tags_html(doc, n))
     };
     format!(
-        "<button type=\"button\" class=\"{cls}\" data-node=\"{k}\" aria-label=\"{}\" disabled><span class=\"rk\">{} · #{}</span><span class=\"rt\">{}</span><span class=\"rf\">{}{tags}</span></button>",
+        "<button type=\"button\" class=\"{cls}\" data-node=\"{k}\" aria-label=\"{}\" disabled><span class=\"rk\">{} · #{}</span> <span class=\"rt\">{}</span> <span class=\"rf\">{stamp}{tags}</span></button>",
         attr(&row_name(doc, n)),
         kind_word(n),
         n.seq,
-        text(&n.label),
-        stamp_html(n)
+        text(&n.label)
     )
 }
 
@@ -432,10 +450,9 @@ fn stack(doc: &Doc, id: usize, members: &[usize]) -> String {
     };
     p!(
         o,
-        "<details class=\"stkd\" id=\"wl-stack-{id}\" data-members=\"{}\"><summary class=\"rw stk{}\" aria-label=\"{} {plural}\"><span class=\"rk\">{} · stack</span><span class=\"rt\"><span class=\"big\">{}</span>{plural}</span><span class=\"rf\">{first}<span class=\"go o\">Show all {}</span><span class=\"go c\">Fold</span></span></summary><div class=\"stackwrap\">",
+        "<details class=\"stkd\" id=\"wl-stack-{id}\" data-members=\"{}\"><summary class=\"rw stk{}\"><span class=\"rk\">{} · stack</span> <span class=\"rt\"><span class=\"big\">{}</span> {plural}</span> <span class=\"rf\">{first} <span class=\"go o\">Show all {}</span><span class=\"go c\">Fold</span></span></summary><div class=\"stackwrap\">",
         ids.join(","),
         if bad { " bad" } else { "" },
-        members.len(),
         n0.kind.as_str(),
         members.len(),
         members.len()
@@ -824,7 +841,7 @@ fn evidence_table(doc: &Doc) -> String {
     let mut o = String::new();
     p!(
         o,
-        "<div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0}\"><table id=\"wl-evidence\"><caption>{0}</caption><thead><tr>",
+        "<div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0} table\"><table id=\"wl-evidence\"><caption>{0}</caption><thead><tr>",
         s::EVIDENCE
     );
     for h in [
@@ -887,7 +904,7 @@ fn edges_table(doc: &Doc, ids: &BTreeMap<&str, usize>) -> String {
     let mut o = String::new();
     p!(
         o,
-        "<div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0}\"><table id=\"wl-edges\"><caption>{0}</caption><thead><tr>",
+        "<div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0} table\"><table id=\"wl-edges\"><caption>{0}</caption><thead><tr>",
         s::EDGES
     );
     for h in ["id", "kind", "from", "to", "basis", "class"] {
@@ -922,7 +939,7 @@ fn subjects_table(doc: &Doc) -> String {
     let mut o = String::new();
     p!(
         o,
-        "<h3>{0}</h3><div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0}\"><table id=\"wl-subjects\"><thead><tr>",
+        "<h3>{0}</h3><div class=\"tscroll\" tabindex=\"0\" role=\"region\" aria-label=\"{0} table\"><table id=\"wl-subjects\"><thead><tr>",
         s::SUBJECTS
     );
     for h in [

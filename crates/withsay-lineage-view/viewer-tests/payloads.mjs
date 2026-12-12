@@ -21,12 +21,14 @@ export function payloads() {
     'path/with "quotes" and\nnewlines</title></desc><script>window.__x=1</script>',
     '<b>A&B</b>'.repeat(10000) + '‮',
   ];
-  const file = path.join(root, 'spec', 'lineage', 'xss.json');
+  // WITHSAY_XSS_CORPUS points read-only at a corpus that lives outside this checkout.
+  const file = process.env.WITHSAY_XSS_CORPUS || path.join(root, 'spec', 'lineage', 'xss.json');
   if (!fs.existsSync(file)) return own;
   const found = [];
   const walk = (j) => {
     if (typeof j === 'string') found.push(j);
     else if (Array.isArray(j)) j.forEach(walk);
+    else if (j && typeof j === 'object' && j.repeat) found.push(String(j.repeat.unit).repeat(j.repeat.count)); // the corpus's size payloads
     else if (j && typeof j === 'object') for (const k of ['payload', 'value', 'text', 'payloads', 'cases']) if (k in j) walk(j[k]);
   };
   walk(JSON.parse(fs.readFileSync(file, 'utf8')));

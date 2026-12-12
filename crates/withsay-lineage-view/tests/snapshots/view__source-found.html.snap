@@ -22,8 +22,7 @@ expression: normalised(&to_html(&d))
 </svg>
 <span class="wm">with<b>say</b>
 <i>.ai</i>
-</span>
-<span class="wm-tag">lineage</span>
+</span> <span class="wm-tag">lineage</span>
 </button>
 <div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
 <button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
@@ -105,45 +104,33 @@ expression: normalised(&to_html(&d))
 <span>1</span>Started</h3>
 <p>Session, source or claim</p>
 </div>
-<button type="button" class="rw" data-node="0" aria-label="loyalty discount is 15%. recorded (signed), ledger #4" disabled>
-<span class="rk">claim · #4</span>
-<span class="rt">loyalty discount is 15%</span>
-<span class="rf">
+<button type="button" class="rw" data-node="0" aria-label="claim · #4 loyalty discount is 15% SIGNED. recorded (signed), ledger #4" disabled>
+<span class="rk">claim · #4</span> <span class="rt">loyalty discount is 15%</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="1" aria-label="claude_code session sess-a1. declared, ledger #4" disabled>
-<span class="rk">session · #4</span>
-<span class="rt">claude_code session sess-a1</span>
-<span class="rf">
+<button type="button" class="rw" data-node="1" aria-label="session · #4 claude_code session sess-a1 DECLARED. declared, ledger #4" disabled>
+<span class="rk">session · #4</span> <span class="rt">claude_code session sess-a1</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="2" aria-label="pricing-agreement@561ee41b253f. recorded (signed), ledger #4" disabled>
-<span class="rk">source · #4</span>
-<span class="rt">pricing-agreement@561ee41b253f</span>
-<span class="rf">
+<button type="button" class="rw" data-node="2" aria-label="source · #4 pricing-agreement@561ee41b253f SIGNED. recorded (signed), ledger #4" disabled>
+<span class="rk">source · #4</span> <span class="rt">pricing-agreement@561ee41b253f</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="4" aria-label="the discount applies to annual plans. recorded (signed), ledger #6" disabled>
-<span class="rk">claim · #6</span>
-<span class="rt">the discount applies to annual plans</span>
-<span class="rf">
+<button type="button" class="rw" data-node="4" aria-label="claim · #6 the discount applies to annual plans SIGNED. recorded (signed), ledger #6" disabled>
+<span class="rk">claim · #6</span> <span class="rt">the discount applies to annual plans</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="5" aria-label="claude_code session sess-b2. declared, ledger #6" disabled>
-<span class="rk">session · #6</span>
-<span class="rt">claude_code session sess-b2</span>
-<span class="rf">
+<button type="button" class="rw" data-node="5" aria-label="session · #6 claude_code session sess-b2 DECLARED. declared, ledger #6" disabled>
+<span class="rk">session · #6</span> <span class="rt">claude_code session sess-b2</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="7" aria-label="declared withdrawn for t-001, effective 2026-12-10. declared, ledger #9" disabled>
-<span class="rk">declaration · #9</span>
-<span class="rt">declared withdrawn for t-001, effective 2026-12-10</span>
-<span class="rf">
+<button type="button" class="rw" data-node="7" aria-label="declaration · #9 declared withdrawn for t-001, effective 2026-12-10 DECLARED. declared, ledger #9" disabled>
+<span class="rk">declaration · #9</span> <span class="rt">declared withdrawn for t-001, effective 2026-12-10</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
@@ -156,33 +143,23 @@ expression: normalised(&to_html(&d))
 <span>2</span>Turned up</h3>
 <p>Places it was seen</p>
 </div>
-<button type="button" class="rw" data-node="3" aria-label="VERIFIED at #4: found in the supplied source. VERIFIED, recorded (signed), ledger #4" disabled>
-<span class="rk">use · #4</span>
-<span class="rt">VERIFIED at #4: found in the supplied source</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw" data-node="3" aria-label="use · #4 VERIFIED at #4: found in the supplied source VERIFIED SIGNED. recorded (signed), ledger #4" disabled>
+<span class="rk">use · #4</span> <span class="rt">VERIFIED at #4: found in the supplied source</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="6" aria-label="VERIFIED at #6: found in the supplied source. VERIFIED, recorded (signed), ledger #6" disabled>
-<span class="rk">use · #6</span>
-<span class="rt">VERIFIED at #6: found in the supplied source</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw" data-node="6" aria-label="use · #6 VERIFIED at #6: found in the supplied source VERIFIED SIGNED. recorded (signed), ledger #6" disabled>
+<span class="rk">use · #6</span> <span class="rt">VERIFIED at #6: found in the supplied source</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="8" aria-label="route retrieval. declared, ledger #9" disabled>
-<span class="rk">route · #9</span>
-<span class="rt">route retrieval</span>
-<span class="rf">
+<button type="button" class="rw" data-node="8" aria-label="route · #9 route retrieval DECLARED. declared, ledger #9" disabled>
+<span class="rk">route · #9</span> <span class="rt">route retrieval</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="12" aria-label="route resume. declared, ledger #16" disabled>
-<span class="rk">route · #16</span>
-<span class="rt">route resume</span>
-<span class="rf">
+<button type="button" class="rw" data-node="12" aria-label="route · #16 route resume DECLARED. declared, ledger #16" disabled>
+<span class="rk">route · #16</span> <span class="rt">route resume</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
@@ -195,36 +172,24 @@ expression: normalised(&to_html(&d))
 <span>3</span>Checked</h3>
 <p>Checks and corrections</p>
 </div>
-<button type="button" class="rw" data-node="9" aria-label="#9 on retrieval: not_observed. UNWITNESSED, not observed, ledger #9" disabled>
-<span class="rk">check · #9</span>
-<span class="rt">#9 on retrieval: not_observed</span>
-<span class="rf">
-<span class="stamp s">UNWITNESSED</span>
-<span class="tg m">NOT OBSERVED</span>
+<button type="button" class="rw" data-node="9" aria-label="check · #9 #9 on retrieval: not_observed UNWITNESSED NOT OBSERVED. not observed, ledger #9" disabled>
+<span class="rk">check · #9</span> <span class="rt">#9 on retrieval: not_observed</span> <span class="rf">
+<span class="stamp s">UNWITNESSED</span> <span class="tg m">NOT OBSERVED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="10" aria-label="#13 on retrieval: control_found. VERIFIED, recorded (signed), ledger #13" disabled>
-<span class="rk">check · #13</span>
-<span class="rt">#13 on retrieval: control_found</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw" data-node="10" aria-label="check · #13 #13 on retrieval: control_found VERIFIED SIGNED. recorded (signed), ledger #13" disabled>
+<span class="rk">check · #13</span> <span class="rt">#13 on retrieval: control_found</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw bad" data-node="11" aria-label="#14 on retrieval: leak_marker. FOUND, recorded (signed), ledger #14" disabled>
-<span class="rk">check · #14</span>
-<span class="rt">#14 on retrieval: leak_marker</span>
-<span class="rf">
-<span class="stamp c">FOUND</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw bad" data-node="11" aria-label="check · #14 #14 on retrieval: leak_marker FOUND SIGNED. recorded (signed), ledger #14" disabled>
+<span class="rk">check · #14</span> <span class="rt">#14 on retrieval: leak_marker</span> <span class="rf">
+<span class="stamp c">FOUND</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="13" aria-label="#16 on resume: not_observed. UNWITNESSED, not observed, ledger #16" disabled>
-<span class="rk">check · #16</span>
-<span class="rt">#16 on resume: not_observed</span>
-<span class="rf">
-<span class="stamp s">UNWITNESSED</span>
-<span class="tg m">NOT OBSERVED</span>
+<button type="button" class="rw" data-node="13" aria-label="check · #16 #16 on resume: not_observed UNWITNESSED NOT OBSERVED. not observed, ledger #16" disabled>
+<span class="rk">check · #16</span> <span class="rt">#16 on resume: not_observed</span> <span class="rf">
+<span class="stamp s">UNWITNESSED</span> <span class="tg m">NOT OBSERVED</span>
 </span>
 </button>
 </div>
@@ -246,17 +211,13 @@ expression: normalised(&to_html(&d))
 <span>5</span>Where it stands</h3>
 <p>Newest recorded state</p>
 </div>
-<button type="button" class="rw" data-node="16" aria-label="found on a tested route at the newest check. derived summary, ledger #16" disabled>
-<span class="rk">summary · #16</span>
-<span class="rt">found on a tested route at the newest check</span>
-<span class="rf">
+<button type="button" class="rw" data-node="16" aria-label="summary · #16 found on a tested route at the newest check SUMMARY. derived summary, ledger #16" disabled>
+<span class="rk">summary · #16</span> <span class="rt">found on a tested route at the newest check</span> <span class="rf">
 <span class="tg m">SUMMARY</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="17" aria-label="vector-index:quotes (not tested). not tested, ledger #16" disabled>
-<span class="rk">route · #16</span>
-<span class="rt">vector-index:quotes (not tested)</span>
-<span class="rf">
+<button type="button" class="rw" data-node="17" aria-label="route · #16 vector-index:quotes (not tested) NOT TESTED. not tested, ledger #16" disabled>
+<span class="rk">route · #16</span> <span class="rt">vector-index:quotes (not tested)</span> <span class="rf">
 <span class="tg m">NOT TESTED</span>
 </span>
 </button>
@@ -920,7 +881,7 @@ expression: normalised(&to_html(&d))
 <dd>withsay 0.1.0</dd>
 </dl>
 </div>
-<div class="tscroll" tabindex="0" role="region" aria-label="Evidence">
+<div class="tscroll" tabindex="0" role="region" aria-label="Evidence table">
 <table id="wl-evidence">
 <caption>Evidence</caption>
 <thead>
@@ -1031,7 +992,7 @@ expression: normalised(&to_html(&d))
 </table>
 </div>
 <h3>How the items join</h3>
-<div class="tscroll" tabindex="0" role="region" aria-label="Edges">
+<div class="tscroll" tabindex="0" role="region" aria-label="Edges table">
 <table id="wl-edges">
 <caption>Edges</caption>
 <thead>

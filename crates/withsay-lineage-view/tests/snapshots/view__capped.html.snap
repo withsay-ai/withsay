@@ -22,8 +22,7 @@ expression: normalised(&to_html(&d))
 </svg>
 <span class="wm">with<b>say</b>
 <i>.ai</i>
-</span>
-<span class="wm-tag">lineage</span>
+</span> <span class="wm-tag">lineage</span>
 </button>
 <div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
 <button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
@@ -113,23 +112,17 @@ expression: normalised(&to_html(&d))
 <span>1</span>Started</h3>
 <p>Session, source or claim</p>
 </div>
-<button type="button" class="rw" data-node="0" aria-label="5 earlier receipts of this subject are outside the window. not shown, ledger #0" disabled>
-<span class="rk">Not shown · #0</span>
-<span class="rt">5 earlier receipts of this subject are outside the window</span>
-<span class="rf">
+<button type="button" class="rw" data-node="0" aria-label="Not shown · #0 5 earlier receipts of this subject are outside the window. not shown, ledger #0" disabled>
+<span class="rk">Not shown · #0</span> <span class="rt">5 earlier receipts of this subject are outside the window</span> <span class="rf">
 </span>
 </button>
-<button type="button" class="rw" data-node="1" aria-label="pushed to origin/main. recorded (signed), ledger #30" disabled>
-<span class="rk">claim · #30</span>
-<span class="rt">pushed to origin/main</span>
-<span class="rf">
+<button type="button" class="rw" data-node="1" aria-label="claim · #30 pushed to origin/main SIGNED. recorded (signed), ledger #30" disabled>
+<span class="rk">claim · #30</span> <span class="rt">pushed to origin/main</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="2" aria-label="claude_code session sess-a1. declared, ledger #30" disabled>
-<span class="rk">session · #30</span>
-<span class="rt">claude_code session sess-a1</span>
-<span class="rf">
+<button type="button" class="rw" data-node="2" aria-label="session · #30 claude_code session sess-a1 DECLARED. declared, ledger #30" disabled>
+<span class="rk">session · #30</span> <span class="rt">claude_code session sess-a1</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
@@ -142,105 +135,76 @@ expression: normalised(&to_html(&d))
 <span>2</span>Turned up</h3>
 <p>Places it was seen</p>
 </div>
-<button type="button" class="rw" data-node="3" aria-label="+138 occurrences not shown. not shown, ledger #30" disabled>
-<span class="rk">Not shown · #30</span>
-<span class="rt">+138 occurrences not shown</span>
-<span class="rf">
+<button type="button" class="rw" data-node="3" aria-label="Not shown · #30 +138 occurrences not shown. not shown, ledger #30" disabled>
+<span class="rk">Not shown · #30</span> <span class="rt">+138 occurrences not shown</span> <span class="rf">
 </span>
 </button>
 <details class="stkd" id="wl-stack-0" data-members="4,5,6,7,8,9,10,11,12,13,14,15">
-<summary class="rw stk" aria-label="12 places it was seen">
-<span class="rk">occurrence · stack</span>
-<span class="rt">
-<span class="big">12</span>places it was seen</span>
-<span class="rf">
-<span class="tg u">UNSIGNED</span>
-<span class="go o">Show all 12</span>
+<summary class="rw stk">
+<span class="rk">occurrence · stack</span> <span class="rt">
+<span class="big">12</span> places it was seen</span> <span class="rf">
+<span class="tg u">UNSIGNED</span> <span class="go o">Show all 12</span>
 <span class="go c">Fold</span>
 </span>
 </summary>
 <div class="stackwrap">
-<button type="button" class="rw sub" data-node="4" aria-label="notes/n08.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n08.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="4" aria-label="occurrence · #30 notes/n08.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n08.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="5" aria-label="notes/n06.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n06.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="5" aria-label="occurrence · #30 notes/n06.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n06.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="6" aria-label="notes/n05.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n05.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="6" aria-label="occurrence · #30 notes/n05.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n05.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="7" aria-label="notes/n09.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n09.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="7" aria-label="occurrence · #30 notes/n09.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n09.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="8" aria-label="notes/n00.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n00.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="8" aria-label="occurrence · #30 notes/n00.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n00.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="9" aria-label="notes/n10.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n10.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="9" aria-label="occurrence · #30 notes/n10.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n10.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="10" aria-label="notes/n01.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n01.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="10" aria-label="occurrence · #30 notes/n01.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n01.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="11" aria-label="notes/n03.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n03.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="11" aria-label="occurrence · #30 notes/n03.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n03.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="12" aria-label="notes/n07.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n07.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="12" aria-label="occurrence · #30 notes/n07.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n07.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="13" aria-label="notes/n11.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n11.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="13" aria-label="occurrence · #30 notes/n11.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n11.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="14" aria-label="notes/n04.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n04.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="14" aria-label="occurrence · #30 notes/n04.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n04.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="15" aria-label="notes/n02.md bytes 40-61. unsigned (local index), ledger #30" disabled>
-<span class="rk">occurrence · #30</span>
-<span class="rt">notes/n02.md bytes 40-61</span>
-<span class="rf">
+<button type="button" class="rw sub" data-node="15" aria-label="occurrence · #30 notes/n02.md bytes 40-61 UNSIGNED. unsigned (local index), ledger #30" disabled>
+<span class="rk">occurrence · #30</span> <span class="rt">notes/n02.md bytes 40-61</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
@@ -255,12 +219,9 @@ expression: normalised(&to_html(&d))
 <span>3</span>Checked</h3>
 <p>Checks and corrections</p>
 </div>
-<button type="button" class="rw bad" data-node="16" aria-label="CONTRADICTED at #30. CONTRADICTED, recorded (signed), ledger #30" disabled>
-<span class="rk">verdict · #30</span>
-<span class="rt">CONTRADICTED at #30</span>
-<span class="rf">
-<span class="stamp c">CONTRADICTED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw bad" data-node="16" aria-label="verdict · #30 CONTRADICTED at #30 CONTRADICTED SIGNED. recorded (signed), ledger #30" disabled>
+<span class="rk">verdict · #30</span> <span class="rt">CONTRADICTED at #30</span> <span class="rf">
+<span class="stamp c">CONTRADICTED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
 </div>
@@ -272,86 +233,57 @@ expression: normalised(&to_html(&d))
 <span>4</span>At the output</h3>
 <p>What reached the answer</p>
 </div>
-<button type="button" class="rw" data-node="18" aria-label="+32 later verdicts not shown. not shown, ledger #31" disabled>
-<span class="rk">Not shown · #31</span>
-<span class="rt">+32 later verdicts not shown</span>
-<span class="rf">
+<button type="button" class="rw" data-node="18" aria-label="Not shown · #31 +32 later verdicts not shown. not shown, ledger #31" disabled>
+<span class="rk">Not shown · #31</span> <span class="rt">+32 later verdicts not shown</span> <span class="rf">
 </span>
 </button>
 <details class="stkd" id="wl-stack-1" data-members="20,21,22,23,24,25,26,27">
-<summary class="rw stk" aria-label="8 verdicts">
-<span class="rk">verdict · stack</span>
-<span class="rt">
-<span class="big">8</span>verdicts</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="go o">Show all 8</span>
+<summary class="rw stk">
+<span class="rk">verdict · stack</span> <span class="rt">
+<span class="big">8</span> verdicts</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="go o">Show all 8</span>
 <span class="go c">Fold</span>
 </span>
 </summary>
 <div class="stackwrap">
-<button type="button" class="rw sub" data-node="20" aria-label="VERIFIED at #32 in a later session. VERIFIED, recorded (signed), ledger #32" disabled>
-<span class="rk">verdict · #32</span>
-<span class="rt">VERIFIED at #32 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="20" aria-label="verdict · #32 VERIFIED at #32 in a later session VERIFIED SIGNED. recorded (signed), ledger #32" disabled>
+<span class="rk">verdict · #32</span> <span class="rt">VERIFIED at #32 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="21" aria-label="VERIFIED at #34 in a later session. VERIFIED, recorded (signed), ledger #34" disabled>
-<span class="rk">verdict · #34</span>
-<span class="rt">VERIFIED at #34 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="21" aria-label="verdict · #34 VERIFIED at #34 in a later session VERIFIED SIGNED. recorded (signed), ledger #34" disabled>
+<span class="rk">verdict · #34</span> <span class="rt">VERIFIED at #34 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="22" aria-label="VERIFIED at #36 in a later session. VERIFIED, recorded (signed), ledger #36" disabled>
-<span class="rk">verdict · #36</span>
-<span class="rt">VERIFIED at #36 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="22" aria-label="verdict · #36 VERIFIED at #36 in a later session VERIFIED SIGNED. recorded (signed), ledger #36" disabled>
+<span class="rk">verdict · #36</span> <span class="rt">VERIFIED at #36 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="23" aria-label="VERIFIED at #38 in a later session. VERIFIED, recorded (signed), ledger #38" disabled>
-<span class="rk">verdict · #38</span>
-<span class="rt">VERIFIED at #38 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="23" aria-label="verdict · #38 VERIFIED at #38 in a later session VERIFIED SIGNED. recorded (signed), ledger #38" disabled>
+<span class="rk">verdict · #38</span> <span class="rt">VERIFIED at #38 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="24" aria-label="VERIFIED at #40 in a later session. VERIFIED, recorded (signed), ledger #40" disabled>
-<span class="rk">verdict · #40</span>
-<span class="rt">VERIFIED at #40 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="24" aria-label="verdict · #40 VERIFIED at #40 in a later session VERIFIED SIGNED. recorded (signed), ledger #40" disabled>
+<span class="rk">verdict · #40</span> <span class="rt">VERIFIED at #40 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="25" aria-label="VERIFIED at #42 in a later session. VERIFIED, recorded (signed), ledger #42" disabled>
-<span class="rk">verdict · #42</span>
-<span class="rt">VERIFIED at #42 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="25" aria-label="verdict · #42 VERIFIED at #42 in a later session VERIFIED SIGNED. recorded (signed), ledger #42" disabled>
+<span class="rk">verdict · #42</span> <span class="rt">VERIFIED at #42 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="26" aria-label="VERIFIED at #44 in a later session. VERIFIED, recorded (signed), ledger #44" disabled>
-<span class="rk">verdict · #44</span>
-<span class="rt">VERIFIED at #44 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="26" aria-label="verdict · #44 VERIFIED at #44 in a later session VERIFIED SIGNED. recorded (signed), ledger #44" disabled>
+<span class="rk">verdict · #44</span> <span class="rt">VERIFIED at #44 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw sub" data-node="27" aria-label="VERIFIED at #46 in a later session. VERIFIED, recorded (signed), ledger #46" disabled>
-<span class="rk">verdict · #46</span>
-<span class="rt">VERIFIED at #46 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw sub" data-node="27" aria-label="verdict · #46 VERIFIED at #46 in a later session VERIFIED SIGNED. recorded (signed), ledger #46" disabled>
+<span class="rk">verdict · #46</span> <span class="rt">VERIFIED at #46 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
 </div>
@@ -372,10 +304,8 @@ expression: normalised(&to_html(&d))
 <span>5</span>Where it stands</h3>
 <p>Newest recorded state</p>
 </div>
-<button type="button" class="rw" data-node="29" aria-label="contradicted; no erratum recorded. derived summary, ledger #46" disabled>
-<span class="rk">summary · #46</span>
-<span class="rt">contradicted; no erratum recorded</span>
-<span class="rf">
+<button type="button" class="rw" data-node="29" aria-label="summary · #46 contradicted; no erratum recorded SUMMARY. derived summary, ledger #46" disabled>
+<span class="rk">summary · #46</span> <span class="rt">contradicted; no erratum recorded</span> <span class="rf">
 <span class="tg m">SUMMARY</span>
 </span>
 </button>
@@ -1408,7 +1338,7 @@ expression: normalised(&to_html(&d))
 <dd>withsay 0.1.0</dd>
 </dl>
 </div>
-<div class="tscroll" tabindex="0" role="region" aria-label="Evidence">
+<div class="tscroll" tabindex="0" role="region" aria-label="Evidence table">
 <table id="wl-evidence">
 <caption>Evidence</caption>
 <thead>
@@ -1757,7 +1687,7 @@ expression: normalised(&to_html(&d))
 </table>
 </div>
 <h3>How the items join</h3>
-<div class="tscroll" tabindex="0" role="region" aria-label="Edges">
+<div class="tscroll" tabindex="0" role="region" aria-label="Edges table">
 <table id="wl-edges">
 <caption>Edges</caption>
 <thead>

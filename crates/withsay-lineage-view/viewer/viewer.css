@@ -37,7 +37,7 @@ html:not(.js) .jsonly,.js .nojs{display:none}
 
 /* top bar */
 .top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:2px solid var(--ink)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;padding-top:10px;padding-bottom:10px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding-top:10px;padding-bottom:10px}
 .seg{display:flex}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;font:700 .78rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);background:var(--sheet);border:2px solid var(--ink);padding:11px 15px;transition:background-color 140ms linear,color 140ms linear,transform 140ms linear;white-space:nowrap}
 .btn:hover{background:var(--ink);color:var(--paper)}
@@ -134,6 +134,7 @@ html:not(.js) .jsonly,.js .nojs{display:none}
 .rw.slip{background:var(--yel);color:var(--on-yel);border-top:2px solid var(--on-yel)}
 .rw.slip .rk{color:var(--on-yel)}.rw.slip:hover{background:var(--yel)}
 .rw.slip .tg{color:var(--on-yel)}
+.rw.slip.dim .rt,.rw.slip.dim .rk,.rw.slip.dim .tg,.rw.slip.ghost-future .rt,.rw.slip.ghost-future .rk,.rw.slip.ghost-future .tg{color:var(--on-yel)}
 .rw.slip.cur,.rw.slip.sel{background:var(--ink);color:var(--paper);animation:up 200ms ease-out both}
 .rw.slip.cur .rk,.rw.slip.sel .rk{color:var(--paper)}.rw.slip.cur .tg,.rw.slip.sel .tg{color:var(--paper)}
 .stkd>summary{list-style:none}.stkd>summary::-webkit-details-marker{display:none}

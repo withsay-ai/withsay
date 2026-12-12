@@ -17,7 +17,7 @@ Third-party material embedded in the lineage viewer page
   Both families are licensed under the SIL Open Font License, Version 1.1.
   The licence texts are in crates/withsay-lineage-view/assets/fonts/OFL-lf.txt
   and OFL-sm.txt. Neither copyright line declares a Reserved Font Name. The
-  files are subsets (glyphs removed, no outline changed) and are embedded in
-  each generated page as data: URIs; they are not sold on their own. The
+  files are subsets (glyphs removed; the subsetting tool keeps the remaining
+  outlines as they were) and are embedded in each generated page as data: URIs; they are not sold on their own. The
   subsets keep the original family names, which the licence permits when no
   Reserved Font Name is declared.

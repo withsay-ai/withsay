@@ -22,8 +22,7 @@ expression: normalised(&to_html(&d))
 </svg>
 <span class="wm">with<b>say</b>
 <i>.ai</i>
-</span>
-<span class="wm-tag">lineage</span>
+</span> <span class="wm-tag">lineage</span>
 </button>
 <div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
 <button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
@@ -201,7 +200,7 @@ expression: normalised(&to_html(&d))
 </dl>
 </div>
 <h3>Subjects</h3>
-<div class="tscroll" tabindex="0" role="region" aria-label="Subjects">
+<div class="tscroll" tabindex="0" role="region" aria-label="Subjects table">
 <table id="wl-subjects">
 <thead>
 <tr>

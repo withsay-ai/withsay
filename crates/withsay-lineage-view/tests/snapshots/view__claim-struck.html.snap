@@ -22,8 +22,7 @@ expression: normalised(&to_html(&d))
 </svg>
 <span class="wm">with<b>say</b>
 <i>.ai</i>
-</span>
-<span class="wm-tag">lineage</span>
+</span> <span class="wm-tag">lineage</span>
 </button>
 <div id="wl-tabs" class="seg jsonly" role="group" aria-label="View">
 <button type="button" class="btn" data-view="trail" aria-pressed="true">Trail</button>
@@ -105,17 +104,13 @@ expression: normalised(&to_html(&d))
 <span>1</span>Started</h3>
 <p>Session, source or claim</p>
 </div>
-<button type="button" class="rw" data-node="0" aria-label="pushed to origin/main. recorded (signed), ledger #2" disabled>
-<span class="rk">claim · #2</span>
-<span class="rt">pushed to origin/main</span>
-<span class="rf">
+<button type="button" class="rw" data-node="0" aria-label="claim · #2 pushed to origin/main SIGNED. recorded (signed), ledger #2" disabled>
+<span class="rk">claim · #2</span> <span class="rt">pushed to origin/main</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="1" aria-label="claude_code session sess-a1. declared, ledger #2" disabled>
-<span class="rk">session · #2</span>
-<span class="rt">claude_code session sess-a1</span>
-<span class="rf">
+<button type="button" class="rw" data-node="1" aria-label="session · #2 claude_code session sess-a1 DECLARED. declared, ledger #2" disabled>
+<span class="rk">session · #2</span> <span class="rt">claude_code session sess-a1</span> <span class="rf">
 <span class="tg d">DECLARED</span>
 </span>
 </button>
@@ -128,17 +123,13 @@ expression: normalised(&to_html(&d))
 <span>2</span>Turned up</h3>
 <p>Places it was seen</p>
 </div>
-<button type="button" class="rw" data-node="4" aria-label="notes/deploy.md bytes 300-321. unsigned (local index), ledger #3" disabled>
-<span class="rk">occurrence · #3</span>
-<span class="rt">notes/deploy.md bytes 300-321</span>
-<span class="rf">
+<button type="button" class="rw" data-node="4" aria-label="occurrence · #3 notes/deploy.md bytes 300-321 UNSIGNED. unsigned (local index), ledger #3" disabled>
+<span class="rk">occurrence · #3</span> <span class="rt">notes/deploy.md bytes 300-321</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="5" aria-label="MEMORY.md bytes 120-141. unsigned (local index), ledger #3" disabled>
-<span class="rk">occurrence · #3</span>
-<span class="rt">MEMORY.md bytes 120-141</span>
-<span class="rf">
+<button type="button" class="rw" data-node="5" aria-label="occurrence · #3 MEMORY.md bytes 120-141 UNSIGNED. unsigned (local index), ledger #3" disabled>
+<span class="rk">occurrence · #3</span> <span class="rt">MEMORY.md bytes 120-141</span> <span class="rf">
 <span class="tg u">UNSIGNED</span>
 </span>
 </button>
@@ -151,25 +142,18 @@ expression: normalised(&to_html(&d))
 <span>3</span>Checked</h3>
 <p>Checks and corrections</p>
 </div>
-<button type="button" class="rw bad" data-node="2" aria-label="CONTRADICTED at #2. CONTRADICTED, recorded (signed), ledger #2" disabled>
-<span class="rk">verdict · #2</span>
-<span class="rt">CONTRADICTED at #2</span>
-<span class="rf">
-<span class="stamp c">CONTRADICTED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw bad" data-node="2" aria-label="verdict · #2 CONTRADICTED at #2 CONTRADICTED SIGNED. recorded (signed), ledger #2" disabled>
+<span class="rk">verdict · #2</span> <span class="rt">CONTRADICTED at #2</span> <span class="rf">
+<span class="stamp c">CONTRADICTED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw slip" data-node="6" aria-label="erratum E-0001 active. recorded (signed), ledger #3" disabled>
-<span class="rk">erratum · #3</span>
-<span class="rt">erratum E-0001 active</span>
-<span class="rf">
+<button type="button" class="rw slip" data-node="6" aria-label="erratum · #3 erratum E-0001 active ERRATUM. recorded (signed), ledger #3" disabled>
+<span class="rk">erratum · #3</span> <span class="rt">erratum E-0001 active</span> <span class="rf">
 <span class="tg d">ERRATUM</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="10" aria-label="struck at 2 locations (signed). recorded (signed), ledger #5" disabled>
-<span class="rk">act · #5</span>
-<span class="rt">struck at 2 locations (signed)</span>
-<span class="rf">
+<button type="button" class="rw" data-node="10" aria-label="act · #5 struck at 2 locations (signed) SIGNED. recorded (signed), ledger #5" disabled>
+<span class="rk">act · #5</span> <span class="rt">struck at 2 locations (signed)</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
@@ -182,26 +166,19 @@ expression: normalised(&to_html(&d))
 <span>4</span>At the output</h3>
 <p>What reached the answer</p>
 </div>
-<button type="button" class="rw" data-node="12" aria-label="notes/deploy.md bytes 300-321. recorded (signed), ledger #5" disabled>
-<span class="rk">location · #5</span>
-<span class="rt">notes/deploy.md bytes 300-321</span>
-<span class="rf">
+<button type="button" class="rw" data-node="12" aria-label="location · #5 notes/deploy.md bytes 300-321 SIGNED. recorded (signed), ledger #5" disabled>
+<span class="rk">location · #5</span> <span class="rt">notes/deploy.md bytes 300-321</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="13" aria-label="MEMORY.md bytes 120-141. recorded (signed), ledger #5" disabled>
-<span class="rk">location · #5</span>
-<span class="rt">MEMORY.md bytes 120-141</span>
-<span class="rf">
+<button type="button" class="rw" data-node="13" aria-label="location · #5 MEMORY.md bytes 120-141 SIGNED. recorded (signed), ledger #5" disabled>
+<span class="rk">location · #5</span> <span class="rt">MEMORY.md bytes 120-141</span> <span class="rf">
 <span class="tg s">SIGNED</span>
 </span>
 </button>
-<button type="button" class="rw" data-node="14" aria-label="VERIFIED at #9 in a later session. VERIFIED, recorded (signed), ledger #9" disabled>
-<span class="rk">verdict · #9</span>
-<span class="rt">VERIFIED at #9 in a later session</span>
-<span class="rf">
-<span class="stamp v">VERIFIED</span>
-<span class="tg s">SIGNED</span>
+<button type="button" class="rw" data-node="14" aria-label="verdict · #9 VERIFIED at #9 in a later session VERIFIED SIGNED. recorded (signed), ledger #9" disabled>
+<span class="rk">verdict · #9</span> <span class="rt">VERIFIED at #9 in a later session</span> <span class="rf">
+<span class="stamp v">VERIFIED</span> <span class="tg s">SIGNED</span>
 </span>
 </button>
 </div>
@@ -223,10 +200,8 @@ expression: normalised(&to_html(&d))
 <span>5</span>Where it stands</h3>
 <p>Newest recorded state</p>
 </div>
-<button type="button" class="rw" data-node="16" aria-label="struck at 2 signed locations; erratum active. derived summary, ledger #9" disabled>
-<span class="rk">summary · #9</span>
-<span class="rt">struck at 2 signed locations; erratum active</span>
-<span class="rf">
+<button type="button" class="rw" data-node="16" aria-label="summary · #9 struck at 2 signed locations; erratum active SUMMARY. derived summary, ledger #9" disabled>
+<span class="rk">summary · #9</span> <span class="rt">struck at 2 signed locations; erratum active</span> <span class="rf">
 <span class="tg m">SUMMARY</span>
 </span>
 </button>
@@ -765,7 +740,7 @@ expression: normalised(&to_html(&d))
 <dd>withsay 0.1.0</dd>
 </dl>
 </div>
-<div class="tscroll" tabindex="0" role="region" aria-label="Evidence">
+<div class="tscroll" tabindex="0" role="region" aria-label="Evidence table">
 <table id="wl-evidence">
 <caption>Evidence</caption>
 <thead>
@@ -881,7 +856,7 @@ expression: normalised(&to_html(&d))
 </table>
 </div>
 <h3>How the items join</h3>
-<div class="tscroll" tabindex="0" role="region" aria-label="Edges">
+<div class="tscroll" tabindex="0" role="region" aria-label="Edges table">
 <table id="wl-edges">
 <caption>Edges</caption>
 <thead>

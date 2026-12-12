@@ -340,7 +340,8 @@ fn layout_is_sane() {
 // T6 (Rust half): escaping, structural checks, differential check
 // ---------------------------------------------------------------------------------------------
 
-/// Ten payloads of this crate's own; `spec/lineage/xss.json` is added when it exists.
+/// Ten payloads of this crate's own; `spec/lineage/xss.json` (or the file named by
+/// `WITHSAY_XSS_CORPUS`) is added when it exists.
 fn payloads() -> Vec<String> {
     let mut v: Vec<String> = vec![
         "<script>window.__x=1</script>".into(),
@@ -354,13 +355,20 @@ fn payloads() -> Vec<String> {
         "path/with \"quotes\" and\nnewlines</title></desc>".into(),
         format!("{}{}", "<b>A&B</b>".repeat(10_000), "\u{202E}"),
     ];
-    let p = format!("{}/../../spec/lineage/xss.json", env!("CARGO_MANIFEST_DIR"));
+    let p = std::env::var("WITHSAY_XSS_CORPUS")
+        .unwrap_or_else(|_| format!("{}/../../spec/lineage/xss.json", env!("CARGO_MANIFEST_DIR")));
     if let Ok(txt) = fs::read_to_string(&p) {
         let j: serde_json::Value = serde_json::from_str(&txt).expect("xss.json is JSON");
         fn collect(j: &serde_json::Value, out: &mut Vec<String>) {
             match j {
                 serde_json::Value::String(s) => out.push(s.clone()),
                 serde_json::Value::Array(a) => a.iter().for_each(|x| collect(x, out)),
+                serde_json::Value::Object(o) if o.contains_key("repeat") => {
+                    // the corpus's size payloads: a unit repeated count times
+                    let r = &o["repeat"];
+                    let unit = r["unit"].as_str().unwrap_or("");
+                    out.push(unit.repeat(r["count"].as_u64().unwrap_or(0) as usize));
+                }
                 serde_json::Value::Object(o) => {
                     for key in ["payload", "value", "text", "payloads", "cases"] {
                         if let Some(x) = o.get(key) {
@@ -391,9 +399,11 @@ fn first_diff(a: &str, b: &str) -> String {
     format!("at byte {i}:\n  got:  {}\n  want: {}", c(a), c(b))
 }
 
+/// As long as the payload (cuts depend on length) and made of letters that appear nowhere else on
+/// the page, so a one-character payload cannot collide with the CSP hashes, the CSS or the script.
 fn sentinel(p: &str) -> String {
     (0..p.chars().count())
-        .map(|i| ['Q', '7', 'Z', 'k'][i % 4])
+        .map(|i| ['\u{16a0}', '\u{16a2}', '\u{16a6}', '\u{16a8}'][i % 4])
         .collect()
 }
 
