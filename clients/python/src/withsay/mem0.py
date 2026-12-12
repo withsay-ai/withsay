@@ -172,16 +172,19 @@ class Mem0Connector:
         failure."""
         items, scanned, complete = self._scan()
         active = {e.erratum_id for e in self.client.errata(None).items} if erratum_id is None else set()
+        todo = [i for i in items if i.meta.get(META_STRUCK) is True and undo_candidate(i.meta, erratum_id, active)]
+        one = one_per_item(self.client) if todo else None
         changes: list[Mem0Change] = []
-        for it in (i for i in items if i.meta.get(META_STRUCK) is True and undo_candidate(i.meta, erratum_id, active)):
+        for it in todo:
             eid, receipt = str(it.meta.get(META_ERRATUM)), str(it.meta.get(META_RECEIPT) or "")
-            u = decide_undo(self.client, self.session, it.text, it.meta, erratum_id, active)
+            u = decide_undo(self.client, self.session, it.text, it.meta, erratum_id, active, single=one is not None)
+            note = join_notes(u.note, one)
             if u.state == "changed":
-                changes.append(Mem0Change(it.id, eid, receipt, it.text, it.text, False, "changed", u.note))
+                changes.append(Mem0Change(it.id, eid, receipt, it.text, it.text, False, "changed", note))
                 continue
             skipped = self._update(it.id, u.text, {**it.meta, **u.flags})
-            changes.append(Mem0Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, u.note))
-        return self._noted(changes, scanned, complete)
+            changes.append(Mem0Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, note))
+        return Mem0Report(tuple(changes), scanned, complete)
 
     def _noted(self, changes: list[Mem0Change], scanned: int, complete: bool) -> Mem0Report:
         """The report, with the daemon's one-correction limit on every line when it has it."""

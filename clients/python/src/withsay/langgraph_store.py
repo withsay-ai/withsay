@@ -187,18 +187,19 @@ class LangGraphStoreConnector:
         skipped as `"changed"`. Raises on a daemon failure."""
         items, scanned, complete = self._scan()
         active = {e.erratum_id for e in self.client.errata(None).items} if erratum_id is None else set()
+        todo = [i for i in items if i.value.get(META_STRUCK) is True and undo_candidate(i.value, erratum_id, active)]
+        one = one_per_item(self.client) if todo else None
         changes: list[Change] = []
-        for it in (
-            i for i in items if i.value.get(META_STRUCK) is True and undo_candidate(i.value, erratum_id, active)
-        ):
+        for it in todo:
             eid, receipt = str(it.value.get(META_ERRATUM)), str(it.value.get(META_RECEIPT) or "")
-            u = decide_undo(self.client, self.session, it.text, it.value, erratum_id, active)
+            u = decide_undo(self.client, self.session, it.text, it.value, erratum_id, active, single=one is not None)
+            note = join_notes(u.note, one)
             if u.state == "changed":
-                changes.append(Change(it.id, eid, receipt, it.text, it.text, False, "changed", u.note))
+                changes.append(Change(it.id, eid, receipt, it.text, it.text, False, "changed", note))
                 continue
             skipped = self._put(it, u.text, u.flags)
-            changes.append(Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, u.note))
-        return self._noted(changes, scanned, complete)
+            changes.append(Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, note))
+        return Report(tuple(changes), scanned, complete)
 
     def _noted(self, changes: list[Change], scanned: int, complete: bool) -> Report:
         """The report, with the daemon's one-correction limit on every line when it has it."""

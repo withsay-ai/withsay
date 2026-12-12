@@ -102,22 +102,26 @@ def digest_of(text: str) -> str:
 
 def intact(text: str, meta: Mapping[str, Any]) -> bool:
     """Struck by withsay and unchanged since. With `withsay_digest`: the text hashes to it, so an edited reason, an
-    appended line or a dropped correction line all fail. Without one (an older client wrote the item): exactly the
-    marker lines of the stored original, then one erratum line; that does not see an edited reason, which
-    `check_intact` does when the daemon can name the correction."""
+    appended line or a dropped correction line all fail, and its marker lines must still be those of the stored
+    original under `withsay_erratum` (the metadata is as writable as the text). Without a digest (an older client
+    wrote the item): exactly the marker lines of the stored original, then one erratum line; that does not see an
+    edited reason, which `check_intact` does when the daemon can name the correction."""
     if meta.get(META_STRUCK) is not True:
         return False
-    if (digest := meta.get(META_DIGEST)) is not None:
-        return bool(digest == digest_of(text))
     eid, original, receipt = meta.get(META_ERRATUM), meta.get(META_ORIGINAL), meta.get(META_RECEIPT)
-    if not all(isinstance(v, str) for v in (eid, original, receipt)):
+    if not isinstance(eid, str) or not isinstance(original, str):
         return False
-    *body, last = text.split("\n")
-    hex12 = str(receipt).removeprefix("sha256:")[:12]
+    marked = [f"STRUCK {eid}: {line}" for line in original.splitlines()]
+    lines = text.split("\n")
+    if (digest := meta.get(META_DIGEST)) is not None:
+        return lines[: len(marked)] == marked and bool(digest == digest_of(text))
+    if not isinstance(receipt, str):
+        return False
+    hex12 = receipt.removeprefix("sha256:")[:12]
     return (
-        body == [f"STRUCK {eid}: {line}" for line in str(original).splitlines()]
-        and last.startswith(f"ERRATUM {eid}: ")
-        and last.endswith(f"; receipt sha256:{hex12}…")
+        lines[:-1] == marked
+        and lines[-1].startswith(f"ERRATUM {eid}: ")
+        and lines[-1].endswith(f"; receipt sha256:{hex12}…")
     )
 
 
@@ -195,16 +199,18 @@ def decide_undo(
     meta: Mapping[str, Any],
     erratum_id: str | None,
     active: Collection[str],
+    single: bool = False,
 ) -> Undo:
     """Withdraw the named correction (or every one no longer in `active`), then ask which corrections still apply to
     the stored original: any left re-render the item and it stays marked; none, the original goes back. An item that
-    is not intact is `changed` and left as it is."""
+    is not intact is `changed` and left as it is. `single`: the daemon names one correction per text, so it cannot
+    say which others apply and the original goes back, as before."""
     original = meta.get(META_ORIGINAL)
     ok, note = check_intact(client, text, meta)
     if not isinstance(original, str) or not ok:
         return Undo("changed", text, {}, note)
     drop = {erratum_id} if erratum_id is not None else {i for i in correction_ids(meta) if i not in active}
-    left = [e for e in client.reasserts_all(original, session) if e.erratum_id not in drop]
+    left = [] if single else [e for e in client.reasserts_all(original, session) if e.erratum_id not in drop]
     if left:
         return Undo("re-rendered", struck_text(original, left), struck_meta({}, original, left), note)
     return Undo("restored", original, restored_meta({}), note)

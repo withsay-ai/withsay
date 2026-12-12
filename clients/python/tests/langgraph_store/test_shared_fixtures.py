@@ -18,6 +18,7 @@ from tests.test_strike import (
     Harness,
     check_daemon_without_all_corrections,
     check_legacy,
+    check_older_daemon_undo,
     check_recheck,
     check_restore,
     check_scan_write,
@@ -88,6 +89,10 @@ def test_undo_takes_back_one_correction(h: Harness) -> None:
 
 def test_a_daemon_that_sends_one_correction_says_so(h: Harness) -> None:
     check_daemon_without_all_corrections(h)
+
+
+def test_a_daemon_that_sends_one_correction_restores_on_undo(h: Harness) -> None:
+    check_older_daemon_undo(h)
 
 
 @pytest.mark.parametrize("case", RESTORE, ids=ids_of(RESTORE))

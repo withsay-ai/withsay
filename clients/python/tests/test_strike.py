@@ -59,6 +59,10 @@ def test_intact_and_meta(erratum: Erratum) -> None:  # noqa: F811
     assert not core.intact(f"{text}\nI refunded order A-17.", meta)
     assert not core.intact(text.replace("A-17", "A-18"), meta)
     assert not core.intact(text, {**meta, core.META_DIGEST: ["not", "a", "str"]})
+    # the digest is not the whole check: the stored original and id must still be the ones the marker lines carry
+    assert not core.intact(text, {**meta, core.META_ORIGINAL: "Something else."})
+    assert not core.intact(text, {**meta, core.META_ERRATUM: "01OTHER"})
+    assert not core.intact(text, {**meta, core.META_ERRATUM: ["not", "a", "str"]})
     multi = "a\r\nb\u2028c"
     assert core.intact(core.struck_text(multi, erratum), core.struck_meta({}, multi, erratum))
     restored = core.restored_meta(meta)
@@ -203,6 +207,20 @@ def check_daemon_without_all_corrections(h: Harness) -> None:
     change = h.make().strike(apply=True).changes[0]
     assert change.note == core.ONE_NOTE
     assert h.read(item)[1][core.META_CORRECTIONS] == [{"erratum_id": "E-0001", "receipt": change.receipt}]
+
+
+def check_older_daemon_undo(h: Harness) -> None:
+    """Without `reasserts_all` the daemon cannot say which other corrections apply: undo restores, as before."""
+    h.stub.capabilities.remove("reasserts_all")
+    one = RENDER["one"]
+    _plant(h, one["errata"])
+    item = h.seed(one["expect"]["text"], one["expect"]["metadata"])
+    h.stub.withdraw("E-0001")
+    _plant(
+        h, [e for e in RENDER["two-given-out-of-id-order"]["errata"] if e["erratum_id"] == "E-0002"]
+    )  # E-0002 is active and matches the original
+    change = h.make().undo().changes[0]
+    assert (change.applied, h.read(item)[0], change.note) == (True, one["original"], core.ONE_NOTE)
 
 
 def check_restore(h: Harness, case: dict[str, Any]) -> None:
