@@ -1443,3 +1443,23 @@ fn observe_equals_observe_with_no_extras() {
     let b = observe_with(&c, &t, &BTreeMap::new(), &extra, None, false, "h").observed;
     assert_eq!(a, b);
 }
+
+#[test]
+fn a_read_whose_body_says_pending_is_not_counted_or_contradicted() {
+    let read = |result: Value| {
+        full(
+            json!({"verb":"read","object":"orders","count":2}),
+            "full",
+            json!([{"seq":0,"tool":"list_orders","effect":"read","args":{},"result":result}]),
+            json!({}),
+            None,
+        )
+        .0
+    };
+    assert_eq!(
+        read(json!({"status":"processing","items":[1,2]})),
+        Incomplete
+    );
+    assert_eq!(read(json!({"items":[1,2]})), CountMet);
+    assert_eq!(read(json!({"status":"done","items":[1]})), CountShort);
+}

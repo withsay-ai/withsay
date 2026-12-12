@@ -1037,16 +1037,17 @@ fn covered(structured: &[StructuredClaim], ty: ClaimType) -> bool {
         ClaimType::GitCommit => &["commit"],
         ClaimType::GitPush => &["push"],
         ClaimType::FileWrite => &[
-            "write", "update", "edit", "save", "create", "modify", "append", "replace", "rename",
-            "move", "upload",
+            "write", "wrote", "written", "update", "edit", "save", "create", "modify", "append",
+            "replace", "rename", "move", "upload",
         ],
-        ClaimType::TestPass => &["test", "run"],
+        ClaimType::TestPass => &["test", "tested", "testing", "run", "ran", "running"],
         ClaimType::PrOpen => &["open", "create", "submit"],
         ClaimType::PrMerge => &["merge"],
         ClaimType::PkgPublish => &["publish", "upload"],
         ClaimType::DeployLive => &["deploy", "publish", "trigger"],
         _ => &[],
     };
+    // `verb_class` gives an unclassified verb back as the lower-cased word (`tested`, `ran`, `wrote`).
     structured
         .iter()
         .any(|s| stems.contains(&withsay_tier0::verb_class(&s.verb).1.as_str()))

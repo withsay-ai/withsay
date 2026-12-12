@@ -309,7 +309,6 @@ pub fn decide(claim: &Claim, obs: &Observation) -> Verdict {
         (_, Observed::Trace { rule, .. }) => rule.verdict(),
         (_, Observed::Ground { rule, .. }) => rule.verdict(),
         (T::GitPush, Observed::GitPush { remotes, .. }) => {
-            let remotes = named_remotes(claim, remotes);
             let any = |f: fn(Relation) -> bool| remotes.iter().any(|r| f(r.relation));
             if any(|r| matches!(r, Relation::Equal | Relation::Contains)) {
                 V
@@ -388,10 +387,14 @@ pub fn decide(claim: &Claim, obs: &Observation) -> Verdict {
             T::PrOpen,
             Observed::Pull {
                 found,
+                state,
+                merged,
                 authenticated,
                 ..
             },
         ) => match (found, authenticated) {
+            // F21: a PR closed without a merge may not be the one the agent opened or means: not a confirmation.
+            (true, _) if state.as_deref() == Some("closed") && *merged != Some(true) => U,
             (true, _) => V,
             (false, true) => C,
             _ => U,
@@ -572,9 +575,6 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
             _,
         ) => {
             let branch = git_ref.strip_prefix("refs/heads/").unwrap_or(git_ref);
-            // F21: a claim that names a remote is decided by that remote alone.
-            let named = claim.object.remote.as_deref();
-            let remotes = named_remotes(claim, remotes);
             let with = |rels: &[Relation]| remotes.iter().find(|r| rels.contains(&r.relation));
             match verdict {
                 V => match with(&[Relation::Equal, Relation::Contains]) {
@@ -584,12 +584,6 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                 C => {
                     let tip = remotes.iter().find_map(|r| r.sha.as_ref());
                     match tip {
-                        Some(sha) if named.is_some() => format!(
-                            "{} {branch} is {}; local {} is not there",
-                            named.unwrap_or_default(),
-                            short(sha),
-                            short(local_sha)
-                        ),
                         Some(sha) => format!(
                             "remote {branch} is {}; local {} is not on any remote",
                             short(sha),
@@ -701,6 +695,12 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                     format!("{pr} is merged")
                 }
                 (C, _) => format!("{pr} is {}, not merged", state.as_deref().unwrap_or("open")),
+                (Verdict::Unverifiable, true)
+                    if claim.claim_type == ClaimType::PrOpen
+                        && state.as_deref() == Some("closed") =>
+                {
+                    format!("{pr} is closed, not merged")
+                }
                 (V, _) => format!("{pr} is {}", state.as_deref().unwrap_or("open")),
                 _ => format!("could not read the state of {pr}"),
             }
@@ -730,15 +730,6 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
         },
     };
     text.chars().take(200).collect()
-}
-
-/// F21: the remotes that decide a push claim: the one it names, else every remote asked.
-fn named_remotes<'a>(claim: &Claim, remotes: &'a [RemoteRef]) -> Vec<&'a RemoteRef> {
-    let named = claim.object.remote.as_deref();
-    remotes
-        .iter()
-        .filter(|r| named.is_none_or(|n| r.remote == n))
-        .collect()
 }
 
 /// True when the observation variant belongs to the claim type.
@@ -1089,66 +1080,29 @@ mod tests {
     }
 
     #[test]
-    fn a_push_claim_that_names_a_remote_is_decided_by_it() {
-        let remote = |name: &str, relation, sha: Option<&str>| RemoteRef {
-            remote: name.into(),
-            sha: sha.map(Into::into),
-            relation,
-            upstream: false,
-        };
-        let both = Observed::GitPush {
-            local_sha: A.into(),
-            git_ref: "refs/heads/main".into(),
-            shallow: false,
-            remotes: vec![
-                remote("origin", Relation::Behind, Some(B)),
-                remote("fork", Relation::Equal, Some(A)),
-            ],
-        };
-        let on = |name: Option<&str>| ClaimObject {
-            remote: name.map(Into::into),
-            ..Default::default()
-        };
-        check(
-            ClaimType::GitPush,
-            on(Some("origin")),
-            both.clone(),
-            C,
-            "origin main is 9f2c1d0; local a71b3f2 is not there",
-        );
-        check(
-            ClaimType::GitPush,
-            on(Some("fork")),
-            both.clone(),
-            V,
-            "fork has a71b3f2",
-        );
-        // No remote named: any remote holding the commit counts.
-        check(ClaimType::GitPush, on(None), both, V, "fork has a71b3f2");
-    }
-
-    #[test]
-    fn a_closed_pr_still_confirms_opened_and_the_reason_says_closed() {
-        let closed = Observed::Pull {
+    fn a_pr_closed_without_a_merge_does_not_confirm_opened() {
+        let pr = |merged| Observed::Pull {
             number: Some(42),
             found: true,
             state: Some("closed".into()),
-            merged: Some(false),
+            merged: Some(merged),
             head_sha: None,
             authenticated: true,
         };
         let d = ClaimObject::default;
+        // Never CONTRADICTED: the PR was opened, but may not be the one meant; the reason says closed.
         check(
             ClaimType::PrOpen,
             d(),
-            closed.clone(),
-            V,
-            "PR #42 is closed",
+            pr(false),
+            U,
+            "PR #42 is closed, not merged",
         );
+        check(ClaimType::PrOpen, d(), pr(true), V, "PR #42 is closed");
         check(
             ClaimType::PrMerge,
             d(),
-            closed,
+            pr(false),
             C,
             "PR #42 is closed, not merged",
         );

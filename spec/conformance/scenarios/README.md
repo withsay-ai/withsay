@@ -75,6 +75,11 @@ second record. The level states the strength of what supports the claim; it is E
 - Tier 1: a VERIFIED from a probe that reads a remote system of record (`git.ls_remote`, `github.pull`,
   `github.checks`) is E3. A VERIFIED from a local probe (`git.head`, `git.status`, `files.hash`, `tests.rerun`,
   custom) is E2. Any other tier-1 verdict is E0.
+  A tier-1 VERIFIED held below `min_evidence` is signed UNVERIFIABLE, with no tier-0 `rule` (`rule` is null).
+- Tier-1 checks that follow from the audit: a pull request closed without a merge does not confirm "opened a PR"
+  (UNVERIFIABLE, never CONTRADICTED), and a merged one does; skipped tests do not stand for "all tests". A push
+  claim that names `origin/main` is still confirmed by another remote that holds the commit (a rule the probe tests
+  pin); its reason names that remote.
 - Nothing produces E4 yet.
 - Source grounding (`fact.value`) verdicts carry no `evidence` member and `min_evidence` does not apply to them:
   they compare a statement with supplied text, not an action with a system.

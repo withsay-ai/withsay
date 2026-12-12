@@ -967,7 +967,7 @@ fn rows(
         let used: Vec<&Seen> = cands
             .iter()
             .copied()
-            .filter(|c| c.ok() && !c.empty())
+            .filter(|c| c.ok() && !c.pending_body && !c.empty())
             .collect();
         let raw: u64 = used.iter().filter_map(|c| c.items()).sum();
         // §14.3 F27: a truncated candidate, used or not, may hold uncounted items.
@@ -983,7 +983,10 @@ fn rows(
                 .len() as u64,
             false => raw,
         };
-        let unsure = cands.iter().any(|c| c.call.pending || c.doubt) || calls.iter().any(near);
+        let unsure = cands
+            .iter()
+            .any(|c| c.call.pending || c.pending_body || c.doubt)
+            || calls.iter().any(near);
         let r = if n >= count {
             CountMet
         } else if full && !unsure && !unbounded {
