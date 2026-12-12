@@ -1050,3 +1050,28 @@ fn counts_of_one_are_singular() {
     assert!(reason(Rule::Applied, &ch, &c, None).contains("0 of 1 occurrence;"));
     assert!(reason(Rule::AppliedReported, &ch, &c, None).contains("(1 item, readback"));
 }
+
+// ---------------------------------------------------------------- manifest: mode and operation id
+
+#[test]
+fn manifest_mode_and_operation_id_are_optional_on_disk() {
+    let rig = Rig::new();
+    let root = rig.repo();
+    fs::write(root.join("n.md"), NOTE).unwrap();
+    let hits = find(&root, &["n.md"], &[MARKER]);
+    let s = subject(&format!("{MARKER} applies to every renewal"), &[MARKER]);
+    let p = plan(&s, &hits, &[], &[], &opts(RecoveryMode::Vault), &SALT);
+    let mut v = rig.vault(None);
+    v.put_draft(&p, Some(&s)).unwrap();
+    v.take_draft(&p.draft, W).unwrap();
+    let mut m = v.manifest(W).unwrap();
+    // A manifest written before the fields existed: they are absent from the file and read as None.
+    let raw = fs::read_to_string(v.dir().join(W).join("manifest.json")).unwrap();
+    assert!(!raw.contains("operation_id") && m.mode.is_none() && m.operation_id.is_none());
+    m.mode = Some("bound".into());
+    m.operation_id = Some("op-1".into());
+    v.write_manifest(&m).unwrap();
+    let again = v.manifest(W).unwrap();
+    assert_eq!(again.mode.as_deref(), Some("bound"));
+    assert_eq!(again.operation_id.as_deref(), Some("op-1"));
+}

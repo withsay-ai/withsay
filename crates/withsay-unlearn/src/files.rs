@@ -193,6 +193,8 @@ fn start(
         recovery,
         plan: plan.clone(),
         actions: plan.actions.clone(),
+        mode: None,
+        operation_id: None,
     };
     vault.write_manifest(&m)?;
     Ok(m)

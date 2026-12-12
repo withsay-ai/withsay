@@ -11,7 +11,7 @@ Cases for the withholding feature (`docs/design/unlearn.md`, receipt spec sectio
 | `cases.json` | A JSON array of cases, each a script of steps against a real daemon (`serve`) in a temporary root. |
 | `guard.json` | Pairs `{note, text, markers, expect_hits}` for the output guard of design section 8. Runs in `withsay-unlearn` with any salt. |
 | `wording.json` | The fixed strings of design section 1, the banned and required words, the twelve `NOT_REACHED` strings. |
-| `wire.json` | The requests and results of design section 5. Owned by another package; not described here. |
+| `wire.json` | The requests and results of design section 5, and the digest-bound apply below. |
 | `lint.py` | Standard library only. Checks the three JSON files and this README; exits 0 when fine. |
 
 ## Case format
@@ -45,6 +45,10 @@ Response members the `expect` keys name (`status`, `state`, `recovery`, `occurre
 
 `wire-extension` (above); `client-op` (the step runs in a client: an adapter's gate, a connector's guarded write, so a Rust-only runner needs the Python client or a stand-in); `test-build` (the step uses `failpoint`, which exists in test builds only); `missed` (a documented miss, below).
 
+### Apply bound to a plan digest
+
+`unlearn_plan` results carry `binds_digest: true`; a client sends a bound apply only to a daemon whose plan reply said so, because an older daemon ignores the unknown field and applies. `unlearn_apply` takes `expected_plan_sha256` (64 hex) and `operation_id` (1 to 64 of `A-Z a-z 0-9 . _ -`), both optional, and answers `plan_sha256` (the digest of the plan applied), `mode` (`bound` when a digest was sent, `local` otherwise) and `replayed`. A digest that is not the draft's digest now is `invalid_state` before any receipt is signed or file changed. The same `operation_id` with the same draft and digest returns the stored result with `replayed: true` and does nothing again; with another draft or digest it is `invalid_state`. With `policy.unlearn.require_plan_digest = true` an apply without a digest is `invalid_state`. A resume needs no digest. The daemon binds a digest; it does not say who approved it. The cases `ap-digest-*` run these steps (`result_has` and `appended` are the keys that check them); the CLI flags are `withsay unlearn apply --expect-plan SHA256 --operation-id ID`.
+
 ### Harness operations (not wire; the runner provides them)
 
 | Op | Params | Meaning |
@@ -53,7 +57,7 @@ Response members the `expect` keys name (`status`, `state`, `recovery`, `occurre
 | `fs_snapshot` | `path`, `name?` | Remember the bytes and mode of a file (default name `orig`). |
 | `fs_check` | `path` | Assert on a file with the `fs_check` keys below. |
 | `fs_chmod` | `path`, `mode` | Change a mode. |
-| `config_set` | `key`, `value` | Set a user-config key (`policy.withheld`, `privacy.store_excerpts`, `unlearn.vault_key_env`). |
+| `config_set` | `key`, `value` | Set a user-config key (`policy.withheld`, `policy.unlearn.require_plan_digest`, `privacy.store_excerpts`, `unlearn.vault_key_env`). |
 | `env_set`, `env_unset` | `name`, `value?` | The daemon's environment for later steps. |
 | `salt_remove` | | Delete the salt file. |
 | `salt_replace` | | Replace the salt file with another 32 bytes (a salt restored from a different machine): the guard cannot match what was declared with the old one. |
@@ -83,6 +87,7 @@ Wire results:
 | `never` | `"NOT_REACHED"`: the response's `never` equals `wording.json` `not_reached`, in order. `never_contains` lists members it must hold. `never_observed: true` means the verify result's `never_observed` is present and unchanged from `docs/design/frameworks.md` section 19.2. |
 | `withheld_empty`, `notices_empty` | The result's `withheld` (or `notices`) is empty. `withheld_has_no_ranges` means no hit in `withheld` carries a range. |
 | `plan_sha256_equals`, `plan_sha256_differs_from`, `draft_equals` | Compare with the response bound under that name; `draft_prefix` is the prefix of the draft id. |
+| `result_has` | An object of result members the response must hold with these values (`{"mode": "bound", "replayed": false, "plan_sha256": "${plan.plan_sha256}"}`): each key is compared with the response member of that name. |
 | `names_withholding` | An `invalid_state` answer names the withholding id (the draft was already applied). |
 | `statement_contains`, `statement_lacks` | Substrings the verify result's `statement` holds, or does not. The statement of a `needs_attention` result says what its reasons say (a standing cause, a sighting, a channel not reached, a route not tested) and is never the `not_observed` sentence. |
 | `reasons_contain`, `reasons_lack` | Substrings that some entry of the verify result's `reasons` holds, or that none holds. Counts of channels are counts of distinct channels; a route with no control fact is counted as `routes with no control fact: n`; a sighting count at the cap of 100 for a caller that sent no session reads `100+ guard sightings (capped)`. |

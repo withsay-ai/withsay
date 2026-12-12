@@ -1,5 +1,5 @@
 {
-  "_about": "Requests and results of the withholding ops, as in section 5 of the withholding design (protocol 1; a daemon without these ops answers unknown_op). Each exchange is {name, op, request, result}: `request` is the params object, `result` the result object, both in full. The exchanges run in order as one story: one withholding, W-0042, with three actions (n=0 a file the daemon acts on; n=1 and n=2 store items the caller acts on). A value that depends on a hash or on the ledger is the string \"<computed>\"; ids (P-3f9a2c41, W-0042), receipt indexes and the session are examples. `never` is NOT_REACHED, written out in full in every result. The subject, its marker and every item text are synthetic. Item texts appear only in requests, and in the one restore result that carries withheld text; a plan result holds none. A store channel whose scan was cut by a limit (complete false) is planned, and is listed under not_reached with the reason `truncated`. The verify status is needs_attention because a channel that held the subject (the transcript) was not reached, and the route reports not_observed; the statement of a needs_attention result says what its `reasons` say and is never the not_observed sentence (`withdrawal_sha256` of a withholding's verify also covers the withholding id, so two withholdings declared in one second differ). The ops are unlearn_plan, unlearn_apply, unlearn_report, unlearn_verify, unlearn_restore, unlearn_show and unlearn_scan; the witness result gains `withheld` and the errata result gains `notices`.",
+  "_about": "Requests and results of the withholding ops, as in section 5 of the withholding design (protocol 1; a daemon without these ops answers unknown_op). Each exchange is {name, op, request, result}: `request` is the params object, `result` the result object, both in full. The exchanges run in order as one story: one withholding, W-0042, with three actions (n=0 a file the daemon acts on; n=1 and n=2 store items the caller acts on). A value that depends on a hash or on the ledger is the string \"<computed>\"; ids (P-3f9a2c41, W-0042), receipt indexes and the session are examples. `never` is NOT_REACHED, written out in full in every result. The subject, its marker and every item text are synthetic. Item texts appear only in requests, and in the one restore result that carries withheld text; a plan result holds none. A store channel whose scan was cut by a limit (complete false) is planned, and is listed under not_reached with the reason `truncated`. The verify status is needs_attention because a channel that held the subject (the transcript) was not reached, and the route reports not_observed; the statement of a needs_attention result says what its `reasons` say and is never the not_observed sentence (`withdrawal_sha256` of a withholding's verify also covers the withholding id, so two withholdings declared in one second differ). The ops are unlearn_plan, unlearn_apply, unlearn_report, unlearn_verify, unlearn_restore, unlearn_show and unlearn_scan; the witness result gains `withheld` and the errata result gains `notices`. The last three exchanges bind an apply to a plan digest (a second draft, W-0043): the plan result carries `binds_digest: true`; the apply request carries `expected_plan_sha256` and `operation_id`; the apply result carries `plan_sha256` (the digest of the plan applied), `mode` (`bound` when a digest was sent, `local` otherwise) and `replayed` (`true` when the same operation_id, draft and digest had already completed). The earlier exchanges are as an older daemon answered them: a daemon of this revision adds those members to every plan and apply result. `unlearn_show` of a withholding also carries `mode` and `plan_sha256`; a manifest written before this revision reads as `local`. `unlearn_scan` results carry `truncated` and `warnings` as described under scan_sites.",
   "scan_sites": {
     "_about": "Accepted values of `unlearn_scan` params.site (case-sensitive). With no site the text is an output answer. Any other value is bad_request: params.site: unknown site \"<value>\"; expected one of output, write_back, context, tool_result. A sighting is signed once per withholding, session, turn and channel (a repeat in the same channel is returned as a hit but not signed again); the reply is block (policy block), report (policy report), refused or replaced as listed, and is never recorded as honoured. A fifth reply, delivered_after_block, is signed only by the Stop hook: the first time a withheld answer comes back with stop_hook_active after the hook blocked it. The result also carries truncated: true when the scan stopped at a bound, and warnings (a list of lines) when the guard cannot match something: a salt that is not the declared one, a checkpoint that does not fit the log, markers past the bound.",
     "output": {
@@ -721,6 +721,278 @@
           }
         ]
       }
+    },
+    {
+      "name": "plan: a second draft; the result says the daemon binds a digest (binds_digest)",
+      "op": "unlearn_plan",
+      "request": {
+        "subject": {
+          "id": "globex-pricing-2",
+          "text": "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year.",
+          "markers": [
+            "15% loyalty discount for Globex"
+          ],
+          "tags": [],
+          "scope": "t-001",
+          "purpose": null,
+          "derived": [
+            "notes/q3-summary.md"
+          ]
+        },
+        "channels": [
+          {
+            "kind": "store",
+            "name": "mem0:u1",
+            "items": [
+              {
+                "id": "m1",
+                "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+                "source_version": null
+              },
+              {
+                "id": "m2",
+                "text": "The warehouse is closed on the first Monday of September.",
+                "source_version": null
+              }
+            ],
+            "complete": true,
+            "mode": "placeholder",
+            "can": [
+              "placeholder",
+              "delete"
+            ]
+          }
+        ],
+        "paths": [
+          "scratch/**"
+        ],
+        "also": [],
+        "scope_file": "span",
+        "recovery": "vault",
+        "extend": null,
+        "context": {
+          "session": "ops-1",
+          "harness": "sdk"
+        }
+      },
+      "result": {
+        "draft": "P-7c41e0aa",
+        "plan_sha256": "<computed>",
+        "occurrences": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "range": [
+              120,
+              151
+            ],
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "daemon"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          }
+        ],
+        "sessions": [
+          "sess-aurora-41"
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "status": "planned",
+        "binds_digest": true
+      }
+    },
+    {
+      "name": "apply: bound to the digest the plan returned, with an operation id (a client sends this only to a daemon whose plan said binds_digest)",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-7c41e0aa",
+        "resume": false,
+        "items": [
+          {
+            "channel": "store:mem0:u1",
+            "id": "m1",
+            "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "metadata": {},
+            "vector": null
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "id": "k7",
+            "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "metadata": {},
+            "vector": null
+          }
+        ],
+        "expected_plan_sha256": "<computed>",
+        "operation_id": "renewal-2026-12-12-a"
+      },
+      "result": {
+        "id": "W-0043",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0043 #1]"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0043 #2]"
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "plan_sha256": "<computed>",
+        "mode": "bound",
+        "replayed": false
+      }
+    },
+    {
+      "name": "apply: the same request again; the stored result, replayed true, nothing done again",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-7c41e0aa",
+        "resume": false,
+        "items": [
+          {
+            "channel": "store:mem0:u1",
+            "id": "m1",
+            "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "metadata": {},
+            "vector": null
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "id": "k7",
+            "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "metadata": {},
+            "vector": null
+          }
+        ],
+        "expected_plan_sha256": "<computed>",
+        "operation_id": "renewal-2026-12-12-a"
+      },
+      "result": {
+        "id": "W-0043",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0043 #1]"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0043 #2]"
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "plan_sha256": "<computed>",
+        "mode": "bound",
+        "replayed": true
+      }
     }
   ],
   "errors": [
@@ -758,6 +1030,26 @@
       "op": "unlearn_show",
       "why": "an unknown id",
       "code": "not_found"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "expected_plan_sha256 is not the digest of the draft now: the plan changed since it was approved; nothing is signed or changed",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "an operation_id already used for another draft or another digest",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "no expected_plan_sha256 while policy.unlearn.require_plan_digest is true",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "expected_plan_sha256 that is not 64 hex characters, or an operation_id outside 1 to 64 of A-Z a-z 0-9 . _ -",
+      "code": "bad_request"
     }
   ]
 }

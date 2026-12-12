@@ -420,6 +420,9 @@ struct Meta {
     /// The salt check value when the plan was made: `apply` refuses if the salt file is another by then.
     #[serde(default)]
     salt_check: Option<String>,
+    /// The result of an apply that carried an `operation_id`, returned again on a retry.
+    #[serde(default)]
+    apply_result: Option<Value>,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -804,6 +807,12 @@ struct ApplyP {
     resume: bool,
     #[serde(default)]
     items: Vec<ApplyItem>,
+    /// The digest of the plan the caller approved (64 hex): a draft that is another plan now is not applied.
+    #[serde(default)]
+    expected_plan_sha256: Option<String>,
+    /// A retry with the same id, draft and digest does nothing twice.
+    #[serde(default)]
+    operation_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -966,7 +975,7 @@ fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
         })
         .collect();
     json!({
-        "draft": plan.draft, "plan_sha256": plan.plan_sha256, "occurrences": occ,
+        "draft": plan.draft, "plan_sha256": plan.plan_sha256, "binds_digest": true, "occurrences": occ,
         "not_reached": not_reached_json(plan),
         "sessions": plan.sessions, "recovery": recovery_word(plan.recovery),
         "never": never(), "status": "planned",
@@ -1021,6 +1030,17 @@ fn not_reached_json(plan: &Plan) -> Vec<Value> {
 fn reseal(plan: &mut Plan) {
     plan.plan_sha256 = String::new();
     plan.plan_sha256 = sha256_hex(&serde_json::to_vec(&*plan).unwrap_or_default());
+}
+
+/// The digest of the plan as it stands: what an approver saw, taken again from the draft's content.
+fn digest_of(plan: &Plan) -> String {
+    let mut p = plan.clone();
+    reseal(&mut p);
+    p.plan_sha256
+}
+
+fn short(sha: &str) -> &str {
+    &sha[..sha.len().min(12)]
 }
 
 fn transcripts(e: &Engine, root: &Path, markers: &[String]) -> Vec<String> {
@@ -1927,6 +1947,27 @@ impl Engine {
         {
             return Err(bad("params.items: at most 16,000 items and 4 MiB of text"));
         }
+        let expected = match p.expected_plan_sha256.as_deref() {
+            None => None,
+            Some(e) if e.len() == 64 && e.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                Some(e.to_ascii_lowercase())
+            }
+            Some(_) => {
+                return Err(bad(
+                    "params.expected_plan_sha256: expected 64 hex characters",
+                ));
+            }
+        };
+        if p.operation_id.as_deref().is_some_and(|o| {
+            !(1..=64).contains(&o.len())
+                || !o
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        }) {
+            return Err(bad(
+                "params.operation_id: 1 to 64 characters of A-Z a-z 0-9 . _ -",
+            ));
+        }
         let _g = lock();
         let mut env = self.uenv()?;
         // A draft that does not exist is not_found before a missing salt is reported.
@@ -1934,6 +1975,33 @@ impl Engine {
         let mut vault = env.open_vault()?;
         let privacy = env.loaded.config.privacy.clone();
         let sha = env.loaded.config_sha256.clone();
+        // A retry of an apply that completed: the same operation id, draft and digest returns the stored result.
+        if let (Some(op), false) = (&p.operation_id, p.resume) {
+            for r in env.ledger.index().withholdings().map_err(internal)? {
+                let Ok(m) = vault.manifest(&r.id) else {
+                    continue;
+                };
+                if m.operation_id.as_deref() != Some(op) {
+                    continue;
+                }
+                let bound =
+                    (m.mode.as_deref() == Some("bound")).then(|| m.plan.plan_sha256.clone());
+                if m.draft != p.draft || bound != expected {
+                    return Err(op_err(
+                        "invalid_state",
+                        format!(
+                            "operation_id {op} was used for {} with another draft or digest",
+                            r.id
+                        ),
+                    ));
+                }
+                if let Some(mut done) = load_meta(&env.vault, &r.id).and_then(|m| m.apply_result) {
+                    done["replayed"] = json!(true);
+                    return Ok(done);
+                }
+                break;
+            }
+        }
         let existing = env
             .ledger
             .index()
@@ -1976,6 +2044,30 @@ impl Engine {
                 (plan, meta, w, None)
             }
         };
+        // The plan that is applied is the plan that was approved: checked before the first signature or write.
+        if fresh {
+            let now = digest_of(&plan);
+            match &expected {
+                Some(e) if *e != now => {
+                    return Err(op_err(
+                        "invalid_state",
+                        format!(
+                            "the plan changed since it was approved: expected {}…, the draft is now {}…",
+                            short(e),
+                            short(&now)
+                        ),
+                    ));
+                }
+                None if env.loaded.config.policy.unlearn.require_plan_digest => {
+                    return Err(op_err(
+                        "invalid_state",
+                        "policy.unlearn.require_plan_digest is on: apply with the plan digest \
+                         (expected_plan_sha256, or --expect-plan)",
+                    ));
+                }
+                _ => {}
+            }
+        }
         let salt = salt_opt.ok_or_else(salt_missing)?;
         // A withholding the guard could not match is refused before anything is signed or changed.
         if fresh {
@@ -2065,6 +2157,8 @@ impl Engine {
             meta_now.declared_at = now_rfc3339();
             // Caller actions take their first state before any file is touched.
             let mut m = vault.manifest(&w).map_err(vmap)?;
+            m.mode = Some(if expected.is_some() { "bound" } else { "local" }.into());
+            m.operation_id.clone_from(&p.operation_id);
             for a in m.actions.iter_mut().filter(|a| a.actor == Actor::Caller) {
                 if let Some(i) = intent.get(&a.n) {
                     let kept = plan.recovery == RecoveryMode::None
@@ -2152,14 +2246,20 @@ impl Engine {
             }
         }
         let done = tx.finish(&sha)?;
-        save_meta(&env.vault, &w, &meta)?;
         let state = compute_state(&acts, meta.released);
-        Ok(json!({
+        let out = json!({
             "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
             "caller_reported": caller_reported(&acts),
             "pending": pending_json(&w, &plan, &acts), "recovery": recovery_word(plan.recovery),
             "not_reached": not_reached_json(&plan), "never": never(), "receipts": done,
-        }))
+            "plan_sha256": digest_of(&plan), "mode": manifest.mode.as_deref().unwrap_or("local"),
+            "replayed": false,
+        });
+        if manifest.operation_id.is_some() {
+            meta.apply_result = Some(out.clone());
+        }
+        save_meta(&env.vault, &w, &meta)?;
+        Ok(out)
     }
 }
 
@@ -2967,6 +3067,7 @@ impl Engine {
             "sightings": row.sightings, "last_verify": row.last_verify, "actions": actions,
             "caller_reported": caller_reported(&m.actions),
             "not_reached": not_reached_json(&m.plan), "never": never(),
+            "mode": m.mode.as_deref().unwrap_or("local"), "plan_sha256": m.plan.plan_sha256,
         });
         merge(&mut v, extra);
         Ok(v)
@@ -3820,6 +3921,12 @@ struct ApplyA {
     /// Declare a plan that holds no action: the guard then matches its markers and no placeholder is written.
     #[arg(long)]
     allow_empty: bool,
+    /// Apply only if the draft is still the plan with this digest (the one `plan` printed).
+    #[arg(long, value_name = "SHA256")]
+    expect_plan: Option<String>,
+    /// A retry with the same id, draft and digest does nothing twice.
+    #[arg(long, value_name = "ID")]
+    operation_id: Option<String>,
 }
 
 #[derive(clap::Args)]
@@ -4161,8 +4268,9 @@ fn plan_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: PlanA) -> Out {
             .map_err(|e| cmd::usage(format!("--out {}: {e}", out.display())))?;
     }
     let d = s_of(&res["draft"]).to_string();
+    let sha = s_of(&res["plan_sha256"]).to_string();
     let text = format!(
-        "{}draft {d} (changes nothing; apply with: withsay unlearn apply {d})\n",
+        "{}plan digest: {sha}\ndraft {d} (changes nothing; apply with: withsay unlearn apply {d} --expect-plan {sha})\n",
         plan_text(v, &res)
     );
     emit(ctx, v, &res, text);
@@ -4250,10 +4358,19 @@ fn apply_cmd(ctx: &Ctx, engine: &Engine, v: &View, mut a: ApplyA) -> Out {
         }
     }
     let res = engine
-        .unlearn_apply(&json!({"draft": a.draft, "resume": a.resume, "items": []}))
+        .unlearn_apply(&json!({
+            "draft": a.draft, "resume": a.resume, "items": [],
+            "expected_plan_sha256": a.expect_plan, "operation_id": a.operation_id,
+        }))
         .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
     let id = s_of(&res["id"]).to_string();
     let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    if res["replayed"] == true {
+        text += "replayed: this operation id had already completed; nothing was done again\n";
+    }
+    if res["mode"] == "local" {
+        text += "local mode: applied without a plan digest\n";
+    }
     text += &format!("status: {}\n", s_of(&res["status"]));
     if res["status"] == "no_actions" {
         text += "no placeholder was written: the plan held no action\n";
@@ -4542,6 +4659,11 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
             res["sightings"],
             res["last_verify"].as_str().unwrap_or("none"),
         );
+        match res["mode"].as_str() {
+            Some("local") => text += "  local mode: applied without a plan digest\n",
+            Some(_) => text += &format!("  bound to plan {}\n", short(s_of(&res["plan_sha256"]))),
+            None => {}
+        }
         for x in res["actions"].as_array().into_iter().flatten() {
             let why = x["why"]
                 .as_str()

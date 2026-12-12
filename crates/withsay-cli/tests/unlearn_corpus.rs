@@ -854,6 +854,14 @@ impl Run {
                         .is_some_and(|a| a.iter().all(|h| h.get("range").is_none())),
                     "a withheld hit carries a range",
                 )?,
+                "result_has" => {
+                    for (key, val) in v.as_object().into_iter().flatten() {
+                        want(
+                            r[key.as_str()] == *val,
+                            &format!("{key} is {}", r[key.as_str()]),
+                        )?;
+                    }
+                }
                 "plan_sha256_equals" | "plan_sha256_differs_from" => {
                     let other = self
                         .vars
