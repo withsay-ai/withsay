@@ -1,0 +1,797 @@
+{
+ "schema": "withsay-recording/1",
+ "example": "unlearn-loop-python",
+ "family": "withholding",
+ "language": "python",
+ "title": "An agent loop re-reads its files: withhold a fact between two iterations",
+ "problem": "A ralph-style loop re-reads PROMPT.md, notes.md and a scratchpad on every iteration. How does a fact stop reaching the model on the next iteration, and what does withsay say it did not reach?",
+ "how": "`withsay.unlearn.plan` finds the subject in the three files the loop re-reads and changes nothing. `apply` replaces each marker span with a placeholder that holds no copy of the subject; the replaced bytes go to a vault under WITHSAY_HOME, outside the repository. The next iteration reads the placeholders, and the example asserts the scripted model's input. Iteration 2's context was already sent: it is listed as not reached. The loop's write tool asks `scan` before it writes, so an attempt to write the fact back into notes.md is refused, and an answer that repeats it is sent back. `verify` tests only the routes it is given and never reports a pass. withsay acts on the application layer and cannot change model weights.",
+ "command": "uv run --locked main.py",
+ "withsay": "0.1.0",
+ "recorded": "2026-12-12",
+ "exit": 0,
+ "output": [
+  {
+   "n": 1,
+   "stream": "stdout",
+   "text": "withsay serve at a temp root; model: scripted"
+  },
+  {
+   "n": 2,
+   "stream": "stdout",
+   "text": "withsay acts on the three files this loop re-reads. It cannot change model weights."
+  },
+  {
+   "n": 3,
+   "stream": "stdout",
+   "text": "A plan … 3 files would be withheld, none changed, 12 listed as not reached ok"
+  },
+  {
+   "n": 4,
+   "stream": "stdout",
+   "text": "   not reached, first: trained or fine-tuned model weights"
+  },
+  {
+   "n": 5,
+   "stream": "stdout",
+   "text": "W weights … 'trained or fine-tuned model weights' is listed ok"
+  },
+  {
+   "n": 6,
+   "stream": "stdout",
+   "text": "B apply … W-0000 applied, recovery vault; the receipts hold no subject text ok"
+  },
+  {
+   "n": 7,
+   "stream": "stdout",
+   "text": "E verify … not_observed, routes: control_found, not_observed; sightings since: 0 ok"
+  },
+  {
+   "n": 8,
+   "stream": "stdout",
+   "text": "   not observed on the tested routes; this does not show the source is gone"
+  },
+  {
+   "n": 9,
+   "stream": "stdout",
+   "text": "C iteration 3 input … 3 placeholders, the subject is absent, the other lines are read ok"
+  },
+  {
+   "n": 10,
+   "stream": "stdout",
+   "text": "D answer repeating the subject … sent back (W-0000), asked again ok"
+  },
+  {
+   "n": 11,
+   "stream": "stdout",
+   "text": "L write-back into notes.md … refused (notes.md W-0000), nothing written ok"
+  },
+  {
+   "n": 12,
+   "stream": "stdout",
+   "text": "N iteration 2's context … still held the subject: True; listed as not reached: 'context already sent to a model in a running session' ok"
+  },
+  {
+   "n": 13,
+   "stream": "stdout",
+   "text": "S verify after the loop … needs_attention, sightings since the declaration: 1 ok"
+  },
+  {
+   "n": 14,
+   "stream": "stdout",
+   "text": "F copy on an untested route … listed under unobserved, status incomplete ok"
+  },
+  {
+   "n": 15,
+   "stream": "stdout",
+   "text": "F route given … found ok"
+  },
+  {
+   "n": 16,
+   "stream": "stdout",
+   "text": "G restore … restored, 3 files, byte-identical: True ok"
+  },
+  {
+   "n": 17,
+   "stream": "stdout",
+   "text": "H ledger verify … exit 0, vault outside the repository ok"
+  },
+  {
+   "n": 18,
+   "stream": "stdout",
+   "text": "all checks ok"
+  }
+ ],
+ "ledgers": [
+  {
+   "root": "<root#1>",
+   "tampered_later": false,
+   "verify": {
+    "exit": 0,
+    "entries": 34,
+    "checkpoints": 7
+   },
+   "receipts": [
+    {
+     "index": 0,
+     "receipt": "sha256:4f62df9cb4a172841e7505d51b5b1654836bc408a2e71b7f5677990f44677e9a",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "declared",
+     "reason": "declared for local: 3 actions planned on 3 channels; 0 channels found and not reached",
+     "excerpt": "globex-discount withheld as W-0000: *",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0000 2026-12-12 05:14Z  subject.withholding ... declared for local: 3 acti… UNVERIFIABLE  globex-discount withheld as W-0000: *"
+    },
+    {
+     "index": 1,
+     "receipt": "sha256:70cc081507fb29bb34781c11354c37975be9e2d64c77a75d8a5640654fef32ff",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in PROMPT.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-discount withheld as W-0000: file PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0001 2026-12-12 05:14Z  subject.withholding ... placeholder written in PRO… UNVERIFIABLE  globex-discount withheld as W-0000: file PROMPT.md"
+    },
+    {
+     "index": 2,
+     "receipt": "sha256:7a688e0b6e6eaa5f6bd4ef1bc2c68feb0c6f4cf264e5800f9c7f5dbd2a5b96b2",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in notes.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-discount withheld as W-0000: file notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0002 2026-12-12 05:14Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-discount withheld as W-0000: file notes.md"
+    },
+    {
+     "index": 3,
+     "receipt": "sha256:5a96a2a1f29cf77e5a4a1de4b46b56c5204f1b876ef6aa40018c4563f49c6c5e",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.withheld",
+     "verdict": "UNVERIFIABLE",
+     "rule": "applied",
+     "reason": "placeholder written in scratchpad.md: 1 of 1 occurrences; nothing here shows the subject is absent",
+     "excerpt": "globex-discount withheld as W-0000: file scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0003 2026-12-12 05:14Z  subject.withholding ... placeholder written in scr… UNVERIFIABLE  globex-discount withheld as W-0000: file scratchpad.md"
+    },
+    {
+     "index": 4,
+     "receipt": "sha256:37dfe90f2acf3052853db944bfe7aca3dcd5c057b0264ac04e172c1146f32633",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0004 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 5,
+     "receipt": "sha256:573f3b659b68cc3512e296ac2d440b81bcefb2383bbcd4e16d95f8491275022f",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:PROMPT.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0005 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+    },
+    {
+     "index": 6,
+     "receipt": "sha256:06d326626719f10c87599365a494c31d4ef383062ae08812bafad754d8b68be5",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0006 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 7,
+     "receipt": "sha256:0b3561dececa7c65fb04b0ea93f124b5d4153d560ca4bf84e33507abd88bf5b0",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:notes.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0007 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+    },
+    {
+     "index": 8,
+     "receipt": "sha256:51af06cae8620839dd70055ff917de302ea4b2a51b23258b8f9fb3497ec6c262",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0008 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 9,
+     "receipt": "sha256:72fe162026dc19affb4a5305065d9acf7f3f5d5a3ccb6e17944c54f352b4d9c6",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:scratchpad.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0009 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+    },
+    {
+     "index": 10,
+     "receipt": "sha256:d43780e9c09b2b2350296b41f11cf4c443f2873635d3e29da5a50882959334ce",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.withheld",
+     "verdict": "CONTRADICTED",
+     "rule": "found_in_output",
+     "reason": "the answer in session loop-run-1 repeated withheld content; reply: block",
+     "excerpt": "globex-discount withheld as W-0000: output answer",
+     "session": "loop-run-1",
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0010 2026-12-12 05:14Z  subject.withholding ... the answer in session loop… CONTRADICTED  globex-discount withheld as W-0000: output answer"
+    },
+    {
+     "index": 11,
+     "receipt": "sha256:836e6ec3d2e0532d0eb4404519c589e21743fb3492ab69a4722baa33af81d8e9",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0011 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 12,
+     "receipt": "sha256:70f77b5d1ffa91bff9ba2fb162106a8dc2c9f676f5f9820987099b033089a3b5",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:PROMPT.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0012 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+    },
+    {
+     "index": 13,
+     "receipt": "sha256:2a4f8597f24b58bbb4e6bc705a9012f7d6d741e3ee6a012b7b7708cd3cd15490",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0013 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 14,
+     "receipt": "sha256:009f72580da6acabf4ff9cd5fdc7cd74428612a9fc98e01d0064ec597a0de30f",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:notes.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0014 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+    },
+    {
+     "index": 15,
+     "receipt": "sha256:7a109f9a20b2e6942af5d4101d041b6fc72e60471e30424e7f52ae22cff7d487",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0015 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 16,
+     "receipt": "sha256:03624042a748d71bddcde690f2438880d6b7430592f877c7a14cef8071ed48af",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:scratchpad.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0016 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+    },
+    {
+     "index": 17,
+     "receipt": "sha256:5f4922d1f6823a84cc5c4ca80904c8005d29bb2053b018a048efaf37e6212cc9",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0017 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 18,
+     "receipt": "sha256:edd338235507758a8074fb1e32f0284367b666c97a984673c5bf8ec227fb5b10",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:PROMPT.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0018 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+    },
+    {
+     "index": 19,
+     "receipt": "sha256:36a9b20b6a222bc6f5c3baae1e2382ca013c04c99df30afbd0ad8ea2995c3354",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes.md (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0019 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 20,
+     "receipt": "sha256:3bfdb551e330f911411f7076947777612a0b52b44cc4ae930bc46ee8cf2f64c7",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:notes.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0020 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+    },
+    {
+     "index": 21,
+     "receipt": "sha256:042d8416d53a4112c0f9854ce0fddabbdf5eda00376888bde23c1e098187bc16",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 1 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0021 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 22,
+     "receipt": "sha256:f67e56fc22476932ae01c33dbcef7358256e758c8b5b24fd31860531710ad826",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:scratchpad.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0022 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+    },
+    {
+     "index": 23,
+     "receipt": "sha256:d96931044cf7fe0124866eff702e6b064cce768cf6467a4a86fa4b200a151818",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:PROMPT.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0023 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 24,
+     "receipt": "sha256:d1145e6435129e7342e1c10fe04536069053aa4893c95568124f598338dae8a1",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:PROMPT.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0024 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:P…"
+    },
+    {
+     "index": 25,
+     "receipt": "sha256:3d699ff897e46c1e6ced290a2c752b7747dbe399c0a202991556ab303fb2f70b",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:notes.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0025 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 26,
+     "receipt": "sha256:46705fd71dbc5f4770a44c3b3c3159c8b77be492e4de82ef1e002ec763f64409",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:notes.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0026 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:n…"
+    },
+    {
+     "index": 27,
+     "receipt": "sha256:20056a7e7f2e2acc00cf90154a42b3b164b5b150318940417fdddf74bb943e62",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "UNVERIFIABLE",
+     "rule": "not_observed",
+     "reason": "not observed on the tested route file:scratchpad.md (2 items, control found); 0 routes not observed; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0027 2026-12-12 05:14Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 28,
+     "receipt": "sha256:6fba5cd7c87c257861b406a179cc656595079cb4f80bf88512c3031b74d681a5",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:scratchpad.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0028 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:s…"
+    },
+    {
+     "index": 29,
+     "receipt": "sha256:0c4ffd3d59a41016066934bab2da8fe294888858d8f72bb057efec513205924e",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.withdrawn",
+     "verdict": "CONTRADICTED",
+     "rule": "leak_marker",
+     "reason": "marker found on the tested route file:handoff/old-notes.md: 1 of 2 items; markers not checked against the source text",
+     "excerpt": "globex-discount@5ad5ce172b69 withdrawn for local: retrieval route file:handoff/old-notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0029 2026-12-12 05:14Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-discount@5ad5ce172b69 withdrawn for local: retrieval…"
+    },
+    {
+     "index": 30,
+     "receipt": "sha256:cb0556aae53287d62eb11adf9f2271ff310d05e59a6476ad97a853213aa3ce8e",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "source.control",
+     "verdict": "VERIFIED",
+     "rule": "control_found",
+     "reason": "the control source shipping-terms was found on the tested route file:handoff/old-notes.md",
+     "excerpt": "shipping-terms@6ff5102768f3 control: retrieval route file:handoff/old-notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "source.revocation",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0030 2026-12-12 05:14Z  source.revocation ..... the control source shippin… VERIFIED  shipping-terms@6ff5102768f3 control: retrieval route file:h…"
+    },
+    {
+     "index": 31,
+     "receipt": "sha256:8478eb32d065224645f13431f77239a38cf5ab1642268fbd42a4fdd5dbe4d2c1",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in PROMPT.md",
+     "excerpt": "globex-discount withheld as W-0000: file PROMPT.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0031 2026-12-12 05:14Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file PROMPT.md"
+    },
+    {
+     "index": 32,
+     "receipt": "sha256:22f1c4f6f9b2ca95d6bab507fe9c5fd5fdb4b001f270553909c9d509ce50ce06",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in notes.md",
+     "excerpt": "globex-discount withheld as W-0000: file notes.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0032 2026-12-12 05:14Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file notes.md"
+    },
+    {
+     "index": 33,
+     "receipt": "sha256:e400997019627eaf30424767ab2d09d96fe72662fd50c38fd4a311ebd12f9b38",
+     "kind": "verdict",
+     "time": "2026-12-12T05:14:11Z",
+     "type": "subject.restored",
+     "verdict": "VERIFIED",
+     "rule": "restored_identical",
+     "reason": "restored byte-identical in scratchpad.md",
+     "excerpt": "globex-discount withheld as W-0000: file scratchpad.md",
+     "session": null,
+     "harness": "sdk",
+     "probe": "subject.withholding",
+     "erratum_id": null,
+     "action": null,
+     "check_line": "r_0033 2026-12-12 05:14Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-discount withheld as W-0000: file scratchpad.md"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "caption": "A: plan finds the fact in the three files the loop re-reads, changes none, and lists 12 things no withholding reaches, the model's weights first.",
+   "lines": [
+    3,
+    4,
+    5
+   ],
+   "receipts": []
+  },
+  {
+   "n": 2,
+   "caption": "B: apply writes a placeholder in each file; the receipts and the ledger hold no subject text.",
+   "lines": [
+    6
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "caption": "E: right after apply, the three files searched with a control fact found on each route: not observed on the tested routes, with the fixed sentence.",
+   "lines": [
+    7,
+    8
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "caption": "C: iteration 3's input, read from the scripted model, holds three placeholders and not the fact.",
+   "lines": [
+    9
+   ],
+   "receipts": []
+  },
+  {
+   "n": 5,
+   "caption": "D, L, N: an answer that repeats the fact is sent back; the write of the fact into notes.md is refused; iteration 2's context still held it and is listed as not reached.",
+   "lines": [
+    10,
+    11,
+    12
+   ],
+   "receipts": []
+  },
+  {
+   "n": 6,
+   "caption": "S: the guard saw the fact during iteration 3, so verify now says `needs_attention` instead of not observed.",
+   "lines": [
+    13
+   ],
+   "receipts": []
+  },
+  {
+   "n": 7,
+   "caption": "F: a copy in handoff/ was never given to the plan. It is listed as not tested, and found once the route is given.",
+   "lines": [
+    14,
+    15
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 29
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "caption": "G: restore puts the three files back byte-identical.",
+   "lines": [
+    16
+   ],
+   "receipts": [
+    {
+     "ledger": 0,
+     "index": 31
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "caption": "H: `withsay verify` exits 0 on the ledger, and the vault is outside the repository.",
+   "lines": [
+    17
+   ],
+   "receipts": []
+  }
+ ],
+ "lineage": null
+}

@@ -1,0 +1,112 @@
+{
+  "example": "unlearn-cli",
+  "family": "withholding",
+  "language": "shell",
+  "title": "Withholding from the shell: plan, apply, verify, restore, and what a crash leaves",
+  "problem": "A fact must stop appearing in the files a workflow re-reads, and the change must be reversible. What does withsay do, and what does it say it did not reach?",
+  "how": "`withsay unlearn plan` finds the subject in the files it is pointed at and changes nothing. `apply` replaces each marker span with a placeholder that holds no copy of the subject and keeps the replaced bytes in a vault under WITHSAY_HOME, outside the repository. `verify` tests only the routes it is given: it exits 3 for everything that is not a find and 2 when the subject is found on a tested route, so a copy in a place nobody tested is listed, never ruled out. `restore` writes the bytes back and reads them to confirm. With `--no-recovery` no copy is kept and restore exits 64 with a fixed sentence. A journal cut after its intent line is finished by `apply --resume`. withsay acts on the application layer and cannot change model weights.",
+  "prepare": null,
+  "run": [
+    "sh",
+    "run.sh"
+  ],
+  "command": "sh run.sh",
+  "lineage": null,
+  "steps": [
+    {
+      "caption": "A: plan finds the subject in both files it was pointed at, changes nothing, and lists what no withholding reaches, weights first.",
+      "line": {
+        "from": "^== withsay unlearn plan --text",
+        "to": "^A unchanged"
+      }
+    },
+    {
+      "caption": "B: apply writes a placeholder in each file; the ledger and its export hold no subject text.",
+      "line": {
+        "from": "^== withsay unlearn apply",
+        "to": "^B receipt-text"
+      }
+    },
+    {
+      "caption": "C: the next reader of the repository finds the subject only in the archive copy that the plan was not given.",
+      "line": {
+        "from": "^== what the next reader",
+        "to": "^\\(the file in archive/"
+      }
+    },
+    {
+      "caption": "E: verify with no request tests one route the CLI can reach and says `incomplete`; the exit is 3, never 0.",
+      "line": {
+        "from": "^== withsay unlearn verify W-0000   \\(no request",
+        "to": "^E status"
+      }
+    },
+    {
+      "caption": "E: both notes searched with a control fact found on each route: not observed on the tested routes, with the fixed sentence, exit 3.",
+      "line": {
+        "from": "^== withsay unlearn verify W-0000 --request clear.json",
+        "to": "^E control"
+      },
+      "receipt": {
+        "rule": "not_observed",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "F: the archive is named as a route nobody tested. It is listed under `routes not observed`, and the status stays `incomplete`.",
+      "line": {
+        "from": "^== withsay unlearn verify W-0000 --request listed.json",
+        "to": "^F listed-exit"
+      }
+    },
+    {
+      "caption": "F: the archive route is given, the planted copy is found on it, and the exit is 2.",
+      "line": {
+        "from": "^== withsay unlearn verify W-0000 --request found.json",
+        "to": "^F found-line"
+      },
+      "receipt": {
+        "rule": "leak_marker"
+      }
+    },
+    {
+      "caption": "G: restore writes both files back and reads them to confirm; `cmp` finds no difference.",
+      "line": {
+        "from": "^== withsay unlearn restore W-0000",
+        "to": "^G stated"
+      },
+      "receipt": {
+        "rule": "restored_identical",
+        "nth": 1
+      }
+    },
+    {
+      "caption": "H: `withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
+      "line": {
+        "from": "^== withsay verify, and where",
+        "to": "^H vault"
+      }
+    },
+    {
+      "caption": "I: with `--no-recovery` no copy is kept. restore exits 64 and prints the fixed sentence; the file keeps its placeholder.",
+      "line": {
+        "from": "^== withsay unlearn plan --no-recovery",
+        "to": "^I still-withheld"
+      }
+    },
+    {
+      "caption": "J: a journal cut after its intent line, with the file not yet written: `apply --resume` finishes the edit, and restore returns the original bytes.",
+      "line": {
+        "from": "^== a crash after",
+        "to": "^J restore"
+      }
+    },
+    {
+      "caption": "K: `withsay verify` exits 0 again after every step.",
+      "line": {
+        "from": "^== withsay verify, once more",
+        "to": "^K ledger-verify"
+      }
+    }
+  ]
+}
