@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-unlearn-openai-agents"
+version = "0.0.0"
+description = "withsay unlearn with the OpenAI Agents SDK: a withholding, the output guardrail and the notice, offline"
+requires-python = ">=3.10"
+dependencies = ["withsay[openai-agents]", "openai-agents==0.27.0"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }
