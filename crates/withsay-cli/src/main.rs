@@ -7,6 +7,7 @@ mod engine;
 mod export;
 mod install;
 mod lineage;
+mod managed;
 mod otel;
 mod pipeline;
 mod render;
@@ -233,6 +234,9 @@ pub enum Cmd {
         after_help = "Withsay changes no model. A withholding acts on the channels it lists and on nothing else.\n\nExit codes:\n  0   plan: the draft was written. apply: every planned action was applied and nothing found was left not reached. restore: every action was restored. show, list: printed\n  2   verify: the subject was found on a tested route\n  3   everything else that ran\n  64  usage error or bad request\n  1   internal error, or withsay is not initialised here"
     )]
     Unlearn(unlearn::Args),
+    /// Opt-in controls for an operator who runs several customer scopes: scopes, key custody, drills. No managed service exists.
+    #[command(subcommand_required = true)]
+    Managed(managed::Args),
 }
 
 /// What a hook invocation prints when anything goes wrong (D11, §10.3), or None outside hook mode.
