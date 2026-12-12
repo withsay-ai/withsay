@@ -6,7 +6,7 @@ use crate::cmd::{Ctx, Out, usage};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use withsay_core::{Statement, exit};
+use withsay_core::{Statement, exit, now_rfc3339};
 use withsay_ledger::{
     Checkpoint, Hash, PAYLOAD_TYPE, PublicKey, inclusion_proof, leaf_hash, note_key_id, pae,
     receipt_hash, verify_inclusion, vkey,
@@ -661,7 +661,22 @@ fn rebuild_at(
     ))
 }
 
-pub(crate) fn check(ctx: &Ctx, dir: &Path, key_args: &[String]) -> Out {
+struct Step {
+    n: u8,
+    name: &'static str,
+    /// `ok`, `failed` or `skipped`.
+    status: &'static str,
+    detail: String,
+}
+
+pub(crate) fn check(ctx: &Ctx, shown: &Path, key_args: &[String], require_key: bool) -> Out {
+    if require_key && key_args.is_empty() {
+        return Err(usage(
+            "--require-key needs at least one --key; the bundle's own keys are not a trust root",
+        ));
+    }
+    let dir = ctx.cwd.join(shown);
+    let dir = dir.as_path();
     if !dir.is_dir() {
         return Err(usage(format!("{} is not a directory", dir.display())));
     }
@@ -683,25 +698,33 @@ pub(crate) fn check(ctx: &Ctx, dir: &Path, key_args: &[String]) -> Out {
         let key = PublicKey::parse_line(k.trim()).or_else(|_| PublicKey::load(Path::new(k)));
         trusted.push(key.map_err(|e| usage(format!("cannot read key {k}: {e}")))?);
     }
-    if from_bundle {
-        if let Ok(p) = &proofs_v {
-            trusted = p["keys"]
-                .as_array()
-                .map_or(&[][..], |a| &a[..])
-                .iter()
-                .filter_map(|k| k.as_str().and_then(parse_vkey))
-                .collect();
-        }
-        ctx.say("keys taken from the bundle: not independently trusted");
+    if from_bundle && let Ok(p) = &proofs_v {
+        trusted = p["keys"]
+            .as_array()
+            .map_or(&[][..], |a| &a[..])
+            .iter()
+            .filter_map(|k| k.as_str().and_then(parse_vkey))
+            .collect();
     }
 
-    let mut failed = 0;
-    let mut step = |n: u8, name: &str, r: Result<String, String>| match r {
-        Ok(m) => ctx.say(&format!("step {n} {name}: ok, {m}")),
-        Err(m) => {
-            failed += 1;
-            ctx.say(&format!("step {n} {name}: FAILED, {m}"));
-        }
+    let mut steps: Vec<Step> = Vec::new();
+    let mut step = |n: u8, name: &'static str, r: Result<String, String>| {
+        let (status, detail) = match r {
+            Ok(m) => ("ok", m),
+            Err(m) => ("failed", m),
+        };
+        steps.push(Step {
+            n,
+            name,
+            status,
+            detail,
+        });
+    };
+    let skip = |n: u8, name: &'static str, why: &str| Step {
+        n,
+        name,
+        status: "skipped",
+        detail: why.to_string(),
     };
 
     let origin = proofs_v
@@ -715,14 +738,19 @@ pub(crate) fn check(ctx: &Ctx, dir: &Path, key_args: &[String]) -> Out {
     } else {
         Some(read("receipts.jsonl").and_then(|t| signatures(&t, &trusted, &origin)))
     };
-    match (&receipts, redacted) {
-        (Some(Ok(r)), _) => step(
+    let mut skipped = Vec::new();
+    match &receipts {
+        Some(Ok(r)) => step(
             1,
             "signatures",
             Ok(format!("{} receipts signed by a trusted key", r.len())),
         ),
-        (Some(Err(e)), _) => step(1, "signatures", Err(e.clone())),
-        (None, _) => ctx.say(REDACTED_LINE),
+        Some(Err(e)) => step(1, "signatures", Err(e.clone())),
+        None => skipped.push(skip(
+            1,
+            "signatures",
+            "receipts are not in a redacted bundle",
+        )),
     }
     let rs: Option<&[Receipt]> = match &receipts {
         Some(Ok(r)) => Some(r),
@@ -753,18 +781,98 @@ pub(crate) fn check(ctx: &Ctx, dir: &Path, key_args: &[String]) -> Out {
         let why = "receipts did not check";
         step(3, "citations", Err(why.into()));
         step(4, "rebuild", Err(why.into()));
-    }
-    ctx.say(&format!("carried, not re-checked: {CARRIED}"));
-    ctx.say(&if failed == 0 {
-        "bundle: every step that ran holds".to_string()
     } else {
-        format!("bundle: {failed} step(s) failed")
+        let why = "receipts are not in a redacted bundle";
+        skipped.push(skip(3, "citations", why));
+        skipped.push(skip(4, "rebuild", why));
+    }
+    steps.extend(skipped);
+    steps.sort_by_key(|s| s.n);
+    let failed = steps.iter().filter(|s| s.status == "failed").count();
+
+    let p = proofs_v.as_ref().ok();
+    let key_ids: Vec<String> = trusted.iter().map(PublicKey::key_id).collect();
+    let tail: Vec<u64> = p
+        .and_then(|p| p["unanchored"].as_array())
+        .map(|a| a.iter().filter_map(Value::as_u64).collect())
+        .unwrap_or_default();
+    let cp = p.and_then(|p| {
+        Some(json!({"origin": p["origin"].as_str()?, "size": p["size"].as_u64()?, "root": p["root"].as_str()?}))
     });
-    Ok(if failed == 0 {
+    let result = match (failed, from_bundle) {
+        (0, false) => "holds",
+        (0, true) => "signer_unconfirmed",
+        _ => "failed",
+    };
+    let code = if failed == 0 {
         exit::OK
     } else {
         exit::VERIFY_FAILED
-    })
+    };
+
+    if ctx.g.json {
+        let out = json!({
+            "bundle": shown.display().to_string(), "verified_at": now_rfc3339(),
+            "trust": {"source": if from_bundle { "bundle" } else { "caller" }, "independent": !from_bundle, "key_ids": key_ids},
+            "checkpoint": cp,
+            "steps": steps.iter().map(|s| json!({"n": s.n, "name": s.name, "status": s.status, "detail": s.detail})).collect::<Vec<_>>(),
+            "uncovered_tail": tail, "carried": CARRIED, "result": result,
+        });
+        println!("{out}");
+        return Ok(code);
+    }
+    if from_bundle {
+        ctx.say("keys taken from the bundle: not independently trusted");
+    }
+    ctx.say(&format!(
+        "trusted keys ({}): {}",
+        if from_bundle {
+            "from the bundle"
+        } else {
+            "from the caller"
+        },
+        if key_ids.is_empty() {
+            "none".to_string()
+        } else {
+            key_ids.join(", ")
+        }
+    ));
+    if redacted {
+        ctx.say(REDACTED_LINE);
+    }
+    for s in &steps {
+        match s.status {
+            "ok" => ctx.say(&format!("step {} {}: ok, {}", s.n, s.name, s.detail)),
+            "failed" => ctx.say(&format!("step {} {}: FAILED, {}", s.n, s.name, s.detail)),
+            _ => ctx.say(&format!("step {} {}: skipped, {}", s.n, s.name, s.detail)),
+        }
+    }
+    ctx.say(&match &cp {
+        Some(c) => format!(
+            "checkpoint named by the bundle: origin {}, size {}, root {}",
+            c["origin"].as_str().unwrap_or_default(),
+            c["size"],
+            c["root"].as_str().unwrap_or_default()
+        ),
+        None => "checkpoint: none in the bundle".to_string(),
+    });
+    ctx.say(&format!(
+        "uncovered tail: {} receipts after the checkpoint, not anchored{}",
+        tail.len(),
+        if tail.is_empty() {
+            String::new()
+        } else {
+            let first: Vec<String> = tail.iter().take(5).map(u64::to_string).collect();
+            format!(" (first: {})", first.join(", "))
+        }
+    ));
+    ctx.say(&format!("carried, not re-checked: {CARRIED}"));
+    ctx.say(&match (failed, from_bundle) {
+        (0, false) => "bundle: every step that ran holds".to_string(),
+        (0, true) => "bundle: every step that ran holds; the signer is unconfirmed (keys came from the bundle)".to_string(),
+        _ => format!("bundle: {failed} step(s) failed"),
+    });
+    Ok(code)
 }
 
 #[cfg(test)]
