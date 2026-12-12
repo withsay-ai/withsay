@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import getpass
+import hashlib
 import importlib.util
 import json
 import os
@@ -46,7 +47,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -55,7 +58,7 @@ REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples"
 STORIES = EXAMPLES / "stories"
 RECORDINGS = REPO / "docs" / "site" / "data" / "recordings"
-LINEAGE_OUT = REPO / "docs" / "site" / "public" / "lineage"
+PUBLIC = REPO / "docs" / "site" / "public"
 SCHEMA = REPO / "spec" / "recording" / "recording.schema.json"
 CI_YML = REPO / ".github" / "workflows" / "ci.yml"
 MAX_LINES, MAX_BYTES, TIMEOUT = 400, 200_000, 900
@@ -308,6 +311,7 @@ def read_ledgers(run: Run) -> tuple[list[dict[str, Any]], list[Path]]:
         snap, rep = good
         pr = run.work / "roots" / str(ri)
         shutil.copytree(snap / "withsay", pr / ".withsay")
+        shutil.copy(snap / "key.pub", pr / "key.pub")  # the key of this root, for lineage artifacts and the pack
         pseudo.append(pr)
         ledgers.append({"root": f"<root#{ri}>", "tampered_later": snap != snaps[-1],
                         "verify": {"exit": 0, "entries": rep["entries"], "checkpoints": rep["checkpoints"]},
@@ -351,7 +355,7 @@ def check_lines(run: Run, pr: Path, sessions: dict[str | None, list[int]]) -> di
     log = (pr / ".withsay" / "log" / "entries.jsonl").read_text().split("\n")
     out: dict[int, str] = {}
     for n, idxs in enumerate(sessions.values()):
-        masked = run.work / "masked" / str(n)
+        masked = run.work / "masked" / pr.name / str(n)  # one tree per ledger root: a second root restarts n at 0
         (masked / ".withsay" / "log").mkdir(parents=True)
         keep = set(idxs)
         text = "\n".join(ln if i in keep else "-" for i, ln in enumerate(log))
@@ -370,17 +374,22 @@ def check_lines(run: Run, pr: Path, sessions: dict[str | None, list[int]]) -> di
 # ---- lineage ----------------------------------------------------------------------------------------------------
 
 
+def resolve_subject(subject: Any, output: list[dict[str, Any]]) -> str:
+    """A literal subject, or the one group of the one output line the regex matches."""
+    if isinstance(subject, dict):
+        hits = [m.group(1) for o in output if (m := re.search(subject["line"], o["text"]))]
+        if len(hits) != 1:
+            raise Fail(f"lineage subject: {subject['line']!r} matched {len(hits)} output lines, want 1")
+        return hits[0]
+    return subject
+
+
 def lineage(run: Run, ledgers: list[dict[str, Any]], pseudo: list[Path], output: list[dict[str, Any]],
             scrub: Any) -> tuple[dict[str, Any], dict[str, str]] | None:  # fmt: skip
     spec = run.story.get("lineage")
     if not spec:
         return None
-    subject = spec["subject"]
-    if isinstance(subject, dict):
-        hits = [m.group(1) for o in output if (m := re.search(subject["line"], o["text"]))]
-        if len(hits) != 1:
-            raise Fail(f"lineage subject: {subject['line']!r} matched {len(hits)} output lines, want 1")
-        subject = hits[0]
+    subject = resolve_subject(spec["subject"], output)
     pr, ex = pseudo[spec.get("ledger", 0)], run.story["example"]
     keys = sorted(run.snaps.glob("*/*/key.pub"))
     files: dict[str, str] = {}
@@ -437,12 +446,239 @@ def build_steps(story: dict[str, Any], output: list[dict[str, Any]], ledgers: li
         for sel in _as_list(s.get("line")):
             lines += resolve_lines(sel, output, where)
         recs = [resolve_receipt(sel, ledgers, where) for sel in _as_list(s.get("receipt"))]
-        steps.append({"n": i, "caption": s["caption"], "lines": sorted(set(lines)), "receipts": recs})
+        step = {"n": i, "caption": s["caption"], "lines": sorted(set(lines)), "receipts": recs}
+        if "key" in s:
+            step = {"n": i, "key": s["key"], **{k: v for k, v in step.items() if k != "n"}}
+        steps.append(step)
     return steps
 
 
 def _as_list(x: Any) -> list[Any]:
     return [] if x is None else x if isinstance(x, list) else [x]
+
+
+# ---- artifacts and the evidence pack (docs/design/enterprise-demo.md sections 4 to 6) ----------------------------
+
+KEY_RX = re.compile(r"^[a-z0-9][a-z0-9.-]{0,47}$")
+_AGENTS = ("support", "sales", "finance", "desk")
+# The closed key list of section 5, per example. A keyed recording of such an example holds exactly these keys, plus
+# any of the optional ones. Other examples may use keys freely (well formed, unique).
+DEMO_KEYS = {
+    "source-withdrawal-python": (
+        ["all.header", "all.model", "s1.source", *(f"s2.use.{a}" for a in _AGENTS), "s3.lineage", "s3.trace",
+         "s4.plan", "s5.affected", "s6.approve", *(f"s6.apply.{a}" for a in _AGENTS[:3]), "s6.channels",
+         "s7.check1", *(f"s7.ask.r1.{a}" for a in _AGENTS), "s7.sighting", "s7.check2", "s7.plan2",
+         *(f"s7.ask.r2.{a}" for a in _AGENTS), "s7.check3", "b.plan", "b.apply", *(f"b.ask.{a}" for a in _AGENTS),
+         "b.check", "s8.verify", "s8.bundle", "s8.bundle.nokey", "s8.tamper", "s8.restore"],
+        ["s7.sighting.grounding"],
+    ),
+}  # fmt: skip
+ZIP_TIME = (1980, 1, 1, 0, 0, 0)  # the earliest a zip can say: the pack bytes depend on its content only
+
+
+def check_keys(example: str, keys: list[str], what: str) -> None:
+    for k in keys:
+        if not KEY_RX.match(k):
+            raise Fail(f"{example}: {what} key {k!r} does not match {KEY_RX.pattern}")
+    if dup := sorted({k for k in keys if keys.count(k) > 1}):
+        raise Fail(f"{example}: {what} keys used twice: {dup}")
+
+
+def check_step_keys(example: str, steps: list[dict[str, Any]]) -> None:
+    keys = [s["key"] for s in steps if "key" in s]
+    check_keys(example, keys, "step")
+    if keys and len(keys) != len(steps):
+        raise Fail(f"{example}: {len(steps) - len(keys)} of {len(steps)} steps have no key (all or none)")
+    if example in DEMO_KEYS and keys:
+        need, optional = DEMO_KEYS[example]
+        missing, extra = sorted(set(need) - set(keys)), sorted(set(keys) - set(need) - set(optional))
+        if missing or extra:
+            raise Fail(f"{example}: the step keys differ from the design's list: missing {missing}, extra {extra}")
+
+
+def sha256_of(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def build_artifacts(run: Run, pseudo: list[Path], output: list[dict[str, Any]], scrub: Any,
+                    problem: Any) -> tuple[list[dict[str, Any]], dict[str, str | bytes]]:  # fmt: skip
+    """Artifacts of the story: a lineage page per subject, and the pack. Returns the entries and the files by path."""
+    specs = run.story.get("artifacts") or []
+    check_keys(run.story["example"], [a["key"] for a in specs], "artifact")
+    entries: list[dict[str, Any]] = []
+    blobs: dict[str, str | bytes] = {}
+    page: tuple[str, str, bytes] | None = None  # (subject, file name, bytes) of the first lineage artifact
+    for a in specs:
+        li = a.get("ledger", 0)
+        if li >= len(pseudo):
+            raise Fail(f"artifact {a['key']}: names ledger {li}, there are {len(pseudo)}")
+        pr = pseudo[li]
+        subject = resolve_subject(a["subject"], output) if a.get("subject") else None
+        if a["kind"] == "lineage" and subject:
+            name = "lineage-" + a["key"].removeprefix("lineage.").replace(".", "-") + ".html"
+            dest = run.work / name
+            args = ["lineage", subject, "--key", str(pr / "key.pub"), "--format", "html", "--out", str(dest)]
+            code, _, err = withsay(run.binary, run.work, pr, *args)
+            if code != 0:
+                raise Fail(f"artifact {a['key']}: withsay lineage {subject} exited {code}: {err}")
+            data = scrub(dest.read_text()).encode()
+            page = page or (subject, name, data)
+        elif a["kind"] == "pack":
+            if page is None:
+                raise Fail(f"artifact {a['key']}: the pack needs a lineage artifact before it in the story")
+            name, data = "pack.zip", build_pack(run, pr, *page, scrub, problem)
+        else:
+            raise Fail(f"artifact {a['key']}: kind {a['kind']!r} (with this subject) is not produced by the recorder")
+        blobs[f"demo/{name}"] = data
+        entries.append({"key": a["key"], "kind": a["kind"], "subject": scrub(subject) if subject else None,
+                        "path": f"demo/{name}", "sha256": sha256_of(data), "bytes": len(data)})  # fmt: skip
+    return entries, blobs
+
+
+def pack_commands(run: Run, d: Path, *extra: list[str]) -> list[tuple[int, str]]:
+    """The commands of section 4 (and any extra argv), run in the folder d: (exit, output) of each."""
+    cmds = [["verify", "ledger", "--key", "key.pub"],
+            ["lineage", "--check-bundle", "bundle-source", "--key", "key.pub"],
+            ["lineage", "--check-bundle", "bundle-source"], *extra]  # fmt: skip
+    out = []
+    for args in cmds:
+        code, got, err = run_captured([str(run.binary), "--no-color", "--no-banner", *args], d, tool_env(run.work), 120)
+        out.append((code, got + err))
+    return out
+
+
+def build_pack(run: Run, pr: Path, subject: str, page_name: str, page: bytes, scrub: Any, problem: Any) -> bytes:
+    """pack.zip of section 4: fixed entry order, times and modes. Its commands run on the folder it is made from and
+    again on the unpacked zip; a flipped byte must give exit 4 for the ledger and for the bundle."""
+    root = run.work / "pack"
+    stage = root / "stage"
+    (stage / "ledger").mkdir(parents=True)
+    shutil.copytree(pr / ".withsay" / "log", stage / "ledger" / "log")
+    shutil.copy(pr / "key.pub", stage / "key.pub")
+    (stage / page_name).write_bytes(page)
+    key = str(pr / "key.pub")
+    bundle = ["--bundle", str(stage / "bundle-source")]
+    code, _, err = withsay(run.binary, run.work, pr, "lineage", subject, "--key", key, *bundle)
+    if code != 0:
+        raise Fail(f"withsay lineage {subject} --bundle exited {code}: {err}")
+    for f in (stage / "bundle-source").glob("*"):  # defect: proofs.json names the ledger's absolute path (repo_root)
+        if f.suffix == ".json" and (text := f.read_text()) != scrub(text):
+            f.write_text(scrub(text))
+
+    def seen(d: Path, *extra: list[str]) -> list[tuple[int, str]]:
+        return [(c, scrub(o).replace(str(d), ".")) for c, o in pack_commands(run, d, *extra)]
+
+    shown = seen(stage)
+    if [c for c, _ in shown] != [0, 0, 0]:
+        got = "\n".join(o for _, o in shown)
+        raise Fail(f"the pack's commands exit {[c for c, _ in shown]}, want [0, 0, 0]:\n{got}")
+    (stage / "README.txt").write_text(pack_readme(subject, page_name, shown))
+    order = {"ledger": 0, "key.pub": 1, "bundle-source": 2}
+    files = sorted((p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()),
+                   key=lambda f: (order.get(f.split("/")[0], 3 if f.endswith(".html") else 4), f))  # fmt: skip
+    (stage / "SHA256SUMS").write_text("".join(f"{sha256_of((stage / f).read_bytes())}  {f}\n" for f in files))
+    files.append("SHA256SUMS")
+    for f in files:
+        try:
+            text = (stage / f).read_text()
+        except UnicodeDecodeError:
+            continue
+        if (why := problem(text)) is not None:
+            raise Fail(f"the pack's {f} holds {why}")
+    out = root / "pack.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in files:
+            info = zipfile.ZipInfo(f, ZIP_TIME)
+            info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            z.writestr(info, (stage / f).read_bytes(), compresslevel=9)
+    got = root / "unpacked"
+    with zipfile.ZipFile(out) as z:
+        z.extractall(got)
+    if seen(got) != shown:
+        raise Fail("the commands give other results on the unpacked pack than on the folder it was made from")
+    for n, (args, rel) in enumerate([(["verify", "ledger", "--key", "key.pub"], "ledger/log/entries.jsonl"),
+                                     (["lineage", "--check-bundle", "bundle-source", "--key", "key.pub"],
+                                      "bundle-source/receipts.jsonl")]):  # fmt: skip
+        d = root / f"flip{n}"
+        shutil.copytree(got, d)
+        raw = bytearray((d / rel).read_bytes())
+        raw[10] ^= 1  # the byte and bit the README changes
+        (d / rel).write_bytes(bytes(raw))
+        code, o, e = run_captured([str(run.binary), "--no-color", "--no-banner", *args], d, tool_env(run.work), 120)
+        if code != 4:
+            raise Fail(f"{args[0]} on a pack with one changed byte of {rel} exits {code}, want 4:\n{o}{e}")
+    return out.read_bytes()
+
+
+SAYS = [  # the sentences of section 4, verbatim, then the two that name --key and the bundle's own list
+    "This key was made for this recorded run and signs nothing else. Checking the pack shows how the check works; "
+    "it says nothing about any real system.",
+    "`verify` exit 0 means the log is intact and the signatures match the key. It is not a result about the source.",
+    "The log's excerpts of the first four answers quote the 18% figure. The log is append-only and is not edited; "
+    "`withsay export --redact` drops excerpts.",
+    "Without --key the bundle check takes the keys from the bundle itself, and its output says they are not "
+    "independently trusted. Give --key.",
+    "The bundle check prints its own list of what it carried and did not re-check; read it in the output above.",
+]
+LIMITS = [  # section 9
+    "No model is changed. A model that knows the figure from training, fine-tuning or an earlier context can still "
+    "state it.",
+    "The model is a script; the stores are in-file fakes behind the shipped connectors; the harness names are "
+    "declared labels.",
+    "Withsay acted on the three, then four, channels it was given. It did not find the fourth store; an answer that "
+    "repeated the figure was sighted, and the operator then named the store.",
+    "The sighting matched the figure word for word. A paraphrase, a translation or other units would not have been "
+    "sighted.",
+    "Store actions are the connector's report, signed as reported. Only the file action was read back by the daemon.",
+    "The last check is UNVERIFIABLE by rule. It covers four routes at one moment and lists what it did not test. It "
+    "is not evidence that the figure is absent.",
+    "Who approved a plan is not recorded; the plan's hash is. Whether an application honoured a sent-back reply is "
+    "not recorded.",
+    "Steps 1 and 2 of the story are not commands: Withsay keeps no source registry and controls no access.",
+    "The bundle holds the uses and the checks of the source version. The receipts of the withholding itself are in "
+    "the ledger copy, which `withsay verify` covers.",
+]
+
+
+def wrap(items: list[str], title: str) -> str:
+    body = "\n".join(textwrap.fill(x, 100, initial_indent="  ", subsequent_indent="    ") for x in items)
+    return f"{title}\n{body}"
+
+
+def pack_readme(subject: str, page_name: str, shown: list[tuple[int, str]]) -> str:
+    cmds = ["withsay verify ledger --key key.pub", "withsay lineage --check-bundle bundle-source --key key.pub",
+            "withsay lineage --check-bundle bundle-source"]  # fmt: skip
+    blocks = ""
+    for i, (c, (code, out)) in enumerate(zip(cmds, shown, strict=True), 1):
+        body = "".join(f"       {ln}\n" for ln in split_lines(out)) or "       (no output)\n"
+        blocks += f"  {i}. {c}\n     exit {code}; the output recorded with this pack:\n{body}\n"
+    return f"""Withsay evidence pack for one recorded run
+==========================================
+
+Withsay changes no model. A withholding acts on the channels it is given and on nothing else.
+The run is a scripted example on synthetic data, and this pack is its record.
+
+What is in this folder
+  ledger/log/       entries.jsonl, checkpoints.txt and origin: the signed log of the main root, as saved
+  key.pub           the public key of this run
+  bundle-source/    withsay lineage {subject} --bundle
+                    (its proofs.json names the ledger root as <root>; the recorder replaced the absolute path the
+                    command wrote there, and the checks below hold on the pack as it is)
+  {page_name}  the lineage viewer file for the same subject; open it in a browser
+  SHA256SUMS        the sha256 of every other file (shasum -a 256 -c SHA256SUMS)
+
+Check it. This needs a withsay binary and no network. Run the commands in this folder.
+
+{blocks}Change one byte and check again. Copy the ledger, change one byte of the copy and verify the copy:
+  cp -R ledger ledger-copy
+  python3 -c "p='ledger-copy/log/entries.jsonl'; b=bytearray(open(p,'rb').read()); b[10]^=1; open(p,'wb').write(b)"
+  withsay verify ledger-copy --key key.pub
+This exits 4. A copy of bundle-source/receipts.jsonl changed the same way makes the bundle check exit 4.
+
+{wrap(SAYS, "What these checks say, and what they do not")}
+
+{wrap(LIMITS, "Limits of the run")}
+"""
 
 
 # ---- one recording ----------------------------------------------------------------------------------------------
@@ -472,7 +708,7 @@ def validate(rec: dict[str, Any]) -> None:
         raise Fail(f"{rec['example']}: not a withsay-recording/1 document:\n  " + "\n  ".join(errs[:10]))
 
 
-def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, Any], dict[str, str]]:
+def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, Any], dict[str, str | bytes]]:
     story = load_story(example)
     with tempfile.TemporaryDirectory(prefix="ws-rec-") as t:
         work = Path(t).resolve()
@@ -492,7 +728,7 @@ def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, An
                 for k, v in r.items():
                     if isinstance(v, str):
                         r[k] = scrub(v)
-        files: dict[str, str] = {}
+        files: dict[str, str | bytes] = {}  # by path relative to docs/site/public/
         block = None
         if run.exit == 0 or dump:
             try:
@@ -502,7 +738,8 @@ def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, An
                     raise
                 print(f"(lineage not recorded: {str(e)[:200]})", file=sys.stderr)
                 lin = None
-            block, files = lin if lin else (None, {})
+            block, lf = lin if lin else (None, {})
+            files = {f"lineage/{example}.{fmt}": text for fmt, text in lf.items()}
         rec = {
             "schema": "withsay-recording/1", "example": example, "family": story["family"],
             "language": story["language"], "title": story["title"], "problem": story["problem"], "how": story["how"],
@@ -516,8 +753,13 @@ def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, An
             tail = "\n".join(o["text"] for o in output[-15:])
             raise Fail(f"{example}: the example exited {run.exit}; its last output:\n{tail}")
         rec["steps"] = build_steps(story, output, ledgers)
+        check_step_keys(example, rec["steps"])
+        if story.get("artifacts"):
+            rec["artifacts"], blobs = build_artifacts(run, pseudo, output, scrub, problem)
+            files.update(blobs)
         validate(rec)
-        for where, text in [("recording", json.dumps(rec, ensure_ascii=False)), *[(k, v) for k, v in files.items()]]:
+        for where, text in [("recording", json.dumps(rec, ensure_ascii=False)),
+                            *[(k, v) for k, v in files.items() if isinstance(v, str)]]:  # fmt: skip
             if (why := problem(text)) is not None:
                 raise Fail(f"{example}: the {where} holds {why}")
     return rec, files
@@ -526,6 +768,11 @@ def record(example: str, binary: Path, dump: bool = False) -> tuple[dict[str, An
 def withsay_version(binary: Path) -> str:
     out = subprocess.run([str(binary), "--version"], capture_output=True, text=True, check=True).stdout
     return out.split()[-1]
+
+
+def comparable(rec: dict[str, Any]) -> dict[str, Any]:
+    """The recording without the sizes of its artifacts (a zip of random keys has no fixed size)."""
+    return {**rec, "artifacts": [{**a, "bytes": 0} for a in rec["artifacts"]]} if "artifacts" in rec else rec
 
 
 def dumps(rec: dict[str, Any]) -> str:
@@ -623,9 +870,9 @@ def cmd_write(names: list[str], binary: Path) -> int:
             bad += 1
             continue
         (RECORDINGS / f"{ex}.json").write_text(text)
-        for fmt, content in files.items():
-            LINEAGE_OUT.mkdir(parents=True, exist_ok=True)
-            (LINEAGE_OUT / f"{ex}.{fmt}").write_text(content)
+        for path, content in files.items():
+            (PUBLIC / path).parent.mkdir(parents=True, exist_ok=True)
+            (PUBLIC / path).write_bytes(content if isinstance(content, bytes) else content.encode())
         print(f"ok   {ex}: {len(rec['output'])} lines, {sum(len(lg['receipts']) for lg in rec['ledgers'])} receipts")
     write_index()  # whatever recordings are on disk
     return 1 if bad else 0
@@ -646,11 +893,13 @@ def cmd_check(names: list[str], binary: Path) -> int:
             print(f"FAIL {ex}: no committed recording docs/site/data/recordings/{ex}.json; run: {fix}")
             bad += 1
             continue
-        a, b = normalise(dumps(old)), normalise(dumps(fresh))
+        a, b = normalise(dumps(comparable(old))), normalise(dumps(comparable(fresh)))
         drift = [("recording", a, b)]
-        for fmt, content in files.items():
-            p = LINEAGE_OUT / f"{ex}.{fmt}"
-            drift.append((f"lineage/{ex}.{fmt}", normalise(p.read_text()) if p.is_file() else "", normalise(content)))
+        for path, content in files.items():
+            if isinstance(content, bytes):  # the pack: keys and hashes differ on every run; record() ran its commands
+                continue
+            p = PUBLIC / path
+            drift.append((path, normalise(p.read_text()) if p.is_file() else "", normalise(content)))
         stale = [d for d in drift if d[1] != d[2]]
         for name, x, y in stale:
             print(f"FAIL {ex}: {name} is stale (committed on the left, this run on the right); run: {fix}")
