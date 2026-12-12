@@ -43,6 +43,8 @@ def listing(lock, subject, revision):
         "subject": subject,
         "lockfile": lock.name,
         "git_revision": revision,
+        "scope": "every package the lockfile records, including development and optional ones; not a reading of the artifact's contents",
+        "not_established": ["Which listed packages the artifact contains.", "Anything the lockfile does not record."],
         "packages": [{"name": n, "version": v, "source": s, "checksum": c} for n, v, s, c in packages(lock)],
     }
 

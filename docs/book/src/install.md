@@ -26,10 +26,10 @@ withsay --help
 
 ## Release pipeline (built, not run)
 
-The repository holds a pipeline for packaged files. It has not been run, and no tag has been pushed. It starts only when the repository owner pushes a tag beginning with `v` from their own account.
+The repository holds a pipeline for packaged files. The workflow has not been run. It starts only when a tag beginning with `v` is pushed, and nothing in this repository pushes one; that is the owner's step, from their own account.
 
 - `.github/workflows/release.yml`: on a `v*` tag, builds `withsay` for macOS arm64 and x86_64 and for Linux x86_64 and arm64 (musl where it builds, glibc otherwise), the Python wheel and sdist, and the TypeScript tarball. It writes `SHA256SUMS`, a dependency listing per file read from the lockfiles, and `release-manifest.json` (file, size, sha256, git revision, build time, and a `scope` block with what the manifest does not establish).
-- The `sign` job runs its steps only if a signing identity has been set in repository secrets. None is set.
+- The `sign` job runs its steps only if the owner has set a signing identity in repository secrets. Nothing in this repository sets one.
 - The `publish-*` jobs are each off until the owner sets a repository variable (`PUBLISH_CRATES`, `PUBLISH_PYPI`, `PUBLISH_NPM`) and a token. Crates need every workspace dependency to carry a version as well as a path; today they carry only a path, so that job would be refused.
 - `scripts/release/dry_run.sh` builds the host's binary and, where the tools are present, the Python and TypeScript files into `dist/`, writes the same manifest, and re-hashes everything with `scripts/release/verify_manifest.py`. It uploads nothing. Parts it cannot build are named in `scope.skipped`.
 - `install.sh --version <tag>` fetches `SHA256SUMS` and the archive for your system for a release you name, compares them, and installs only if they match. It has no default version, supports `--print-only` and `--prefix`, and refuses on a mismatch or an unlisted archive.

@@ -166,6 +166,8 @@ class SbomTests(unittest.TestCase):
             cargo = json.loads((d / "withsay-v9.9.9-aarch64-apple-darwin.tar.gz.sbom.json").read_text())
             self.assertEqual(cargo["lockfile"], "Cargo.lock")
             self.assertEqual(cargo["git_revision"], REV)
+            self.assertIn("not a reading of the artifact", cargo["scope"])
+            self.assertTrue(cargo["not_established"])
             by_name = {p["name"]: p for p in cargo["packages"]}
             self.assertIn("withsay-cli", by_name)
             self.assertIsNone(by_name["withsay-cli"]["checksum"])
@@ -361,7 +363,7 @@ class WorkflowTests(unittest.TestCase):
         except ImportError:
             cls.doc = None
             return
-        cls.doc = yaml.safe_load(cls.text)
+        cls.doc = yaml.load(cls.text, Loader=yaml.BaseLoader)
 
     def need_yaml(self):
         if self.doc is None:

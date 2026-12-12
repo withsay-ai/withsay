@@ -85,7 +85,7 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 
 ## Install from source
 
-The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built and have not been run; they start only when the owner pushes a tag, and the details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
+The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone https://github.com/rushabh31/withsay.ai
