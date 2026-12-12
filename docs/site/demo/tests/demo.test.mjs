@@ -202,6 +202,54 @@ test('D10 HEADER equals the constant in withsay.unlearn, and the page shows the 
   assert.ok(text(dom).includes(header));
 });
 
+test('D10 the /demo route shows the same HEADER as the constant in withsay.unlearn', () => {
+  const header = /const HEADER = '([^']+)'/.exec(authored['demo/page.tsx'])[1];
+  assert.equal(header, rec.output.find((o) => /^Withsay changes no model\./.test(o.text)).text);
+  const src = path.join(root, 'crates', 'withsay-unlearn', 'src', 'model.rs');
+  if (fs.existsSync(src)) assert.equal(/pub const HEADER: &str = "([^"]+)"/.exec(fs.readFileSync(src, 'utf8'))[1], header);
+  assert.match(authored['demo/page.tsx'], /sandbox="allow-scripts"/);
+  assert.ok(!/allow-same-origin|allow-top-navigation|allow-popups|allow-downloads/.test(authored['demo/page.tsx']));
+});
+
+// ---- D9, the half that needs no browser (the browser half is tests/browser, which needs its own npm install) ----
+test('D9 static: steps list, live region, radiogroups and arrow keys, focus ring, reduced motion, print, scroll regions, struck text', () => {
+  const css = read('demo.css');
+  const js = read('demo.js');
+  const steps = all(dom, (n) => n.tag === 'ol' && hasClass(n, 'steps'))[0];
+  assert.equal(all(steps, (n) => n.tag === 'a').length, 8);
+  const live = all(dom, (n) => n.attrs?.id === 'live')[0];
+  assert.equal(live.attrs['aria-live'], 'polite');
+  assert.equal(live.attrs.role, 'status');
+  for (const needle of ['radiogroup', "'role', 'radio'", 'aria-checked', 'ArrowRight', 'ArrowLeft', 'aria-current', 'aria-disabled', 'tabIndex']) assert.ok(js.includes(needle), needle);
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(js), 'no markup from script');
+  assert.match(css, /:focus-visible\{outline:3px solid var\(--blue\);outline-offset:3px\}/);
+  assert.match(css, /scroll-padding-top:\d+px/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{[^@]*animation:none!important;transition:none!important/);
+  assert.match(css, /@media print\{/);
+  assert.match(css, /@media \(max-width:900px\)/);
+  for (const ms of ['240ms', '140ms', '200ms', '550ms']) assert.ok(css.includes(ms), ms);
+  assert.ok(!/opacity|infinite|blur\(|box-shadow|border-radius:[1-9]|linear-gradient/.test(css), 'no fade, loop, blur, shadow, radius or gradient');
+  assert.match(css, /\.btn\{[^}]*min-height:40px/);
+  const ids = all(dom, (n) => n.attrs?.id).map((n) => n.attrs.id);
+  assert.equal(new Set(ids).size, ids.length, 'unique ids');
+  // scroll boxes are focusable, named regions with distinct names
+  const regions = all(dom, (n) => n.attrs?.role === 'region');
+  assert.ok(regions.length >= 4);
+  for (const r of regions) assert.ok(r.attrs.tabindex === '0' && r.attrs['aria-label']);
+  assert.equal(new Set(regions.map((r) => r.attrs['aria-label'])).size, regions.length, 'region names differ');
+  // every stamp and tag carries its word; struck text carries a hidden word and a slip follows it in the same cell
+  for (const n of all(dom, (x) => hasClass(x, 'stamp') || hasClass(x, 'tg'))) assert.ok(text(n).trim().length > 2);
+  const struck = all(dom, (n) => hasClass(n, 'str'));
+  assert.ok(struck.length >= 3);
+  for (const st of struck) {
+    assert.ok(text(st).endsWith(' (struck)'));
+    const kids = [...walk(ancestors(st).find((a) => a.tag === 'td'))];
+    assert.ok(kids.findIndex((k) => hasClass(k, 'slip')) > kids.indexOf(st), 'a slip follows the struck figure');
+  }
+  assert.equal(all(dom, (n) => n.tag === 'h1').length, 1);
+  assert.ok(all(dom, (n) => n.tag === 'section' && hasClass(n, 'sec')).every((s) => all(s, (n) => n.tag === 'h2').length === 1));
+});
+
 test('the stylesheet has no green hue, no vermilion on a button, and the page says "scripted model" and DECLARED', () => {
   const css = read('demo.css');
   for (const m of css.matchAll(/#([0-9a-f]{6})\b/gi)) {

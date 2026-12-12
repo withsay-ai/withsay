@@ -43,15 +43,16 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-test('axe: scripts off, and the hostile page', async ({ browser }) => {
-  for (const [f, js] of [['walkthrough.html', false], ['hostile.html', true]]) {
-    const ctx = await browser.newContext({ javaScriptEnabled: true });
-    const page = await ctx.newPage();
-    await page.goto(url(f));
-    expect(await axe(page), f).toEqual([]);
-    void js;
-    await ctx.close();
-  }
+test('axe: the no-script render (script removed, every pane in the document) and the hostile page', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const noScript = fs.readFileSync(path.join(out, 'walkthrough.html'), 'utf8').replace(/<script>[\s\S]*<\/script>/, '');
+  await page.setContent(noScript);
+  expect(await page.locator('button:visible').count()).toBe(0);
+  expect(await axe(page)).toEqual([]);
+  await page.goto(url('hostile.html'));
+  expect(await axe(page)).toEqual([]);
+  await ctx.close();
 });
 
 test('keyboard only: every control is reachable and works from the keyboard', async ({ page }) => {
