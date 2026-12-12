@@ -71,6 +71,10 @@ fn check_entry(
     if !key.verify(&pae(PAYLOAD_TYPE, &payload), &sig_bytes) {
         return Err("signature does not verify".into());
     }
+    // The statement reader skips the bytes of fields it does not know without checking them as UTF-8.
+    if std::str::from_utf8(&payload).is_err() {
+        return Err("payload is not UTF-8".into());
+    }
     let st: Statement =
         serde_json::from_slice(&payload).map_err(|e| format!("payload is not a receipt: {e}"))?;
     let p = &st.predicate;

@@ -7,8 +7,10 @@ these, so the marker is the same byte for byte in every store and in both client
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import hashlib
+import inspect
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -237,9 +239,30 @@ def restore_meta(now: Mapping[str, Any], original: Mapping[str, Any]) -> tuple[d
     return meta, f"kept metadata edited during the hold: {', '.join(kept)}" if kept else None
 
 
-def check_on_incomplete(value: str) -> None:
-    if value not in ("proceed", "stop"):
+def check_on_incomplete(value: str | None) -> None:
+    if value not in (None, "proceed", "stop"):
         raise ValueError('on_incomplete must be "proceed" or "stop"')
+
+
+def stop_on_incomplete(client: Any, value: str | None) -> bool:
+    """Whether an incomplete check holds the write or the answer. An explicit `value` wins; `None` follows the
+    daemon's `health.profile` (`strict` means stop), read once per connection. A client without `profile` is
+    `standard`."""
+    if value is not None:
+        return value == "stop"
+    fn = getattr(client, "profile", None)
+    return fn is not None and fn() == "strict"
+
+
+async def astop_on_incomplete(client: Any, value: str | None) -> bool:
+    """`stop_on_incomplete` for an `AsyncClient` or a blocking `Client` called from a coroutine."""
+    if value is not None:
+        return value == "stop"
+    fn = getattr(client, "profile", None)
+    if fn is None:
+        return False
+    profile = await fn() if inspect.iscoroutinefunction(fn) else await asyncio.to_thread(fn)
+    return bool(profile == "strict")
 
 
 def refuse(
@@ -248,14 +271,15 @@ def refuse(
     session: str | None,
     *,
     strict: bool,
-    on_incomplete: OnIncomplete = "proceed",
+    on_incomplete: OnIncomplete | None = None,
 ) -> None:
     """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
     withheld content (`unlearn_scan`). A daemon failure fails open (one warning per process) unless `strict`; a
     daemon that predates withholdings (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that
     did not run in full (a daemon error, `unknown_op` for the scan, a cut scan or any guard warning) and found
-    nothing raises `WithsayIncomplete` instead of letting the write go on."""
-    stop = on_incomplete == "stop"
+    nothing raises `WithsayIncomplete` instead of letting the write go on. `on_incomplete=None` follows the daemon's
+    `health.profile`."""
+    stop = stop_on_incomplete(client, on_incomplete)
     hit: Erratum | None = None
     hits: Sequence[Hit] = ()
     unresolved: list[str] = []
@@ -389,6 +413,7 @@ __all__ = [
     "Report",
     "Undo",
     "WithsayStruck",
+    "astop_on_incomplete",
     "check_intact",
     "check_on_incomplete",
     "check_policy",
@@ -409,6 +434,7 @@ __all__ = [
     "restored_meta",
     "rewrite_withheld",
     "route_version",
+    "stop_on_incomplete",
     "struck_meta",
     "struck_text",
     "tag_of",

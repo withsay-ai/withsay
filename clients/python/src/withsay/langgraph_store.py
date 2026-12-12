@@ -114,7 +114,8 @@ class LangGraphStoreConnector:
     fields, `False` = not indexed, or a list of fields; with `False`, `InMemoryStore` keeps the item's earlier
     vectors, so a struck item is still found by a query matching the claim). `limit` bounds a scan; `strict` makes
     `put` raise instead of failing open; `on_incomplete="stop"` makes `put` raise `WithsayIncomplete` when the check
-    of the text was cut or did not run in full (the default `"proceed"` writes as before).
+    of the text was cut or did not run in full (the default `"proceed"` writes as before, unless the daemon reports
+    `profile: strict`, which makes `"stop"` the default; an explicit argument wins).
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `langgraph:<namespace joined by .>`)
     and `search` the caller's own retrieval (`query -> results`, each with `namespace`, `key` and `value`).
@@ -131,7 +132,7 @@ class LangGraphStoreConnector:
         index: Any = None,
         limit: int = 10_000,
         strict: bool = False,
-        on_incomplete: OnIncomplete = "proceed",
+        on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
@@ -140,7 +141,7 @@ class LangGraphStoreConnector:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
-        self.on_incomplete: OnIncomplete = on_incomplete
+        self.on_incomplete: OnIncomplete | None = on_incomplete
         self.store = store
         self.namespace = tuple(namespace)
         self.text_key = text_key

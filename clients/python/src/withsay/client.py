@@ -45,6 +45,11 @@ log = logging.getLogger("withsay")
 _warned = False
 
 
+def _profile_of(health: dict[str, Any]) -> str:
+    """Only the exact value `strict` is strict; anything else, or no field, is `standard`."""
+    return "strict" if health.get("profile") == "strict" else "standard"
+
+
 def fail_open(err: WithsayError, *, strict: bool = False) -> None:
     """§7.3.6 for adapters: re-raise under `strict`, else log one warning per process and carry on."""
     global _warned
@@ -137,6 +142,7 @@ class Client:
         self._sock: socket.socket | None = None
         self._file: BinaryIO | None = None
         self._token: str | None = None
+        self._profile: str | None = None  # health.profile, read once per connection
         self._lock = threading.Lock()
         self._n = 0
 
@@ -219,6 +225,17 @@ class Client:
     def health(self) -> dict[str, Any]:
         return self._do(_Req("health", {}, _same))
 
+    def profile(self) -> str:
+        """The daemon's defaults profile, `"standard"` or `"strict"` (`health.profile`), read once per connection.
+        A daemon without the field, with a value this client does not know, or one that cannot be reached is
+        `"standard"`; an unreachable daemon is asked again at the next call."""
+        if self._profile is None:
+            try:
+                self._profile = _profile_of(self.health())
+            except WithsayError:
+                return "standard"
+        return self._profile
+
     def close(self) -> None:
         with self._lock:
             self._drop()
@@ -284,6 +301,7 @@ class Client:
             if c is not None:
                 c.close()
         self._sock = self._file = None
+        self._profile = None
 
 
 def _open_socket(ep: Endpoint) -> socket.socket:
@@ -312,6 +330,7 @@ class AsyncClient:
         self._token: str | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._lock: asyncio.Lock | None = None
+        self._profile: str | None = None  # health.profile, read once per connection
         self._n = 0
 
     async def witness(
@@ -386,10 +405,20 @@ class AsyncClient:
     async def health(self) -> dict[str, Any]:
         return await self._do(_Req("health", {}, _same))
 
+    async def profile(self) -> str:
+        """`Client.profile`, awaited."""
+        if self._profile is None:
+            try:
+                self._profile = _profile_of(await self.health())
+            except WithsayError:
+                return "standard"
+        return self._profile
+
     async def close(self) -> None:
         if self._writer is not None and self._loop is asyncio.get_running_loop():
             self._writer.close()
         self._reader = self._writer = None
+        self._profile = None
 
     async def __aenter__(self) -> AsyncClient:
         return self
@@ -405,6 +434,7 @@ class AsyncClient:
         loop = asyncio.get_running_loop()
         if self._loop is not loop:  # streams and locks belong to the loop that made them
             self._loop, self._lock, self._reader, self._writer = loop, asyncio.Lock(), None, None
+            self._profile = None
         assert self._lock is not None
         async with self._lock:
             for attempt in (0, 1):
@@ -460,3 +490,4 @@ class AsyncClient:
         if self._writer is not None:
             self._writer.close()
         self._reader = self._writer = None
+        self._profile = None

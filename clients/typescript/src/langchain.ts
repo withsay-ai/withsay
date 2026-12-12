@@ -21,7 +21,7 @@
  */
 import type { AgentMiddleware, ToolMessage as ToolMessageT } from 'langchain';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
-import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, WithsayIncomplete, type Erratum, type WitnessResult } from './index.js';
+import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, WithsayIncomplete, type Erratum, type WitnessResult } from './index.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/langchain needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -43,7 +43,7 @@ export interface Options {
   strict?: boolean;
   /**
    * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): it is sent back like a
-   * contradicted one, then `WithsayIncomplete` is raised (under `MiddlewareError`, see above). Default `proceed`.
+   * contradicted one, then `WithsayIncomplete` is raised (under `MiddlewareError`, see above). Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins.
    * A daemon that cannot be reached is not "incomplete": that stays `strict` / fail-open.
    */
   onIncomplete?: 'proceed' | 'stop';
@@ -213,7 +213,8 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
         );
         const r = raw && gateResult(raw, opts.withheld);
         if (raw) results.set(sid, (latest = raw));
-        const why = opts.onIncomplete === 'stop' && raw ? raw.unresolved.join('; ') : '';
+        const stop = !!raw && raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
+        const why = stop && raw ? raw.unresolved.join('; ') : '';
         const instruction = r?.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);
         if (instruction == null) return release(sid);
         const n = s._withsay_retries ?? 0;

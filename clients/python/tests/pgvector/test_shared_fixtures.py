@@ -11,6 +11,7 @@ import pytest
 
 from tests.pgvector.conftest import FakePg
 from tests.test_strike import (
+    PROFILE,
     RECHECK,
     RESTORE,
     SCAN,
@@ -19,6 +20,7 @@ from tests.test_strike import (
     check_daemon_without_all_corrections,
     check_legacy,
     check_older_daemon_undo,
+    check_profile_write,
     check_recheck,
     check_restore,
     check_scan_write,
@@ -111,3 +113,8 @@ def test_write_waits_on_an_incomplete_check(h: Harness, case: dict[str, Any], mo
 
 def test_strict_write_with_a_truncated_scan(h: Harness) -> None:
     check_strict_truncated_scan(h)
+
+
+@pytest.mark.parametrize("case", PROFILE, ids=ids_of(PROFILE))
+def test_default_follows_the_daemon_profile(h: Harness, case: dict[str, Any]) -> None:
+    check_profile_write(h, case)

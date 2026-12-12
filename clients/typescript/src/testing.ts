@@ -46,6 +46,8 @@ export interface StubScript {
   bindsDigest: boolean;
   /** `policy.unlearn.require_plan_digest`. */
   requirePlanDigest: boolean;
+  /** `health.profile`; left out, the member is absent, as from an older daemon. */
+  profile?: string;
 }
 
 const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report'];
@@ -86,7 +88,7 @@ export class StubServer {
     const hex12 = (h: string) => `${h.slice(0, 12)}…`;
     const reported = new Map<string, Wire>(); // sighting -> the newest delivery report
     this.handlers = {
-      health: () => ({ version: 'stub', protocol: PROTOCOL, root: dir, origin: 'withsay.local/stub', ledger_size: 0, key_id: 'ed25519:stub', tiers: [0], capabilities: script.capabilities }),
+      health: () => ({ version: 'stub', protocol: PROTOCOL, root: dir, origin: 'withsay.local/stub', ledger_size: 0, key_id: 'ed25519:stub', tiers: [0], capabilities: script.capabilities, ...(script.profile === undefined ? {} : { profile: script.profile }) }),
       errata: (p) => ({
         errata: script.errata,
         text: '',

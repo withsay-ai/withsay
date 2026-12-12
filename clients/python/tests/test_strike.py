@@ -107,7 +107,7 @@ def fixture(name: str) -> Any:
     return json.loads((CLIENTS / f"{name}.json").read_text("utf-8"))
 
 
-STRIKE, RESTORE, RECHECK, SCAN = (fixture(n) for n in ("strike", "restore", "recheck", "scan"))
+STRIKE, RESTORE, RECHECK, SCAN, PROFILE = (fixture(n) for n in ("strike", "restore", "recheck", "scan", "profile"))
 RENDER = {r["id"]: r for r in STRIKE["render"]}
 
 
@@ -270,6 +270,29 @@ def check_scan_write(h: Harness, case: dict[str, Any], mode: str) -> None:
     assert h.writes() == writes
     if not reply.get("hits"):
         assert isinstance(stop.value, WithsayIncomplete) and stop.value.code == "incomplete_check" and stop.value.why
+
+
+def check_profile_write(h: Harness, case: dict[str, Any]) -> None:
+    """`profile.json`: a cut scan, the daemon's `health`, and the caller's `on_incomplete` (or none). `health` is read
+    once per connection, and not at all when the caller gave the argument."""
+    health = case["health"]
+    if "error" in health:
+        err = WithsayError(health["error"]["code"], health["error"]["message"])
+        h.stub.on("health", lambda _p: (_ for _ in ()).throw(err))
+    else:
+        h.stub.on("health", health)
+    h.stub.on("unlearn_scan", {"hits": [], "truncated": True})
+    conn, writes = h.make(**({} if case["argument"] is None else {"on_incomplete": case["argument"]})), h.writes()
+    for n in (1, 2):
+        if case["expect"]["write"] == "allowed":
+            h.add(conn, "a fact")
+        else:
+            with pytest.raises(WithsayIncomplete):
+                h.add(conn, "a fact")
+        assert h.writes() == writes + (n if case["expect"]["write"] == "allowed" else 0)
+    asked = sum(r["op"] == "health" for r in h.stub.requests)
+    # An error reply is not kept, so it is asked again; any other reply is kept for the connection.
+    assert asked == (0 if case["argument"] else 2 if "error" in health else 1)
 
 
 def check_strict_truncated_scan(h: Harness) -> None:

@@ -7,7 +7,7 @@ import { AIMessage, createAgent, HumanMessage, SystemMessage, ToolMessage, tool 
 import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletion, TESTED_WITH, withsayMiddleware, type Options } from 'withsay/langchain';
 import { StubServer, type Handler } from 'withsay/testing';
-import { CONTRADICTED, ERRATUM, STUB_ONLY } from '../fixtures.js';
+import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
 import { calls, ScriptedModel, seenText } from './scripted.js';
 
 const INSTRUCTION = CONTRADICTED.instruction;
@@ -127,6 +127,17 @@ describe('createAgent', STUB_ONLY, () => {
     await s.done();
     assert.throws(() => withsayMiddleware({ onIncomplete: 'hold' as any }), /onIncomplete/);
   });
+
+  for (const row of PROFILE_ROWS) {
+    test(`profile.json ${row.id}: a cut guard follows the daemon's profile unless onIncomplete is given`, async () => {
+      const s = await setup({ witness: seq(CUT), health: healthOf(row) }, { maxRetries: 0, ...(row.argument === null ? {} : { onIncomplete: row.argument }) });
+      const run = createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [s.middleware] }).invoke(go, CFG);
+      if (row.expect.write === 'stopped') await assert.rejects(run, (e) => cause(e) instanceof WithsayIncomplete);
+      else assert.equal((await run).messages.at(-1)!.text, 'a');
+      assert.equal(s.ops('health').length, healthReads(row));
+      await s.done();
+    });
+  }
 
   test('errata are appended to the system prompt on every model call, including after the jump', async () => {
     const s = await setup({ ...planted(), witness: seq(CONTRADICTED, VERIFIED) });

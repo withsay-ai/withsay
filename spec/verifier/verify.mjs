@@ -56,8 +56,12 @@ function parseKeyLine(line) {
 }
 // Parse a verifier key string "<name>+<8 hex>+<b64(0x01 || pub)>".
 function parseVkey(s) {
-  const raw = Buffer.from(s.split('+').pop(), 'base64');
-  return raw.length === 33 && raw[0] === 1 ? { id: keyId(raw.subarray(1)), pub: raw.subarray(1) } : null;
+  if (typeof s !== 'string') return null;
+  const [name, id, b, ...extra] = s.split('+');
+  if (b === undefined || extra.length) return null;
+  const raw = Buffer.from(b, 'base64');
+  // The 8 hex digits must be the note key id of the name and the key (the Rust reader's rule).
+  return raw.length === 33 && raw[0] === 1 && hex(noteId(name, raw.subarray(1))) === id ? { id: keyId(raw.subarray(1)), pub: raw.subarray(1) } : null;
 }
 
 // Envelope check (spec 5, 11 step 2.1 to 2.3). Returns {err} or {env, payload, stmt, keyid}.
@@ -100,9 +104,67 @@ const steps = (s1, s2, why = 'the graph rebuild is not implemented in this verif
   { n: 3, name: 'citations', status: 'skipped', detail: why }, { n: 4, name: 'rebuild', status: 'skipped', detail: why }];
 const step = (fails, okDetail) => (fails.length ? { status: 'failed', detail: fails[0] } : { status: 'ok', detail: okDetail });
 
+// JSON.parse that refuses a repeated key in any object (JSON.parse keeps the last one silently).
+export function strictJson(text) {
+  const v = JSON.parse(text);
+  let i = 0;
+  const ws = () => { while (' \t\n\r'.includes(text[i])) i++; };
+  const str = () => { const a = i++; while (text[i] !== '"') i += text[i] === '\\' ? 2 : 1; i++; return JSON.parse(text.slice(a, i)); };
+  const val = () => {
+    ws();
+    const c = text[i];
+    if (c === '{') {
+      const seen = new Set();
+      i++; ws();
+      if (text[i] === '}') { i++; return; }
+      for (;;) {
+        ws();
+        const k = str();
+        if (seen.has(k)) throw new Error(`the key "${k}" is repeated`);
+        seen.add(k); ws(); i++; val(); ws();
+        if (text[i++] === '}') return;
+      }
+    } else if (c === '[') {
+      i++; ws();
+      if (text[i] === ']') { i++; return; }
+      for (;;) { val(); ws(); if (text[i++] === ']') return; }
+    } else if (c === '"') str();
+    else while (i < text.length && !',]} \t\n\r'.includes(text[i])) i++;
+  };
+  val();
+  return v;
+}
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const isIdx = (x) => Number.isSafeInteger(x) && x >= 0;
+// Why proofs.json cannot be read as a proofs document, or null. A value of the wrong shape is refused, not read as empty.
+function proofsShape(p) {
+  if (p === null || typeof p !== 'object' || Array.isArray(p)) return 'proofs.json is not a JSON object';
+  if (typeof p.origin !== 'string' || !p.origin) return 'proofs.json has no origin';
+  if (!Array.isArray(p.unanchored) || !p.unanchored.every(isIdx)) return 'unanchored is not a list of indexes';
+  if (!Array.isArray(p.items)) return 'items is not a list';
+  for (const it of p.items) {
+    if (it === null || typeof it !== 'object' || !isIdx(it.index) || !HEX64.test(it.leaf) || !Array.isArray(it.proof) || !it.proof.every((h) => HEX64.test(h))) return 'an item is not {index, leaf, proof} with lower-case hex hashes';
+  }
+  if (typeof p.checkpoint !== 'string') return 'no checkpoint is present';
+  if (!isIdx(p.size) || typeof p.root !== 'string' || !HEX64.test(p.root)) return 'size or root is missing or malformed';
+  if (!Array.isArray(p.keys)) return 'keys is not a list';
+  return null;
+}
+
 export function checkBundle(dir, keyLines) {
   const read = (f) => existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null;
-  const proofs = JSON.parse(read('proofs.json'));
+  let proofs, bad;
+  try { proofs = strictJson(read('proofs.json')); bad = proofsShape(proofs); } catch (e) { bad = `proofs.json: ${e.message}`; }
+  if (bad) {
+    const why = 'proofs.json could not be read';
+    return {
+      bundle: dir, verified_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+      trust: { source: keyLines.length ? 'caller' : 'bundle', independent: keyLines.length > 0, key_ids: [] },
+      checkpoint: null, steps: steps({ status: 'skipped', detail: why }, { status: 'failed', detail: bad }), uncovered_tail: [],
+      carried: 'lineage.json and local.json are not read by this verifier', result: 'failed',
+    };
+  }
   const rtext = read('receipts.jsonl');
   const fromBundle = keyLines.length === 0;
   const trusted = new Map();
@@ -121,6 +183,12 @@ export function checkBundle(dir, keyLines) {
     index ??= order[i]; // receipts.jsonl is in index order, so the i-th line is the i-th cited index
     if (Number.isInteger(index)) ents.push({ line: i + 1, index, leaf: leafHash(l) });
   });
+  // Every line must take an index, no two take the same one, and receipts.jsonl is in index order.
+  if (lines && ents.length !== lines.length) f2.push('receipts.jsonl has a line with no index to place it at');
+  const seen = new Set();
+  for (const e of ents) if (seen.has(e.index)) f2.push(`receipt on line ${e.line}: a second line claims #${e.index}`); else seen.add(e.index);
+  const back = ents.findIndex((e, i) => i && e.index < ents[i - 1].index);
+  if (back > 0) f2.push(`receipt on line ${ents[back].line}: out of index order`);
   // Step 2: the checkpoint note, then one inclusion proof per receipt (per listed item when the bundle holds no receipts).
   const note = parseNote(proofs.checkpoint.split('\n').slice(0, 7));
   if (!note || note.origin !== proofs.origin || note.size !== proofs.size || hex(note.root) !== proofs.root) f2.push('checkpoint note is malformed or differs from proofs.json');

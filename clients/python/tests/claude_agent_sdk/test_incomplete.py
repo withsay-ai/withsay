@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from tests.claude_agent_sdk.test_hooks import hooks_for
+from tests.profile_rows import IDS, PROFILE, health_asked, script
 from withsay import WithsayIncomplete
 from withsay.claude_agent_sdk import withsay_hooks
 from withsay.testing import StubServer
@@ -56,3 +57,14 @@ async def test_shared_witness_rows(stub: StubServer, row: dict[str, Any]) -> Non
         assert e.value.why == "; ".join(why)
     else:
         assert await h("Stop", **STOP) == {}
+
+
+@pytest.mark.parametrize("row", PROFILE, ids=IDS)
+async def test_default_follows_the_daemon_profile(stub: StubServer, row: dict[str, Any]) -> None:
+    h = hooks_for(stub, max_retries=0, **script(stub, row))
+    if row["expect"]["write"] == "stopped":
+        with pytest.raises(WithsayIncomplete):
+            await h("Stop", **STOP)
+    else:
+        assert await h("Stop", **STOP) == {}
+    assert health_asked(stub, row)

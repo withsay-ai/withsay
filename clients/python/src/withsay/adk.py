@@ -50,7 +50,8 @@ string values of function responses) to `unlearn_scan` and put the placeholder o
 the events the session service holds keep their text. Hosted tools and what the model saw in earlier calls are not
 reached.
 
-`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a final answer whose
+`on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
+argument wins): under "stop", a final answer whose
 `WitnessResult.unresolved` is not empty (the guard was cut or did not run in full) is replaced by the `withsay_check`
 call as a contradicted one is, with "the check of this answer was cut or unavailable: <why>; it is held until the
 check completes" as the function response. After `max_retries` the plugin raises `WithsayIncomplete` (ADK wraps it
@@ -82,7 +83,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.adk needs the adk extra (Python >= 3.11): pip install 'withsay[adk]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._strike import check_policy, gated, injected_text, rewrite_withheld
+from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -181,10 +182,10 @@ class WithsayPlugin(BasePlugin):
         tools: dict[str, str] | None = None,
         withheld: str | None = None,
         withhold_context: bool = False,
-        on_incomplete: str = "proceed",
+        on_incomplete: str | None = None,
     ) -> None:
         check_policy(withheld)
-        if on_incomplete not in ("proceed", "stop"):
+        if on_incomplete not in (None, "proceed", "stop"):
             raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
@@ -302,7 +303,8 @@ class WithsayPlugin(BasePlugin):
             return None
         _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn, agent)
-        why = "; ".join(result.unresolved) if self.on_incomplete == "stop" else ""
+        stop = bool(result.unresolved) and await astop_on_incomplete(self.client, self.on_incomplete)
+        why = "; ".join(result.unresolved) if stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = result.instruction or (held if why else None)
         send = instruction is not None and self.retries.get(key, 0) < self.max_retries

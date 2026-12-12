@@ -47,7 +47,7 @@ export interface Mem0Options {
   limit?: number;
   /** `add` rejects on a daemon failure instead of failing open. */
   strict?: boolean;
-  /** `stop`: `add` rejects with `WithsayIncomplete` when the check was cut or could not run, and writes nothing. Default `proceed`. `strict` keeps its meaning. */
+  /** `stop`: `add` rejects with `WithsayIncomplete` when the check was cut or could not run, and writes nothing. Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins. `strict` keeps its meaning. */
   onIncomplete?: OnIncomplete;
   /** The part of the channel name after `store:mem0:`. Default: the identity in `filters` (`user_id`, `agent_id`, `run_id`), else `default`. */
   name?: string;
@@ -88,7 +88,8 @@ export class Mem0Connector implements Connector {
   readonly platform: boolean;
   readonly limit: number;
   readonly strict: boolean;
-  readonly onIncomplete: OnIncomplete;
+  /** Undefined follows the daemon's `health.profile`: `stop` under `strict`, else `proceed`. */
+  readonly onIncomplete: OnIncomplete | undefined;
 
   constructor(memory: any, opts: Mem0Options) {
     const limit = opts.limit ?? 10_000;
@@ -102,7 +103,7 @@ export class Mem0Connector implements Connector {
     this.platform = opts.platform ?? typeof memory?.batchUpdate === 'function';
     this.limit = limit;
     this.strict = opts.strict ?? false;
-    this.onIncomplete = opts.onIncomplete ?? 'proceed';
+    this.onIncomplete = opts.onIncomplete;
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;

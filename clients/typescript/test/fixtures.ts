@@ -1,7 +1,9 @@
 // Shared test helpers. With WITHSAY_BIN set, `endpoint()` is a real daemon; otherwise the in-language stub.
 import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { Daemon, StubServer, type StubOptions } from 'withsay/testing';
+import { join } from 'node:path';
+import { WithsayError } from 'withsay';
+import { CONFORMANCE_DIR, Daemon, StubServer, type Handler, type StubOptions } from 'withsay/testing';
 
 export const REAL = Boolean(process.env.WITHSAY_BIN);
 /** Option for tests that need canned replies or fault injection only the stub can give. */
@@ -85,3 +87,21 @@ export const ERRATUM = {
   display: 'r_0012',
   text: 'Struck 2026-12-10: "refunded order A-17" (no write call; receipt r_0012)',
 };
+
+/** `spec/conformance/clients/profile.json`: a `health` reply, the caller's `onIncomplete` (or none), and what follows. */
+export interface ProfileRow {
+  id: string;
+  health: Record<string, any>;
+  argument: 'proceed' | 'stop' | null;
+  expect: { on_incomplete: 'proceed' | 'stop'; write: 'allowed' | 'stopped' };
+}
+export const PROFILE_ROWS: ProfileRow[] = JSON.parse(readFileSync(join(CONFORMANCE_DIR, 'clients', 'profile.json'), 'utf8'));
+/** The row's `health` as a stub handler: the result, or the error it names. */
+export const healthOf =
+  (row: ProfileRow): Handler =>
+  () => {
+    if (row.health.error) throw new WithsayError(row.health.error.code, row.health.error.message);
+    return row.health;
+  };
+/** `health` is read once, and not at all when the caller gave `onIncomplete`. */
+export const healthReads = (row: ProfileRow): number => (row.argument === null ? 1 : 0);

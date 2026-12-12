@@ -57,3 +57,47 @@ test('cli: exit codes and usage', () => {
   assert.equal(run().status, 64);
   assert.equal(run(join(bdir, 'changed-byte', 'bundle'), '--key', lines(join(bdir, 'changed-byte', 'keys.txt'))[0]).status, 4);
 });
+
+// Hardening (P-O5): the reader refuses what the Rust reader refuses. Each case edits a copy of a fixture bundle.
+import { cpSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { strictJson } from './verify.mjs';
+
+const mutated = (edit) => {
+  const d = mkdtempSync(join(tmpdir(), 'wsv-'));
+  cpSync(join(bdir, 'own-key', 'bundle'), d, { recursive: true });
+  edit(d);
+  try { return checkBundle(d, lines(join(bdir, 'own-key', 'keys.txt'))); } finally { rmSync(d, { recursive: true, force: true }); }
+};
+const failsAt2 = (got, re) => { assert.equal(got.result, 'failed'); assert.equal(got.steps[1].status, 'failed'); assert.match(got.steps[1].detail, re); };
+
+test('strictJson refuses a repeated key, at any depth', () => {
+  assert.deepEqual(strictJson('{"a":[{"b":1},{"b":2}],"c":"x\\"y"}'), { a: [{ b: 1 }, { b: 2 }], c: 'x"y' });
+  assert.throws(() => strictJson('{"a":1,"a":2}'), /repeated/);
+  assert.throws(() => strictJson('{"a":[{"b":1,"b":1}]}'), /repeated/);
+});
+for (const [name, text, re] of [
+  ['empty object', '{}', /no origin/],
+  ['null', 'null', /not a JSON object/],
+  ['an array', '[]', /not a JSON object/],
+  ['not JSON', '{', /proofs.json/],
+]) {
+  test(`bundle proofs.json ${name} fails at step 2 without a crash`, () => {
+    failsAt2(mutated((d) => writeFileSync(join(d, 'proofs.json'), text)), re);
+  });
+}
+test('bundle proofs.json with a repeated key fails', () => {
+  failsAt2(mutated((d) => { const t = readFileSync(join(d, 'proofs.json'), 'utf8'); writeFileSync(join(d, 'proofs.json'), t.replace(/^\{/, '{"size":0,')); }), /repeated/);
+});
+test('bundle proofs.json with an upper-case hash fails', () => {
+  failsAt2(mutated((d) => { const p = json(join(d, 'proofs.json')); p.root = p.root.toUpperCase(); writeFileSync(join(d, 'proofs.json'), JSON.stringify(p)); }), /root/);
+});
+test('bundle with receipts.jsonl lines swapped fails', () => {
+  const got = mutated((d) => { const l = lines(join(d, 'receipts.jsonl')); assert.ok(l.length > 1); [l[0], l[1]] = [l[1], l[0]]; writeFileSync(join(d, 'receipts.jsonl'), l.join('\n') + '\n'); });
+  assert.equal(got.result, 'failed');
+  assert.ok(got.steps[1].status === 'failed' || got.steps[0].status === 'failed');
+});
+test('bundle with a key whose id does not match its name is not trusted', () => {
+  const got = mutated((d) => { const p = json(join(d, 'proofs.json')); p.keys = p.keys.map((k) => k.replace(/\+[0-9a-f]{8}\+/, '+00000000+')); writeFileSync(join(d, 'proofs.json'), JSON.stringify(p)); });
+  assert.equal(got.result, 'failed');
+});

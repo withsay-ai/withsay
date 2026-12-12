@@ -13,7 +13,7 @@
  */
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput, McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
-import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, VERSION, type WitnessResult } from './index.js';
+import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, VERSION, type WitnessResult } from './index.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/claude-agent-sdk needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -38,8 +38,7 @@ export interface Options {
   /**
    * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): it is sent back like a
    * contradicted one; after `maxRetries` the Stop hook answers `continue: false` with the reason as `stopReason`,
-   * because a hook cannot raise `WithsayIncomplete` into the caller (the CLI's reaction is DOC-ONLY). Default
-   * `proceed`. An answer already streamed to the user has left when the Stop hook runs.
+   * because a hook cannot raise `WithsayIncomplete` into the caller (the CLI's reaction is DOC-ONLY). Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins. An answer already streamed to the user has left when the Stop hook runs.
    */
   onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
@@ -198,7 +197,8 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     results.set(i.session_id, raw);
     const key = `${i.agent_id ?? ''}\0${i.prompt_id ?? `#${s.prompts}`}`;
     const n = s.retries.get(key) ?? 0;
-    const why = opts.onIncomplete === 'stop' ? raw.unresolved.join('; ') : '';
+    const stop = raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
+    const why = stop ? raw.unresolved.join('; ') : '';
     const instruction = r.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);
     if (instruction === null) return {};
     if (n >= maxRetries) return r.instruction === null ? { continue: false, stopReason: instruction } : {};

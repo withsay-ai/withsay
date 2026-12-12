@@ -32,7 +32,8 @@ yours that sends the text of the model input to `unlearn_scan` and puts the plac
 (the session keeps what it holds). The guardrail, the hooks and `with_errata` cannot rewrite a model input, so they
 refuse the option with `ValueError`. Hosted tools and their results never reach it.
 
-`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", an answer whose `WitnessResult.unresolved` is not
+`on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
+argument wins): under "stop", an answer whose `WitnessResult.unresolved` is not
 empty (the guard was cut or did not run in full) trips the guardrail as a contradicted one does, with "the check of
 this answer was cut or unavailable: <why>; it is held until the check completes" as the instruction. `run_verified`
 sends it back and, after `max_retries`, raises `WithsayIncomplete`; outside it the loop is yours. Output guardrails
@@ -75,7 +76,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._strike import check_policy, gated, injected_text, rewrite_withheld
+from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -118,7 +119,7 @@ class _State:
     on_exhausted: str = "allow"
     withheld: str | None = None
     withhold_context: bool = False
-    on_incomplete: str = "proceed"
+    on_incomplete: str | None = None
     turn: str | None = None
     final: bool = False  # last attempt of run_verified: the guardrail releases unless on_exhausted="raise"
     gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
@@ -145,7 +146,7 @@ def _state(
     withheld: str | None = None,
     withhold_context: bool = False,
     context_ok: bool = False,
-    on_incomplete: str = "proceed",
+    on_incomplete: str | None = None,
 ) -> _State:
     """Validated §7.3 options. `max_retries` only matters to run_verified; `resumed` and `session` to unbound use."""
     check_policy(withheld)
@@ -155,7 +156,7 @@ def _state(
         raise ValueError('errata_scope must be "session" or "all"')
     if on_exhausted not in ("allow", "raise"):
         raise ValueError('on_exhausted must be "allow" or "raise"')
-    if on_incomplete not in ("proceed", "stop"):
+    if on_incomplete not in (None, "proceed", "stop"):
         raise ValueError('on_incomplete must be "proceed" or "stop"')
     st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted,
                 withheld, withhold_context, on_incomplete)  # fmt: skip
@@ -231,9 +232,10 @@ class WithsayHooks(RunHooks[Any]):
             await self.inner.on_handoff(context, from_agent, to_agent)
 
 
-def _why(result: WitnessResult, on_incomplete: str) -> str:
+async def _why(client: Client | AsyncClient, result: WitnessResult, on_incomplete: str | None) -> str:
     """Why the answer is held under `on_incomplete="stop"`: the guard's unresolved reasons; empty otherwise."""
-    return "; ".join(result.unresolved) if on_incomplete == "stop" else ""
+    stop = bool(result.unresolved) and await astop_on_incomplete(client, on_incomplete)
+    return "; ".join(result.unresolved) if stop else ""
 
 
 async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
@@ -250,7 +252,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
         fail_open(e, strict=st.strict)
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
     _last[st.session] = result = gated(result, st.withheld)
-    if why := _why(result, st.on_incomplete):
+    if why := await _why(st.client, result, st.on_incomplete):
         if result.instruction is None:
             result = dataclasses.replace(
                 result,
@@ -377,7 +379,7 @@ async def run_verified(
     tools: dict[str, str] | None = None,
     withheld: str | None = None,
     withhold_context: bool = False,
-    on_incomplete: str = "proceed",
+    on_incomplete: str | None = None,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -417,7 +419,7 @@ async def run_verified(
                 if not isinstance(result, WitnessResult) or result.instruction is None:
                     raise  # another guardrail tripped
                 if st.final:
-                    if why := _why(result, on_incomplete):
+                    if why := await _why(st.client, result, on_incomplete):
                         raise WithsayIncomplete(why) from e
                     raise WithsayContradicted(result) from e
                 input = result.instruction  # the session already holds this attempt's tool calls

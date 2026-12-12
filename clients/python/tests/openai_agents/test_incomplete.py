@@ -11,6 +11,7 @@ import pytest
 from agents import OutputGuardrailTripwireTriggered, Runner, SQLiteSession
 
 from tests.openai_agents.test_withheld import OFFLINE, agent
+from tests.profile_rows import IDS, PROFILE, health_asked, script
 from withsay import Client, WithsayIncomplete
 from withsay.openai_agents import last_result, run_verified, withsay_guardrail
 from withsay.testing import StubServer
@@ -79,3 +80,15 @@ async def test_shared_witness_rows(stub: StubServer, row: dict[str, Any]) -> Non
     if not row["result"].get("instruction"):  # the default never holds an answer the daemon did not contradict
         result, _, _ = await verified(stub, "ok", max_retries=0)
         assert result.final_output == "ok"
+
+
+@pytest.mark.parametrize("row", PROFILE, ids=IDS)
+async def test_default_follows_the_daemon_profile(stub: StubServer, row: dict[str, Any]) -> None:
+    kw = script(stub, row)
+    if row["expect"]["write"] == "stopped":
+        with pytest.raises(WithsayIncomplete):
+            await verified(stub, "ok", max_retries=0, **kw)
+    else:
+        result, _, _ = await verified(stub, "ok", max_retries=0, **kw)
+        assert result.final_output == "ok"
+    assert health_asked(stub, row)
