@@ -59,7 +59,7 @@ impl<'a> Bld<'a> {
                 .map_or(0, |v| v.iter().filter(|x| **x != sha).count());
             if others > 0 {
                 fields.push((
-                    "other versions with this id".into(),
+                    crate::OTHER_VERSIONS_FIELD.into(),
                     free(&format!("{others} (not joined)")),
                 ));
             }
@@ -319,34 +319,38 @@ impl<'a> Bld<'a> {
                     }
                 }
             }
-            // Earlier results that differ from the newest on the same route.
-            let mut per_route: BTreeMap<&str, Vec<&Chk>> = BTreeMap::new();
-            for c in chks.iter().filter(|c| !c.control) {
-                per_route.entry(c.route.as_str()).or_default().push(c);
-            }
-            for cs in per_route.values() {
-                let new = cs.iter().max_by_key(|c| self.cx.idx(c.pos)).copied();
-                if let Some(new) = new {
-                    for c in cs
-                        .iter()
-                        .filter(|c| c.rule != new.rule && self.cx.idx(c.pos) < self.cx.idx(new.pos))
-                    {
-                        let rname = self.g.nodes[&c.id].fields[1].1.clone();
-                        earlier.push((
-                            format!(
-                                "#{} {} on {}, before #{} {}",
-                                idx(self.cx.idx(c.pos)),
-                                c.rule.clone().unwrap_or_default(),
-                                rname,
-                                idx(self.cx.idx(new.pos)),
-                                new.rule.clone().unwrap_or_default()
-                            ),
-                            c.id.clone(),
-                        ));
-                    }
+            story_checks.push((did, chks));
+        }
+        // Earlier results that differ from the newest on the same route, whichever declaration they were taken under.
+        let mut per_route: BTreeMap<&str, Vec<&Chk>> = BTreeMap::new();
+        for c in story_checks
+            .iter()
+            .flat_map(|(_, cs)| cs)
+            .filter(|c| !c.control)
+        {
+            per_route.entry(c.route.as_str()).or_default().push(c);
+        }
+        for cs in per_route.values() {
+            let new = cs.iter().max_by_key(|c| self.cx.idx(c.pos)).copied();
+            if let Some(new) = new {
+                for c in cs
+                    .iter()
+                    .filter(|c| c.rule != new.rule && self.cx.idx(c.pos) < self.cx.idx(new.pos))
+                {
+                    let rname = self.g.nodes[&c.id].fields[1].1.clone();
+                    earlier.push((
+                        format!(
+                            "#{} {} on {}, before #{} {}",
+                            idx(self.cx.idx(c.pos)),
+                            c.rule.clone().unwrap_or_default(),
+                            rname,
+                            idx(self.cx.idx(new.pos)),
+                            new.rule.clone().unwrap_or_default()
+                        ),
+                        c.id.clone(),
+                    ));
                 }
             }
-            story_checks.push((did, chks));
         }
         self.boundary();
         // never observed / no check

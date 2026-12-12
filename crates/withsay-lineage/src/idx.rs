@@ -24,6 +24,10 @@ pub(crate) struct Idx<'a> {
     pub versions: BTreeMap<&'a str, BTreeSet<&'a str>>,
     /// (claim type, text hash) -> verdict positions.
     pub same_text: BTreeMap<(ClaimType, &'a str), Vec<usize>>,
+    /// withholding id -> positions of its `subject.withheld` and `subject.restored` receipts, in index order.
+    pub whs: BTreeMap<&'a str, Vec<usize>>,
+    /// withholding id -> positions of the revocation receipts whose `inputs.withdrawal.ref` names it.
+    pub wrefs: BTreeMap<&'a str, Vec<usize>>,
 }
 
 pub(crate) struct ErrState {
@@ -47,8 +51,16 @@ impl<'a> Idx<'a> {
             names: BTreeMap::new(),
             versions: BTreeMap::new(),
             same_text: BTreeMap::new(),
+            whs: BTreeMap::new(),
+            wrefs: BTreeMap::new(),
         };
         for (pos, f) in fx.f.iter().enumerate() {
+            if let Some(w) = f.wh() {
+                ix.whs.entry(w.id).or_default().push(pos);
+            }
+            if let Some(w) = f.rev().and_then(|r| r.wref) {
+                ix.wrefs.entry(w).or_default().push(pos);
+            }
             if let Some(c) = f.claim().filter(|_| f.is_verdict()) {
                 ix.verdicts.entry(c.id.as_str()).or_default().push(pos);
                 ix.same_text
@@ -165,7 +177,7 @@ impl<'a> Idx<'a> {
         }
     }
 
-    /// Newest check per (declaration, route kind, route name); declarations' newest receipt.
+    /// Newest check per (route kind, route name); each declaration's newest receipt.
     pub fn newest_checks(&self, sha: &str) -> NewestChecks {
         let mut out = NewestChecks::default();
         for &p in self.revs.get(sha).map_or(&[][..], |v| v.as_slice()) {
@@ -178,11 +190,8 @@ impl<'a> Idx<'a> {
             if r.control {
                 continue;
             }
-            let k = (
-                r.w_sha.to_string(),
-                r.route_kind.to_string(),
-                r.route_name.to_string(),
-            );
+            // The newest check of a route decides it, whichever declaration it was taken under.
+            let k = (r.route_kind.to_string(), r.route_name.to_string());
             let e = out.route_newest.entry(k).or_insert(p);
             if self.index(p) >= self.index(*e) {
                 *e = p;
@@ -220,6 +229,6 @@ impl<'a> Idx<'a> {
 
 #[derive(Default)]
 pub(crate) struct NewestChecks {
-    pub route_newest: BTreeMap<(String, String, String), usize>,
+    pub route_newest: BTreeMap<(String, String), usize>,
     pub decl_newest: BTreeMap<String, usize>,
 }

@@ -8,13 +8,14 @@ use crate::model::*;
 use crate::resolve::{claim_label, file_claims, norm_path, short, source_label, source_name};
 use crate::strings as S;
 use crate::text::{self, Cat, Res, clean, cut, free, hyg, idx, key, name, time};
-use crate::{Doc, Entry, GAP_TEXT, LineageError, Local, Options, Verified};
+use crate::{Doc, Entry, GAP_TEXT, LineageError, Local, Options, Verified, WITHHELD_GAP_TEXT};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use withsay_core::{ErratumAction, Occurrence, StrikeState, Verdict, sha256_hex};
 
 mod finish;
 mod source;
+mod withheld;
 
 pub(crate) struct ND {
     pub kind: NodeKind,
@@ -174,8 +175,13 @@ impl<'a> Bld<'a> {
             Some(o) => format!("gap:{code}:{o}"),
             None => format!("gap:{code}"),
         };
-        let txt = GAP_TEXT.iter().find(|g| g.0 == code).map_or("", |g| g.1);
-        let standing = if code == "never_observed" {
+        let txt = GAP_TEXT
+            .iter()
+            .chain(&WITHHELD_GAP_TEXT)
+            .find(|g| g.0 == code)
+            .map_or("", |g| g.1);
+        let untested = matches!(code, "never_observed" | "never_reached");
+        let standing = if untested {
             Standing::NotTested
         } else {
             Standing::NotRecorded
@@ -183,7 +189,7 @@ impl<'a> Bld<'a> {
         let label = format!("[ {} ]", code.replace('_', " "));
         let n = self.nd(&id, NodeKind::Gap, stage, standing, label);
         n.tags = vec![
-            if code == "never_observed" {
+            if untested {
                 "not tested"
             } else {
                 "not recorded"
@@ -912,6 +918,8 @@ impl<'a> Bld<'a> {
             "no_occurrences" => Some("occurrences"),
             "files_not_reread" => Some("file contents"),
             "no_check" => Some("revocation check"),
+            "reply_not_honoured_not_recorded" => Some("reply"),
+            "receipt_not_recorded" => Some("receipt"),
             _ => None,
         };
         let mut seen = Vec::new();
@@ -932,6 +940,8 @@ impl<'a> Bld<'a> {
             "occurrences",
             "file contents",
             "revocation check",
+            "reply",
+            "receipt",
         ];
         seen.sort_by_key(|s| order.iter().position(|o| o == s));
         if !seen.is_empty() {
@@ -1056,6 +1066,7 @@ pub(crate) fn build(
         SubjectKind::Claim => b.claim_doc(s)?,
         SubjectKind::Source => b.source_doc(s)?,
         SubjectKind::File => b.file_doc(s)?,
+        SubjectKind::Withholding => b.withheld_doc(s)?,
         SubjectKind::Overview => return b.overview_doc(s),
     };
     b.finish(s, done)
@@ -1201,6 +1212,8 @@ impl<'a> Bld<'a> {
                         c.claim_type,
                         withsay_core::ClaimType::SourceWithdrawn
                             | withsay_core::ClaimType::SourceControl
+                            | withsay_core::ClaimType::SubjectWithheld
+                            | withsay_core::ClaimType::SubjectRestored
                     )
                 });
             if is_check || !ix.contradicted(cid) || !session_ok(vs) {
@@ -1224,8 +1237,12 @@ impl<'a> Bld<'a> {
             .revs
             .iter()
             .filter(|(_, ps)| {
-                ps.iter()
-                    .any(|&p| self.cx.fx.f[p].rev().is_some_and(|r| !r.control))
+                // A check that names a withholding belongs to that withholding, not to a source row.
+                ps.iter().any(|&p| {
+                    self.cx.fx.f[p]
+                        .rev()
+                        .is_some_and(|r| !r.control && r.wref.is_none())
+                })
             })
             .map(|(k, _)| *k)
             .collect();
@@ -1247,6 +1264,31 @@ impl<'a> Bld<'a> {
                 ps,
             );
         }
+        for wid in ix.wh_ids() {
+            let ps = ix.whs[wid].clone();
+            if !session_ok(&ps) {
+                continue;
+            }
+            let h = hyg(wid);
+            let lbl = ps
+                .iter()
+                .find_map(|&p| {
+                    self.cx.fx.f[p]
+                        .wh()
+                        .map(|w| w.label)
+                        .filter(|l| !l.is_empty())
+                })
+                .unwrap_or("");
+            let lbl = name(Cat::Subject, &hyg(lbl));
+            push(
+                SubjectKind::Withholding,
+                format!("withholding:{}", key(Cat::Withholding, &h, &h)),
+                lbl.clone(),
+                lbl,
+                ix.wh_status(wid),
+                ps,
+            );
+        }
         rows.sort_by(|a, b| {
             (std::cmp::Reverse(a.0.last_seq), text::clear(&a.0.id))
                 .cmp(&(std::cmp::Reverse(b.0.last_seq), text::clear(&b.0.id)))
@@ -1255,8 +1297,12 @@ impl<'a> Bld<'a> {
             .iter()
             .filter(|r| r.0.kind == SubjectKind::Claim)
             .count();
-        let ns = rows.len() - nc;
-        let statement = S::fill(
+        let nw = rows
+            .iter()
+            .filter(|r| r.0.kind == SubjectKind::Withholding)
+            .count();
+        let ns = rows.len() - nc - nw;
+        let mut statement = S::fill(
             S::ST_OVERVIEW,
             &[
                 &rows.len().to_string(),
@@ -1267,6 +1313,9 @@ impl<'a> Bld<'a> {
                 pl(ns),
             ],
         );
+        if nw > 0 {
+            statement += &S::fill(S::ST_OVERVIEW_WH, &[&nw.to_string(), pl(nw)]);
+        }
         let unreadable = self.unreadable_nodes();
         self.finish_overview(s, rows, statement, unreadable)
     }

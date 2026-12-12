@@ -7,7 +7,6 @@ This chapter lists what is known not to work, not to exist yet, or not to be con
 | Item | State |
 | --- | --- |
 | Revocation checks (v0.9 pilot) | Look for a withdrawn source in what the caller supplied for the routes it tests. Literal copies and version-tagged items only: no paraphrases, embeddings, store reads, caches, logs, backups or model weights. A not-observed answer is UNVERIFIABLE, never a pass, and lists the routes not tested. Known scanner misses are listed in the spec §6.5. Duplicate request keys are refused only by the CLI command, not by the daemon op. |
-| `withsay unlearn lineage` | Exits 64: not available in this version. `withsay lineage` does not draw withholdings yet. |
 | Rekor anchoring (`ledger.anchor = "rekor"`) | Tested only against a local fake Rekor. (u) The SHA-512 digest with `PKIX_ED25519_PH`, and acceptance by the public Rekor instance, are not confirmed against a real Rekor. Rekor's checkpoint signature is checked only with `ledger.rekor_key`, and only for an Ed25519 log key. |
 | Source grounding: a Markdown table with a blank cell | Not counted (a blank cell may be text wrapped from the row above). A wrap that fills every cell of the next row still counts as two rows. |
 | Upgrading with `ledger.anchor` already set | Until v0.8, `init --anchor git-remote` stored a value that did nothing. From v0.8 that value is live: the next Stop that records something pushes `refs/withsay/checkpoints` to the remote. Set `anchor = "none"` to keep the old behaviour. |
@@ -51,7 +50,7 @@ Not confirmed:
 - `seen again` and `checked against` join on equal hashes. The first can join unrelated sessions that wrote the same text; the second cannot see a document that changed by one byte.
 - Verification state is a snapshot taken when the file was written. Anchoring to a git remote is not checked by this command, and the Rekor result is read from local files only.
 - A subject document draws at most 400 nodes by default (2,000 at most) and 2,000 evidence rows. What exceeds that is folded into counted nodes; a CONTRADICTED verdict, a leak, an erratum, an act, a gap and the summary are never folded.
-- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes), and it prints that list every time.
+- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes, the count of other versions of a source name), and it prints that list every time.
 - A log line this version cannot decode (for instance a claim type from a newer version) is drawn as an unreadable evidence row, not skipped.
 - It is a picture of one ledger. It says nothing about other ledger roots, machines or tenants, and it does not say a system, a tenant or an answer is fine.
 
@@ -100,7 +99,7 @@ Where the guard looks is also limited. It sees the answer sent to the gate, the 
 - It acts on literal copies, tagged items and declared derivatives. It does not find paraphrases, translations, embeddings elsewhere, or anything a model absorbed.
 - It changes no model. A model that knows the subject from training, fine-tuning or an earlier context can still state it, and the output guard sees that only when the words match.
 - It reaches what it is shown. A store, file or namespace that was not given to `plan` is untouched, and only you know what exists.
-- The CLI has no output guard and reaches no memory store. Both need a client library. `withsay unlearn lineage` is not available in this version.
+- The CLI has no output guard and reaches no memory store. Both need a client library.
 - Store actions are the connector's report. The daemon signs that the report was made and what the read-back was, as `applied_reported`.
 - `not_observed` is about one payload at one moment and is `UNVERIFIABLE` by design. A verify never exits 0, and its status reads `incomplete` when a route was listed as not tested.
 - The vault is a copy of the subject on the same machine, readable by the same user and by an agent running as that user. Encryption helps only when the key is kept elsewhere. `--no-recovery` avoids the copy and gives up restoration. See [Privacy and security](privacy-security.md).

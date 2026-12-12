@@ -81,6 +81,35 @@ pub(crate) fn file_claims(
     out
 }
 
+/// `W-` and digits: the id a withholding is given when it is declared.
+fn is_w_id(s: &str) -> bool {
+    s.strip_prefix("W-")
+        .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn subject_withholding(ix: &Idx, wid: &str, query: &str) -> Result<Subject, LineageError> {
+    let label = ix
+        .whs
+        .get(wid)
+        .and_then(|ps| {
+            ps.iter()
+                .find_map(|&p| ix.fx.f[p].wh().map(|w| w.label).filter(|l| !l.is_empty()))
+        })
+        .ok_or_else(|| LineageError::NotFound(format!("no withholding {wid}")))?;
+    Ok(Subject {
+        kind: SubjectKind::Withholding,
+        id: format!("withholding:{wid}"),
+        label: text::cut(&text::hyg(label), 80),
+        query: Some(query.to_string()),
+    })
+}
+
+/// A claim of a withholding's own receipts is drawn as that withholding, never as a claim.
+fn of_withholding(ix: &Idx, cid: &str) -> Option<String> {
+    let p = *ix.verdicts.get(cid)?.first()?;
+    ix.fx.f[p].wh().map(|w| w.id.to_string())
+}
+
 fn subject_claim(ix: &Idx, cid: &str, query: &str) -> Subject {
     Subject {
         kind: SubjectKind::Claim,
@@ -111,7 +140,10 @@ fn by_prefix(ix: &Idx, prefix: &str, query: &str) -> Result<Option<Subject>, Lin
         .collect();
     match hits.as_slice() {
         [] => Ok(None),
-        [one] => Ok(Some(subject_claim(ix, one, query))),
+        [one] => match of_withholding(ix, one) {
+            Some(w) => subject_withholding(ix, &w, query).map(Some),
+            None => Ok(Some(subject_claim(ix, one, query))),
+        },
         many => Err(LineageError::Ambiguous(
             many.iter().take(10).map(|s| (*s).to_string()).collect(),
         )),
@@ -183,6 +215,16 @@ pub(crate) fn resolve(
         });
     };
     let root = o.repo_root.as_deref();
+    if let Some(w) = arg
+        .strip_prefix("withholding:")
+        .or(Some(arg).filter(|a| is_w_id(a)))
+    {
+        return if is_w_id(w) {
+            subject_withholding(&ix, w, arg)
+        } else {
+            Err(LineageError::NotFound(format!("no withholding in {arg:?}")))
+        };
+    }
     let erratum_id = arg
         .strip_prefix("erratum:")
         .or(Some(arg).filter(|a| a.starts_with("E-")))
@@ -252,6 +294,6 @@ pub(crate) fn needs_local(entries: &[Entry], s: &Subject) -> Vec<String> {
             // Occurrence-only claims cannot be known without the index; the CLI reads what the receipts name.
             file_claims(&ix, None, path, None).into_iter().collect()
         }
-        SubjectKind::Source | SubjectKind::Overview => Vec::new(),
+        SubjectKind::Source | SubjectKind::Overview | SubjectKind::Withholding => Vec::new(),
     }
 }

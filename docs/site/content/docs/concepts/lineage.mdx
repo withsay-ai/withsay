@@ -71,6 +71,8 @@ The header carries one status and one statement, computed from the newest eviden
 | `contradicted` | contradicted; no erratum recorded |
 | `no_contradiction` | no CONTRADICTED verdict is recorded for this claim |
 
+For a withholding: `withheld`, `withheld_partly`, `restored`, `restored_partly`, `released`, `declared`, `found_again` (a sighting or leaking check is newer than the newest action) and `unverifiable` (a receipt the ledger lacks). Each says what the ledger holds and none shows the subject is absent elsewhere.
+
 For a source version: `found` (found on a tested route at the newest check), `not_observed`, `incomplete` (at least one route was not tested or could not be checked), `no_check`. A not-observed result is never drawn as "resolved": an earlier result that differs from the newest is shown next to it.
 
 ## Words the page uses
@@ -92,6 +94,7 @@ It does not describe a strike as removing text, a declaration as an act of withs
 withsay lineage E-0001                      # a claim, by its erratum: writes withsay-lineage-E-0001.html
 withsay lineage source:sha256:3f9a1c0d2e4b  # a source version, by hash
 withsay lineage file:MEMORY.md              # every claim found or struck in one file
+withsay lineage W-0042                      # one withholding: channels, actions, sightings, restores, not reached
 withsay lineage                             # no subject: the overview, one row per contradicted claim and per declared source
 ```
 

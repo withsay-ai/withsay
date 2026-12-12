@@ -2937,8 +2937,8 @@ enum Sub {
     Show(ShowA),
     /// List withholdings, newest first, or drafts.
     List(ListA),
-    /// Draw a withholding (not available in this version).
-    Lineage(LineageA),
+    /// Draw one withholding: where it was found, what was done, what the guard saw, what was not reached.
+    Lineage(crate::lineage::Args),
 }
 
 #[derive(clap::Args)]
@@ -3049,13 +3049,6 @@ struct ListA {
     /// With --drafts: stop keeping drafts that were never applied.
     #[arg(long, requires = "drafts")]
     prune: bool,
-}
-
-#[derive(clap::Args)]
-struct LineageA {
-    id: String,
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-    rest: Vec<String>,
 }
 
 /// An op's error as the command's exit: 64 for a bad request and for the named states, 1 otherwise.
@@ -3185,6 +3178,10 @@ fn clip_chars(s: &str, n: usize) -> String {
 }
 
 pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
+    // Lineage only reads the log: no vault, no lock, no daemon.
+    if let Sub::Lineage(l) = a.cmd {
+        return crate::lineage::run(ctx, l.for_withholding(a.redact)?);
+    }
     let engine = Engine::new(ctx)?;
     let privacy_off = engine
         .config()
@@ -3205,9 +3202,7 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
         Sub::Restore(p) => restore_cmd(ctx, &engine, &v, p),
         Sub::Show(p) => show_cmd(ctx, &engine, &v, p),
         Sub::List(p) => list_cmd(ctx, &engine, &v, p),
-        Sub::Lineage(_) => Err(cmd::usage(
-            "withsay unlearn lineage is not available in this version",
-        )),
+        Sub::Lineage(_) => unreachable!("lineage is handled before the engine opens"),
     }
 }
 

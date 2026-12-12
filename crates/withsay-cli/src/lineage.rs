@@ -43,7 +43,7 @@ impl Format {
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// erratum:E-0042 (or E-0042), claim:<id or prefix>, source:sha256:<hex>, file:<path>; none draws the overview.
+    /// erratum:E-0042 (or E-0042), claim:<id or prefix>, source:sha256:<hex>, file:<path>, withholding:W-0042 (or W-0042); none draws the overview.
     subject: Option<String>,
     #[arg(
         long,
@@ -92,6 +92,31 @@ pub struct Args {
     check_bundle: Option<PathBuf>,
 }
 
+impl Args {
+    /// The same command for one withholding, as the withholding command group calls it; that group's `--redact`
+    /// is this command's flag too.
+    pub(crate) fn for_withholding(mut self, redact: bool) -> Result<Args, Fail> {
+        let w = self
+            .subject
+            .as_deref()
+            .map(|s| s.strip_prefix("withholding:").unwrap_or(s));
+        match w {
+            Some(w) if is_w_id(w) => self.subject = Some(format!("withholding:{w}")),
+            _ => {
+                return Err(usage("a withholding id such as W-0042 is needed"));
+            }
+        }
+        self.redact |= redact;
+        Ok(self)
+    }
+}
+
+/// `W-` and digits, the id a withholding is given when it is applied.
+fn is_w_id(s: &str) -> bool {
+    s.strip_prefix("W-")
+        .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+}
+
 pub(crate) fn lineage_err(e: wl::LineageError) -> Fail {
     match e {
         wl::LineageError::NotFound(m) => usage(m),
@@ -132,7 +157,7 @@ fn slug(id: &str) -> String {
 /// `file:` arguments and bare arguments naming an existing file become `file:<path relative to
 /// the repository root>` (absolute when outside it); everything else is passed through as typed.
 fn normalise(ctx: &Ctx, paths: &Paths, arg: &str) -> String {
-    let known = ["erratum:", "claim:", "source:"];
+    let known = ["erratum:", "claim:", "source:", "withholding:"];
     let path = if let Some(p) = arg.strip_prefix("file:") {
         p
     } else {
@@ -141,7 +166,8 @@ fn normalise(ctx: &Ctx, paths: &Paths, arg: &str) -> String {
             || (arg.len() >= 6
                 && arg.len() <= 26
                 && arg.bytes().all(|b| b.is_ascii_alphanumeric()))
-            || (arg.starts_with("E-") && arg[2..].bytes().all(|b| b.is_ascii_digit()));
+            || (arg.starts_with("E-") && arg[2..].bytes().all(|b| b.is_ascii_digit()))
+            || is_w_id(arg);
         if id_like || !ctx.cwd.join(arg).is_file() {
             return arg.to_string();
         }

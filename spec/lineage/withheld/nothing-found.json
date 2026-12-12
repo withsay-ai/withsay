@@ -1,0 +1,60 @@
+[
+{
+ "id":"withheld-nothing-found",
+ "why":"A withholding whose plan found nothing to act on: only the declaration is drawn, with what it never reaches. No channel, no placeholder, no claim that anything was withheld.",
+ "tags":["no-trace","story-overclaims"],
+ "entries":[
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000001","type":"file.write","text_sha256":"7f9d255c739e500f0587a1cf7e86275f2d02f91486362add7bc81cc6e597a941","excerpt":"wrote notes/other.md","object":{},"source":{"harness":"claude-code","session":"s1"}},"probe":{"kind":"file.exists","inputs":{"path":"notes/other.md"},"observed":{"exists":true},"started":"2026-12-10T09:00:00Z"},"verdict":"VERIFIED","reason":"the file exists"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000002","type":"subject.withheld","text_sha256":"2fc02bef9d16958b119b5b08a5dcc5cdf1088a44eb242d461e4cd241ae063731","excerpt":"zorvane-rate withheld as W-0001: *","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:*:*"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault","markers":[{"h":"dafad8f2d60015b2351533fd5738de7cfbcf2a09332a1d8eb67d38c0979fd135","words":7,"chars":38}]},"channel":null,"action":null},"observed":{"rule":"declared","occurrences":0,"applied":0,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":null,"post_sha256":null,"found_by":{"marker":0,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:00:00Z"},"verdict":"UNVERIFIABLE","reason":"declared for t-001: 0 actions planned on 0 channels; 0 channels found and not reached"}
+ ],
+ "local":null,
+ "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+ "subject":"W-0001",
+ "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+ "expect":{
+  "status":"declared",
+  "statement":"declared; no placeholder is recorded on any channel",
+  "nodes":[
+   {"kind":"withholding","standing":"declared","key":"withholding:W-0001","tags":["declared"]},
+   {"kind":"gap","standing":"not_tested","key":"gap:never_reached:withholding:W-0001","contains":["trained or fine-tuned model weights"]},
+   {"kind":"summary","standing":"derived","key":"now:withholding:W-0001"},
+   {"kind":"gap","standing":"not_recorded","key":"gap:other_ledgers"}
+  ],
+  "edges":[
+   {"kind":"gap","from":"withholding:W-0001","to":"gap:never_reached:withholding:W-0001","basis":"none"}
+  ],
+  "absent":[
+   {"kind":"channel","key":"*"},
+   {"kind":"act","key":"*"},
+   {"kind":"sighting","key":"*"},
+   {"kind":"source","key":"*"},
+   {"kind":"gap","key":"gap:files_not_reread"}
+  ],
+  "story_contains":["Places this withholding never reaches"]
+ }
+},
+{
+ "id":"withheld-found-only-where-nothing-is-edited",
+ "why":"The subject turned up only in a transcript, which is never edited: the channel is drawn as found and not tested, and no act node exists.",
+ "tags":["no-trace"],
+ "entries":[
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000003","type":"file.write","text_sha256":"7f9d255c739e500f0587a1cf7e86275f2d02f91486362add7bc81cc6e597a941","excerpt":"wrote notes/other.md","object":{},"source":{"harness":"claude-code","session":"s1"}},"probe":{"kind":"file.exists","inputs":{"path":"notes/other.md"},"observed":{"exists":true},"started":"2026-12-10T09:00:00Z"},"verdict":"VERIFIED","reason":"the file exists"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000004","type":"subject.withheld","text_sha256":"2fc02bef9d16958b119b5b08a5dcc5cdf1088a44eb242d461e4cd241ae063731","excerpt":"zorvane-rate withheld as W-0001: *","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:*:*"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault","markers":[{"h":"dafad8f2d60015b2351533fd5738de7cfbcf2a09332a1d8eb67d38c0979fd135","words":7,"chars":38}]},"channel":null,"action":null},"observed":{"rule":"declared","occurrences":1,"applied":0,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":null,"post_sha256":null,"found_by":{"marker":1,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":["transcript:session-1.jsonl"],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:00:00Z"},"verdict":"UNVERIFIABLE","reason":"declared for t-001: 0 actions planned on 0 channels; 1 channel found and not reached"},
+  {"kind":"verdict","claim":{"id":"01K00000000000000000000005","type":"subject.withheld","text_sha256":"06b6f37c5dcbdc747626b251d893b7ec584b230769b88800507c36863b2bb983","excerpt":"zorvane-rate withheld as W-0001: transcript session-1.jsonl","object":{"object":"zorvane-rate","sha":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","id":"W-0001:transcript:session-1.jsonl"},"source":{"harness":"sdk","session":null,"turn":null}},"probe":{"kind":"subject.withholding","inputs":{"withholding":{"id":"W-0001","draft":"P-3f9a2c41","plan_sha256":"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525","subject":{"id":"zorvane-rate","sha256":null,"hs":"25613e60ce93baba209e80838eae08bb7298ebcaaa3568c5cbc05bc0eea11c24","bytes":18342},"tags":[],"scope":"t-001","purpose":null,"recovery":"vault"},"channel":{"kind":"transcript","name":"session-1.jsonl"},"action":null},"observed":{"rule":"not_reached","occurrences":1,"applied":0,"skipped":0,"failed":0,"pending":0,"readback":null,"pre_sha256":null,"post_sha256":null,"found_by":{"marker":1,"tag":0,"declared":0,"near":0},"remaining":null,"reply":null,"not_reached":[],"never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"]},"started":"2026-12-10T10:01:00Z"},"verdict":"UNVERIFIABLE","reason":"session-1.jsonl holds the subject and is not edited: transcripts are never edited"}
+ ],
+ "local":null,
+ "verified":{"state":"ok","checkpoints":1,"unchecked_tail":0,"first_failed_index":null,"failures":[]},
+ "subject":"W-0001",
+ "options":{"since":null,"session":null,"redact":null,"max_nodes":400},
+ "expect":{
+  "status":"declared",
+  "statement":"declared; no placeholder is recorded on any channel",
+  "nodes":[
+   {"kind":"channel","standing":"not_tested","key":"chan:transcript:session-1.jsonl","tags":["found, not reached"]}
+  ],
+  "absent":[
+   {"kind":"act","key":"*"}
+  ]
+ }
+}
+]

@@ -3,7 +3,7 @@
 
   python3 spec/lineage/lint_cases.py
 
-Checks spec/lineage/cases.json, xss.json and wording.json: shapes, unique ids, every kind, basis, standing,
+Checks spec/lineage/cases.json, withheld/*.json, xss.json and wording.json: shapes, unique ids, every kind, basis, standing,
 status and red-team tag of crates/withsay-lineage/src/model.rs and design 14.2 covered (and each gap code,
 edge kind, status and tag at least twice), keys consistent with the entries they name, no real name, email,
 absolute path or URL, and no banned word outside the fields that may hold one. Standard library only.
@@ -44,6 +44,13 @@ for need in ("NodeKind", "EdgeKind", "Basis", "Standing", "Status", "Chain", "Ti
         err(f"model.rs: enum {need} not found")
 NODE_KINDS, EDGE_KINDS, BASES = set(ENUM["NodeKind"]), set(ENUM["EdgeKind"]), set(ENUM["Basis"])
 STANDINGS, STATUSES = set(ENUM["Standing"]), set(ENUM["Status"])
+# What the withholding drawing (unlearn design 12) added. cases.json predates it and does not use it; spec/lineage/withheld/ covers it.
+WH_NODES, WH_EDGES = {"withholding", "channel", "sighting"}, {"found_in"}
+WH_BASES = {"inputs.withholding.id", "inputs.channel.kind+inputs.channel.name", "inputs.withholding.subject.sha256", "inputs.withdrawal.ref"}
+WH_STATUSES = {"found_again", "unverifiable", "released", "restored_partly", "restored", "withheld_partly", "withheld", "declared"}
+for _n, _have, _want in (("NodeKind", NODE_KINDS, WH_NODES), ("EdgeKind", EDGE_KINDS, WH_EDGES), ("Basis", BASES, WH_BASES), ("Status", STATUSES, WH_STATUSES)):
+    if not _want <= _have:
+        err(f"model.rs: {_n} lacks {sorted(_want - _have)}")
 CHAINS, TIME_BASES = set(ENUM["Chain"]), set(ENUM["TimeBasis"])
 
 # design 14.2: the 24 red-team tags
@@ -52,20 +59,21 @@ RED_TEAM = ["no-trace", "stale-index", "edited-after-strike", "undo-partial", "p
             "redact-id-leak", "two-meanings", "other-root", "exit-0", "story-overclaims", "recording-drift", "unreadable-entry"]
 # design 4.4: which basis strings each edge kind may carry
 BASIS_FOR = {
-    "made_in": {"claim.source.session"}, "judged": {"claim.id"}, "corrected_by": {"erratum.receipt"}, "acted": {"erratum.erratum_id"},
-    "struck_at": {"locations[]"}, "found_at": {"occurrence.claim_id"}, "copied_from": {"occurrence.derived_from"},
+    "made_in": {"claim.source.session"}, "judged": {"claim.id"}, "corrected_by": {"erratum.receipt"}, "acted": {"erratum.erratum_id", "inputs.withholding.id", "inputs.channel.kind+inputs.channel.name"},
+    "struck_at": {"locations[]"}, "found_at": {"occurrence.claim_id", "inputs.withholding.id"}, "copied_from": {"occurrence.derived_from"},
     "same_place": {"path=locator+byte_range"}, "seen_again": {"claim.type+claim.text_sha256"}, "checked_against": {"inputs.sources[].sha256"},
-    "uses_claim": {"claim.id"}, "declares": {"inputs.withdrawal.source.sha256"},
-    "checked_on": {"withdrawal_sha256", "inputs.route.kind+inputs.route.name"},
+    "uses_claim": {"claim.id"}, "declares": {"inputs.withdrawal.source.sha256", "inputs.withholding.subject.sha256"},
+    "checked_on": {"withdrawal_sha256", "inputs.route.kind+inputs.route.name", "inputs.withdrawal.ref"}, "found_in": {"inputs.withholding.id"},
     "control_for": {"withdrawal_sha256+inputs.route.sha256+probe.started"}, "declared_untested": {"observed.unobserved[]"},
     "gap": {"none"}, "folds": {"members"}}
 KEY_PREFIX = {"session": "session:", "claim": "claim:", "source": "source:", "declaration": "decl:", "use": "use:", "occurrence": "occ:", "route": "route:",
               "verdict": "verdict:", "erratum": "erratum:", "act": "act:", "check": "check:", "location": "loc:", "gap": "gap:", "summary": "now:",
-              "aggregate": "agg:", "boundary": "boundary:since"}
+              "aggregate": "agg:", "boundary": "boundary:since", "withholding": "withholding:", "channel": "chan:", "sighting": "sight:"}
 GAP_CODES = ["block_not_recorded", "inject_not_recorded", "refusal_not_recorded", "store_strike_not_recorded", "undo_result_not_recorded",
              "no_occurrences", "files_not_reread", "no_check", "never_observed", "other_ledgers"]
+WH_GAP_CODES = ["receipt_not_recorded", "never_reached", "reply_not_honoured_not_recorded"]
 CLAIM_TYPES = {"git.commit", "git.push", "git.clean", "file.write", "test.pass", "pr.open", "pr.merge", "ci.pass", "pkg.publish", "deploy.live", "task.done",
-               "action.write", "action.read", "action.other", "fact.value", "source.withdrawn", "source.control"}
+               "action.write", "action.read", "action.other", "fact.value", "source.withdrawn", "source.control", "subject.withheld", "subject.restored"}
 VERDICTS = {"VERIFIED", "CONTRADICTED", "UNVERIFIABLE", "STALE"}
 HARNESS = {"claude-code", "codex", "opencode", "cli", "claude-agent-sdk", "langchain", "openai-agents", "adk", "mcp", "sdk"}
 RULES = {"leak_tagged", "leak_marker", "not_observed", "truncated", "route_unproven", "unreadable", "empty", "echo", "not_effective", "control_found", "control_not_observed"}
@@ -170,7 +178,7 @@ def check_entry(cid, i, e, n, tags):
             if k not in c:
                 err(f"{where}: claim.{k} missing")
         s = c.get("source", {})
-        if s.get("harness") not in HARNESS or not isinstance(s.get("session"), str):
+        if s.get("harness") not in HARNESS or not (isinstance(s.get("session"), str) or (s.get("session") is None and str(c.get("type")).startswith("subject."))):
             err(f"{where}: claim.source")
         if e.get("verdict") not in VERDICTS or not isinstance(e.get("reason"), str):
             err(f"{where}: verdict/reason")
@@ -285,7 +293,7 @@ def check_expect(cid, c, ex, ents, subject):
             rx = re.escape(STATEMENTS[st]).replace(r"\{n\}", r"\d+")
             if not re.fullmatch(rx, ex["statement"]):
                 err(f"{cid}: statement {ex['statement']!r} is not design 4.7's for {st}")
-        elif st == "overview" and not re.match(r"^\d+ subjects: ", ex["statement"]):
+        elif st == "overview" and not re.match(r"^\d+ subjects?: ", ex["statement"]):
             err(f"{cid}: overview statement shape")
     elif st in STATEMENTS and ex.get("nodes") is not None and st != "overview":
         pass
@@ -372,6 +380,8 @@ def check_key(cid, kind, k, ents):
         p = e.get("probe") or {}
         if p.get("kind") == "source.grounding":
             shas |= {s["sha256"] for s in p["inputs"]["sources"]}
+        if p.get("kind") == "subject.withholding" and p["inputs"].get("withholding", {}).get("subject", {}).get("sha256"):
+            shas.add(p["inputs"]["withholding"]["subject"]["sha256"])
         if p.get("kind") == "source.revocation":
             shas.add(p["inputs"]["withdrawal"]["source"]["sha256"])
             wsh.add(p["inputs"]["withdrawal"]["withdrawal_sha256"])
@@ -383,7 +393,8 @@ def check_key(cid, kind, k, ents):
     elif kind == "check":
         entry(body, is_rev, "a revocation receipt")
     elif kind == "act":
-        entry(body, lambda e: e.get("kind") == "erratum" and e["action"] != "create", "a strike, undo or withdraw receipt")
+        entry(body, lambda e: (e.get("kind") == "erratum" and e["action"] != "create") or (e.get("probe") or {}).get("kind") == "subject.withholding",
+              "a strike, undo, withdraw or withholding receipt")
     elif kind == "location":
         i = body.split(":")[0]
         entry(i, lambda e: e.get("kind") == "erratum" and e["action"] == "strike", "a strike receipt")
@@ -401,12 +412,64 @@ def check_key(cid, kind, k, ents):
             err(f"{cid}: key {k!r}: no such withdrawal_sha256")
     elif kind == "gap":
         code = body.split(":")[0]
-        if code not in GAP_CODES:
+        if code not in GAP_CODES + WH_GAP_CODES:
             err(f"{cid}: key {k!r}: unknown gap code")
+    elif kind == "withholding":
+        if not any((e.get("probe") or {}).get("inputs", {}).get("withholding", {}).get("id") == body
+                   or (e.get("probe") or {}).get("inputs", {}).get("withdrawal", {}).get("ref") == body for e in ents):
+            err(f"{cid}: key {k!r}: no entry names that withholding")
+    elif kind == "channel" and not re.match(r"^chan:[a-z_]+:.+", k):
+        err(f"{cid}: key {k!r}: chan:<kind>:<name>")
+    elif kind == "sighting":
+        entry(body, lambda e: (e.get("probe") or {}).get("kind") == "subject.withholding", "a withholding receipt")
     elif kind == "route" and not re.match(r"^route:(retrieval|resume|untested):.+", k):
         err(f"{cid}: key {k!r}: route:<kind>:<name>")
     elif kind == "occurrence" and not re.match(r"^occ:[a-z]+:.+@\d+-\d+$", k):
         err(f"{cid}: key {k!r}: occ:<artifact kind>:<locator>@<start>-<end>")
+
+
+def withheld():
+    """spec/lineage/withheld/*.json: the same case shape, the withholding vocabulary covered at least once each."""
+    files = sorted(f for f in os.listdir(os.path.join(HERE, "withheld")) if f.endswith(".json"))
+    cs, seen = [], set()
+    for f in files:
+        part = load(os.path.join("withheld", f))
+        if not isinstance(part, list) or not part:
+            err(f"withheld/{f}: need a non-empty list of cases")
+            continue
+        cs += part
+    for need in ("two-channels", "restored", "contradicted-sighting", "nothing-found", "missing-receipt"):
+        if need + ".json" not in files:
+            err(f"withheld: {need}.json missing")
+    if len(cs) < 12:
+        err(f"withheld: need at least 12 cases, got {len(cs)}")
+    for c in cs:
+        check_case(c, seen)
+    nk, ek, bs, status, gaps = ({} for _ in range(5))
+    for c in cs:
+        ex, cid = c["expect"], c["id"]
+        status.setdefault(ex.get("status"), set()).add(cid)
+        for n in ex.get("nodes", []):
+            nk.setdefault(n["kind"], set()).add(cid)
+            if n["kind"] == "gap" and ":" in n["key"]:
+                gaps.setdefault(n["key"].split(":")[1], set()).add(cid)
+        for e in ex.get("edges", []):
+            ek.setdefault(e["kind"], set()).add(cid)
+            bs.setdefault(e["basis"], set()).add(cid)
+    for name, have, want in [("node kind", nk, WH_NODES), ("edge kind", ek, WH_EDGES), ("basis", bs, WH_BASES), ("status", status, WH_STATUSES), ("gap code", gaps, set(WH_GAP_CODES))]:
+        for w in sorted(want):
+            if not have.get(w):
+                err(f"withheld coverage: {name} {w!r} appears in no case")
+    for c in cs:
+        hygiene_scan(c["id"], c)
+        ex = c["expect"]
+        scan = {"why": c["why"], "subject": c["subject"], "id": c["id"],
+                "expect": {k: v for k, v in ex.items() if k not in ("forbid_text", "forbid_substrings", "forbid_chars")}}
+        for p, s in walk_strings(scan):
+            h = banned_in(s)
+            if h:
+                err(f"{c['id']}{p}: banned word {h} outside entries and forbid lists")
+    return cs
 
 
 def cases():
@@ -449,8 +512,8 @@ def cases():
             bump(gaps, "no_occurrences_signed_only", cid)
         if c["options"]["since"] and any(n["kind"] == "boundary" for n in ex.get("nodes", [])):
             bump(nk, "boundary_window", cid)
-    for name, have, want, mn in [("node kind", nk, NODE_KINDS, 1), ("standing", st, STANDINGS, 1), ("edge kind", ek, EDGE_KINDS, 2), ("basis", bs, BASES, 1),
-                                 ("status", status, STATUSES, 2), ("gap code", gaps, set(GAP_CODES), 2), ("red-team tag", tags, set(RED_TEAM), 2),
+    for name, have, want, mn in [("node kind", nk, NODE_KINDS - WH_NODES, 1), ("standing", st, STANDINGS, 1), ("edge kind", ek, EDGE_KINDS - WH_EDGES, 2),
+                                 ("basis", bs, BASES - WH_BASES, 1), ("status", status, STATUSES - WH_STATUSES, 2), ("gap code", gaps, set(GAP_CODES), 2), ("red-team tag", tags, set(RED_TEAM), 2),
                                  ("chain state", chains, CHAINS, 1), ("time basis", tbs, TIME_BASES, 1)]:
         for w in sorted(want):
             if len(have.get(w, ())) < mn:
@@ -568,6 +631,7 @@ def xss():
 
 def main():
     cases()
+    withheld()
     wording()
     xss()
     if errs:
@@ -577,7 +641,8 @@ def main():
             print(f"... and {len(errs) - 60} more")
         return 1
     n = len(load("cases.json"))
-    print(f"ok   cases.json ({n} cases), xss.json ({len(load('xss.json')['payloads'])} payloads), wording.json")
+    w = sum(len(load(os.path.join("withheld", f))) for f in os.listdir(os.path.join(HERE, "withheld")) if f.endswith(".json"))
+    print(f"ok   cases.json ({n} cases), withheld/ ({w} cases), xss.json ({len(load('xss.json')['payloads'])} payloads), wording.json")
     return 0
 
 

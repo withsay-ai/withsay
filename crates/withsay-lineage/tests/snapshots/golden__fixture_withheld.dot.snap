@@ -1,0 +1,50 @@
+---
+source: crates/withsay-lineage/tests/golden.rs
+expression: to_dot(&d)
+---
+digraph lineage {
+  label="Withsay changes no model and deletes nothing. This page draws what one ledger recorded. An empty space is not evidence of absence.";
+  labelloc=t;
+  rankdir=LR;
+  node [shape=box];
+  // subject withholding found_again (13)
+  subgraph cluster_0 {
+    label="origin";
+    "source:09e1ae2a4d3cfa04e5a41c692dd5c8ce0c796825fc72c2f96859928900b8f27e" [label="zorvane-rate@09e1ae2a4d3c [declared]" ];
+    "withholding:W-0001" [label="withholding W-0001 [declared]" peripheries=2];
+  }
+  subgraph cluster_1 {
+    label="found";
+    "chan:b5835bc085d45e8a" [label="file notes/call.md [file]" ];
+    "chan:3f15e3da36ecf4f6" [label="store memory:notes [store]" ];
+    "chan:a94ae90a03989333" [label="transcript session-1.jsonl [found, not reached]" style="dotted,filled" fillcolor=lightgrey];
+  }
+  subgraph cluster_2 {
+    label="action";
+    "act:2" [label="placeholder written at #2 [applied]" ];
+    "act:3" [label="placeholder reported by the caller at #3 [applied_reported, reported by the caller]" peripheries=2];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "gap:files_not_reread" [label="[ files not reread ] [not recorded]" shape=plaintext];
+    "gap:reply_not_honoured_not_recorded:sight:5" [label="[ reply not honoured not recorded ] [not recorded]" shape=plaintext];
+    "sight:5" [label="found again in an answer at #5 [CONTRADICTED, found_in_output]" ];
+  }
+  subgraph cluster_4 {
+    label="now";
+    "gap:never_reached:withholding:W-0001" [label="[ never reached ] [not tested]" style="dotted,filled" fillcolor=lightgrey];
+    "gap:other_ledgers" [label="[ other ledgers ] [not recorded]" shape=plaintext];
+    "now:withholding:W-0001" [label="found again after the newest action: 1 sighting and 0 leaking checks are … (+13) [summary]" style=bold];
+  }
+  "withholding:W-0001" -> "source:09e1ae2a4d3cfa04e5a41c692dd5c8ce0c796825fc72c2f96859928900b8f27e" [label="declares" arrowhead=empty];
+  "withholding:W-0001" -> "gap:files_not_reread" [label="gap" style=dotted];
+  "withholding:W-0001" -> "gap:never_reached:withholding:W-0001" [label="gap" style=dotted];
+  "withholding:W-0001" -> "chan:b5835bc085d45e8a" [label="found_at"];
+  "withholding:W-0001" -> "chan:3f15e3da36ecf4f6" [label="found_at"];
+  "withholding:W-0001" -> "chan:a94ae90a03989333" [label="found_at"];
+  "withholding:W-0001" -> "sight:5" [label="found_in"];
+  "chan:b5835bc085d45e8a" -> "act:2" [label="acted"];
+  "chan:3f15e3da36ecf4f6" -> "act:3" [label="acted"];
+  "sight:5" -> "gap:reply_not_honoured_not_recorded:sight:5" [label="gap" style=dotted];
+  "now:withholding:W-0001" -> "gap:other_ledgers" [label="gap" style=dotted];
+}

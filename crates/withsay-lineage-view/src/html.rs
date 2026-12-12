@@ -230,7 +230,7 @@ fn top_bar() -> String {
 fn status_stamp(doc: &Doc) -> (String, &'static str) {
     let word = s::status_words(doc.status).to_uppercase();
     let class = match doc.status {
-        Status::Struck | Status::Contradicted | Status::Found => "c",
+        Status::Struck | Status::Contradicted | Status::Found | Status::FoundAgain => "c",
         _ => "s",
     };
     (word, class)
@@ -266,7 +266,7 @@ fn meta_item(o: &mut String, k: &str, v: &str, ok: bool) {
 fn cover(doc: &Doc) -> String {
     let struck = matches!(
         doc.status,
-        Status::Struck | Status::Contradicted | Status::Found
+        Status::Struck | Status::Contradicted | Status::Found | Status::FoundAgain
     );
     let (word, class) = status_stamp(doc);
     let mut o = String::new();

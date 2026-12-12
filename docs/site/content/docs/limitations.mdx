@@ -22,7 +22,6 @@ withsay is pre-release. This page lists what does not exist, what is known to go
 | OS keychain, SSH-key signing, a key rotation command | Not implemented; the key is a 0600 file |
 | `TaskCompleted` and `PreCompact` hooks | Installed, but no-ops |
 | A Linux sandbox without `bwrap`; a Windows sandbox | Not implemented; the test re-run refuses unless unsandboxed runs are allowed |
-| `withsay unlearn lineage` | Exits 64: not available in this version. `withsay lineage` does not draw withholdings yet. |
 | A TypeScript adapter for Google ADK | None |
 | Memory connectors for TypeScript stores other than Mem0 | None |
 
@@ -59,7 +58,7 @@ A tier-0 VERIFIED means the claim is consistent with the run's own tool calls. A
 - `seen again` and `checked against` join on equal hashes. The first can join unrelated sessions that wrote the same text; the second cannot see a document that changed by one byte.
 - Verification state is a snapshot taken when the file was written. Anchoring to a git remote is not checked by this command, and the Rekor result is read from local files only.
 - A subject document draws at most 400 nodes by default (2,000 at most) and 2,000 evidence rows. What exceeds that is folded into counted nodes; a CONTRADICTED verdict, a leak, an erratum, an act, a gap and the summary are never folded.
-- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes), and it prints that list every time.
+- `--check-bundle` re-checks signatures, inclusion, citations and a rebuild from the receipts the bundle holds. It does not re-check the whole-log fields (`input.entries`, the log and checkpoint hashes, `ledger`, each evidence `chain`, `seq`, aggregate and boundary nodes, the count of other versions of a source name), and it prints that list every time.
 - A log line this version cannot decode (for instance a claim type from a newer version) is drawn as an unreadable evidence row, not skipped.
 - It is a picture of one ledger. It says nothing about other ledger roots, machines or tenants, and it does not say a system, a tenant or an answer is fine.
 
@@ -108,7 +107,7 @@ Where the guard looks is also limited. It sees the answer sent to the gate, the 
 - It acts on literal copies, tagged items and declared derivatives. It does not find paraphrases, translations, embeddings elsewhere, or anything a model absorbed.
 - It changes no model. A model that knows the subject from training, fine-tuning or an earlier context can still state it, and the output guard sees that only when the words match.
 - It reaches what it is shown. A store, file or namespace that was not given to `plan` is untouched, and only you know what exists.
-- The CLI has no output guard and reaches no memory store. Both need a client library. `withsay unlearn lineage` is not available in this version.
+- The CLI has no output guard and reaches no memory store. Both need a client library.
 - Store actions are the connector's report. The daemon signs that the report was made and what the read-back was, as `applied_reported`.
 - `not_observed` is about one payload at one moment and is `UNVERIFIABLE` by design. A verify never exits 0, and its status reads `incomplete` when a route was listed as not tested.
 - The vault is a copy of the subject on the same machine, readable by the same user and by an agent running as that user. Encryption helps only when the key is kept elsewhere. `--no-recovery` avoids the copy and gives up restoration. See [Privacy and security](/privacy-security).

@@ -29,6 +29,26 @@ fn load() -> Option<Vec<Value>> {
     })
 }
 
+/// `spec/lineage/withheld/*.json`: arrays of cases of the same shape, for the withholding subject kind.
+fn load_withheld() -> Vec<Value> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../spec/lineage/withheld");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|d| d.filter_map(|e| Some(e.ok()?.path())).collect())
+        .unwrap_or_default();
+    files.retain(|p| p.extension().is_some_and(|e| e == "json"));
+    files.sort();
+    files
+        .iter()
+        .flat_map(|p| {
+            let text = std::fs::read_to_string(p).expect("a withheld corpus file reads");
+            match serde_json::from_str::<Value>(&text) {
+                Ok(Value::Array(a)) => a,
+                other => panic!("{}: an array of cases, got {other:?}", p.display()),
+            }
+        })
+        .collect()
+}
+
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
@@ -150,6 +170,9 @@ fn kind_of_key(key: &str) -> Option<&'static str> {
         ("now:", "summary"),
         ("agg:", "aggregate"),
         ("boundary:", "boundary"),
+        ("withholding:", "withholding"),
+        ("chan:", "channel"),
+        ("sight:", "sighting"),
     ]
     .iter()
     .find(|(p, _)| key.starts_with(p))
@@ -215,6 +238,16 @@ fn resolve_key<'a>(d: &'a Doc, kind: &str, key: &str) -> Vec<&'a Node> {
                         && field(n, "byte range") == Some(range)
                         && d.edges.iter().any(|e| e.to == n.id && e.from == act_id)
                 })
+                .collect()
+        }
+        "channel" => {
+            // chan:<kind>:<name>
+            let rest = key.strip_prefix("chan:").unwrap_or(key);
+            let Some((ck, name)) = rest.split_once(':') else {
+                return vec![];
+            };
+            of_kind
+                .filter(|n| field(n, "kind") == Some(ck) && field(n, "name") == Some(name))
                 .collect()
         }
         "route" => {
@@ -737,10 +770,11 @@ fn run_case_in(c: &Value, all: &[Value]) -> Result<(), String> {
 
 #[test]
 fn every_corpus_case_holds() {
-    let Some(cases) = load() else {
+    let Some(mut cases) = load() else {
         eprintln!("spec/lineage/cases.json is absent; the corpus runner has nothing to run");
         return;
     };
+    cases.extend(load_withheld());
     let failures: Vec<String> = cases
         .iter()
         .filter_map(|c| run_case_in(c, &cases).err())
@@ -752,6 +786,55 @@ fn every_corpus_case_holds() {
         cases.len(),
         failures.join("\n")
     );
+}
+
+/// The withholding vocabulary is covered by `spec/lineage/withheld/*.json` (the other corpus predates it).
+#[test]
+fn withheld_corpus_is_populated() {
+    let cases = load_withheld();
+    assert!(
+        cases.len() >= 12,
+        "{} withheld cases, need at least 12",
+        cases.len()
+    );
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for c in &cases {
+        let ex = &c["expect"];
+        seen.insert(format!("status:{}", s(ex, "status")));
+        for n in ex["nodes"].as_array().into_iter().flatten() {
+            seen.insert(format!("node:{}", s(n, "kind")));
+        }
+        for e in ex["edges"].as_array().into_iter().flatten() {
+            seen.insert(format!("edge:{}:{}", s(e, "kind"), s(e, "basis")));
+        }
+    }
+    for want in [
+        "status:found_again",
+        "status:unverifiable",
+        "status:released",
+        "status:restored_partly",
+        "status:restored",
+        "status:withheld_partly",
+        "status:withheld",
+        "status:declared",
+        "node:withholding",
+        "node:channel",
+        "node:sighting",
+        "node:act",
+        "node:check",
+        "node:gap",
+        "edge:found_at:inputs.withholding.id",
+        "edge:found_in:inputs.withholding.id",
+        "edge:acted:inputs.channel.kind+inputs.channel.name",
+        "edge:acted:inputs.withholding.id",
+        "edge:checked_on:inputs.withdrawal.ref",
+        "edge:declares:inputs.withholding.subject.sha256",
+    ] {
+        assert!(
+            seen.contains(want),
+            "the withheld corpus has no case for {want}"
+        );
+    }
 }
 
 /// The red-team tags of design §14.2, read from the design when it is present.
@@ -967,7 +1050,8 @@ fn the_runner_accepts_a_true_expectation_and_rejects_false_ones() {
 #[ignore = "a reading aid, run by hand"]
 fn dump_case() {
     let id = std::env::var("LINEAGE_CASE").expect("set LINEAGE_CASE");
-    let cases = load().unwrap();
+    let mut cases = load().unwrap();
+    cases.extend(load_withheld());
     let c = case_named(&cases, &id).expect("no such case");
     let d = build_case(c).unwrap().expect("the case builds");
     println!("status {} | {}", d.status.as_str(), d.statement);
@@ -999,4 +1083,92 @@ fn dump_case() {
         println!("S {}", x.text);
     }
     println!("folded {:?}", d.folded);
+}
+
+/// `LINEAGE_CASE=<id> cargo test -p withsay-lineage --test corpus dump_doc_json -- --ignored --nocapture`
+/// prints the document of a case as the `--format json` bytes, to write a fixture.
+#[test]
+#[ignore = "a fixture writer, run by hand"]
+fn dump_doc_json() {
+    let id = std::env::var("LINEAGE_CASE").expect("set LINEAGE_CASE");
+    let mut cases = load().unwrap();
+    cases.extend(load_withheld());
+    let c = case_named(&cases, &id).expect("no such case");
+    let d = build_case(c).unwrap().expect("the case builds");
+    print!("{}", to_json(&d));
+}
+
+/// What `withsay lineage --bundle` keeps is the receipts the document cites; `--check-bundle` builds the document
+/// again from those alone and must get the same drawing. Every case whose document cites receipts is checked so.
+#[test]
+fn a_document_rebuilds_from_the_receipts_it_cites() {
+    let Some(mut cases) = load() else { return };
+    cases.extend(load_withheld());
+    let mut bad = Vec::new();
+    for c in &cases {
+        // A bundle has one subject and every receipt of it; a window or a node cap folds what the rebuild cannot see.
+        let opt = c.get("options").unwrap_or(&Value::Null);
+        if c["subject"].is_null() || !opt["since"].is_null() || s(c, "id").starts_with("cap-") {
+            continue;
+        }
+        let Ok(l) = ledger_of(c) else { continue };
+        let lc = local(c.get("local"));
+        let mut o = options(opt);
+        o.redact = None;
+        let v = verified(c.get("verified"));
+        let arg = c.get("subject").and_then(Value::as_str);
+        let Ok(sub) = resolve(&l.entries, lc.as_ref(), arg, &o) else {
+            continue;
+        };
+        let Ok(d) = build(&l.entries, lc.as_ref(), &v, &sub, &o) else {
+            continue;
+        };
+        let cited: std::collections::BTreeSet<&str> = d
+            .evidence
+            .iter()
+            .filter_map(|e| e.receipt.as_deref())
+            .collect();
+        let kept: Vec<Entry> = l
+            .entries
+            .iter()
+            .filter(|e| cited.contains(e.hash.as_str()))
+            .map(|e| Entry {
+                index: e.index,
+                hash: e.hash.clone(),
+                line: e.line.clone(),
+                statement: e.statement.clone(),
+            })
+            .collect();
+        let Ok(r) = build(&kept, lc.as_ref(), &v, &d.subject, &o) else {
+            bad.push(format!("{}: the rebuild failed", s(c, "id")));
+            continue;
+        };
+        let pick = |d: &Doc| {
+            let mut j = serde_json::to_value(d).unwrap();
+            for n in j["nodes"].as_array_mut().unwrap() {
+                if let Some(f) = n["fields"].as_array_mut() {
+                    f.retain(|kv| kv[0] != OTHER_VERSIONS_FIELD);
+                }
+            }
+            json!([
+                j["subject"],
+                j["status"],
+                j["statement"],
+                j["nodes"],
+                j["edges"],
+                j["story"]
+            ])
+        };
+        if pick(&d) != pick(&r) {
+            let (a, b) = (pick(&d), pick(&r));
+            let what = ["subject", "status", "statement", "nodes", "edges", "story"]
+                .iter()
+                .enumerate()
+                .find(|(i, _)| a[*i] != b[*i])
+                .map(|(_, k)| *k)
+                .unwrap_or("?");
+            bad.push(format!("{}: {what} differs", s(c, "id")));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
