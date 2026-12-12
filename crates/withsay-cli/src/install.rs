@@ -62,25 +62,112 @@ pub fn merge(existing: &mut Value, ours: &Value) -> Result<(), String> {
     Ok(())
 }
 
+fn read_json(path: &Path) -> Result<Value, String> {
+    match std::fs::read_to_string(path) {
+        Ok(s) if s.trim().is_empty() => Ok(json!({})),
+        Ok(s) => serde_json::from_str(&s)
+            .map_err(|e| format!("{} does not parse ({e}); left untouched", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+fn write_atomic(path: &Path, v: &Value) -> Result<(), String> {
+    let dir = path.parent().ok_or("settings path has no parent")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(".withsay-settings.tmp");
+    std::fs::write(&tmp, pretty(v)?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+fn pretty(v: &Value) -> Result<String, String> {
+    let mut text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
+    text.push('\n');
+    Ok(text)
+}
+
+/// The file `install` would write for `path`; writes nothing.
+pub fn preview(path: &Path, ours: &str) -> Result<String, String> {
+    let ours: Value = serde_json::from_str(ours).map_err(|e| e.to_string())?;
+    let mut existing = read_json(path)?;
+    merge(&mut existing, &ours).map_err(|e| format!("{}: {e}; left untouched", path.display()))?;
+    pretty(&existing)
+}
+
 /// Merges `ours` into the JSON file at `path` (created if missing), written atomically.
 /// A file that does not parse is left untouched and reported.
 pub fn install(path: &Path, ours: &str) -> Result<(), String> {
     let ours: Value = serde_json::from_str(ours).map_err(|e| e.to_string())?;
-    let mut existing = match std::fs::read_to_string(path) {
-        Ok(s) if s.trim().is_empty() => json!({}),
-        Ok(s) => serde_json::from_str(&s)
-            .map_err(|e| format!("{} does not parse ({e}); left untouched", path.display()))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
-        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
-    };
+    let mut existing = read_json(path)?;
     merge(&mut existing, &ours).map_err(|e| format!("{}: {e}; left untouched", path.display()))?;
-    let dir = path.parent().ok_or("settings path has no parent")?;
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let tmp = dir.join(".withsay-settings.tmp");
-    let mut text = serde_json::to_string_pretty(&existing).map_err(|e| e.to_string())?;
-    text.push('\n');
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    write_atomic(path, &existing)
+}
+
+/// Takes out of `existing` the handlers `merge` would add (same marker), dropping the groups, events and
+/// `hooks` key that this leaves empty. Returns how many handlers were taken out.
+pub fn unmerge(existing: &mut Value, ours: &Value) -> Result<usize, String> {
+    let root = existing
+        .as_object_mut()
+        .ok_or("settings is not a JSON object")?;
+    let Some(hooks) = root.get_mut("hooks") else {
+        return Ok(0);
+    };
+    let hooks = hooks
+        .as_object_mut()
+        .ok_or("\"hooks\" is not a JSON object")?;
+    let mut n = 0;
+    for (event, groups) in ours["hooks"].as_object().into_iter().flatten() {
+        let Some(list) = hooks.get_mut(event) else {
+            continue;
+        };
+        let list = list
+            .as_array_mut()
+            .ok_or_else(|| format!("hooks.{event} is not an array"))?;
+        let mine: Vec<&Value> = groups
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+            .collect();
+        let before = list.len();
+        list.retain_mut(|g| {
+            let Some(hs) = g["hooks"].as_array_mut() else {
+                return true;
+            };
+            let len = hs.len();
+            hs.retain(|h| !mine.iter().any(|m| same_handler(h, m)));
+            n += len - hs.len();
+            !(hs.is_empty() && len > 0)
+        });
+        if list.is_empty() && list.len() != before {
+            hooks.remove(event);
+        }
+    }
+    if hooks.is_empty() && n > 0 {
+        root.remove("hooks");
+    }
+    Ok(n)
+}
+
+/// Takes our handlers out of the file at `path`; `None` when none are there. Returns how many, and whether the file
+/// held nothing else (and went too). With `dry_run` nothing is written.
+pub fn uninstall(path: &Path, ours: &str, dry_run: bool) -> Result<Option<(usize, bool)>, String> {
+    let ours: Value = serde_json::from_str(ours).map_err(|e| e.to_string())?;
+    let mut existing = read_json(path)?;
+    let n = unmerge(&mut existing, &ours)
+        .map_err(|e| format!("{}: {e}; left untouched", path.display()))?;
+    if n == 0 {
+        return Ok(None);
+    }
+    let empty = existing.as_object().is_some_and(|o| o.is_empty());
+    if !dry_run {
+        if empty {
+            std::fs::remove_file(path).map_err(|e| e.to_string())?;
+        } else {
+            write_atomic(path, &existing)?;
+        }
+    }
+    Ok(Some((n, empty)))
 }
 
 #[cfg(test)]
@@ -129,5 +216,20 @@ mod tests {
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&q).unwrap()).unwrap();
         assert_eq!(v["hooks"]["PostToolUse"][0]["matcher"], "Edit|Write");
         assert!(merge(&mut json!([]), &v).is_err());
+    }
+
+    #[test]
+    fn unmerge_undoes_merge_and_keeps_others() {
+        let ours: Value = serde_json::from_str(CLAUDE_HOOKS).unwrap();
+        let base = json!({"model":"x","hooks":{"Stop":[{"hooks":[{"type":"command","command":"other"}]}]}});
+        let mut s = base.clone();
+        merge(&mut s, &ours).unwrap();
+        assert_eq!(unmerge(&mut s, &ours).unwrap(), 7);
+        assert_eq!(s, base);
+        assert_eq!(unmerge(&mut s, &ours).unwrap(), 0);
+        let mut empty = json!({});
+        merge(&mut empty, &ours).unwrap();
+        unmerge(&mut empty, &ours).unwrap();
+        assert_eq!(empty, json!({}));
     }
 }

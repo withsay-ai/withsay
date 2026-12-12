@@ -1,0 +1,126 @@
+//! Scoped uninstall and a previewed setup (WP13). Every path is inside the tempdir environment.
+mod common;
+use common::{Env, stdout};
+use std::path::Path;
+
+const THIRD: &str = r#"{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "other",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  },
+  "model": "x"
+}
+"#;
+
+fn settings(repo: &Path) -> std::path::PathBuf {
+    repo.join(".claude/settings.json")
+}
+
+#[test]
+fn round_trip_restores_the_file_and_keeps_third_party_hooks() {
+    let e = Env::new();
+    let repo = e.fixture();
+    std::fs::create_dir_all(repo.join(".claude")).unwrap();
+    std::fs::write(settings(&repo), THIRD).unwrap();
+    e.init(&repo);
+    e.init(&repo);
+    assert_ne!(std::fs::read_to_string(settings(&repo)).unwrap(), THIRD);
+    for _ in 0..2 {
+        let out = e.run(&repo, &["uninstall"], None);
+        assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+    }
+    assert_eq!(std::fs::read_to_string(settings(&repo)).unwrap(), THIRD);
+}
+
+#[test]
+fn file_init_created_is_taken_out_and_ledger_key_stay() {
+    let e = Env::new();
+    let repo = e.fixture();
+    e.init(&repo);
+    assert!(settings(&repo).exists());
+    let out = e.run(&repo, &["uninstall"], None);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!settings(&repo).exists());
+    assert!(repo.join(".withsay").is_dir());
+    assert!(e.home().join("keys").is_dir());
+    let s = stdout(&out);
+    assert!(
+        s.contains(".withsay") && s.contains("keys") && s.contains("vault"),
+        "{s}"
+    );
+    assert!(s.contains("withsay export"), "{s}");
+}
+
+#[test]
+fn dry_run_writes_nothing() {
+    let e = Env::new();
+    let repo = e.fixture();
+    e.init(&repo);
+    let before = std::fs::read(settings(&repo)).unwrap();
+    let out = e.run(&repo, &["uninstall", "--dry-run"], None);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(stdout(&out).contains("would take out"), "{}", stdout(&out));
+    assert_eq!(std::fs::read(settings(&repo)).unwrap(), before);
+
+    // init --dry-run in a fresh repository creates nothing at all.
+    let fresh = e.fixture_named("fresh");
+    let keys = e.home().join("keys");
+    let _ = std::fs::remove_dir_all(&keys);
+    let out = e.run(&fresh, &["init", "--dry-run", "--no-banner"], None);
+    assert_eq!(out.status.code(), Some(0));
+    let s = stdout(&out);
+    assert!(s.contains("settings.json") && s.contains("\"hook\""), "{s}");
+    assert!(!fresh.join(".withsay").exists());
+    assert!(!fresh.join(".claude").exists());
+    assert!(!keys.exists());
+}
+
+#[test]
+fn uninstall_without_hooks_exits_zero_and_says_so() {
+    let e = Env::new();
+    let repo = e.fixture();
+    std::fs::create_dir_all(repo.join(".claude")).unwrap();
+    std::fs::write(settings(&repo), THIRD).unwrap();
+    let out = e.run(&repo, &["uninstall"], None);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(
+        stdout(&out).contains("no withsay hooks"),
+        "{}",
+        stdout(&out)
+    );
+    assert_eq!(std::fs::read_to_string(settings(&repo)).unwrap(), THIRD);
+}
+
+#[test]
+fn user_scope_touches_only_the_user_file() {
+    let e = Env::new();
+    let repo = e.fixture();
+    e.init(&repo);
+    let out = e.run(&repo, &["init", "--scope", "user", "--no-banner"], None);
+    assert_eq!(out.status.code(), Some(0));
+    let user = e.home().join(".claude/settings.json");
+    assert!(user.exists());
+    let out = e.run(&repo, &["uninstall", "--scope", "user"], None);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!user.exists());
+    assert!(settings(&repo).exists());
+}
+
+#[test]
+fn unparseable_settings_are_left_untouched() {
+    let e = Env::new();
+    let repo = e.fixture();
+    std::fs::create_dir_all(repo.join(".claude")).unwrap();
+    std::fs::write(settings(&repo), "{oops").unwrap();
+    let out = e.run(&repo, &["uninstall"], None);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(std::fs::read_to_string(settings(&repo)).unwrap(), "{oops");
+}

@@ -76,6 +76,17 @@ pub enum Cmd {
         /// Anchoring level for the repository config (rekor: user config only).
         #[arg(long, value_enum)]
         anchor: Option<AnchorArg>,
+        /// Print the hook entries and the file they would go in; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Take out the hook entries `init` wrote (Claude Code and Codex); the ledger, key and vault stay.
+    Uninstall {
+        #[arg(long, value_enum, default_value = "project")]
+        scope: Scope,
+        /// Print what would be taken out; write nothing.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Anchor the latest checkpoint on the git remote (and in Rekor), per ledger.anchor.
     Anchor,
