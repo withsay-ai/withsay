@@ -31297,5 +31297,600 @@
     }
    }
   ]
+ },
+ {
+  "id": "gd-29-salt-replaced",
+  "why": "red team 17, U7: a salt file replaced by another is told apart from a lost one: show says mismatch, verify is needs_attention and the hook follows the fail mode",
+  "tags": [
+   "salt-lost",
+   "fail-open",
+   "guard-block",
+   "show",
+   "verify",
+   "channel:output",
+   "op:plan",
+   "op:apply",
+   "op:show",
+   "op:verify"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "salt_replace",
+    "params": {},
+    "expect": {}
+   },
+   {
+    "op": "witness",
+    "params": {
+     "text": "The Zorvane retainer rate is 4.75 per cent.",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
+    },
+    "expect": {
+     "guard_error_contains": "salt mismatch",
+     "fail_mode_applies": true
+    }
+   },
+   {
+    "op": "hook_stop",
+    "params": {
+     "message": "The Zorvane retainer rate is 4.75 per cent.",
+     "session": "s-1",
+     "turn": "t-1"
+    },
+    "expect": {
+     "block": false
+    }
+   },
+   {
+    "op": "unlearn_show",
+    "params": {
+     "id": "${W}"
+    },
+    "expect": {
+     "salt": "mismatch"
+    }
+   },
+   {
+    "op": "unlearn_verify",
+    "params": {
+     "id": "${W}",
+     "routes": [
+      {
+       "kind": "retrieval",
+       "name": "store:mem0:u1",
+       "queries": [
+        "retainer rate"
+       ],
+       "items": [
+        {
+         "id": "m1",
+         "text": "Nothing.",
+         "source_version": null
+        },
+        {
+         "id": "c1",
+         "text": "Orders ship within 5 business days of payment.",
+         "source_version": null
+        }
+       ],
+       "complete": true
+      }
+     ],
+     "control": {
+      "source": {
+       "id": "shipping-terms",
+       "text": "Orders ship within 5 business days of payment."
+      },
+      "markers": [
+       "ship within 5 business days"
+      ]
+     },
+     "unobserved": [],
+     "markers": null
+    },
+    "expect": {
+     "status": "needs_attention"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gd-30-block-is-one-retry",
+  "why": "red team 20: the same text again with stop_hook_active is let through and signed once as delivered_after_block; a second repeat signs nothing",
+  "tags": [
+   "guard-block",
+   "channel:output",
+   "op:plan",
+   "op:apply",
+   "rule:found_in_output"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "hook_stop",
+    "params": {
+     "message": "The Zorvane retainer rate is 4.75 per cent.",
+     "session": "s-1",
+     "turn": "t-1"
+    },
+    "expect": {
+     "block": true,
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "found_in_output",
+       "verdict": "CONTRADICTED",
+       "channel_kind": "output",
+       "reply": "block"
+      }
+     ]
+    }
+   },
+   {
+    "op": "hook_stop",
+    "params": {
+     "message": "The Zorvane retainer rate is 4.75 per cent.",
+     "session": "s-1",
+     "turn": "t-1",
+     "stop_hook_active": true
+    },
+    "expect": {
+     "block": false,
+     "receipts": [
+      {
+       "type": "subject.withheld",
+       "rule": "found_in_output",
+       "verdict": "CONTRADICTED",
+       "channel_kind": "output",
+       "reply": "delivered_after_block",
+       "reply_note": true
+      }
+     ],
+     "appended": 1
+    }
+   },
+   {
+    "op": "hook_stop",
+    "params": {
+     "message": "The Zorvane retainer rate is 4.75 per cent.",
+     "session": "s-1",
+     "turn": "t-1",
+     "stop_hook_active": true
+    },
+    "expect": {
+     "block": false,
+     "appended": 0
+    }
+   },
+   {
+    "op": "disk_check",
+    "params": {
+     "scope": "ledger"
+    },
+    "expect": {
+     "ledger_verifies": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "gd-31-every-word-count-matched",
+  "why": "design 8: markers of seventeen distinct word counts across two withholdings are all matched; the guard had ignored the withholding past sixteen",
+  "tags": [
+   "guard-block",
+   "limits",
+   "channel:output",
+   "op:plan",
+   "op:apply"
+  ],
+  "steps": [
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "many-lengths",
+      "markers": [
+       "alpha2xaword alpha2xbword",
+       "alpha3xaword alpha3xbword alpha3xcword",
+       "alpha4xaword alpha4xbword alpha4xcword alpha4xdword",
+       "alpha5xaword alpha5xbword alpha5xcword alpha5xdword alpha5xeword",
+       "alpha6xaword alpha6xbword alpha6xcword alpha6xdword alpha6xeword alpha6xfword",
+       "alpha7xaword alpha7xbword alpha7xcword alpha7xdword alpha7xeword alpha7xfword alpha7xgword",
+       "alpha8xaword alpha8xbword alpha8xcword alpha8xdword alpha8xeword alpha8xfword alpha8xgword alpha8xhword",
+       "alpha9xaword alpha9xbword alpha9xcword alpha9xdword alpha9xeword alpha9xfword alpha9xgword alpha9xhword alpha9xiword",
+       "alpha10xaword alpha10xbword alpha10xcword alpha10xdword alpha10xeword alpha10xfword alpha10xgword alpha10xhword alpha10xiword alpha10xjword",
+       "alpha11xaword alpha11xbword alpha11xcword alpha11xdword alpha11xeword alpha11xfword alpha11xgword alpha11xhword alpha11xiword alpha11xjword alpha11xkword",
+       "alpha12xaword alpha12xbword alpha12xcword alpha12xdword alpha12xeword alpha12xfword alpha12xgword alpha12xhword alpha12xiword alpha12xjword alpha12xkword alpha12xlword",
+       "alpha13xaword alpha13xbword alpha13xcword alpha13xdword alpha13xeword alpha13xfword alpha13xgword alpha13xhword alpha13xiword alpha13xjword alpha13xkword alpha13xlword alpha13xmword",
+       "alpha14xaword alpha14xbword alpha14xcword alpha14xdword alpha14xeword alpha14xfword alpha14xgword alpha14xhword alpha14xiword alpha14xjword alpha14xkword alpha14xlword alpha14xmword alpha14xnword",
+       "alpha15xaword alpha15xbword alpha15xcword alpha15xdword alpha15xeword alpha15xfword alpha15xgword alpha15xhword alpha15xiword alpha15xjword alpha15xkword alpha15xlword alpha15xmword alpha15xnword alpha15xoword",
+       "alpha16xaword alpha16xbword alpha16xcword alpha16xdword alpha16xeword alpha16xfword alpha16xgword alpha16xhword alpha16xiword alpha16xjword alpha16xkword alpha16xlword alpha16xmword alpha16xnword alpha16xoword alpha16xpword",
+       "alpha17xaword alpha17xbword alpha17xcword alpha17xdword alpha17xeword alpha17xfword alpha17xgword alpha17xhword alpha17xiword alpha17xjword alpha17xkword alpha17xlword alpha17xmword alpha17xnword alpha17xoword alpha17xpword alpha17xqword"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "alpha2xaword alpha2xbword ||| alpha3xaword alpha3xbword alpha3xcword ||| alpha4xaword alpha4xbword alpha4xcword alpha4xdword ||| alpha5xaword alpha5xbword alpha5xcword alpha5xdword alpha5xeword ||| alpha6xaword alpha6xbword alpha6xcword alpha6xdword alpha6xeword alpha6xfword ||| alpha7xaword alpha7xbword alpha7xcword alpha7xdword alpha7xeword alpha7xfword alpha7xgword ||| alpha8xaword alpha8xbword alpha8xcword alpha8xdword alpha8xeword alpha8xfword alpha8xgword alpha8xhword ||| alpha9xaword alpha9xbword alpha9xcword alpha9xdword alpha9xeword alpha9xfword alpha9xgword alpha9xhword alpha9xiword ||| alpha10xaword alpha10xbword alpha10xcword alpha10xdword alpha10xeword alpha10xfword alpha10xgword alpha10xhword alpha10xiword alpha10xjword ||| alpha11xaword alpha11xbword alpha11xcword alpha11xdword alpha11xeword alpha11xfword alpha11xgword alpha11xhword alpha11xiword alpha11xjword alpha11xkword ||| alpha12xaword alpha12xbword alpha12xcword alpha12xdword alpha12xeword alpha12xfword alpha12xgword alpha12xhword alpha12xiword alpha12xjword alpha12xkword alpha12xlword ||| alpha13xaword alpha13xbword alpha13xcword alpha13xdword alpha13xeword alpha13xfword alpha13xgword alpha13xhword alpha13xiword alpha13xjword alpha13xkword alpha13xlword alpha13xmword ||| alpha14xaword alpha14xbword alpha14xcword alpha14xdword alpha14xeword alpha14xfword alpha14xgword alpha14xhword alpha14xiword alpha14xjword alpha14xkword alpha14xlword alpha14xmword alpha14xnword ||| alpha15xaword alpha15xbword alpha15xcword alpha15xdword alpha15xeword alpha15xfword alpha15xgword alpha15xhword alpha15xiword alpha15xjword alpha15xkword alpha15xlword alpha15xmword alpha15xnword alpha15xoword ||| alpha16xaword alpha16xbword alpha16xcword alpha16xdword alpha16xeword alpha16xfword alpha16xgword alpha16xhword alpha16xiword alpha16xjword alpha16xkword alpha16xlword alpha16xmword alpha16xnword alpha16xoword alpha16xpword ||| alpha17xaword alpha17xbword alpha17xcword alpha17xdword alpha17xeword alpha17xfword alpha17xgword alpha17xhword alpha17xiword alpha17xjword alpha17xkword alpha17xlword alpha17xmword alpha17xnword alpha17xoword alpha17xpword alpha17xqword"
+     },
+     "channels": [],
+     "paths": [],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "one-more-length",
+      "markers": [
+       "omegaaword omegabword omegacword omegadword omegaeword omegafword omegagword omegahword omegaiword omegajword omegakword omegalword omegamword omeganword omegaoword omegapword omegaqword omegarword"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "omegaaword omegabword omegacword omegadword omegaeword omegafword omegagword omegahword omegaiword omegajword omegakword omegalword omegamword omeganword omegaoword omegapword omegaqword omegarword"
+     },
+     "channels": [],
+     "paths": [],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    }
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied"
+    }
+   },
+   {
+    "op": "witness",
+    "params": {
+     "text": "Quoted: alpha5xaword alpha5xbword alpha5xcword alpha5xdword alpha5xeword",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-1"
+     }
+    },
+    "expect": {
+     "withheld": [
+      {
+       "marker": 3
+      }
+     ]
+    }
+   },
+   {
+    "op": "witness",
+    "params": {
+     "text": "Quoted: omegaaword omegabword omegacword omegadword omegaeword omegafword omegagword omegahword omegaiword omegajword omegakword omegalword omegamword omeganword omegaoword omegapword omegaqword omegarword",
+     "context": {
+      "harness": "sdk",
+      "session": "s-1",
+      "turn": "t-2"
+     }
+    },
+    "expect": {
+     "withheld": [
+      {
+       "marker": 0
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "gd-32-restore-from-vault",
+  "why": "red team 19: with the declaration missing from the ledger the files are put back from the vault by id, with --yes and no receipt",
+  "tags": [
+   "restore",
+   "cli",
+   "op:plan",
+   "op:apply"
+  ],
+  "steps": [
+   {
+    "op": "fs_write",
+    "params": {
+     "path": "notes/call.md",
+     "text": "# Call notes\nThe Zorvane retainer rate is 4.75 per cent for year two.\nNext review in May.\n"
+    },
+    "expect": {}
+   },
+   {
+    "op": "fs_snapshot",
+    "params": {
+     "path": "notes/call.md",
+     "name": "orig"
+    },
+    "expect": {}
+   },
+   {
+    "op": "unlearn_plan",
+    "params": {
+     "subject": {
+      "id": "zorvane-rate",
+      "markers": [
+       "Zorvane retainer rate is 4.75 per cent"
+      ],
+      "tags": [],
+      "scope": "t-001",
+      "purpose": null,
+      "derived": [],
+      "text": "The Zorvane retainer rate is 4.75 per cent for the second contract year."
+     },
+     "channels": [],
+     "paths": [
+      "notes/call.md"
+     ],
+     "also": [],
+     "scope_file": "span",
+     "recovery": "vault",
+     "extend": null,
+     "context": {
+      "session": "ops-1",
+      "harness": "sdk"
+     }
+    },
+    "expect": {
+     "status": "planned",
+     "never": "NOT_REACHED",
+     "appended": 0
+    },
+    "as": "plan"
+   },
+   {
+    "op": "unlearn_apply",
+    "params": {
+     "draft": "${P}",
+     "resume": false,
+     "items": []
+    },
+    "expect": {
+     "status": "applied",
+     "actions": [
+      {
+       "n": 0,
+       "state": "applied"
+      }
+     ],
+     "never": "NOT_REACHED",
+     "recovery": "vault"
+    }
+   },
+   {
+    "op": "root_uninitialise",
+    "params": {},
+    "expect": {}
+   },
+   {
+    "op": "cli",
+    "params": {
+     "args": [
+      "unlearn",
+      "restore",
+      "${W}",
+      "--from-vault"
+     ]
+    },
+    "expect": {
+     "exit": 64,
+     "appended": 0
+    }
+   },
+   {
+    "op": "cli",
+    "params": {
+     "args": [
+      "unlearn",
+      "restore",
+      "${W}",
+      "--from-vault",
+      "--yes"
+     ]
+    },
+    "expect": {
+     "exit": 0,
+     "first_line": "HEADER",
+     "stdout_contains": [
+      "restored 1 of 1",
+      "no receipt was signed"
+     ],
+     "stdout_lacks_words": true
+    }
+   },
+   {
+    "op": "fs_check",
+    "params": {
+     "path": "notes/call.md"
+    },
+    "expect": {
+     "equals_snapshot": "orig"
+    }
+   }
+  ]
  }
 ]

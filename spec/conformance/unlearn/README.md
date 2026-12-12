@@ -39,7 +39,7 @@ Every case starts from a fresh temporary root with its own `WITHSAY_HOME`, an in
 
 `unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`, `unlearn_show` (`id: null` lists), `unlearn_scan`, plus `witness` (`{text, context: {harness, session, turn}}`) and `errata` (`{session}`) as they exist. `params` are the section 5 requests. Three members that the corpus uses are **not in section 5**: a store channel may carry `vector_column` (the connector's knowledge that the vector column is reachable) and `not_reached` (a connector's hint, such as a store's own history rows); `unlearn_scan` may carry `site` (`context`, `tool_result`, `write_back`, `output`). A case that uses one carries the tag `wire-extension`: section 5 does not say how the daemon learns these things, and a runner that must stay inside `wire.json` strips the member and skips the expectation that depends on it.
 
-Response members the `expect` keys name (`status`, `state`, `recovery`, `occurrences`, `actions`, `pending`, `not_reached`, `routes`, `list`, `notices`, `hits`, `withheld`, `statement`, `unobserved`, `sightings`, `salt_present`, `never`, `error`) are the members of the section 5 results. Restore answers as apply does, so its member is `status` (`restored`, `partly_restored`, `released`); `show` answers `state`.
+Response members the `expect` keys name (`status`, `state`, `recovery`, `occurrences`, `actions`, `pending`, `not_reached`, `routes`, `list`, `notices`, `hits`, `withheld`, `statement`, `unobserved`, `sightings`, `salt_present`, `salt`, `never`, `error`) are the members of the section 5 results. Restore answers as apply does, so its member is `status` (`restored`, `partly_restored`, `released`); `show` answers `state`.
 
 ### Tags that mark what a runner needs
 
@@ -56,13 +56,14 @@ Response members the `expect` keys name (`status`, `state`, `recovery`, `occurre
 | `config_set` | `key`, `value` | Set a user-config key (`policy.withheld`, `privacy.store_excerpts`, `unlearn.vault_key_env`). |
 | `env_set`, `env_unset` | `name`, `value?` | The daemon's environment for later steps. |
 | `salt_remove` | | Delete the salt file. |
+| `salt_replace` | | Replace the salt file with another 32 bytes (a salt restored from a different machine): the guard cannot match what was declared with the old one. |
 | `failpoint` | `after`: `declaration`, `intent`, `write`, `done` | Arm a kill point: the next `unlearn_apply` stops there as a crash (`crashed`), and the runner restarts the daemon on the same root. |
 | `daemon_stop`, `root_uninitialise` | | Stop the daemon; or make the root one that was never initialised. |
 | `serve_option` | `otel_file` | Restart the daemon with `--otel-file`. |
 | `git_commit` | `path`, `message` | Make a repository in the workspace and commit the file. |
 | `ledger_seed` | `excerpt`, `struck?` | Append a claim receipt whose stored excerpt is the text; with `struck` an erratum strikes it. Binds `${seed.claim_id}`. |
 | `transcript_write` | `session`, `text` | Write a session transcript where `trace` looks for transcripts. |
-| `hook_stop`, `hook_subagent_stop` | `message`, `session`, `turn`, `agent_id` (sub-agent only) | Feed a hook input to the CLI's hook entry point. |
+| `hook_stop`, `hook_subagent_stop` | `message`, `session`, `turn`, `agent_id` (sub-agent only), `stop_hook_active` (Stop only; default false) | Feed a hook input to the CLI's hook entry point. `stop_hook_active: true` is the harness saying a Stop hook already sent the turn back: a withheld text that comes again is let through and signed as `delivered_after_block`. |
 | `guarded_write` | `via`: `hook` or `connector`, `text`, `path?`, `name?` | A write that goes through the post-write hook (to `path`) or a connector's guarded write (`name`). |
 | `adapter_gate` | `text`, `strict`, `session`, `turn` | An adapter's final-answer gate, against the daemon as it stands. |
 | `cli` | `args`, `stdin?` | Run `withsay` with `args`. |
@@ -88,7 +89,7 @@ Wire results:
 | `sessions_contain` | The plan's `sessions` hold the session ids. |
 | `list_order` | `newest_first`. |
 | `result_lacks_keys`, `result_lacks_substrings` | None of the keys appears anywhere in the response; none of the strings, nor a 12-character piece of one, is in the response. |
-| `guard_error_contains`, `fail_mode_applies` | The guard reported an error holding the text (`salt missing`) and the policy's fail mode decided the reply. |
+| `guard_error_contains`, `fail_mode_applies` | The guard reported an error or a warning holding the text (`salt missing`, `salt mismatch`) and the policy's fail mode decided the reply. |
 | `no_erratum` | No erratum receipt was appended for the sighting. |
 
 Steps of every kind:

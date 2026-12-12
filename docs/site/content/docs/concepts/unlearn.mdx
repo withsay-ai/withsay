@@ -60,7 +60,7 @@ The placeholder is `[withheld W-0042 #3]`. It holds no excerpt, no hash of the c
 
 **3. Verify.** `withsay unlearn verify W-0042` runs the same engine as [`revocation-check`](/concepts/revocation) over the routes you give it, with the markers and the declaration time taken from the vault. When a marker is found, the output says `found on the tested route`, with no route name in that line; the route's own line above it names the route. Otherwise the statement reads `not observed on the tested routes; this does not show the source is gone`, or says that a route was not tested or could not be checked. Verify exits 2 for found and 3 for everything else. It never exits 0. It prints its own list of nine things it never observed (see [the lists](#the-three-lists)).
 
-**4. Restore.** `withsay unlearn restore W-0042` puts a channel back only if it still holds exactly what apply wrote. If it changed since, the action is `not_restored: changed since it was withheld` and the channel is left alone. A file is read back after the write; `restored byte-identical` is recorded only when it matches the original. `--release-only` stops the guard and the notice and leaves every channel as it is.
+**4. Restore.** `withsay unlearn restore W-0042` puts a channel back only if it still holds exactly what apply wrote. If it changed since, the action is `not_restored: changed since it was withheld` and the channel is left alone. A file is read back after the write; `restored byte-identical` is recorded only when it matches the original. `--release-only` stops the guard and the notice and leaves every channel as it is. If the ledger lost the declaration, `withsay unlearn restore W-0042 --from-vault --yes` puts the files back from the vault by id; it reads nothing from the ledger and signs nothing.
 
 `withsay unlearn show` prints the manifest of a withholding, `list` prints all of them, and `lineage` is reserved: in this version `withsay unlearn lineage` exits 64 with `not available in this version`, and `withsay lineage` does not draw withholdings. A withholding's receipts are in the ledger, and `withsay verify` checks them there. The flags and exit codes of each are in the [CLI reference](/cli).
 
@@ -74,7 +74,7 @@ It is still a copy of the subject on the same machine. An agent that runs as the
 
 ## The guard
 
-Once a withholding exists, a guard matches the subject by salted window hashes. It folds a text to words and, for each marker length `k`, hashes every `k`-word window with a 32-byte salt kept in `<key dir>/withheld.salt`. It needs no clear text, so it works for a withholding made with `--no-recovery`.
+Once a withholding exists, a guard matches the subject by salted window hashes. It folds a text to words and, for each marker length `k` (there is no cap on how many lengths), hashes every `k`-word window with a 32-byte salt kept in `<key dir>/withheld.salt`. It needs no clear text, so it works for a withholding made with `--no-recovery`.
 
 | Where | It sees | On a match |
 | --- | --- | --- |
@@ -85,7 +85,15 @@ Once a withholding exists, a guard matches the subject by salted window hashes. 
 
 The reply is: "This answer repeats content the operator withheld (`W-0042`). Rewrite it without that content." The policy `policy.withheld` is `block` (default), `report` or `off`. A hook fails open when the daemon is down, or closed with an adapter's `strict=True`. `plan`, `apply`, `verify` and `restore` never fail open.
 
-Each match appends one signed `found_in_output` receipt, at most one per withholding, session and turn. It records the reply Withsay returned. It does not record whether the harness honoured the reply. The guard misses what `revocation-check` misses: paraphrases, translations, markers split across texts, zero-width characters and encodings.
+Each match appends one signed `found_in_output` receipt, at most one per withholding, session and turn. It records the reply Withsay returned. It does not record whether the harness honoured the reply. A block is one retry: the same text sent again with `stop_hook_active` is let through, and the first such repeat is signed as a sighting with the reply `delivered_after_block`; the hook says so on stderr.
+
+The guard reads a text up to 8 MiB, in overlapping pieces, and computes at most 12 million window hashes per call; it matches at most 1,024 active markers, and `apply` refuses a withholding that would pass that. Anything cut at a bound is reported, with or without a match: a line on the hook's stderr, `guard_truncated` on a `witness` result, `truncated` on an `unlearn_scan` result and on the receipt of a sighting, and `needs_attention` from `verify` for a withholding whose markers are past the bound. The hook also warns when the salt file is missing or is not the one a withholding was declared with, and when the ledger's last checkpoint covers more entries than the log holds (`integrity:`).
+
+The guard misses what `revocation-check` misses: paraphrases, summaries and translations; a change inside a word (a zero-width character or soft hyphen, a letter from another script that looks the same, a full-width letter, an accent); encodings (base64, percent-encoding, hex, JSON or HTML escapes, rot13, reversed text); digits for number words; a window with a word added, left out or moved; and a marker split across texts. A zero-width character between words does not hide a match.
+
+### Who can switch the guard off
+
+Anyone who can write `.withsay/` or the user config directory: cutting the declaration out of `.withsay/log/entries.jsonl`, deleting `.withsay/`, or replacing `withheld.salt` leaves the guard with nothing to match. Withsay detects this and does not prevent it. The hook compares the last checkpoint's size with the entries held and writes `integrity:` on stderr when the log is shorter or has no checkpoint. `list` and `show` print the same `integrity:` line and name any `W-id` the vault holds that the ledger does not declare, and `withsay verify` fails on the chain and the roots. A log and a checkpoint file cut back together to an earlier point show nothing in the hook; the vault comparison in `list` and an anchor do. The repository's `.withsay/config.toml` cannot loosen `policy.withheld`.
 
 ## The three lists
 
