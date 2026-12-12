@@ -29,6 +29,29 @@ Each write is `edge.generate_embedding(graphiti.embedder)` then `edge.save(graph
 7. Tested against fakes of the Neo4j and FalkorDB save paths; other drivers are unverified.
 8. Not atomic. Just before each save the edge is read again and skipped as `"changed"` if it moved since the scan; a write landing between that read and the save is still lost. Avoid running `strike` or `undo` while episodes are being added to the same groups.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`GraphitiConnector` becomes a channel `store:graphiti:<group_ids>`. `remove` rewrites the edge's `fact` in place to the placeholder on the same edge, sets the attribute `withsay_withheld`, keeps its time fields, and re-embeds it once with your own embedder. Only the placeholder act is offered; a delete is refused as `skipped`. `restore` writes back the `fact` and the exact attributes and re-embeds the original. The four methods are coroutines, so use the async twins (`aplan`, `aapply`, `arestore`). A guarded `add_episode` with the fact is refused before it reaches the graph, and that refusal is a sighting: the next verify reads `needs_attention`.
+
+```python
+graph = GraphitiConnector(graphiti, group_ids=["support"], session=None, client=client, name="graphiti:support")
+plan = await U.aplan(client, U.Subject("globex-discount", text=FACT, markers=[MARKER]), [graph], recovery=True)
+applied = await U.aapply(client, plan, [graph])
+```
+
+`reprobe` runs your search and never sets `complete`: the connector's own top-k search reads `incomplete`, and only a scope you vouch for as whole, searched with a control fact, can read `not_observed`. [`examples/unlearn-graphiti-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-graphiti-python) runs on a fake that saves edges as Neo4j does (the whole property map is replaced); `graphiti-core` is never installed. The restored embedding equals the old one there because the fake embedder is deterministic. The example has no output guard line: nothing in it sends an answer back.
+
+<Callout title="Not reachable here">
+
+- The episode that states the fact, and entity or community summaries that restate it: the example finds the episode once a route over episodes is given to `verify`.
+- Other edges that restate the fact.
+- The database's own history.
+- The edge stays valid and retrievable, as the placeholder: a "current facts" query returns it.
+
+</Callout>
+
 ## Example
 
 [`examples/graphiti-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/graphiti-python) runs on an in-file fake of a Graphiti graph: no database, no model, no network.

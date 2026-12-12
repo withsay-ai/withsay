@@ -53,6 +53,28 @@ The [common options](/frameworks#options-every-adapter-takes), plus:
 - The check works on the final, non-streamed response. With SSE or live streaming, partial text reaches the caller before the check runs.
 - `verified_loop(worker)` (a `LoopAgent` plus `WithsayGate`) also works, but ADK has deprecated `LoopAgent`. The plugin's inline send-back needs neither.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`before_model_callback` runs before every model call. It adds the notice and, with `withhold_context=True`, sends the text of `llm_request.contents` (text parts and the string values of function responses) to the daemon and puts the placeholder over matched spans, in deep copies: the events the session service stores keep their text. The gate in `WithsayPlugin` sends back a final answer that repeats the subject, even when this run's requests held only placeholders. Register `WithsayPlugin` first. The adapter is Python only.
+
+```python
+plugin = WithsayPlugin(client=client, withhold_context=True)
+runner = InMemoryRunner(app=App(name=APP, root_agent=agent, plugins=[plugin]))
+```
+
+[`examples/unlearn-adk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-adk-python) runs ADK, the tools and the plugin with a scripted model: `WITHSAY_BIN=/path/to/withsay uv run main.py`. It shows the notice in the request, the request rewritten before every model call, and an exported event log listed as found and not reached.
+
+<Callout title="Not reachable here">
+
+- Events already persisted to the session service, and what the model saw in earlier calls.
+- Hosted tools such as `google_search`, which never reach the callbacks.
+- Text streamed to the caller before the gate runs.
+- Compaction: ADK has no Python callback for it.
+
+</Callout>
+
 ## Example
 
 [`examples/adk-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/adk-python) runs ADK, the tools, the plugin and the daemon with a scripted `BaseLlm`: no API key, no network.

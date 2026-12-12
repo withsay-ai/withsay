@@ -47,6 +47,22 @@ withsay serve --otel-endpoint http://127.0.0.1:4318/v1/traces   # POST each span
 - `OTEL_*` environment variables are not read.
 - The span carries claim excerpts and verdict reasons, never tool arguments, results or error text. With `--otel-endpoint` those excerpts leave the machine, redacted only as far as the `privacy` settings say.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+An OpenTelemetry export is a record of what already happened, so a withholding does not act on it. A file written by `--otel-file` is a `log` channel: a plan scans it for the markers, lists it as found, not reached, and never edits it. An endpoint given with `--otel-endpoint` is posted to and not read back, so it is not scanned at all. Spans carry claim excerpts, so an export written before the withholding can quote the subject in `withsay.claim.excerpt`, and so can the ledger's own stored excerpt; `export --redact` drops the ledger's excerpts when the ledger is shared.
+
+[`examples/unlearn-mcp-otel-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-mcp-otel-python) starts `withsay serve --otel-file otel.jsonl`, plans a withholding through that daemon, and shows the export reported as a `log` channel and the ledger as a `ledger` channel, both found and not reached. After `apply` the export's bytes are unchanged, and after `restore` they are still its first bytes plus what was appended since. Verify reads `needs_attention`, not `not_observed`, because a channel that holds the subject was not reached.
+
+<Callout title="Not reachable here">
+
+- Everything in an export or a log written before the withholding.
+- A posted `--otel-endpoint`.
+- The ledger's stored excerpts: found, listed, never edited.
+
+</Callout>
+
 ## Example
 
 [`examples/otel-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/otel-python) checks claims against spans built in code and against a real pydantic-ai export, then checks the spans `serve --otel-file` wrote.

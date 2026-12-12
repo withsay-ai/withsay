@@ -52,6 +52,28 @@ The proxy sees only the tools behind it. The agent may have other tools, so the 
 
 The MCP path is also advisory: an agent that never calls `report_completion` is not checked. A restarted proxy starts with an empty trace, so claims about calls made before the restart are UNVERIFIABLE, never falsely VERIFIED.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`withsay mcp --withhold` puts `[withheld W-0042]` (no ordinal) over the spans of a text result of `tools/call` that an active withholding names, before the client reads it. `--root` is a directory where `withsay init` has run and where a withholding was applied. The proxy asks that ledger's active withholdings about each result, so the flag does nothing until there is one and stops when the withholding is restored. The proxy also sends back a `report_completion` whose sentences repeat the subject, with `isError: true` and a fixed sentence that names the withholding and never quotes the match, but it scans those sentences only when it was started with `--source`.
+
+```json
+{"mcpServers": {"orders": {"command": "withsay",
+  "args": ["mcp", "--root", "/abs/project", "--withhold", "--", "python3", "server.py"]}}}
+```
+
+The server behind the proxy is not touched. [`examples/unlearn-mcp-otel-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-mcp-otel-python) runs a fake orders server whose tools return a record that holds the subject, with and without `--withhold`: `WITHSAY_BIN=/path/to/withsay uv run main.py`. The client in it is scripted, and it says so.
+
+<Callout title="Not reachable here">
+
+- The system of record behind the server: withhold the subject there.
+- Resources and prompts the client fetches, tools of servers not behind the proxy, and binary or image parts.
+- `.withsay/mcp/<session>.jsonl`: it holds the tool arguments and results the proxy saw, including the subject before replacement. It is not a channel of any plan; rotate or delete those files yourself if they matter.
+- A paraphrase, another language or a split marker.
+
+</Callout>
+
 ## Example
 
 [`examples/mcp`](https://github.com/rushabh31/withsay.ai/tree/main/examples/mcp) runs the proxy in front of a fake orders server, driven by a scripted MCP client, in standard-library Python.

@@ -41,6 +41,32 @@ The `UPDATE` is a compare-and-set on the text. `to_json` (default `json.dumps` w
 6. `asyncpg` and other non-`%s` drivers, dict row factories, composite keys, non-orderable id types and tables without a JSON metadata column are not supported. To add a metadata column: `ALTER TABLE … ADD COLUMN withsay jsonb`.
 7. Metadata is round-tripped through Python's `json`: floats beyond double precision lose digits, and a row with `NaN`, `Infinity` or an out-of-range number is skipped, never written.
 
+## Withholding a subject
+
+Withsay changes no model; a withholding acts on the channels you give it and on nothing else. Read [Withholding a subject](/concepts/unlearn) first.
+
+`PgvectorConnector` becomes a channel `store:pgvector:<table>:<where values>`. `remove` is one compare-and-set `UPDATE` that writes the placeholder and the metadata key `withsay_withheld`. When you name `vector_column`, the vector is first saved as text, then set to NULL (zeros of the same length when NULL is refused), and `restore` writes it back exactly. Without `vector_column` the old vector stays in place and the plan lists it. With `act="delete"` it runs a `DELETE`, and a restore `INSERT`s the row again under the same id (without `vector_column` the row comes back with no vector). `reprobe` needs a `search=` function you supply, because the connector has no similarity search, and never sets `complete`.
+
+```python
+chunks = PgvectorConnector(conn, table="chunks", id_column="id", text_column="document",
+                           metadata_column="cmetadata", where={"collection_id": "docs"}, session=None,
+                           vector_column="embedding")
+draft = plan(client, subject, [chunks], paths=["docs/*.md"], scope_file="whole")
+applied = apply(client, draft, [chunks])
+```
+
+The shipped connector reports no tag for a row, so [`examples/unlearn-rag-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/unlearn-rag-python) subclasses it in a few lines to hand each row's `source_version` metadata to the plan; without that, a chunk is found by marker only. The example's table is `sqlite3` behind a PEP 249 shim: nothing here ran against PostgreSQL. A chunk that restates the memo in other words has no marker, no tag and no link, so it is not found, and the example prints that line as expected.
+
+<Callout title="Not reachable here">
+
+- Without `vector_column`, the old vector.
+- Dead tuples until `VACUUM`, WAL, replicas and backups.
+- Rows of other tables that embed the same text, and neighbouring rows' embeddings.
+- A table with other NOT NULL columns the connector does not know cannot be re-inserted after a delete: `restore` reports the driver's error.
+- A chunk with no marker, tag or declared link.
+
+</Callout>
+
 ## Example
 
 [`examples/pgvector-python`](https://github.com/rushabh31/withsay.ai/tree/main/examples/pgvector-python) runs on an in-file PEP 249 fake backed by `sqlite3`, on a table shaped like LangChain's `langchain_pg_embedding`.
