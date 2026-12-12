@@ -149,7 +149,10 @@ pub fn key_from_hex(hex: &str) -> Result<[u8; 32], String> {
     Ok(key)
 }
 
-/// The 32-byte salt of U7 in `dir/withheld.salt` (0600): read if present, else made with the OS generator.
+/// The 32-byte salt of U7 in `dir/withheld.salt` (0600): read if present, else made with the OS generator. It is
+/// written to a temp file and linked into place, so the file is never seen empty. An empty file (left by a version
+/// that created it before it wrote it) is taken as absent: nothing can have been signed with a salt that was never
+/// written, and the caller makes a salt only when the ledger holds no withholding.
 pub fn load_or_create_salt(dir: &Path) -> Result<[u8; 32], String> {
     let path = dir.join(SALT_FILE);
     let read = |p: &Path| -> Result<[u8; 32], String> {
@@ -157,18 +160,30 @@ pub fn load_or_create_salt(dir: &Path) -> Result<[u8; 32], String> {
         b.try_into()
             .map_err(|_| invalid("the salt file is damaged"))
     };
-    if path.exists() {
+    let empty = fs::metadata(&path).is_ok_and(|m| m.len() == 0);
+    if path.exists() && !empty {
         return read(&path);
     }
     ensure_dir(dir)?;
     let mut salt = [0u8; 32];
     getrandom::fill(&mut salt).map_err(io)?;
-    match private_options().write(true).create_new(true).open(&path) {
-        Ok(mut f) => {
-            f.write_all(&salt).map_err(io)?;
-            f.sync_all().map_err(io)?;
-            Ok(salt)
-        }
+    let tmp = dir.join(format!("{SALT_FILE}.tmp{}", std::process::id()));
+    let mut f = private_options()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&tmp)
+        .map_err(io)?;
+    f.write_all(&salt).and_then(|()| f.sync_all()).map_err(io)?;
+    if empty {
+        fs::rename(&tmp, &path).map_err(io)?;
+        return Ok(salt);
+    }
+    // Linking fails when another process made the salt first: that one is read.
+    let linked = fs::hard_link(&tmp, &path);
+    let _ = fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Ok(salt),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => read(&path),
         Err(e) => Err(io(e)),
     }
