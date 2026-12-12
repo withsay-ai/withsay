@@ -32,6 +32,7 @@ import type { Agent, AgentInputItem, CallModelInputFilter, OutputGuardrail, RunC
 import {
   Client,
   failOpen,
+  stopOnIncomplete,
   REPORT_COMPLETION_DESCRIPTION,
   REPORT_COMPLETION_NAME,
   REPORT_COMPLETION_SCHEMA,
@@ -64,8 +65,7 @@ export interface Options {
   strict?: boolean;
   /**
    * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): under `runVerified` it is
-   * sent back like a contradicted one, then `WithsayIncomplete` is thrown; elsewhere the guardrail trips. Default
-   * `proceed`. A streamed answer has already left when the check returns: nothing here buffers it.
+   * sent back like a contradicted one, then `WithsayIncomplete` is thrown; elsewhere the guardrail trips. Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins. A streamed answer has already left when the check returns: nothing here buffers it.
    */
   onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
@@ -87,7 +87,7 @@ interface State {
   withheld: WithheldMode | null | undefined;
   errataScope: 'session' | 'all';
   onExhausted: 'allow' | 'raise';
-  onIncomplete: 'proceed' | 'stop';
+  onIncomplete: 'proceed' | 'stop' | undefined;
   turn: string | null;
   /** Last attempt of runVerified: the guardrail releases unless onExhausted is "raise". */
   final: boolean;
@@ -130,7 +130,7 @@ function state(opts: Options): State {
     withheld: opts.withheld,
     errataScope: opts.errataScope ?? 'session',
     onExhausted: opts.onExhausted ?? 'allow',
-    onIncomplete: opts.onIncomplete ?? 'proceed',
+    onIncomplete: opts.onIncomplete,
     turn: null,
     final: false,
     gated: false,
@@ -173,7 +173,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
       tiers: st.tiers,
     });
     result = gateResult(raw, st.withheld); // `outputInfo` carries it: runVerified sends its `instruction` back
-    if (st.onIncomplete === 'stop' && result.instruction === null && raw.unresolved.length > 0) {
+    if (result.instruction === null && raw.unresolved.length > 0 && (await stopOnIncomplete(st.client, st.onIncomplete))) {
       // A held answer: `held` is how runVerified tells it from a contradiction.
       result = new WitnessResult({ ...raw.toDict(), instruction: `the check of this answer was cut or unavailable: ${raw.unresolved.join('; ')}; it is held until the check completes` });
       held.add(result);

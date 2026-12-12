@@ -324,21 +324,50 @@ def check_delivery(rows):
         err("delivery.json", "need a row for each outcome")
 
 
+def profile_rule(row):
+    """`on_incomplete` and `write` for a cut scan: an explicit argument wins; else only the exact member `strict`."""
+    prof = "strict" if row["health"].get("profile") == "strict" else "standard"
+    eff = row["argument"] or ("stop" if prof == "strict" else "proceed")
+    return {"on_incomplete": eff, "write": "stopped" if eff == "stop" else "allowed"}
+
+
+def check_profile(rows):
+    unique("profile.json", rows)
+    for r in rows:
+        w = f"profile.json:{r.get('id')}"
+        if set(r) != {"id", "why", "health", "argument", "expect"}:
+            err(w, "keys must be id, why, health, argument, expect")
+            continue
+        if r["argument"] not in (None, "proceed", "stop"):
+            err(w, "argument is null, proceed or stop")
+        if r["expect"] != profile_rule(r):
+            err(w, f"expect differs from the rule: {profile_rule(r)}")
+    ids = {r["id"] for r in rows}
+    need = {"no-field", "standard", "strict", "strict-explicit-proceed", "strict-explicit-stop", "standard-explicit-stop",
+            "unknown-value", "health-error", "health-unknown-op"}
+    if need - ids:
+        err("profile.json", f"missing rows {sorted(need - ids)}")
+    if not {(None, None), ("standard", None), ("strict", None), ("strict", "proceed"), ("strict", "stop")} <= {
+            (r["health"].get("profile"), r["argument"]) for r in rows if "error" not in r["health"]}:
+        err("profile.json", "need rows for no member, standard and strict, each with and without an argument")
+
+
 def check_readme(text):
-    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "lint.py"):
+    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json",
+                 "lint.py"):
         if f"`{name}`" not in text:
             err("README.md", f"does not name {name}")
     for field in ("evidence", "identity", "reason_code", "uncovered_text", "guard_error", "guard_truncated",
                   "guard_warnings", "unresolved", "errata", "named", "capabilities", "binds_digest",
                   "expected_plan_sha256", "operation_id", "plan_sha256", "mode", "replayed", "truncated", "warnings",
                   "withsay_digest", "withsay_corrections", "on_incomplete", "source_version", "min_evidence",
-                  "delivery_report", "recorded_as", "approval", "approval_declared"):
+                  "delivery_report", "recorded_as", "approval", "approval_declared", "profile", "health.profile"):
         if f"`{field}`" not in text:
             err("README.md", f"does not document {field}")
 
 
 def main():
-    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json")}
+    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json")}
     with open(os.path.join(HERE, "README.md"), encoding="utf-8") as f:
         readme = f.read()
     check_scan(docs["scan.json"])
@@ -347,6 +376,7 @@ def main():
     check_restore(docs["restore.json"])
     check_recheck(docs["recheck.json"])
     check_delivery(docs["delivery.json"])
+    check_profile(docs["profile.json"])
     check_readme(readme)
     for name, d in [*docs.items(), ("README.md", readme)]:
         for s in strings(d):

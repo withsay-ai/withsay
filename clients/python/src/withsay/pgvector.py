@@ -59,7 +59,9 @@ version tag only when the search returns the metadata: a mapping with the `metad
 third element; its `source_version` string is the tag, and a row without the metadata carries none.
 
 A write waits when its check was cut or did not run in full only with `on_incomplete="stop"` (`WithsayIncomplete`);
-the default `"proceed"` writes as before. `strict` keeps its meaning. `restore` writes the original text and the
+the default `"proceed"` writes as before, unless the daemon reports `profile: strict`, which makes `"stop"` the
+default; an explicit argument wins.
+`strict` keeps its meaning. `restore` writes the original text and the
 row's current metadata minus `withsay_withheld` (and `withsay_vector`), so a key a person edited during the hold is
 kept and the outcome names it.
 """
@@ -163,7 +165,7 @@ class PgvectorConnector:
         to_json: Callable[[dict[str, Any]], Any] = _DUMPS,
         limit: int = 10_000,
         strict: bool = False,
-        on_incomplete: OnIncomplete = "proceed",
+        on_incomplete: OnIncomplete | None = None,
         vector_column: str | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
@@ -171,7 +173,7 @@ class PgvectorConnector:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
-        self.on_incomplete: OnIncomplete = on_incomplete
+        self.on_incomplete: OnIncomplete | None = on_incomplete
         if where is not None and not where:
             raise ValueError("where={} would mean the whole table: pass where=None to say so")
         where = dict(where or {})

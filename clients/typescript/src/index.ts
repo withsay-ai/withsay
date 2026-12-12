@@ -67,6 +67,7 @@ export class Client {
   readonly #endpoint: string | undefined;
   readonly #timeoutMs: number;
   #conn: Promise<Connection> | undefined;
+  #profile: 'standard' | 'strict' | undefined; // health.profile, read once per connection
   #seq = 0;
 
   constructor(opts: ClientOptions = {}) {
@@ -133,9 +134,28 @@ export class Client {
     return (await this.request('health', {})) as Record<string, any>;
   }
 
+  /**
+   * The daemon's defaults profile (`health.profile`), read once per connection. A daemon without the field, with a
+   * value this client does not know, or one that cannot be reached is `standard`; an unreachable daemon is asked again
+   * at the next call.
+   */
+  async profile(): Promise<'standard' | 'strict'> {
+    if (this.#profile === undefined) {
+      try {
+        const profile = (await this.health()).profile === 'strict' ? 'strict' : 'standard';
+        this.#profile = profile;
+      } catch (e) {
+        if (e instanceof WithsayError) return 'standard';
+        throw e;
+      }
+    }
+    return this.#profile ?? 'standard';
+  }
+
   async close(): Promise<void> {
     const c = this.#conn;
     this.#conn = undefined;
+    this.#profile = undefined;
     if (c) (await c.catch(() => undefined))?.close();
   }
 
@@ -161,8 +181,18 @@ export class Client {
   }
 
   #open(): Promise<Connection> {
+    this.#profile = undefined;
     return Promise.resolve().then(() => Connection.open(readServeInfo(discover(this.#endpoint)), CONNECT_TIMEOUT_MS));
   }
+}
+
+/**
+ * Whether an incomplete check holds the write or the answer. An explicit `onIncomplete` wins; left out, the daemon's
+ * `health.profile` decides (`strict` means `stop`). A client without `profile` is `standard`.
+ */
+export async function stopOnIncomplete(client: Pick<Client, 'profile'> | { profile?: undefined }, onIncomplete?: 'proceed' | 'stop'): Promise<boolean> {
+  if (onIncomplete !== undefined) return onIncomplete === 'stop';
+  return typeof client.profile === 'function' && (await client.profile()) === 'strict';
 }
 
 let warned = false;

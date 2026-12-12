@@ -35,8 +35,10 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// Lower-case hex only (spec section 2); `from_str_radix` alone would also take upper case and a leading `+`.
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    (s.len().is_multiple_of(2) && s.is_ascii()).then_some(())?;
+    let lower = s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    (s.len().is_multiple_of(2) && lower).then_some(())?;
     (0..s.len())
         .step_by(2)
         .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
@@ -45,6 +47,63 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
 
 fn hash32(s: &str) -> Option<Hash> {
     unhex(s)?.try_into().ok()
+}
+
+/// Parses JSON text and refuses an object that repeats a key: `serde_json::Value` keeps the last value and says
+/// nothing, so a reader that keeps the first would see a different bundle (found by tests/mutation_bundle.rs).
+fn strict_json(text: &str) -> Result<Value, String> {
+    use serde::Deserialize;
+    use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
+    struct Strict;
+    struct Walk;
+    impl<'de> Deserialize<'de> for Strict {
+        fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Strict, D::Error> {
+            d.deserialize_any(Walk)
+        }
+    }
+    impl<'de> Visitor<'de> for Walk {
+        type Value = Strict;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("JSON")
+        }
+        fn visit_bool<E>(self, _: bool) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_str<E>(self, _: &str) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_unit<E>(self) -> Result<Strict, E> {
+            Ok(Strict)
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Strict, A::Error> {
+            while a.next_element::<Strict>()?.is_some() {}
+            Ok(Strict)
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Strict, A::Error> {
+            let mut seen = HashSet::new();
+            while let Some(k) = a.next_key::<String>()? {
+                if !seen.insert(k.clone()) {
+                    return Err(A::Error::custom(format!("the key {k:?} occurs twice")));
+                }
+                a.next_value::<Strict>()?;
+            }
+            Ok(Strict)
+        }
+    }
+    let mut de = serde_json::Deserializer::from_str(text);
+    Strict::deserialize(&mut de)
+        .and_then(|_| de.end())
+        .map_err(|e| e.to_string())?;
+    serde_json::from_str(text).map_err(|e| e.to_string())
 }
 
 /// Standard base64, padding optional.
@@ -74,13 +133,16 @@ fn strip_nl(line: &[u8]) -> &[u8] {
     line.strip_suffix(b"\n").unwrap_or(line)
 }
 
-/// `name+<8 hex>+<base64(0x01 ‖ key)>`.
-fn parse_vkey(s: &str) -> Option<PublicKey> {
-    let raw = b64(s.splitn(3, '+').nth(2)?)?;
-    match raw.as_slice() {
-        [1, key @ ..] => Some(PublicKey(key.try_into().ok()?)),
-        _ => None,
-    }
+/// `name+<8 hex>+<base64(0x01 ‖ key)>`; the 8 hex digits must be the note key id of `name` and the key.
+fn parse_vkey(s: &str) -> Option<(&str, PublicKey)> {
+    let mut parts = s.splitn(3, '+');
+    let (name, id, b64key) = (parts.next()?, parts.next()?, parts.next()?);
+    let raw = b64(b64key)?;
+    let [1, key @ ..] = raw.as_slice() else {
+        return None;
+    };
+    let key = PublicKey(key.try_into().ok()?);
+    (hex(&note_key_id(name, &key)) == id).then_some((name, key))
 }
 
 // ---------------------------------------------------------------- writing
@@ -239,10 +301,14 @@ struct Receipt {
 
 /// Step 1: one envelope per line, signed by a trusted key.
 fn signatures(text: &str, trusted: &[PublicKey], origin: &str) -> Result<Vec<Receipt>, String> {
+    // `str::lines` drops a CR before an LF, which would make a CRLF file read as the LF one.
+    if text.contains('\r') {
+        return Err("receipts.jsonl holds a carriage return".into());
+    }
     let mut out = Vec::new();
     for (n, line) in text.lines().enumerate() {
         let at = |m: &str| format!("receipt on line {}: {m}", n + 1);
-        let v: Value = serde_json::from_str(line).map_err(|_| at("not a DSSE envelope"))?;
+        let v = strict_json(line).map_err(|_| at("not a DSSE envelope"))?;
         if v["payloadType"].as_str() != Some(PAYLOAD_TYPE) {
             return Err(at("wrong payloadType"));
         }
@@ -265,6 +331,9 @@ fn signatures(text: &str, trusted: &[PublicKey], origin: &str) -> Result<Vec<Rec
             .ok_or_else(|| at("signature is not 64 bytes of base64"))?;
         if !key.verify(&pae(PAYLOAD_TYPE, &payload), &sig_bytes) {
             return Err(at("signature does not verify"));
+        }
+        if std::str::from_utf8(&payload).is_err() {
+            return Err(at("payload is not UTF-8"));
         }
         let st: Statement = serde_json::from_slice(&payload)
             .map_err(|e| at(&format!("payload is not a receipt: {e}")))?;
@@ -297,11 +366,26 @@ fn claimed_index(line: &str) -> Option<u64> {
 /// accepted them), each leaf is recomputed from its line and every receipt must be proved or listed
 /// as unanchored.
 fn inclusion(p: &Value, lines: Option<&[&str]>, trusted: &[PublicKey]) -> Result<String, String> {
-    let unanchored: Vec<u64> = p["unanchored"]
-        .as_array()
-        .map(|a| a.iter().filter_map(Value::as_u64).collect())
-        .unwrap_or_default();
-    let items = p["items"].as_array().map_or(&[][..], |a| &a[..]);
+    // A value of the wrong shape is refused, not read as empty (found by tests/mutation_bundle.rs).
+    if !p.is_object() {
+        return Err("proofs.json is not a JSON object".into());
+    }
+    if p["origin"].as_str().is_none_or(str::is_empty) {
+        return Err("proofs.json has no origin".into());
+    }
+    let unanchored: Vec<u64> = match &p["unanchored"] {
+        Value::Array(a) => a
+            .iter()
+            .map(|x| {
+                x.as_u64()
+                    .ok_or("unanchored holds a value that is not an index")
+            })
+            .collect::<Result<_, _>>()?,
+        _ => return Err("unanchored is not a list".into()),
+    };
+    let Value::Array(items) = &p["items"] else {
+        return Err("items is not a list".into());
+    };
     // (line number, index, line). A line with an unreadable payload takes the index at its position among
     // the cited indexes, since receipts.jsonl is in index order.
     let mut order: Vec<u64> = items
@@ -332,15 +416,28 @@ fn inclusion(p: &Value, lines: Option<&[&str]>, trusted: &[PublicKey]) -> Result
                 return Err(format!("receipt on line {n}: a second line claims #{x}"));
             }
         }
+        // receipts.jsonl is in index order.
+        if let Some(w) = es.windows(2).find(|w| w[1].1 < w[0].1) {
+            return Err(format!("receipt on line {}: out of index order", w[1].0));
+        }
     }
     let Some(text) = p["checkpoint"].as_str() else {
-        return if items.is_empty() {
-            Ok(format!(
-                "no checkpoint in the bundle; {} receipts not anchored",
-                unanchored.len()
-            ))
-        } else {
-            Err("proofs are listed but no checkpoint is present".into())
+        if !items.is_empty() {
+            return Err("proofs are listed but no checkpoint is present".into());
+        }
+        // Without a checkpoint nothing is anchored: every receipt must say so, and a redacted bundle
+        // (no receipts) has nothing left to check.
+        return match &ents {
+            None => Err("no checkpoint and no receipts in the bundle: nothing to check".into()),
+            Some(es) => match es.iter().find(|e| !unanchored.contains(&e.1)) {
+                Some(&(n, x, _)) => Err(format!(
+                    "receipt on line {n}: #{x} is not anchored and not listed as unanchored"
+                )),
+                None => Ok(format!(
+                    "no checkpoint in the bundle; {} receipts not anchored",
+                    unanchored.len()
+                )),
+            },
         };
     };
     let cps = Checkpoint::parse_all(text).map_err(|e| format!("checkpoint: {e}"))?;
@@ -716,8 +813,8 @@ pub(crate) fn check(ctx: &Ctx, shown: &Path, key_args: &[String], require_key: b
         return Err(usage(format!("{} is not a directory", dir.display())));
     }
     let read = |n: &str| std::fs::read_to_string(dir.join(n)).map_err(|e| format!("{n}: {e}"));
-    let proofs_v: Result<Value, String> = read("proofs.json")
-        .and_then(|t| serde_json::from_str(&t).map_err(|e| format!("proofs.json: {e}")));
+    let proofs_v: Result<Value, String> =
+        read("proofs.json").and_then(|t| strict_json(&t).map_err(|e| format!("proofs.json: {e}")));
     let doc: Result<wl::Doc, String> = read("lineage.json").and_then(|t| {
         let d: wl::Doc = serde_json::from_str(&t).map_err(|e| format!("lineage.json: {e}"))?;
         (d.schema == wl::SCHEMA)
@@ -734,11 +831,14 @@ pub(crate) fn check(ctx: &Ctx, shown: &Path, key_args: &[String], require_key: b
         trusted.push(key.map_err(|e| usage(format!("cannot read key {k}: {e}")))?);
     }
     if from_bundle && let Ok(p) = &proofs_v {
+        let origin = p["origin"].as_str().unwrap_or_default();
         trusted = p["keys"]
             .as_array()
             .map_or(&[][..], |a| &a[..])
             .iter()
             .filter_map(|k| k.as_str().and_then(parse_vkey))
+            .filter(|(name, _)| *name == origin)
+            .map(|(_, key)| key)
             .collect();
     }
 
@@ -990,7 +1090,16 @@ mod tests {
         assert_eq!(b64("aGVsbG8"), Some(b"hello".to_vec()));
         assert_eq!(b64("a*"), None);
         let k = Signer::generate().public();
-        assert_eq!(parse_vkey(&vkey("withsay.local/x", &k)), Some(k));
+        assert_eq!(
+            parse_vkey(&vkey("withsay.local/x", &k)),
+            Some(("withsay.local/x", k))
+        );
+        assert!(strict_json(r#"{"a":1,"b":[{"c":null}]}"#).is_ok());
+        assert!(strict_json(r#"{"a":1,"a":2}"#).is_err());
+        assert!(strict_json(r#"{"a":{"b":1,"b":1}}"#).is_err());
+        assert!(strict_json(r#"[{"a":1},{"a":1}]"#).is_ok());
+        assert_eq!(unhex("0A"), None);
+        assert_eq!(unhex("+f"), None);
     }
 
     #[test]

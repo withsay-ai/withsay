@@ -1,7 +1,7 @@
 // Shared strike core of the memory connectors (frameworks.md §15.2): marker text, flags, write-back refusal.
 // Imports the client core, and re-exports the connector types of unlearn.ts. Byte-identical with Python's `withsay._strike` (spec/conformance/strike/marker.json).
 import { createHash } from 'node:crypto';
-import { failOpen, WithsayError, WithsayIncomplete, type Client, type Erratum } from './index.js';
+import { failOpen, stopOnIncomplete, WithsayError, WithsayIncomplete, type Client, type Erratum } from './index.js';
 
 // What the connectors share with the withholding client (unlearn.ts): its connector types and the retrieval route builder.
 export { retrievalRoute } from './revocation.js';
@@ -18,7 +18,7 @@ export const META = {
   corrections: 'withsay_corrections',
 } as const;
 
-/** What `on_incomplete` does with a check that was cut or could not run: `proceed` writes as before, `stop` raises `WithsayIncomplete`. */
+/** What `on_incomplete` does with a check that was cut or could not run: `proceed` writes as before, `stop` raises `WithsayIncomplete`. Left out, the daemon's `health.profile` decides: `stop` under `strict`, else `proceed`. */
 export type OnIncomplete = 'proceed' | 'stop';
 
 /** Said in a report when the daemon cannot return a withdrawn correction (no `named` in its `errata` reply). */
@@ -154,8 +154,8 @@ export function undone(original: string, meta: Record<string, unknown>, remainin
  * does not know `unlearn_scan` has nothing withheld, so the scan is skipped. Under `onIncomplete: 'stop'` (and not
  * `strict`) a daemon failure, `unknown_op`, a cut scan or a scan warning rejects with `WithsayIncomplete` instead.
  */
-export async function refuse(client: Client, texts: Iterable<string>, session: string | null, strict: boolean, onIncomplete: OnIncomplete = 'proceed'): Promise<void> {
-  const stop = onIncomplete === 'stop' && !strict;
+export async function refuse(client: Client, texts: Iterable<string>, session: string | null, strict: boolean, onIncomplete?: OnIncomplete): Promise<void> {
+  const stop = !strict && (await stopOnIncomplete(client, onIncomplete));
   const all = [...texts]; // read once: callers pass generators
   let hit: Erratum | null = null;
   let withheld: string | null = null;

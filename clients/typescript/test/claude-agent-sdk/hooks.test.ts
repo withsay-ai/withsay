@@ -7,7 +7,7 @@ import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type HookInput, 
 import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletionServer, withsayHooks, type Options } from 'withsay/claude-agent-sdk';
 import { RecordingClient, StubServer, type Handler } from 'withsay/testing';
-import { CONTRADICTED, ERRATUM, STUB_ONLY } from '../fixtures.js';
+import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
 
 type Hooks = Partial<Record<HookEvent, HookCallbackMatcher[]>>;
 const signal = new AbortController().signal;
@@ -108,6 +108,16 @@ describe('withsayHooks', STUB_ONLY, () => {
     assert.throws(() => withsayHooks({ onIncomplete: 'hold' as any }), /onIncomplete/);
     await t.done();
   });
+
+  for (const row of PROFILE_ROWS) {
+    test(`profile.json ${row.id}: a cut guard follows the daemon's profile unless onIncomplete is given`, async () => {
+      const t = await setup({ witness: () => CUT, health: healthOf(row) }, { maxRetries: 0, ...(row.argument === null ? {} : { onIncomplete: row.argument }) });
+      const reply = await fire(t.hooks, session().stop());
+      assert.deepEqual(reply, row.expect.write === 'stopped' ? { continue: false, stopReason: HELD('guard scan was cut') } : {});
+      assert.equal(t.ops('health').length, healthReads(row));
+      await t.done();
+    });
+  }
 
   test('tool failures are recorded as errors; SubagentStop passes agent_id', async () => {
     const t = await setup();

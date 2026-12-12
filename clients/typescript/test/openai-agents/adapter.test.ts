@@ -9,7 +9,7 @@ import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/te
 import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable, WitnessResult } from 'withsay';
 import { lastResult, reportCompletion, runVerified, SDK_TOOL_ERROR, TESTED_WITH, toolError, withErrata, withsayGuardrail } from 'withsay/openai-agents';
 import { check, CONFORMANCE_DIR, RecordingClient, StubServer, type Handler, type Scenario } from 'withsay/testing';
-import { CONTRADICTED, ERRATUM } from '../fixtures.js';
+import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS } from '../fixtures.js';
 import { drive } from './drive.js';
 
 setTracingDisabled(true);
@@ -137,6 +137,21 @@ test('onIncomplete: a cut guard is delivered by default, sent back under "stop",
     await s.close();
   }
 });
+
+for (const row of PROFILE_ROWS) {
+  test(`profile.json ${row.id}: a cut guard follows the daemon's profile unless onIncomplete is given`, async () => {
+    const s = await stub([CUT], { health: healthOf(row) });
+    try {
+      const { agent: a } = agent([[assistantMessage('first')]]);
+      const run = runVerified(a, 'go', { client: new RecordingClient({ endpoint: s.endpoint }), maxRetries: 0, ...(row.argument === null ? {} : { onIncomplete: row.argument }) });
+      if (row.expect.write === 'stopped') await assert.rejects(run, (e) => e instanceof WithsayIncomplete);
+      else assert.equal((await run).finalOutput, 'first');
+      assert.equal(ops(s, 'health').length, healthReads(row));
+    } finally {
+      await s.close();
+    }
+  });
+}
 
 test('onIncomplete "stop": a contradiction keeps its own instruction and error', async () => {
   const s = await stub([{ ...CONTRADICTED, guard_truncated: true }]);

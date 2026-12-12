@@ -2169,11 +2169,11 @@ impl Engine {
                         ),
                     ));
                 }
-                None if env.loaded.config.policy.unlearn.require_plan_digest => {
+                None if env.loaded.config.require_plan_digest() => {
                     return Err(op_err(
                         "invalid_state",
-                        "policy.unlearn.require_plan_digest is on: apply with the plan digest \
-                         (expected_plan_sha256, or --expect-plan)",
+                        "policy.unlearn.require_plan_digest is on (set directly or by profile = \"strict\"): \
+                         apply with the plan digest (expected_plan_sha256, or --expect-plan)",
                     ));
                 }
                 _ => {}
@@ -2815,6 +2815,9 @@ impl Engine {
             prior: Vec::new(),
         };
         let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        // A resume may follow a restore that signed and was killed before the vault write: what the ledger holds
+        // is used, not signed again.
+        tx.keep_prior(meta.mark)?;
         for (ch, group) in by_channel(&m.plan, &m.actions) {
             let mine: Vec<&Action> = group
                 .iter()
