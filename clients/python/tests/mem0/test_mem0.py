@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,12 @@ def marked(text: str, e: Erratum) -> str:
     return f"{body}ERRATUM {e.erratum_id}: {e.reason}; receipt sha256:{e.receipt[7:19]}…"
 
 
+def trail(text: str, e: Erratum) -> dict[str, Any]:
+    """`withsay_digest` and `withsay_corrections` of a strike of `text` under one correction, computed here."""
+    digest = "sha256:" + hashlib.sha256(marked(text, e).encode("utf-8")).hexdigest()
+    return {"withsay_digest": digest, "withsay_corrections": [{"erratum_id": e.erratum_id, "receipt": e.receipt}]}
+
+
 def connector(memory: Any, client: Client, **kwargs: Any) -> Mem0Connector:
     kwargs.setdefault("session", SESSION)
     return Mem0Connector(memory, filters=USER, client=client, **kwargs)
@@ -70,7 +77,7 @@ def test_apply_writes_exactly_the_marker_and_metadata(
     c = only(connector(mem, client).strike(apply=True))
     assert (c.applied, c.skipped, c.after) == (True, None, marked(HIT, erratum))
     meta = {"source": "chat", META_STRUCK: True, META_ERRATUM: erratum.erratum_id, META_RECEIPT: erratum.receipt,
-            META_ORIGINAL: HIT}  # fmt: skip
+            META_ORIGINAL: HIT, **trail(HIT, erratum)}  # fmt: skip
     assert mem.calls_to("update") == [((mid,), {"text": marked(HIT, erratum), "metadata": meta})]
     assert mem.rows[mid]["memory"] == marked(HIT, erratum)
     assert mem.rows[mid]["metadata"] == meta
@@ -78,13 +85,13 @@ def test_apply_writes_exactly_the_marker_and_metadata(
     assert [(h["event"], h["old_memory"]) for h in mem.history(mid)] == [("ADD", None), ("UPDATE", HIT)]
     # Idempotent: the struck memory is skipped without asking the daemon, so a second run makes no update call.
     asked: list[str] = []
-    real = client.reasserts
+    real = client.reasserts_all
 
-    def reasserts(text: str, session: str | None = None) -> Erratum | None:
+    def reasserts(text: str, session: str | None = None) -> tuple[Erratum, ...]:
         asked.append(text)
         return real(text, session)
 
-    monkeypatch.setattr(client, "reasserts", reasserts)
+    monkeypatch.setattr(client, "reasserts_all", reasserts)
     mem.calls.clear()
     assert connector(mem, client).strike(apply=True).changes == ()
     assert mem.calls_to("update") == []
@@ -104,7 +111,8 @@ def test_multiline_struck_copy_no_longer_reasserts(mem: FakeMemory, client: Clie
     assert (u.memory_id, u.before, u.after, u.applied, u.skipped) == (mid, struck, text, True, None)
     assert mem.rows[mid]["memory"] == text
     assert mem.rows[mid]["metadata"] == {"source": "chat", META_STRUCK: False, META_ERRATUM: erratum.erratum_id,
-                                         META_RECEIPT: erratum.receipt, META_ORIGINAL: ""}  # fmt: skip
+                                         META_RECEIPT: erratum.receipt, META_ORIGINAL: "",
+                                         **trail(text, erratum)}  # fmt: skip
     # Undone memories are live again: the next strike finds them.
     assert only(connector(mem, client).strike()).memory_id == mid
 
@@ -266,7 +274,7 @@ def test_platform_pages_replaces_metadata_and_skips_immutable(
     assert sorted(c.memory_id for c in undone.changes if c.applied) == sorted([hits[0], hits[2]])
     assert plat.rows[hits[0]] == {"memory": HIT, "user_id": "u1", "metadata": {
         "source": "chat", META_STRUCK: False, META_ERRATUM: erratum.erratum_id, META_RECEIPT: erratum.receipt,
-        META_ORIGINAL: ""}}  # fmt: skip
+        META_ORIGINAL: "", **trail(HIT, erratum)}}  # fmt: skip
     cut = connector(plat, client, platform=True, limit=150).strike()
     assert (cut.scanned, cut.complete) == (150, False)
 

@@ -8,12 +8,13 @@ these, so the marker is the same byte for byte in every store and in both client
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
-from ._proto import Errata, Erratum, Hit, WithsayError, WitnessResult
+from ._proto import Errata, Erratum, Hit, WithsayError, WithsayIncomplete, WitnessResult
 from .client import Client, fail_open
 from .unlearn import Outcome, Pending, withhold_spans
 
@@ -23,6 +24,11 @@ META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
     "withsay_receipt",
     "withsay_original",
 )
+META_DIGEST = "withsay_digest"  # "sha256:<hex>" of the entire rendered text a strike wrote
+META_CORRECTIONS = "withsay_corrections"  # [{"erratum_id", "receipt"}] in id order; META_ERRATUM holds the first
+OnIncomplete = Literal["proceed", "stop"]
+LEGACY_NOTE = "correction line not checked: this daemon cannot return a withdrawn correction"
+ONE_NOTE = "this daemon returns one correction per item"
 
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
@@ -59,6 +65,7 @@ class Change:
     after: str
     applied: bool
     skipped: str | None  # why the item was left as it was; None when applied or in a dry run
+    note: str | None = None  # a limit of the daemon that applies to this line
 
 
 @dataclass(frozen=True)
@@ -68,19 +75,42 @@ class Report:
     complete: bool  # False when `limit` cut the scan
 
 
-def struck_text(text: str, e: Erratum) -> str:
-    """`contract.md` §9.1 marker form on every line, so the matcher no longer sees the claim."""
-    hex12 = e.receipt.removeprefix("sha256:")[:12]
-    reason = " ".join(e.reason.splitlines())
-    lines = [f"STRUCK {e.erratum_id}: {line}" for line in text.splitlines()]
-    return "\n".join([*lines, f"ERRATUM {e.erratum_id}: {reason}; receipt sha256:{hex12}…"])
+def ordered(e: Erratum | Iterable[Erratum]) -> list[Erratum]:
+    """The corrections in id order (the numeric part grows, so a longer id is later)."""
+    return sorted([e] if isinstance(e, Erratum) else e, key=lambda x: (len(x.erratum_id), x.erratum_id))
+
+
+def struck_text(text: str, e: Erratum | Iterable[Erratum]) -> str:
+    """`contract.md` §9.1 marker form on every line, so the matcher no longer sees the claim; one `ERRATUM` line per
+    correction in id order, and the `STRUCK` lines carry the first id."""
+    es = ordered(e)
+    lines = [f"STRUCK {es[0].erratum_id}: {line}" for line in text.splitlines()]
+    return "\n".join([*lines, *(f"ERRATUM {x.erratum_id}: {_reason(x)}; receipt sha256:{_hex12(x)}…" for x in es)])
+
+
+def _reason(e: Erratum) -> str:
+    return " ".join(e.reason.splitlines())
+
+
+def _hex12(e: Erratum) -> str:
+    return e.receipt.removeprefix("sha256:")[:12]
+
+
+def digest_of(text: str) -> str:
+    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def intact(text: str, meta: Mapping[str, Any]) -> bool:
-    """Struck by withsay and unchanged since: exactly the marker lines of the stored original, then the erratum line.
-    Anything added, removed or edited after the strike makes it False, so undo reports it as changed."""
+    """Struck by withsay and unchanged since. With `withsay_digest`: the text hashes to it, so an edited reason, an
+    appended line or a dropped correction line all fail. Without one (an older client wrote the item): exactly the
+    marker lines of the stored original, then one erratum line; that does not see an edited reason, which
+    `check_intact` does when the daemon can name the correction."""
+    if meta.get(META_STRUCK) is not True:
+        return False
+    if (digest := meta.get(META_DIGEST)) is not None:
+        return bool(digest == digest_of(text))
     eid, original, receipt = meta.get(META_ERRATUM), meta.get(META_ORIGINAL), meta.get(META_RECEIPT)
-    if meta.get(META_STRUCK) is not True or not all(isinstance(v, str) for v in (eid, original, receipt)):
+    if not all(isinstance(v, str) for v in (eid, original, receipt)):
         return False
     *body, last = text.split("\n")
     hex12 = str(receipt).removeprefix("sha256:")[:12]
@@ -91,8 +121,40 @@ def intact(text: str, meta: Mapping[str, Any]) -> bool:
     )
 
 
-def struck_meta(meta: Mapping[str, Any], original: str, e: Erratum) -> dict[str, Any]:
-    return {**meta, META_STRUCK: True, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original}
+def check_intact(client: Client, text: str, meta: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """`intact`, and for an item with no digest, whose correction line `intact` cannot compare, the whole text
+    against a render from the stored original and the daemon's own copy of the correction. A daemon that cannot
+    name it leaves the earlier check and says so (the second value). Never rebuilds from text that may be edited."""
+    eid = legacy_id(text, meta)
+    return judge(text, meta, client.errata_named([eid]) if eid else ())
+
+
+def legacy_id(text: str, meta: Mapping[str, Any]) -> str | None:
+    """The erratum id to ask `errata_named` for: an item with no digest that the earlier check accepts."""
+    return meta[META_ERRATUM] if META_DIGEST not in meta and intact(text, meta) else None
+
+
+def judge(text: str, meta: Mapping[str, Any], named: Sequence[Erratum]) -> tuple[bool, str | None]:
+    """`check_intact` once `errata_named` answered (`legacy_id` says whether to ask)."""
+    if legacy_id(text, meta) is None:
+        return intact(text, meta), None
+    found = [e for e in named if e.erratum_id == meta[META_ERRATUM]]
+    if not found:
+        return True, LEGACY_NOTE
+    return text == struck_text(meta[META_ORIGINAL], found[0]), None
+
+
+def struck_meta(meta: Mapping[str, Any], original: str, e: Erratum | Iterable[Erratum]) -> dict[str, Any]:
+    es = ordered(e)
+    return {
+        **meta,
+        META_STRUCK: True,
+        META_ERRATUM: es[0].erratum_id,
+        META_RECEIPT: es[0].receipt,
+        META_ORIGINAL: original,
+        META_DIGEST: digest_of(struck_text(original, es)),
+        META_CORRECTIONS: [{"erratum_id": x.erratum_id, "receipt": x.receipt} for x in es],
+    }
 
 
 def restored_meta(meta: Mapping[str, Any]) -> dict[str, Any]:
@@ -100,40 +162,134 @@ def restored_meta(meta: Mapping[str, Any]) -> dict[str, Any]:
     return {**meta, META_STRUCK: False, META_ORIGINAL: ""}
 
 
-def refuse(client: Client, texts: Iterable[str], session: str | None, *, strict: bool) -> None:
+def correction_ids(meta: Mapping[str, Any]) -> list[str]:
+    """The ids an item was struck under: `withsay_corrections`, else the single `withsay_erratum` of an older client."""
+    c = meta.get(META_CORRECTIONS)
+    ids = (
+        [x["erratum_id"] for x in c if isinstance(x, Mapping) and isinstance(x.get("erratum_id"), str)]
+        if isinstance(c, list)
+        else []
+    )
+    return ids or ([meta[META_ERRATUM]] if isinstance(meta.get(META_ERRATUM), str) else [])
+
+
+def undo_candidate(meta: Mapping[str, Any], erratum_id: str | None, active: Collection[str]) -> bool:
+    """`undo(erratum_id)`: struck under that correction. `undo()`: some correction is no longer active, or the item
+    names none (it is then reported changed, or re-checked against the daemon)."""
+    ids = correction_ids(meta)
+    return erratum_id in ids if erratum_id is not None else not ids or any(i not in active for i in ids)
+
+
+@dataclass(frozen=True)
+class Undo:
+    state: Literal["changed", "restored", "re-rendered"]
+    text: str  # what to write; the item's own text when "changed"
+    flags: dict[str, Any]  # the `withsay_*` keys to lay over the item's metadata; empty when "changed"
+    note: str | None
+
+
+def decide_undo(
+    client: Client,
+    session: str | None,
+    text: str,
+    meta: Mapping[str, Any],
+    erratum_id: str | None,
+    active: Collection[str],
+) -> Undo:
+    """Withdraw the named correction (or every one no longer in `active`), then ask which corrections still apply to
+    the stored original: any left re-render the item and it stays marked; none, the original goes back. An item that
+    is not intact is `changed` and left as it is."""
+    original = meta.get(META_ORIGINAL)
+    ok, note = check_intact(client, text, meta)
+    if not isinstance(original, str) or not ok:
+        return Undo("changed", text, {}, note)
+    drop = {erratum_id} if erratum_id is not None else {i for i in correction_ids(meta) if i not in active}
+    left = [e for e in client.reasserts_all(original, session) if e.erratum_id not in drop]
+    if left:
+        return Undo("re-rendered", struck_text(original, left), struck_meta({}, original, left), note)
+    return Undo("restored", original, restored_meta({}), note)
+
+
+def join_notes(*notes: str | None) -> str | None:
+    return "; ".join(n for n in notes if n) or None
+
+
+def one_per_item(client: Client) -> str | None:
+    """`ONE_NOTE` for a daemon that does not send every correction a text re-asserts."""
+    try:
+        caps = client.health().get("capabilities") or ()
+    except WithsayError:
+        return None
+    return None if "reasserts_all" in caps else ONE_NOTE
+
+
+def restore_meta(now: Mapping[str, Any], original: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """The item's current metadata without `withsay_withheld`, and a note naming the keys that differ from what
+    `original` held: `remove` changed nothing else, so each is an edit made during the hold, and is kept."""
+    meta = {k: v for k, v in now.items() if k != META_WITHHELD}
+    kept = sorted(k for k, v in meta.items() if k not in original or original[k] != v)
+    return meta, f"kept metadata edited during the hold: {', '.join(kept)}" if kept else None
+
+
+def check_on_incomplete(value: str) -> None:
+    if value not in ("proceed", "stop"):
+        raise ValueError('on_incomplete must be "proceed" or "stop"')
+
+
+def refuse(
+    client: Client,
+    texts: Iterable[str],
+    session: str | None,
+    *,
+    strict: bool,
+    on_incomplete: OnIncomplete = "proceed",
+) -> None:
     """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
     withheld content (`unlearn_scan`). A daemon failure fails open (one warning per process) unless `strict`; a
-    daemon that predates withholdings (`unknown_op`) has none to check."""
+    daemon that predates withholdings (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that
+    did not run in full (a daemon error, `unknown_op` for the scan, a cut scan or any guard warning) and found
+    nothing raises `WithsayIncomplete` instead of letting the write go on."""
+    stop = on_incomplete == "stop"
     hit: Erratum | None = None
     hits: Sequence[Hit] = ()
+    unresolved: list[str] = []
     texts = list(texts)
     try:
         for text in texts:
             if (hit := client.reasserts(text, session)) is not None:
                 break
         if hit is None and texts:
-            hits = _scan_or_none(client.scan, texts, session)  # a refused write: signed as `write_back`
+            try:
+                scan = client.scan_detailed(texts, session=session, site="write_back")  # a refused write: `write_back`
+            except WithsayError as e:
+                if e.code != "unknown_op":
+                    raise
+                unresolved.append("the daemon cannot scan for withheld content")
+            else:
+                hits = scan.hits
+                unresolved += ["guard scan was cut"] * scan.truncated + [f"guard warning: {w}" for w in scan.warnings]
     except WithsayError as e:
+        if stop:
+            raise WithsayIncomplete(f"check did not run: {why(e)}") from e
         fail_open(e, strict=strict)
     if hit is not None:
         raise WithsayStruck(hit)
     if hits:
         raise WithsayStruck(withheld_id=hits[0].id)
-
-
-def _scan_or_none(scan: Any, texts: list[str], session: str | None) -> Sequence[Hit]:
-    try:
-        return tuple(scan(texts, session=session, site="write_back"))
-    except WithsayError as e:
-        if e.code == "unknown_op":
-            return ()
-        raise
+    if stop and unresolved:
+        raise WithsayIncomplete("; ".join(unresolved))
 
 
 def version_of(meta: Mapping[str, Any]) -> str | None:
     """The item's `source_version` tag from its metadata (R7a: a tag equal to the subject's version id finds it)."""
     v = meta.get(META_VERSION)
     return v if isinstance(v, str) else None
+
+
+def route_version(meta: Mapping[str, Any] | None) -> Any:
+    """For `retrieval_route(version=...)`: the tag as stored, so a present non-string raises `TypeError` there
+    instead of being dropped as `version_of` does."""
+    return (meta or {}).get(META_VERSION)
 
 
 def why(e: BaseException) -> str:
@@ -208,6 +364,9 @@ def check_policy(withheld: str | None) -> None:
 
 
 __all__ = [
+    "LEGACY_NOTE",
+    "META_CORRECTIONS",
+    "META_DIGEST",
     "META_ERRATUM",
     "META_ORIGINAL",
     "META_RECEIPT",
@@ -215,20 +374,36 @@ __all__ = [
     "META_VECTOR",
     "META_VERSION",
     "META_WITHHELD",
+    "ONE_NOTE",
     "Change",
+    "OnIncomplete",
     "Report",
+    "Undo",
     "WithsayStruck",
+    "check_intact",
+    "check_on_incomplete",
     "check_policy",
+    "correction_ids",
+    "decide_undo",
+    "digest_of",
     "gated",
     "injected_text",
     "intact",
+    "join_notes",
+    "judge",
+    "legacy_id",
+    "one_per_item",
+    "ordered",
     "placeholder_of",
     "refuse",
+    "restore_meta",
     "restored_meta",
     "rewrite_withheld",
+    "route_version",
     "struck_meta",
     "struck_text",
     "tag_of",
+    "undo_candidate",
     "unsupported",
     "version_of",
     "why",

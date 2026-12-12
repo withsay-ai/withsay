@@ -13,24 +13,28 @@ Limits:
 5. A strike here is not a ledger receipt (F32). The trail is Mem0's own `history()` plus the `withsay_*` metadata
    keys; `policy.strike` is not consulted, and `apply=True` is the caller's consent.
 6. Errata whose excerpt is stored hashed (a hashing privacy setting) are never matched by `reasserts`.
-7. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates
-   the other, until the next `strike`.
+7. A memory restating several errata is struck under all of them (`withsay_corrections`); `undo` withdraws one
+   correction and re-renders the memory with the rest while any still applies. A daemon that does not send every
+   correction (`reasserts_all`) strikes under one, and the report line says so.
+8. A write waits when its check was cut or did not run in full only with `on_incomplete="stop"` (`WithsayIncomplete`);
+   the default `"proceed"` writes as before. `strict` keeps its meaning: it re-raises daemon errors.
 
 Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
 `store:mem0:<id>`. `remove` writes the daemon's placeholder with `memory.update` and the metadata key
 `withsay_withheld`, or, with `act="delete"`, calls `memory.delete` (this store only). What it cannot reach:
 Mem0's `history` rows keep `old_memory` (the connector never edits them), a consolidation may rewrite the item, and an
 immutable memory is reported `failed`. Compare-and-set is read, compare with what `locate` returned, write, read
-back; a write landing between the read and the write is still lost. `restore` puts the text and metadata back; OSS
-`update` merges metadata and cannot drop a key, so `withsay_withheld` stays and the outcome says so. A deleted
-memory is re-added with `infer=False` under a new id (`restored_new_id`). `reprobe` runs `search=` (default
+back; a write landing between the read and the write is still lost. `restore` puts the original text back with the
+memory's current metadata minus `withsay_withheld`, so a key a person edited during the hold is kept and the outcome
+names it; OSS `update` merges metadata and cannot drop a key, so `withsay_withheld` stays and the outcome says so.
+A deleted memory is re-added with `infer=False` under a new id (`restored_new_id`). `reprobe` runs `search=` (default
 `memory.search(query, filters=...)`) and never sets `complete`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ._strike import (
@@ -39,14 +43,22 @@ from ._strike import (
     META_RECEIPT,
     META_STRUCK,
     META_WITHHELD,
+    OnIncomplete,
     WithsayStruck,
+    check_on_incomplete,
+    decide_undo,
     intact,
+    join_notes,
+    one_per_item,
+    ordered,
     placeholder_of,
     refuse,
-    restored_meta,
+    restore_meta,
+    route_version,
     struck_meta,
     struck_text,
     tag_of,
+    undo_candidate,
     unsupported,
     version_of,
     why,
@@ -68,6 +80,7 @@ class Mem0Change:
     after: str
     applied: bool
     skipped: str | None  # why the memory was left as it was; None when applied or in a dry run
+    note: str | None = None  # a limit of the daemon that applies to this line
 
 
 @dataclass(frozen=True)
@@ -89,7 +102,9 @@ class Mem0Connector:
 
     `filters` is passed to Mem0 unchanged (Mem0 requires one of `user_id`, `agent_id`, `run_id` in it) and bounds
     what a strike can touch. `session` is the withsay session whose errata apply; `None` means every active erratum
-    of the ledger root. `limit` bounds a scan; `strict` makes `add` raise instead of failing open.
+    of the ledger root. `limit` bounds a scan; `strict` makes `add` raise instead of failing open;
+    `on_incomplete="stop"` makes `add` raise `WithsayIncomplete` when the check of the text was cut or did not
+    run in full.
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `mem0:<the first value in filters>`)
     and `search` the caller's own retrieval (`query -> results`, each a dict with `id` and `memory`).
@@ -105,11 +120,14 @@ class Mem0Connector:
         platform: bool | None = None,
         limit: int = 10_000,
         strict: bool = False,
+        on_incomplete: OnIncomplete = "proceed",
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        check_on_incomplete(on_incomplete)
+        self.on_incomplete: OnIncomplete = on_incomplete
         self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
         self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
@@ -136,50 +154,46 @@ class Mem0Connector:
         for it in items:
             if intact(it.text, it.meta):  # already struck; a struck memory Mem0 rewrote since is checked again
                 continue
-            e = self.client.reasserts(it.text, self.session)
-            if e is None:
+            found = ordered(self.client.reasserts_all(it.text, self.session))
+            if not found:
                 continue
-            after = struck_text(it.text, e)
-            skipped = self._update(it.id, after, struck_meta(it.meta, it.text, e)) if apply else None
+            e = found[0]
+            after = struck_text(it.text, found)
+            skipped = self._update(it.id, after, struck_meta(it.meta, it.text, found)) if apply else None
             applied = apply and skipped is None
             changes.append(Mem0Change(it.id, e.erratum_id, e.receipt, it.text, after, applied, skipped))
-        return Mem0Report(tuple(changes), scanned, complete)
+        return self._noted(changes, scanned, complete)
 
     def undo(self, erratum_id: str | None = None) -> Mem0Report:
-        """Restore struck memories byte-identical and set the flag false.
-
-        With `erratum_id`, those struck under it; without, those whose erratum is no longer active. A memory changed
-        since the strike is skipped as `"changed"`. Raises on a daemon failure.
-        """
+        """Take back one correction at a time. With `erratum_id`, that correction is withdrawn from the memories struck
+        under it; without, every correction that is no longer active. A memory that still re-asserts a correction
+        is rendered again with the rest and stays marked; otherwise its original text goes back byte-identical and
+        the flag is set false. A memory changed since the strike is skipped as `"changed"`. Raises on a daemon
+        failure."""
         items, scanned, complete = self._scan()
-        struck = [it for it in items if it.meta.get(META_STRUCK) is True]
-        if erratum_id is not None:
-            struck = [it for it in struck if it.meta.get(META_ERRATUM) == erratum_id]
-        else:
-            active = {e.erratum_id for e in self.client.errata(None).items}
-            # A non-str erratum (possibly unhashable) is a candidate and is reported "changed" below, as intact() fails.
-            struck = [
-                it
-                for it in struck
-                if not isinstance(it.meta.get(META_ERRATUM), str) or it.meta[META_ERRATUM] not in active
-            ]
+        active = {e.erratum_id for e in self.client.errata(None).items} if erratum_id is None else set()
         changes: list[Mem0Change] = []
-        for it in struck:
-            eid, original = str(it.meta.get(META_ERRATUM)), it.meta.get(META_ORIGINAL)
-            receipt = str(it.meta.get(META_RECEIPT) or "")
-            if not isinstance(original, str) or not intact(it.text, it.meta):
-                changes.append(Mem0Change(it.id, eid, receipt, it.text, it.text, False, "changed"))
+        for it in (i for i in items if i.meta.get(META_STRUCK) is True and undo_candidate(i.meta, erratum_id, active)):
+            eid, receipt = str(it.meta.get(META_ERRATUM)), str(it.meta.get(META_RECEIPT) or "")
+            u = decide_undo(self.client, self.session, it.text, it.meta, erratum_id, active)
+            if u.state == "changed":
+                changes.append(Mem0Change(it.id, eid, receipt, it.text, it.text, False, "changed", u.note))
                 continue
-            skipped = self._update(it.id, original, restored_meta(it.meta))
-            changes.append(Mem0Change(it.id, eid, receipt, it.text, original, skipped is None, skipped))
-        return Mem0Report(tuple(changes), scanned, complete)
+            skipped = self._update(it.id, u.text, {**it.meta, **u.flags})
+            changes.append(Mem0Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, u.note))
+        return self._noted(changes, scanned, complete)
+
+    def _noted(self, changes: list[Mem0Change], scanned: int, complete: bool) -> Mem0Report:
+        """The report, with the daemon's one-correction limit on every line when it has it."""
+        note = one_per_item(self.client) if changes else None
+        return Mem0Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
 
     def add(self, messages: Any, **kwargs: Any) -> Any:
         """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum.
 
         A daemon failure logs one warning per process and adds anyway, unless `strict`.
         """
-        refuse(self.client, _texts(messages), self.session, strict=self.strict)
+        refuse(self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete)
         return self.memory.add(messages, **kwargs)
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)
@@ -225,22 +239,28 @@ class Mem0Connector:
             tag = None if now is None else now.meta.get(META_WITHHELD)
             if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
                 return Outcome("not_restored", why="changed since it was withheld" if now else "the memory is absent")
-            self.memory.update(action.locator, text=original.text, metadata=dict(original.metadata))
+            meta, kept = restore_meta(now.meta, original.metadata)
+            self.memory.update(action.locator, text=original.text, metadata=meta)
             back = self._get(action.locator)
         except Exception as e:
             return Outcome("failed", why=why(e))
         # OSS `update` merges metadata and cannot drop a key (framework-apis/mem0.md): say so.
-        note = (
+        stays = (
             f"{META_WITHHELD} stays in the metadata: this store cannot drop a key"
             if META_WITHHELD in (back.meta if back else ())
             else None
         )
-        return Outcome("restored", readback=back.text if back else None, why=note)
+        return Outcome("restored", readback=back.text if back else None, why=join_notes(kept, stays))
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
         return retrieval_route(
-            self.channel, self._search, queries, id=lambda r: str(r["id"]), text=lambda r: r.get("memory")
+            self.channel,
+            self._search,
+            queries,
+            id=lambda r: str(r["id"]),
+            text=lambda r: r.get("memory"),
+            version=lambda r: route_version(r.get("metadata")),
         )
 
     def _native_search(self, query: str) -> Iterable[Any]:

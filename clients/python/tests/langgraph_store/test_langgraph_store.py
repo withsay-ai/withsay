@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -38,8 +39,17 @@ def marked(text: str, e: Erratum) -> str:
     return f"{body}ERRATUM {e.erratum_id}: {e.reason}; receipt sha256:{e.receipt[7:19]}…"
 
 
+def trail(text: str, e: Erratum) -> dict[str, Any]:
+    """`withsay_digest` and `withsay_corrections` of a strike of `text` under one correction, computed here."""
+    digest = "sha256:" + hashlib.sha256(marked(text, e).encode("utf-8")).hexdigest()
+    return {"withsay_digest": digest, "withsay_corrections": [{"erratum_id": e.erratum_id, "receipt": e.receipt}]}
+
+
 def flags(e: Erratum, original: str) -> dict[str, Any]:
-    return {META_STRUCK: True, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original}
+    return {
+        META_STRUCK: True, META_ERRATUM: e.erratum_id, META_RECEIPT: e.receipt, META_ORIGINAL: original,
+        **trail(original, e),
+    }  # fmt: skip
 
 
 def connector(store: Any, client: Client, **kwargs: Any) -> LangGraphStoreConnector:
@@ -87,13 +97,13 @@ def test_apply_writes_exactly_the_marker_and_flags(
     assert all(store.value(NS, f"k{i}") == {"text": t} for i, t in enumerate(OTHER))
     # Idempotent: the struck item is skipped without asking the daemon, so a second run makes no put.
     asked: list[str] = []
-    real = client.reasserts
+    real = client.reasserts_all
 
-    def reasserts(text: str, session: str | None = None) -> Erratum | None:
+    def reasserts(text: str, session: str | None = None) -> tuple[Erratum, ...]:
         asked.append(text)
         return real(text, session)
 
-    monkeypatch.setattr(client, "reasserts", reasserts)
+    monkeypatch.setattr(client, "reasserts_all", reasserts)
     store.calls.clear()
     assert connector(store, client).strike(apply=True).changes == ()
     assert store.calls_to("put") == []
@@ -117,7 +127,8 @@ def test_dotted_text_key_multiline_and_undo(store: FakeStore, client: Client, er
     u = only(conn.undo(erratum.erratum_id))
     assert (u.id, u.before, u.after, u.applied, u.skipped) == ("memories.u1/m1", struck, text, True, None)
     assert store.value(NS, "m1") == {**old, META_STRUCK: False, META_ERRATUM: erratum.erratum_id,
-                                     META_RECEIPT: erratum.receipt, META_ORIGINAL: ""}  # fmt: skip
+                                     META_RECEIPT: erratum.receipt, META_ORIGINAL: "",
+                                     **trail(text, erratum)}  # fmt: skip
     puts = store.calls_to("put")
     assert len(puts) == 2 and all(a[3] == index and k == {"ttl_passed": False} for a, k in puts)
     # Undone items are live again: the next strike finds them.
