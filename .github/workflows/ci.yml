@@ -203,6 +203,7 @@ jobs:
           - unlearn-mem0-typescript
           - unlearn-multiagent-python
           - unlearn-mcp-otel-python
+          - source-withdrawal-python
     steps:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
