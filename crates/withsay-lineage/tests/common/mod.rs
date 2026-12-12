@@ -71,7 +71,12 @@ impl Led {
     }
 
     /// Appends one predicate; adds `key_id`, `prev_receipt` and `ledger` like the real writer does.
-    pub fn push(&mut self, mut pred: Value) -> String {
+    pub fn push(&mut self, pred: Value) -> String {
+        self.try_push(pred).expect("predicate JSON must decode")
+    }
+
+    /// Like `push`, but hands back the decode error (an unknown claim type, say) instead of panicking.
+    pub fn try_push(&mut self, mut pred: Value) -> Result<String, serde_json::Error> {
         let index = self.entries.len() as u64;
         pred["key_id"] = json!("test-key");
         pred["prev_receipt"] = self
@@ -81,8 +86,7 @@ impl Led {
         pred["ledger"] = json!({"origin": ORIGIN, "index": index});
         let st: Statement = serde_json::from_value(json!({
             "_type": "https://in-toto.io/Statement/v1", "subject": [],
-            "predicateType": withsay_core::PREDICATE_TYPE, "predicate": pred}))
-        .expect("predicate JSON must decode");
+            "predicateType": withsay_core::PREDICATE_TYPE, "predicate": pred}))?;
         let line = serde_json::to_vec(&st).expect("statement serialises");
         let hash = withsay_ledger::receipt_hash(&line);
         self.entries.push(Entry {
@@ -91,7 +95,18 @@ impl Led {
             line,
             statement: Some(st),
         });
-        hash
+        Ok(hash)
+    }
+
+    /// A log line that does not decode: no statement, the hash of its bytes.
+    pub fn push_unreadable(&mut self, line: &[u8]) {
+        let index = self.entries.len() as u64;
+        self.entries.push(Entry {
+            index,
+            hash: withsay_ledger::receipt_hash(line),
+            line: line.to_vec(),
+            statement: None,
+        });
     }
 
     pub fn verdict(

@@ -7,10 +7,14 @@ digraph lineage {
   labelloc=t;
   rankdir=LR;
   node [shape=box];
-  // subject claim correction_taken_back (3)
+  // subject claim correction_taken_back (4)
   subgraph cluster_0 {
     label="origin";
     "boundary:since" [label="3 earlier receipts of this subject are outside the window [not shown]" style="rounded"];
+  }
+  subgraph cluster_3 {
+    label="output";
+    "verdict:4" [label="VERIFIED at #4 in a later session [VERIFIED, same text hash]" ];
   }
   subgraph cluster_4 {
     label="now";

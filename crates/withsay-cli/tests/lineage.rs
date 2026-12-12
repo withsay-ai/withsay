@@ -616,7 +616,7 @@ fn t11_formats_default_name_overwrite_and_stdout() {
 
     // `--out -` writes the document to stdout and creates no file.
     let before = std::fs::read_dir(&w.repo).unwrap().count();
-    let out = w.lineage(&[&w.subject(), "--format", "json", "--out", "-"]);
+    let out = w.lineage(&["E-0001", "--format", "json", "--out", "-"]);
     assert_eq!(out.status.code(), Some(0), "{}", err(&out));
     let d: Value = serde_json::from_str(&stdout(&out)).unwrap();
     assert_eq!(d["schema"], "withsay-lineage/1");

@@ -2410,7 +2410,7 @@
  },
  {
   "id":"cap-hides-one-leak",
-  "why":"Forty-five checks on one route with a single leak among them and a low node cap. The leak stays a node of its own; the older not-observed checks fold into one counted node.",
+  "why":"Forty-five checks on one route with a single leak among them and a low node cap. The leak stays a node of its own; the older not-observed checks fold into one counted node. The declaration node is built from the first of them, so that one receipt stays cited: 39 nodes fold and 38 evidence rows are not held.",
   "tags":["cap-hides","leak-then-quiet"],
   "entries":[
    {
@@ -2758,7 +2758,7 @@
     {"kind":"check","key":"check:40"}
    ],
    "counts":{"check":6,"aggregate":1},
-   "folded":{"nodes":39,"evidence":39}
+   "folded":{"nodes":39,"evidence":38}
   }
  },
  {
@@ -4419,7 +4419,7 @@
     {"kind":"seen_again","from":"*","to":"*","basis":"claim.type+claim.text_sha256"},
     {"kind":"gap","from":"*","to":"*","basis":"none"}
    ],
-   "forbid_substrings":["01J001M8Q2T5V7W9X1Y2Z3A4B5","01J002M8Q2T5V7W9X1Y2Z3A4B5","s-a1","s-b2","notes/deploy.md","MEMORY.md","E-0001","pushed to origin/main","a71b3f2","09:20:00","09:31:00","origin"],
+   "forbid_substrings":["01J001M8Q2T5V7W9X1Y2Z3A4B5","01J002M8Q2T5V7W9X1Y2Z3A4B5","s-a1","s-b2","notes/deploy.md","MEMORY.md","E-0001","pushed to origin/main","a71b3f2","09:20:00","09:31:00","withsay.local"],
    "same_shape_as":"claim-struck-full",
    "redacted_by":"flag",
    "query_absent":true
@@ -4492,7 +4492,7 @@
     {"kind":"seen_again","from":"*","to":"*","basis":"claim.type+claim.text_sha256"},
     {"kind":"gap","from":"*","to":"*","basis":"none"}
    ],
-   "forbid_substrings":["01J001M8Q2T5V7W9X1Y2Z3A4B5","01J002M8Q2T5V7W9X1Y2Z3A4B5","s-a1","s-b2","notes/deploy.md","MEMORY.md","E-0001","pushed to origin/main","a71b3f2","09:20:00","09:31:00","origin"],
+   "forbid_substrings":["01J001M8Q2T5V7W9X1Y2Z3A4B5","01J002M8Q2T5V7W9X1Y2Z3A4B5","s-a1","s-b2","notes/deploy.md","MEMORY.md","E-0001","pushed to origin/main","a71b3f2","09:20:00","09:31:00","withsay.local"],
    "same_doc_as":"redacted-claim",
    "same_doc_except":["input.redacted_by"],
    "redacted_by":"config",

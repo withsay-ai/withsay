@@ -276,6 +276,12 @@ impl<'a> Bld<'a> {
         let cmd = format!("withsay lineage {} --max-nodes 2000", hyg(&s.id));
         let ev_before = self.ev_keys().len();
         let mut fo = FoldMap::default();
+        let before: BTreeMap<String, BTreeSet<usize>> = self
+            .g
+            .nodes
+            .iter()
+            .map(|(k, n)| (k.clone(), n.ev.clone()))
+            .collect();
         if !o.bundle {
             if s.kind == SubjectKind::File {
                 fold::other_files(&mut self.g, &mut fo, &cmd);
@@ -286,6 +292,55 @@ impl<'a> Bld<'a> {
         let ids: BTreeSet<String> = g.nodes.keys().cloned().collect();
         g.edges
             .retain(|(_, a, b), _| ids.contains(a) && ids.contains(b));
+        // A route (and a declaration) cites every check made on it. The checks that were folded are
+        // not held by the page, so their receipts are not cited from here either: `folded.evidence`
+        // counts them, and the aggregate node names their index range.
+        let held: BTreeSet<usize> = g
+            .nodes
+            .values()
+            .filter(|n| !matches!(n.kind, NodeKind::Route | NodeKind::Declaration))
+            .flat_map(|n| n.ev.iter().copied())
+            .collect();
+        let dropped: BTreeSet<usize> = fo
+            .map
+            .keys()
+            .filter_map(|k| before.get(k))
+            .flatten()
+            .copied()
+            .filter(|p| !held.contains(p))
+            .collect();
+        // §14.2 item 15: a receipt whose time is inherited or missing is drawn with the tag
+        // `derived time`; a missing time reads "no time recorded", never 1970.
+        for n in g.nodes.values_mut() {
+            if !matches!(
+                n.kind,
+                NodeKind::Verdict
+                    | NodeKind::Erratum
+                    | NodeKind::Act
+                    | NodeKind::Check
+                    | NodeKind::Use
+            ) {
+                continue;
+            }
+            let Some(&p) = n.ev.iter().next() else {
+                continue;
+            };
+            let basis = self.cx.fx.f[p].basis;
+            if basis != TimeBasis::Probe {
+                n.tags.push("derived time".into());
+            }
+            if basis == TimeBasis::None {
+                n.fields.push(("time".into(), "no time recorded".into()));
+            }
+        }
+        for n in g.nodes.values_mut() {
+            if matches!(n.kind, NodeKind::Route | NodeKind::Declaration) {
+                let kept: BTreeSet<usize> = n.ev.difference(&dropped).copied().collect();
+                if !kept.is_empty() {
+                    n.ev = kept;
+                }
+            }
+        }
         let keys = self.ev_keys();
         let folded = Folded {
             nodes: fo.nodes,
