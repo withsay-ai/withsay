@@ -1,0 +1,13 @@
+[project]
+name = "withsay-example-source-withdrawal"
+version = "0.0.0"
+description = "withsay source withdrawal: one finance document, four agents, one memory store nobody listed, two rounds and an evidence pack"
+requires-python = ">=3.11"
+dependencies = ["withsay"]
+
+# Not a package: `uv run main.py` only needs the environment.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+withsay = { path = "../../clients/python", editable = true }
