@@ -212,7 +212,8 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const states = restored.acted.map((a) => String(a.state)).sort();
   checks.push(line('G', 'restore', `${restored.status}: ${states.join(', ')}`,
     restored.status === 'restored' && readFileSync(notePath, 'utf8') === NOTE && row(fact)?.memory === FACT
-      && back !== undefined && back[0] !== copy && states.includes('restored_new_id')));
+      && row(fact)?.metadata[WITHHELD_KEY] === null && row(fact)?.metadata.source === 'memo' && back !== undefined && back[0] !== copy
+      && states.includes('restored_new_id')));
   console.log(`   note: byte-identical. ${fact}: text exact; metadata ${JSON.stringify(row(fact)!.metadata)}`);
   console.log(`   OSS Mem0 restore sets the \`${WITHHELD_KEY}\` metadata to null and does not restore metadata byte-for-byte (the text is exact)`);
   console.log(`   ${copy} was re-added as ${back?.[0]} (restored_new_id): the old id is not reused, and its history rows stay`);

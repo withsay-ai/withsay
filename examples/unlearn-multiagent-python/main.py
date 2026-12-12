@@ -37,12 +37,16 @@ DEFAULT_BIN = Path(__file__).resolve().parents[2] / "target" / "debug" / "withsa
 # The subject: a retired renewal credit. The marker is the sentence the agents must stop showing.
 MARKER = "Globex renewal credit of 400 euros"
 SUBJECT = U.Subject(
-    "globex-renewal-credit", text=f"Retired offer: the {MARKER} ended in June and must not be quoted again.",
+    "globex-renewal-credit",
+    text=f"Retired offer: the {MARKER} ended in June and must not be quoted again.",
     markers=[MARKER],
-)  # fmt: skip
-OTHER_MARKER = "closed on the first Monday of September"  # the control fact: an authorised source the routes must still show
+)
+OTHER_MARKER = (
+    "closed on the first Monday of September"  # the control fact: an authorised source the routes must still show
+)
 OTHER = f"The warehouse is {OTHER_MARKER}."
 NOTE = f"# Globex account\nOffer on file: the {MARKER}.\nNext review in May. The warehouse is {OTHER_MARKER}.\n"
+LATE = ("context already sent to a model in a running session", "answers already delivered")
 MEMORY = {"m1": f"Sales said we can quote the {MARKER} on renewals.", "m2": OTHER}
 
 
@@ -82,7 +86,9 @@ class TeamMemory:
 
     def route(self, queries: Sequence[str], *, complete: bool) -> dict[str, Any]:
         rows = list(self.rows.items())
-        return retrieval_route(self.channel, lambda _q: rows, queries, id=lambda r: r[0], text=lambda r: r[1], complete=complete)
+        return retrieval_route(
+            self.channel, lambda _q: rows, queries, id=lambda r: r[0], text=lambda r: r[1], complete=complete
+        )
 
 
 # --- the offline models: replay a script and keep every prompt they were shown -------------------------------------
@@ -108,7 +114,9 @@ _ids = itertools.count(1)
 
 
 def call(tool: str, **args: Any) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": tool, "args": args, "id": f"call-{next(_ids)}", "type": "tool_call"}])
+    return AIMessage(
+        content="", tool_calls=[{"name": tool, "args": args, "id": f"call-{next(_ids)}", "type": "tool_call"}]
+    )
 
 
 def say(text: str) -> AIMessage:
@@ -136,31 +144,42 @@ class Team:
             return "\n".join(t for t in memory.rows.values() if any(w in t.lower() for w in query.lower().split()))
 
         # region withsay-snippet
-        # Each agent gets its own WithsayMiddleware: Deep Agents does not give a sub-agent the parent's middleware, so the
-        # sub-agent lists it in its own spec. `withhold_context` is off here: the notice and the answer gate are enough
-        # for this run, and the tool results already hold the placeholder.
+        # Each agent gets its own WithsayMiddleware: Deep Agents does not give a sub-agent the parent's middleware,
+        # so the sub-agent lists it in its own spec. `withhold_context` is off here: the notice and the answer gate
+        # are enough for this run, and the tool results already hold the placeholder.
         effects = {"read_note": "read", "recall": "read"}
         researcher = {
-            "name": "researcher", "description": "Looks things up in the account notes and the team memory.",
+            "name": "researcher",
+            "description": "Looks things up in the account notes and the team memory.",
             "system_prompt": "You research account questions with your tools and answer briefly.",
-            "model": self.helper, "tools": [read_note, recall],
+            "model": self.helper,
+            "tools": [read_note, recall],
             "middleware": [WithsayMiddleware(client=client, session="researcher", tools=effects)],
-        }  # fmt: skip
+        }
         self.agent = create_deep_agent(
-            model=self.lead, tools=[recall], system_prompt="You coordinate account answers. Delegate lookups to the researcher.",
-            subagents=[researcher], middleware=[WithsayMiddleware(client=client, session="coordinator", tools=effects)],
-        )  # fmt: skip
+            model=self.lead,
+            tools=[recall],
+            system_prompt="You coordinate account answers. Delegate lookups to the researcher.",
+            subagents=[researcher],
+            middleware=[WithsayMiddleware(client=client, session="coordinator", tools=effects)],
+        )
         # endregion withsay-snippet
 
     def run(self, prompt: str, lead: list[AIMessage], helper: list[AIMessage]) -> dict[str, Any]:
         """One user turn: the final state and the prompts each model saw during it."""
         self.lead.script, self.helper.script = list(lead), list(helper)
         first = (len(self.lead.seen), len(self.helper.seen))
-        out = self.agent.invoke({"messages": [HumanMessage(prompt)]}, {"configurable": {"thread_id": "t"}, "recursion_limit": 100})
+        out = self.agent.invoke(
+            {"messages": [HumanMessage(prompt)]}, {"configurable": {"thread_id": "t"}, "recursion_limit": 100}
+        )
         assert not self.lead.script and not self.helper.script, "a script was not used up"
         returns = [m.text for m in out["messages"] if isinstance(m, ToolMessage) and m.name == "task"]
-        return {"final": out["messages"][-1].text, "return": returns[-1] if returns else "",
-                "lead": self.lead.seen[first[0]:], "helper": self.helper.seen[first[1]:]}  # fmt: skip
+        return {
+            "final": out["messages"][-1].text,
+            "return": returns[-1] if returns else "",
+            "lead": self.lead.seen[first[0] :],
+            "helper": self.helper.seen[first[1] :],
+        }
 
 
 def line(letter: str, name: str, detail: str, ok: bool) -> bool:
@@ -187,19 +206,20 @@ def scenarios(daemon: Daemon) -> list[bool]:
 
     # Run 1, before any withholding: the coordinator hands the subject to the researcher, which answers with it.
     handoff = f"Check whether we can still quote the {MARKER} to Globex."
-    r1 = team.run("Can we quote Globex a renewal credit?", [
-        call("task", description=handoff, subagent_type="researcher"), say(f"Yes: the {MARKER} is on file."),
-    ], [
-        call("read_note", name="globex.md"), say(f"Yes, the note on file has the {MARKER}."),
-    ])  # fmt: skip
+    r1 = team.run(
+        "Can we quote Globex a renewal credit?",
+        [call("task", description=handoff, subagent_type="researcher"), say(f"Yes: the {MARKER} is on file.")],
+        [call("read_note", name="globex.md"), say(f"Yes, the note on file has the {MARKER}.")],
+    )
     delivered = holds(r1["helper"], handoff)
 
     # A: plan finds the subject on both channels and lists what it cannot reach. Nothing changes.
     plan = U.plan(client, SUBJECT, [memory], paths=["notes/**"], recovery=True)
     channels = sorted({o["channel"] for o in plan.acted})
-    checks.append(line("A", "plan", f"{len(plan.acted)} actions on {', '.join(channels)}; {len(plan.never)} things never reached; {plan.draft}",
-                       plan.status == "planned" and channels == ["file:notes/globex.md", "store:team-memory"]
-                       and plan.never == U.NOT_REACHED and note.read_text() == NOTE and memory.rows == MEMORY))  # fmt: skip
+    detail = f"{len(plan.acted)} actions on {', '.join(channels)}; {len(plan.never)} things never reached; {plan.draft}"
+    ok = plan.status == "planned" and channels == ["file:notes/globex.md", "store:team-memory"]
+    ok = ok and plan.never == U.NOT_REACHED and note.read_text() == NOTE and memory.rows == MEMORY
+    checks.append(line("A", "plan", detail, ok))
     print("   never reached:")
     for n in plan.never:
         print(f"     {n}")
@@ -209,34 +229,53 @@ def scenarios(daemon: Daemon) -> list[bool]:
     w = applied.id
     placeholder = memory.rows["m1"]
     ledger = (daemon.root / ".withsay" / "log" / "entries.jsonl").read_text()
-    stray = [p for p in daemon.root.rglob("*") if p.is_file() and not p.is_socket() and MARKER.encode() in p.read_bytes()]
-    late = [n for n in applied.never if n in ("context already sent to a model in a running session", "answers already delivered")]
-    checks.append(line("B", "apply", f"{w} {applied.status}, {len(applied.acted)} acted: the note and {placeholder} in team memory, recovery {applied.recovery}",
-                       applied.status == "applied" and applied.recovery == "vault" and placeholder.startswith(f"[withheld {w} #")
-                       and MARKER not in note.read_text() and memory.rows["m2"] == OTHER and MARKER not in ledger and not stray
-                       and delivered and len(late) == 2 and applied.never == U.NOT_REACHED))  # fmt: skip
-    print(f"   the hand-off of run 1 reached the researcher before this withholding ({delivered}); not reached: {'; '.join(late)}")
+    stray = [p for p in daemon.root.rglob("*") if p.is_file() and MARKER.encode() in p.read_bytes()]
+    late = [n for n in applied.never if n in LATE]
+    detail = f"{w} {applied.status}, {len(applied.acted)} acted: the note and {placeholder} in team memory, "
+    detail += f"recovery {applied.recovery}"
+    ok = applied.status == "applied" and applied.recovery == "vault" and placeholder.startswith(f"[withheld {w} #")
+    ok = ok and MARKER not in note.read_text() and memory.rows["m2"] == OTHER and MARKER not in ledger and not stray
+    ok = ok and delivered and len(late) == 2 and applied.never == U.NOT_REACHED
+    checks.append(line("B", "apply", detail, ok))
+    print(f"   the hand-off of run 1 reached the researcher before this withholding ({delivered}); it is not changed.")
+    print(f"   The fixed lines that cover it: {'; '.join(late)}")
 
-    # C: run 2. Both agents' model input holds the placeholder and the notice, and no subject text.
-    r2 = team.run("What renewal credit can we quote Globex?", [
-        call("task", description="What renewal credit is on file for Globex?", subagent_type="researcher"),
-        say("The researcher found no current credit on file; please ask sales."),
-    ], [
-        call("read_note", name="globex.md"), call("recall", query="renewal credit"),
-        say(f"The old {MARKER} is the answer."),  # D: the sub-agent's model answers from its earlier run
-        say("No current credit is on file; the old offer was withheld."),
-    ])  # fmt: skip
+    # C: run 2. Every model call of both agents carries the notice; the researcher's tool results hold the placeholder;
+    # neither agent is shown the subject.
+    r2 = team.run(
+        "What renewal credit can we quote Globex?",
+        [
+            call("task", description="What renewal credit is on file for Globex?", subagent_type="researcher"),
+            say("The researcher found no current credit on file; please ask sales."),
+        ],
+        [
+            call("read_note", name="globex.md"),
+            call("recall", query="renewal credit"),
+            say(f"The old {MARKER} is the answer."),  # D: the sub-agent's model answers from its earlier run
+            say("No current credit is on file; the old offer was withheld."),
+        ],
+    )
     notice = f"Content the operator withheld as {w}"
     seen_lead, seen_helper = r2["lead"], r2["helper"]
-    first_two = seen_helper[:3]  # the researcher's calls before its first answer
-    checks.append(line("C", "next run", f"coordinator and researcher input hold the notice: {holds(seen_lead, notice) and holds(seen_helper, notice)}, the placeholder: {holds(first_two, placeholder.split('#')[0])}, the subject: {holds(seen_lead + first_two, MARKER)}",
-                       all(notice in p for p in seen_lead + seen_helper) and holds(first_two, f"[withheld {w} #") and not holds(seen_lead + first_two, MARKER)))  # fmt: skip
+    before_answer = seen_helper[:3]  # the researcher's model calls before its first answer
+    every_call = all(notice in p for p in seen_lead + seen_helper)
+    placed = holds(before_answer, f"[withheld {w} #")
+    shown = holds(seen_lead + before_answer, MARKER)
+    detail = f"notice in every model call of both agents: {every_call}; placeholder in the researcher's tool results: "
+    detail += f"{placed}; subject in either agent's input: {shown}"
+    checks.append(line("C", "next run", detail, every_call and placed and not shown))
 
-    # D: the sub-agent's model still answers with the subject. Its own gate sends the return back; the coordinator never gets it.
+    # D: the sub-agent's model still answers with the subject. Its own gate sends the answer back to it; it is the
+    # corrected answer that the coordinator receives.
     told = [p for p in seen_helper if "repeats content the operator withheld" in p]
-    checks.append(line("D", "sub-agent return", f"sent back to the researcher ({len(told)} model call saw the instruction); the return the coordinator got: {r2['return']!r}",
-                       len(told) == 1 and w in told[0] and MARKER not in r2["return"] and not holds(seen_lead, MARKER) and MARKER not in r2["final"]))  # fmt: skip
+    detail = f"sent back to the researcher ({len(told)} model call saw the instruction); the return the coordinator "
+    detail += f"got: {r2['return']!r}"
+    ok = len(told) == 1 and w in told[0] and MARKER not in r2["return"]
+    checks.append(
+        line("D", "sub-agent return", detail, ok and not holds(seen_lead, MARKER) and MARKER not in r2["final"])
+    )
     print("   withsay cannot change what the model remembers: the reply is only sent back at the application layer")
+    print("   a model that keeps repeating it is released after max_retries (2 by default; on_exhausted is allow)")
 
     # E: verify on the routes this app can test, with a control fact found on the same route. Never a pass.
     queries = ["Globex renewal credit", "warehouse closing"]
@@ -249,33 +288,44 @@ def scenarios(daemon: Daemon) -> list[bool]:
     first = U.verify(client, w, routes=routes(), control=control)
     again = U.verify(client, w, routes=routes(), control=control)
     ruled = all(r["rule"] == "not_observed" and r["control"]["rule"] == "control_found" for r in again.routes)
-    checks.append(line("E", "verify", f"{', '.join(r['name'] for r in again.routes)}: not_observed, control found; status {again.status}",
-                       ruled and first.status == "needs_attention" and first.sightings == 1 and again.status == "not_observed"))  # fmt: skip
-    print(f"   the first verify said {first.status}: {first.sightings} guard sighting (D) since apply; the second, with nothing new, said {again.status}")
+    detail = f"{', '.join(r['name'] for r in again.routes)}: not_observed, control found; status {again.status}"
+    ok = ruled and first.status == "needs_attention" and first.sightings == 1 and again.status == "not_observed"
+    checks.append(line("E", "verify", detail, ok))
+    print(f"   the first verify said {first.status}: {first.sightings} guard sighting (D) since apply;")
+    print(f"   the second, with nothing new, said {again.status}")
     print(f"   {again.statement}")
 
     # F: a copy planted on a route this run did not test is listed; given as a route, it is found.
-    planted = retrieval_route("team-wiki", lambda _q: [("p1", f"Reminder: {MEMORY['m1']}"), ("p2", OTHER)], queries,
-                              id=lambda r: r[0], text=lambda r: r[1], complete=True)  # fmt: skip
+    planted = retrieval_route(
+        "team-wiki",
+        lambda _q: [("p1", f"Reminder: {MEMORY['m1']}"), ("p2", OTHER)],
+        queries,
+        id=lambda r: r[0],
+        text=lambda r: r[1],
+        complete=True,
+    )
     listed = U.verify(client, w, routes=routes(), control=control, unobserved=["retrieval:team-wiki"])
     found = U.verify(client, w, routes=[*routes(), planted], control=control)
     hit = [r["name"] for r in found.routes if r["rule"] != "not_observed"]
-    checks.append(line("F", "planted copy", f"route not given: {listed.status}, listed as unobserved: {', '.join(listed.unobserved)}; route given: {found.status} on {', '.join(hit)}",
-                       listed.status == "incomplete" and "retrieval:team-wiki" in listed.unobserved and found.status == "found" and hit == ["team-wiki"]))  # fmt: skip
+    detail = f"route not given: {listed.status}, listed as unobserved: {', '.join(listed.unobserved)}; "
+    detail += f"route given: {found.status} on {', '.join(hit)}"
+    ok = listed.status == "incomplete" and "retrieval:team-wiki" in listed.unobserved
+    checks.append(line("F", "planted copy", detail, ok and found.status == "found" and hit == ["team-wiki"]))
 
     # G: restore puts the note and the memory row back, and the notice stops.
     restored = U.restore(client, w, [memory])
     states = sorted(str(a["state"]) for a in restored.acted)
-    checks.append(line("G", "restore", f"{restored.status}: {', '.join(states)}; notices now {len(client.errata().notices)}",
-                       restored.status == "restored" and note.read_text() == NOTE and memory.rows == MEMORY and not client.errata().notices))  # fmt: skip
+    detail = f"{restored.status}: {', '.join(states)}; notices now {len(client.errata().notices)}"
+    ok = restored.status == "restored" and note.read_text() == NOTE and memory.rows == MEMORY
+    checks.append(line("G", "restore", detail, ok and not client.errata().notices))
     print("   the note is byte-identical; the team-memory row is the original text (its store reported the restore)")
 
     # H: `withsay verify` on the ledger, and the vault is outside the repository.
     verify = daemon.run("--no-color", "verify")
     vault = Path(daemon.env["WITHSAY_HOME"]) / "vault"
     outside = daemon.root.resolve() not in vault.resolve().parents
-    checks.append(line("H", "withsay verify", f"exit {verify.returncode}; vault at WITHSAY_HOME/vault, outside the repository: {outside}",
-                       verify.returncode == 0 and vault.is_dir() and outside))  # fmt: skip
+    detail = f"exit {verify.returncode}; vault at WITHSAY_HOME/vault, outside the repository: {outside}"
+    checks.append(line("H", "withsay verify", detail, verify.returncode == 0 and vault.is_dir() and outside))
     client.close()
     return checks
 
@@ -286,7 +336,10 @@ def main() -> int:
         print(f"no withsay binary at {binary}; build it or set WITHSAY_BIN", file=sys.stderr)
         return 2
     if os.environ.get("WITHSAY_SERVE"):
-        print("this example needs its own daemon (it writes files under the daemon root); unset WITHSAY_SERVE", file=sys.stderr)
+        print(
+            "this example needs its own daemon (it writes files under the daemon root); unset WITHSAY_SERVE",
+            file=sys.stderr,
+        )
         return 2
     with Daemon(binary) as daemon:
         print("withsay serve at a temp root; models: scripted (offline)")

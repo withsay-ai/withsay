@@ -93,7 +93,8 @@ every line ok
 
 - **OSS Mem0 restore sets the `withsay_withheld` metadata to null and does not restore metadata byte-for-byte (the text
   is exact).** `Memory.update` merges metadata flat, so a key cannot be dropped: after `restore`, `m1` keeps
-  `withsay_withheld: null` next to its original keys, and the result says so in `why`. On the platform `MemoryClient` the
+  `withsay_withheld: null` next to its original keys. The connector reports that in its `Outcome.why`; the result
+  `restore` returns does not carry that text back, so the example prints the metadata itself. On the platform `MemoryClient` the
   connector sends the exact original metadata; whether the platform merges or replaces it is not confirmed here.
 - `delete` mode drops the row from that store only. The restore is a new memory (`restored_new_id`): its id is new,
   its history starts again, and the old id's history rows stay. Anything that held the old id (a link, a cache) is

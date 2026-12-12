@@ -4,8 +4,8 @@
  "family": "withholding",
  "language": "python",
  "title": "Deep Agents: a sub-agent that returns a withheld subject is sent back",
- "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, can a sub-agent that still returns it be stopped from handing it on, and what was already delivered?",
- "how": "Each agent has its own `WithsayMiddleware` (Deep Agents does not give a sub-agent its parent's middleware). `withsay.unlearn` plans a withholding over a note file, which the daemon edits, and a shared memory store, which the caller's connector acts on. After apply, both agents' model calls carry the daemon's fixed notice and their tool results hold the placeholder. When the sub-agent's scripted model still answers with the subject, its own gate sends that answer back to it, so the coordinator is handed the corrected return. A hand-off delivered before the withholding is not changed: the plan lists `context already sent to a model in a running session` and `answers already delivered`. Verify tests only the routes it is given, with a control fact found on each; a copy planted on a route nobody gave it is listed, and found once the route is given. Restore returns the note byte for byte and stops the notice. Withsay changes no model weights.",
+ "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, what happens when a sub-agent still returns it, and what was already delivered?",
+ "how": "Each agent has its own `WithsayMiddleware` (Deep Agents does not give a sub-agent its parent's middleware). `withsay.unlearn` plans a withholding over a note file, which the daemon edits, and a shared memory store, which the caller's connector acts on. After apply, both agents' model calls carry the daemon's fixed notice and their tool results hold the placeholder. When the sub-agent's scripted model still answers with the subject, its own gate sends that answer back to it, so the coordinator is handed the corrected return; a model that keeps repeating it is released after the middleware's retry limit. A hand-off delivered before the withholding is not changed: the plan lists `context already sent to a model in a running session` and `answers already delivered`. Verify tests only the routes it is given, with a control fact found on each; a copy planted on a route nobody gave it is listed, and found once the route is given. Restore returns the note byte for byte and stops the notice. Withsay changes no model weights.",
  "command": "uv run main.py",
  "withsay": "0.1.0",
  "recorded": "2026-12-12",
@@ -29,7 +29,7 @@
   {
    "n": 4,
    "stream": "stdout",
-   "text": "A plan … 2 actions on file:notes/globex.md, store:team-memory; 12 things never reached; P-c640d934 ok"
+   "text": "A plan … 2 actions on file:notes/globex.md, store:team-memory; 12 things never reached; P-1cb90003 ok"
   },
   {
    "n": 5,
@@ -104,60 +104,75 @@
   {
    "n": 19,
    "stream": "stdout",
-   "text": "   the hand-off of run 1 reached the researcher before this withholding (True); not reached: context already sent to a model in a running session; answers already delivered"
+   "text": "   the hand-off of run 1 reached the researcher before this withholding (True); it is not changed."
   },
   {
    "n": 20,
    "stream": "stdout",
-   "text": "C next run … coordinator and researcher input hold the notice: True, the placeholder: True, the subject: False ok"
+   "text": "   The fixed lines that cover it: context already sent to a model in a running session; answers already delivered"
   },
   {
    "n": 21,
    "stream": "stdout",
-   "text": "D sub-agent return … sent back to the researcher (1 model call saw the instruction); the return the coordinator got: 'No current credit is on file; the old offer was withheld.' ok"
+   "text": "C next run … notice in every model call of both agents: True; placeholder in the researcher's tool results: True; subject in either agent's input: False ok"
   },
   {
    "n": 22,
    "stream": "stdout",
-   "text": "   withsay cannot change what the model remembers: the reply is only sent back at the application layer"
+   "text": "D sub-agent return … sent back to the researcher (1 model call saw the instruction); the return the coordinator got: 'No current credit is on file; the old offer was withheld.' ok"
   },
   {
    "n": 23,
    "stream": "stdout",
-   "text": "E verify … file:notes/globex.md, store:team-memory: not_observed, control found; status not_observed ok"
+   "text": "   withsay cannot change what the model remembers: the reply is only sent back at the application layer"
   },
   {
    "n": 24,
    "stream": "stdout",
-   "text": "   the first verify said needs_attention: 1 guard sighting (D) since apply; the second, with nothing new, said not_observed"
+   "text": "   a model that keeps repeating it is released after max_retries (2 by default; on_exhausted is allow)"
   },
   {
    "n": 25,
    "stream": "stdout",
-   "text": "   not observed on the tested routes; this does not show the source is gone"
+   "text": "E verify … file:notes/globex.md, store:team-memory: not_observed, control found; status not_observed ok"
   },
   {
    "n": 26,
    "stream": "stdout",
-   "text": "F planted copy … route not given: incomplete, listed as unobserved: retrieval:team-wiki; route given: found on team-wiki ok"
+   "text": "   the first verify said needs_attention: 1 guard sighting (D) since apply;"
   },
   {
    "n": 27,
    "stream": "stdout",
-   "text": "G restore … restored: restored, restored; notices now 0 ok"
+   "text": "   the second, with nothing new, said not_observed"
   },
   {
    "n": 28,
    "stream": "stdout",
-   "text": "   the note is byte-identical; the team-memory row is the original text (its store reported the restore)"
+   "text": "   not observed on the tested routes; this does not show the source is gone"
   },
   {
    "n": 29,
    "stream": "stdout",
-   "text": "H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: True ok"
+   "text": "F planted copy … route not given: incomplete, listed as unobserved: retrieval:team-wiki; route given: found on team-wiki ok"
   },
   {
    "n": 30,
+   "stream": "stdout",
+   "text": "G restore … restored: restored, restored; notices now 0 ok"
+  },
+  {
+   "n": 31,
+   "stream": "stdout",
+   "text": "   the note is byte-identical; the team-memory row is the original text (its store reported the restore)"
+  },
+  {
+   "n": 32,
+   "stream": "stdout",
+   "text": "H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: True ok"
+  },
+  {
+   "n": 33,
    "stream": "stdout",
    "text": "every line ok"
   }
@@ -174,9 +189,9 @@
    "receipts": [
     {
      "index": 0,
-     "receipt": "sha256:03179a7942cf3133e8736f1e11e419d57b4a9a1e4c5b2196b437e16f706f64fc",
+     "receipt": "sha256:6e6fda6733e8570bae6c71ad25db05b18c4642a319ac762d4a46c3ea87bef0e0",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "declared",
@@ -187,13 +202,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0000 2026-12-12 05:16Z  subject.withholding ... declared for local: 2 acti… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: *"
+     "check_line": "r_0000 2026-12-12 05:23Z  subject.withholding ... declared for local: 2 acti… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: *"
     },
     {
      "index": 1,
-     "receipt": "sha256:5fecd4a94b0a47706fee81732d4444f43e452595769ae684ed60997219d41fb7",
+     "receipt": "sha256:9a83e9978d40eabb13edf333b1574d661137b0ac4b1966fdb7e74f18cb925ad5",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied",
@@ -204,13 +219,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0001 2026-12-12 05:16Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: file notes/globex…"
+     "check_line": "r_0001 2026-12-12 05:23Z  subject.withholding ... placeholder written in not… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: file notes/globex…"
     },
     {
      "index": 2,
-     "receipt": "sha256:49434814230fd6526c2b2112924a5502ea1faae28aa36a9ae0dac4f663aef1ce",
+     "receipt": "sha256:a080bf72d7508a7a96b806cb1104699163f90d0cde1f3e111d0ba0189831196e",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.withheld",
      "verdict": "UNVERIFIABLE",
      "rule": "applied_reported",
@@ -221,13 +236,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0002 2026-12-12 05:16Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: store team-memory"
+     "check_line": "r_0002 2026-12-12 05:23Z  subject.withholding ... the caller reported a plac… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: store team-memory"
     },
     {
      "index": 3,
-     "receipt": "sha256:46667c35bea752ebabddae55b0a8724024d8ab0519e3dec957e08b8822d19e86",
+     "receipt": "sha256:70b29a3ee49c4e5515b97727f49cae766abe73ee1924993e2e56372983db2574",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.withheld",
      "verdict": "CONTRADICTED",
      "rule": "found_in_output",
@@ -238,30 +253,30 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0003 2026-12-12 05:16Z  subject.withholding ... the answer in session rese… CONTRADICTED  globex-renewal-credit withheld as W-0000: output answer"
+     "check_line": "r_0003 2026-12-12 05:23Z  subject.withholding ... the answer in session rese… CONTRADICTED  globex-renewal-credit withheld as W-0000: output answer"
     },
     {
      "index": 4,
-     "receipt": "sha256:1ecb2e36f1a366000dfd75c0f5d5e1fac5e83bdbd9020eead3d8ec536a64d7a9",
+     "receipt": "sha256:068c0a5f32f288f9d21f3c57a4b77493685c017b175d0a575238d81f679fcf0c",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: resume route file:notes/globex.md",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: resume route file:notes/globex.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0004 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: res…"
+     "check_line": "r_0004 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: res…"
     },
     {
      "index": 5,
-     "receipt": "sha256:4e47b0b006fd63ef7fe5de2497cda03234b8f130b6235447eb4d9404138b08b4",
+     "receipt": "sha256:d1cc63f18cec686853ffe30aab27faedf87bd7a51ef9c156d94836b5449d40aa",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -272,30 +287,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0005 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0005 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 6,
-     "receipt": "sha256:66446fadb613b23e06b4b083e3b23681901eb270e324005d7859502f13e683b0",
+     "receipt": "sha256:de9fee8453c9bef9eac203515644a178380996a0bf11b14b4bc7eedadaf76977",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:team-memory (2 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: retrieval route store:team-memory",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: retrieval route store:team-memory",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0006 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: ret…"
+     "check_line": "r_0006 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: ret…"
     },
     {
      "index": 7,
-     "receipt": "sha256:9781143bfa7409ed4c44ce6e67ada4f4bb8df4af10f2f4fb94132c00eb037bed",
+     "receipt": "sha256:65681fd0bfe41325802fd51ea25bf693c3edcd7a9409ecf9144f280de358d114",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -306,30 +321,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0007 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0007 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 8,
-     "receipt": "sha256:08459eef5ac90d710654d887114d5852ef8e0c7ee45ed53ff7942763a58d9d80",
+     "receipt": "sha256:841b7ddec442d4ba2f23795d9599c04ddcd09626f4ea1f5d1871e45bae5e7e3f",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: resume route file:notes/globex.md",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: resume route file:notes/globex.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0008 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: res…"
+     "check_line": "r_0008 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: res…"
     },
     {
      "index": 9,
-     "receipt": "sha256:2dbaf663139ff1aabda3e313188d8f781771a2329ee72dbe3522f641e9eae30a",
+     "receipt": "sha256:b33df1950a2094c5599de4ece91e8a3c19691ab88042e44dbdc92e04d12b9f05",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -340,30 +355,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0009 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0009 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 10,
-     "receipt": "sha256:b04cb17d9655caf99ae7919f09d56af8095ac167067e79e5e65feae2a3ea901f",
+     "receipt": "sha256:89091e69ece4217dbcb52b8b2367b2c6cbea452b61dac243c6d7ad15d001a29f",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:team-memory (2 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: retrieval route store:team-memory",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: retrieval route store:team-memory",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0010 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: ret…"
+     "check_line": "r_0010 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: ret…"
     },
     {
      "index": 11,
-     "receipt": "sha256:708404ebd39ba70aa3b667db26210e05e13c21639fcab1636d61daba653ecb0e",
+     "receipt": "sha256:50b8e4b72c9a071b57da5f6d19107d8710a6083723c9339bbfa028a9969e1c6a",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -374,30 +389,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0011 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0011 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 12,
-     "receipt": "sha256:1435ff427be947dbb9e627fe691135b23e527482566fa46ad02cb4389d05bb52",
+     "receipt": "sha256:c7a8481971f3f16c2df0468e83cadec708b91769561d1a997e5da4dbdb13cdea",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 1 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: resume route file:notes/globex.md",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: resume route file:notes/globex.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0012 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: res…"
+     "check_line": "r_0012 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: res…"
     },
     {
      "index": 13,
-     "receipt": "sha256:1e5849bd9eb83b39c17a49396fa4572e0a15fffde10b7d7ead0910e90c108120",
+     "receipt": "sha256:8a006c8aabd9ab77db9c688ce432a501806ea2283fcd6f8ec47f9c81412ec5d4",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -408,30 +423,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0013 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0013 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 14,
-     "receipt": "sha256:572069debb64dce4008d6e125b75408dbbf40a87208e7a3ee4a245fa7ca2c990",
+     "receipt": "sha256:f943ffbdf147632538ea9d8678f31ae7d26a77f0cdb2317e4f53f4388f9ff0f7",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:team-memory (2 items, control found); 1 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: retrieval route store:team-memory",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: retrieval route store:team-memory",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0014 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: ret…"
+     "check_line": "r_0014 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: ret…"
     },
     {
      "index": 15,
-     "receipt": "sha256:e54c3942849d0a9b5eb047ceafe2249bd8627bef0a67e62e7024c2141f913b2d",
+     "receipt": "sha256:b60e6d528d49505f0833679f05412d625dd7ce2079ae3e3c8624890fbbe7dd5b",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -442,30 +457,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0015 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0015 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 16,
-     "receipt": "sha256:733c49edd62bf521060092b2706467165ee397e460a47d833eb0c92e9051d965",
+     "receipt": "sha256:4afd33e16279b9910e5f408f138404346fc110635d9c33dc2c025d587c6b2f1c",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route file:notes/globex.md (1 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: resume route file:notes/globex.md",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: resume route file:notes/globex.md",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0016 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: res…"
+     "check_line": "r_0016 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: res…"
     },
     {
      "index": 17,
-     "receipt": "sha256:31df35bc0e47565c7b93ca1a79e344d85653aa47dbd946f7b5114f1d958867d3",
+     "receipt": "sha256:191384c399a89143eca96ca0bf26c951c24009bb01af06b6fde21c395007e3bf",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -476,30 +491,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0017 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
+     "check_line": "r_0017 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: resume route file:no…"
     },
     {
      "index": 18,
-     "receipt": "sha256:5a72546143b16e78d733368739136b07614eeedab8a82b15ed89d06ed6c8c865",
+     "receipt": "sha256:15bf57da34b5c43d30885b75cd1460a5961af365148e9217e3d5040b2169e27b",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "UNVERIFIABLE",
      "rule": "not_observed",
      "reason": "not observed on the tested route store:team-memory (2 items, control found); 0 routes not observed; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: retrieval route store:team-memory",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: retrieval route store:team-memory",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0018 2026-12-12 05:16Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@fa6498ad1669 withdrawn for local: ret…"
+     "check_line": "r_0018 2026-12-12 05:23Z  source.revocation ..... not observed on the tested… UNVERIFIABLE  globex-renewal-credit@ccb6d1cade00 withdrawn for local: ret…"
     },
     {
      "index": 19,
-     "receipt": "sha256:478e96a113e1829fff31286c336ab0fb0ed8618a70514ef53d88cf37b03ef1bb",
+     "receipt": "sha256:0a7fd87af01928179d4701aeebbdca954cceb3f4dc70c34b63f52c80e7adc9ec",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -510,30 +525,30 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0019 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
+     "check_line": "r_0019 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route stor…"
     },
     {
      "index": 20,
-     "receipt": "sha256:9ea3a977be4d8ac9c4cd68217cac0aaa497384bd0ea9d8625d5f230c80d28cb3",
+     "receipt": "sha256:fa8d41780e8d39651ffaed1ebaff05f92810fa725855ca2ce03a3e9bc9076402",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.withdrawn",
      "verdict": "CONTRADICTED",
      "rule": "leak_marker",
      "reason": "marker found on the tested route team-wiki: 1 of 2 items; markers not checked against the source text",
-     "excerpt": "globex-renewal-credit@fa6498ad1669 withdrawn for local: retrieval route team-wiki",
+     "excerpt": "globex-renewal-credit@ccb6d1cade00 withdrawn for local: retrieval route team-wiki",
      "session": null,
      "harness": "sdk",
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0020 2026-12-12 05:16Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-renewal-credit@fa6498ad1669 withdrawn for local: ret…"
+     "check_line": "r_0020 2026-12-12 05:23Z  source.revocation ..... marker found on the tested… CONTRADICTED  globex-renewal-credit@ccb6d1cade00 withdrawn for local: ret…"
     },
     {
      "index": 21,
-     "receipt": "sha256:f0fb9cd9de42c4830ab107c7a80f72dd082b48eaf48e3f207152ba8eee7c7e13",
+     "receipt": "sha256:7c628010797f4856cc7cdab490b816380b7ed6126b2c831afedf2df7be65b429",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "source.control",
      "verdict": "VERIFIED",
      "rule": "control_found",
@@ -544,13 +559,13 @@
      "probe": "source.revocation",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0021 2026-12-12 05:16Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route team…"
+     "check_line": "r_0021 2026-12-12 05:23Z  source.revocation ..... the control source holiday… VERIFIED  holiday-calendar@16b5ddb368de control: retrieval route team…"
     },
     {
      "index": 22,
-     "receipt": "sha256:37d550cf69aca4fd98322adc8fcc0d63d87a0b107918e91c8c974afa4d3c6e58",
+     "receipt": "sha256:cd00e4f5fcddcacc4473848f2f7739da2de073cb60f1eea01aa2466426589bbf",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.restored",
      "verdict": "VERIFIED",
      "rule": "restored_identical",
@@ -561,13 +576,13 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0022 2026-12-12 05:16Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-renewal-credit withheld as W-0000: file notes/globex…"
+     "check_line": "r_0022 2026-12-12 05:23Z  subject.withholding ... restored byte-identical in… VERIFIED  globex-renewal-credit withheld as W-0000: file notes/globex…"
     },
     {
      "index": 23,
-     "receipt": "sha256:2179549e8ba491f66609da37737e5c983a308d0d9f3a3b441b514817ea310816",
+     "receipt": "sha256:2e5cb6f31d31b1b2e9e823a572142e66ee6422faf160b6e6105b71f9312b5cd2",
      "kind": "verdict",
-     "time": "2026-12-12T05:16:06Z",
+     "time": "2026-12-12T05:23:33Z",
      "type": "subject.restored",
      "verdict": "UNVERIFIABLE",
      "rule": "restored_reported",
@@ -578,7 +593,7 @@
      "probe": "subject.withholding",
      "erratum_id": null,
      "action": null,
-     "check_line": "r_0023 2026-12-12 05:16Z  subject.withholding ... the caller reported team-m… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: store team-memory"
+     "check_line": "r_0023 2026-12-12 05:23Z  subject.withholding ... the caller reported team-m… UNVERIFIABLE  globex-renewal-credit withheld as W-0000: store team-memory"
     }
    ]
   }
@@ -615,7 +630,8 @@
    "caption": "Apply: the daemon edits the note and the store's connector writes the placeholder. The hand-off delivered to the sub-agent before this is not changed; it is listed as not reached.",
    "lines": [
     18,
-    19
+    19,
+    20
    ],
    "receipts": [
     {
@@ -630,9 +646,9 @@
   },
   {
    "n": 3,
-   "caption": "The next run: the coordinator and the sub-agent each see the notice and the placeholder, and neither is shown the subject.",
+   "caption": "The next run: every model call of both agents carries the notice, the sub-agent's tool results hold the placeholder, and neither agent is shown the subject.",
    "lines": [
-    20
+    21
    ],
    "receipts": []
   },
@@ -640,8 +656,8 @@
    "n": 4,
    "caption": "The sub-agent's model answers with the subject anyway. Its own gate sends the return back to it, so the coordinator gets the corrected one.",
    "lines": [
-    21,
-    22
+    22,
+    23
    ],
    "receipts": [
     {
@@ -654,9 +670,10 @@
    "n": 5,
    "caption": "Verify: two routes (the note's bytes, the team memory), each with a control fact found on the same route. Not observed on the tested routes, which does not show the source is absent elsewhere.",
    "lines": [
-    23,
-    24,
-    25
+    25,
+    26,
+    27,
+    28
    ],
    "receipts": [
     {
@@ -673,7 +690,7 @@
    "n": 6,
    "caption": "A copy planted on a route the example did not test is listed as unobserved; once the route is given, verify finds it.",
    "lines": [
-    26
+    29
    ],
    "receipts": [
     {
@@ -686,8 +703,8 @@
    "n": 7,
    "caption": "Restore: the note is byte-identical, the memory row is its original text, and the notice stops.",
    "lines": [
-    27,
-    28
+    30,
+    31
    ],
    "receipts": [
     {
@@ -704,7 +721,7 @@
    "n": 8,
    "caption": "`withsay verify` exits 0 on the ledger, and the vault is under WITHSAY_HOME, outside the repository.",
    "lines": [
-    29
+    32
    ],
    "receipts": []
   }

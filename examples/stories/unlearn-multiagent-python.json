@@ -3,8 +3,8 @@
   "family": "withholding",
   "language": "python",
   "title": "Deep Agents: a sub-agent that returns a withheld subject is sent back",
-  "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, can a sub-agent that still returns it be stopped from handing it on, and what was already delivered?",
-  "how": "Each agent has its own `WithsayMiddleware` (Deep Agents does not give a sub-agent its parent's middleware). `withsay.unlearn` plans a withholding over a note file, which the daemon edits, and a shared memory store, which the caller's connector acts on. After apply, both agents' model calls carry the daemon's fixed notice and their tool results hold the placeholder. When the sub-agent's scripted model still answers with the subject, its own gate sends that answer back to it, so the coordinator is handed the corrected return. A hand-off delivered before the withholding is not changed: the plan lists `context already sent to a model in a running session` and `answers already delivered`. Verify tests only the routes it is given, with a control fact found on each; a copy planted on a route nobody gave it is listed, and found once the route is given. Restore returns the note byte for byte and stops the notice. Withsay changes no model weights.",
+  "problem": "A coordinator and a sub-agent both read the same note and team memory; after a subject is withheld, what happens when a sub-agent still returns it, and what was already delivered?",
+  "how": "Each agent has its own `WithsayMiddleware` (Deep Agents does not give a sub-agent its parent's middleware). `withsay.unlearn` plans a withholding over a note file, which the daemon edits, and a shared memory store, which the caller's connector acts on. After apply, both agents' model calls carry the daemon's fixed notice and their tool results hold the placeholder. When the sub-agent's scripted model still answers with the subject, its own gate sends that answer back to it, so the coordinator is handed the corrected return; a model that keeps repeating it is released after the middleware's retry limit. A hand-off delivered before the withholding is not changed: the plan lists `context already sent to a model in a running session` and `answers already delivered`. Verify tests only the routes it is given, with a control fact found on each; a copy planted on a route nobody gave it is listed, and found once the route is given. Restore returns the note byte for byte and stops the notice. Withsay changes no model weights.",
   "prepare": ["uv", "sync", "--locked"],
   "run": ["uv", "run", "--locked", "--no-sync", "main.py"],
   "command": "uv run main.py",
@@ -17,14 +17,14 @@
     },
     {
       "caption": "Apply: the daemon edits the note and the store's connector writes the placeholder. The hand-off delivered to the sub-agent before this is not changed; it is listed as not reached.",
-      "line": {"from": "^B apply", "to": "^   the hand-off"},
+      "line": {"from": "^B apply", "to": "^   The fixed lines"},
       "receipt": [
         {"rule": "applied", "excerpt": "globex-renewal-credit withheld as W-0000: file notes/globex.md"},
         {"rule": "applied_reported", "excerpt": "globex-renewal-credit withheld as W-0000: store team-memory"}
       ]
     },
     {
-      "caption": "The next run: the coordinator and the sub-agent each see the notice and the placeholder, and neither is shown the subject.",
+      "caption": "The next run: every model call of both agents carries the notice, the sub-agent's tool results hold the placeholder, and neither agent is shown the subject.",
       "line": "^C next run"
     },
     {
