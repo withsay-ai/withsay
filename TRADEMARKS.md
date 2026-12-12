@@ -21,6 +21,6 @@ The code in this repository is licensed under the [Apache License 2.0](LICENSE).
 
 ## Asking
 
-To ask for permission, or to report misuse, open an issue at <https://github.com/rushabh31/withsay.ai/issues>.
+To ask for permission, or to report misuse, open an issue at <https://github.com/withsay-ai/withsay/issues>.
 
 This policy may change, for example once the names are registered. It does not limit what the Apache License lets you do with the code itself.

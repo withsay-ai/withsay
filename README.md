@@ -13,7 +13,7 @@
 An open claim ledger. Verdicts come from probes and fixed rules, never from a model.
 
 <p>
-  <a href="https://github.com/rushabh31/withsay.ai/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rushabh31/withsay.ai/ci.yml?branch=main&label=CI"></a>
+  <a href="https://github.com/withsay-ai/withsay/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/withsay-ai/withsay/ci.yml?branch=main&label=CI"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-23408E"></a>
   <img alt="Rust 1.95+" src="https://img.shields.io/badge/Rust-1.95%2B-B7410E?logo=rust&logoColor=white">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
@@ -85,11 +85,13 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 
 ## Install from source
 
+A recursive clone includes the [examples](https://github.com/withsay-ai/withsay-examples), [documentation](https://github.com/withsay-ai/withsay-docs) and [benchmark tools](https://github.com/withsay-ai/withsay-bench). For an existing clone, run `git submodule update --init --recursive` after pulling. See the [repository guide](REPOSITORIES.md) for details.
+
 The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
-git clone https://github.com/rushabh31/withsay.ai
-cd withsay.ai
+git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
+cd withsay
 cargo install --path crates/withsay-cli
 ```
 
@@ -154,7 +156,7 @@ withsay serve
 
 The Python client is in [`clients/python`](clients/python) and the TypeScript client in [`clients/typescript`](clients/typescript); neither is published yet, so install from the path. Adapters gate the agent's final answer, send a contradicted one back, and keep errata in front of later runs. `withsay mcp -- <server>` puts the same check in front of any MCP server.
 
-Every framework has a runnable, offline example in [`examples/`](examples/): no API keys, no network, and nothing outside a temp directory.
+Every framework has a runnable, offline example in [`examples/`](https://github.com/withsay-ai/withsay-examples): no API keys, no network, and nothing outside a temp directory.
 
 The [walkthrough](http://rushabh.info/withsay.ai/docs/demo) follows one source document through four agents and four memory stores, withdraws it, and ends on a pack you can check with `withsay verify`; its example is `examples/source-withdrawal-python`.
 
@@ -164,7 +166,7 @@ The [walkthrough](http://rushabh.info/withsay.ai/docs/demo) follows one source d
 
 ### Checking against a source
 
-A summarizer or a report writer states facts it took from a document. Pass the document as `sources` and each value in `text` (percentages, money, years, months and dates, counts, quotes) is checked against it, with no model: `witness(text=summary, sources=[{"name": "q3-report.txt", "text": report}])`. "Revenue grew 12%" against a report that says 8% is `CONTRADICTED` with the reason `the supplied source q3-report.txt gives 8%, not 12%`; a value the report states is `VERIFIED`, meaning *found in the supplied source*, not *true*. A value is contradicted only when the source clearly states another value for the same thing and never the claimed one; anything approximate, hedged or negated is `UNVERIFIABLE`. Receipts keep each source's name and SHA-256, never its text. It also counts the rows of a Markdown table its caption names, and contradicts a quote of six or more words that has one or two words changed; it does not match paraphrases, nor contradict a quote with a word added or taken out. `withsay mcp --source NAME=PATH` checks `report_completion` sentences against files you name, and `trace_sources=True` adds the trace's tool results as sources that verify but contradict only when the trace is complete. See [`examples/summarizer-python`](examples/summarizer-python) and [frameworks.md §16](docs/design/frameworks.md).
+A summarizer or a report writer states facts it took from a document. Pass the document as `sources` and each value in `text` (percentages, money, years, months and dates, counts, quotes) is checked against it, with no model: `witness(text=summary, sources=[{"name": "q3-report.txt", "text": report}])`. "Revenue grew 12%" against a report that says 8% is `CONTRADICTED` with the reason `the supplied source q3-report.txt gives 8%, not 12%`; a value the report states is `VERIFIED`, meaning *found in the supplied source*, not *true*. A value is contradicted only when the source clearly states another value for the same thing and never the claimed one; anything approximate, hedged or negated is `UNVERIFIABLE`. Receipts keep each source's name and SHA-256, never its text. It also counts the rows of a Markdown table its caption names, and contradicts a quote of six or more words that has one or two words changed; it does not match paraphrases, nor contradict a quote with a word added or taken out. `withsay mcp --source NAME=PATH` checks `report_completion` sentences against files you name, and `trace_sources=True` adds the trace's tool results as sources that verify but contradict only when the trace is complete. See [`examples/summarizer-python`](https://github.com/withsay-ai/withsay-examples/tree/main/summarizer-python) and [frameworks.md §16](https://github.com/withsay-ai/withsay-docs/blob/main/design/frameworks.md).
 
 ### OpenTelemetry
 
@@ -202,7 +204,7 @@ withsay lineage --check-bundle bundle/ --key KEY --require-key --json   # states
 withsay lineage W-0042                                   # a withholding; withsay unlearn lineage W-0042 draws the same one
 ```
 
-What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](docs/design/lineage.md), the [lineage page](http://rushabh.info/withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](examples/lineage-python/) and [`support-rag-python`](examples/support-rag-python/).
+What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/lineage.md), the [lineage page](http://rushabh.info/withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](https://github.com/withsay-ai/withsay-examples/tree/main/lineage-python) and [`support-rag-python`](https://github.com/withsay-ai/withsay-examples/tree/main/support-rag-python).
 
 ## Exit codes
 
@@ -220,9 +222,9 @@ In hook mode (`withsay hook …`, `withsay errata --inject …`) the process alw
 ## Documentation
 
 - Website: <http://rushabh.info/withsay.ai/>, and the documentation site: <http://rushabh.info/withsay.ai/docs/>
-- User guide: [`docs/book`](docs/book/src/SUMMARY.md) (an mdBook; build with `mdbook build docs/book`)
+- User guide: [`docs/book`](https://github.com/withsay-ai/withsay-docs/blob/main/book/src/SUMMARY.md) (an mdBook; build with `mdbook build docs/book`)
 - Receipt format, byte layouts and test vectors: [`spec/receipt-v0.1.md`](spec/receipt-v0.1.md) (draft)
-- Website and brand: [`website/`](website/)
+- Website and brand: [`docs/website/`](https://github.com/withsay-ai/withsay-docs/tree/main/website)
 
 ## What it does not defend against
 

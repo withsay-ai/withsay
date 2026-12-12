@@ -50,6 +50,8 @@ jobs:
             version_of: langgraph-checkpoint-sqlite
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Does this repository hold what the job needs
         id: gate
         shell: bash
@@ -106,6 +108,8 @@ jobs:
           --health-retries 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -141,6 +145,8 @@ jobs:
           --health-timeout 5s --health-retries 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -179,6 +185,8 @@ jobs:
             secret_name: MEM0_API_KEY
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Does this repository hold the secret
         id: gate
         shell: bash
@@ -222,6 +230,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/download-artifact@v4
         with:
           pattern: live-entry-*
