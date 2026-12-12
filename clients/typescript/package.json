@@ -42,6 +42,10 @@
     "./revocation": {
       "types": "./dist/revocation.d.ts",
       "default": "./dist/revocation.js"
+    },
+    "./unlearn": {
+      "types": "./dist/unlearn.d.ts",
+      "default": "./dist/unlearn.js"
     }
   },
   "scripts": {

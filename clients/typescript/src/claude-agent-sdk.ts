@@ -12,6 +12,7 @@
  * - Stop `{decision: "block", reason}` sends the agent back (shape confirmed; behaviour DOC-ONLY).
  */
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput, McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
+import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 import { Client, failOpen, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, VERSION, type WitnessResult } from './index.js';
 
 const need = (pkg: string) => (e: unknown): never => {
@@ -39,6 +40,10 @@ export interface Options {
   tools?: Record<string, 'read' | 'write'>;
   /** The session started before these hooks were attached: the trace is partial. */
   resumed?: boolean;
+  /** `block` (also the default) sends an answer that repeats withheld content back; `report` and `off` do not (`off` also drops the notices). */
+  withheld?: WithheldMode | null;
+  /** Replace withheld spans in tool results before the model reads them. Prompts and other model input are not reached by a hook. Default false. */
+  withholdContext?: boolean;
 }
 
 interface State {
@@ -70,6 +75,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
   if (opts.onExhausted === 'raise') {
     throw new Error('withsay: onExhausted "raise" is not supported by the Claude Agent SDK adapter (a hook cannot raise into the caller)');
   }
+  checkMode(opts.withheld);
   const client = opts.client ?? new Client();
   const tiers = opts.tiers ?? [0, 1];
   const maxRetries = opts.maxRetries ?? 2;
@@ -92,9 +98,10 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
   const inject = async (i: HookInput, s: State, event: 'UserPromptSubmit' | 'SessionStart' | 'PostToolUse', force: boolean, snapshot: boolean): Promise<HookJSONOutput> => {
     const errata = await client.errata(scope(i), { snapshot });
     s.reinject = false;
-    if (!errata.text || (!force && errata.text === s.injected)) return {};
-    s.injected = errata.text;
-    return { hookSpecificOutput: { hookEventName: event, additionalContext: errata.text } } as HookJSONOutput;
+    const text = injectedText(errata, opts.withheld);
+    if (!text || (!force && text === s.injected)) return {};
+    s.injected = text;
+    return { hookSpecificOutput: { hookEventName: event, additionalContext: text } } as HookJSONOutput;
   };
 
   const hook = (fn: (i: HookInput, toolUseId: string | undefined) => Promise<HookJSONOutput>): HookCallback =>
@@ -135,7 +142,14 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     if (id === undefined) s.recorder.markPartial();
     else if (i.hook_event_name === 'PostToolUse') s.recorder.end(id, { result: i.tool_response });
     else s.recorder.end(id, { error: i.error });
-    return i.hook_event_name === 'PostToolUse' && s.reinject ? inject(i, s, 'PostToolUse', true, false) : {};
+    const out = i.hook_event_name === 'PostToolUse' && s.reinject ? await inject(i, s, 'PostToolUse', true, false) : {};
+    if (i.hook_event_name !== 'PostToolUse' || !opts.withholdContext) return out;
+    // One scan of the result's text; only a changed text replaces the output the model reads.
+    const raw = i.tool_response;
+    const [text] = await scrub(client, [typeof raw === 'string' ? raw : JSON.stringify(raw ?? null)], session(i));
+    if (text === (typeof raw === 'string' ? raw : JSON.stringify(raw ?? null))) return out;
+    const prior = (out as { hookSpecificOutput?: object }).hookSpecificOutput ?? {};
+    return { hookSpecificOutput: { ...prior, hookEventName: 'PostToolUse', updatedToolOutput: text } } as HookJSONOutput;
   });
 
   const prompt = hook(async (i) => {
@@ -162,7 +176,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const trace = s.recorder.snapshot();
     // Whole-session trace; only another agent's report_completion is dropped, so nobody adopts foreign claims.
     trace.calls = trace.calls.filter((c) => c.agent === agentId || !isReport(c.tool));
-    const r = await client.witness({
+    const raw = await client.witness({
       text: i.last_assistant_message,
       trace,
       tools: opts.tools,
@@ -172,7 +186,8 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
       agentId,
       tiers,
     });
-    results.set(i.session_id, r);
+    const r = gateResult(raw, opts.withheld);
+    results.set(i.session_id, raw);
     const key = `${i.agent_id ?? ''}\0${i.prompt_id ?? `#${s.prompts}`}`;
     const n = s.retries.get(key) ?? 0;
     if (r.instruction == null || n >= maxRetries) return {};

@@ -16,8 +16,16 @@
 // 6. Errata whose excerpt is stored hashed (a hashing privacy setting) are never matched by `reasserts`.
 // 7. A memory restating two errata is struck under one; withdrawing it lets `undo` restore text that still restates
 //    the other, until the next `strike`.
+//
+// As a withholding connector (unlearn.md §10.2): `locate`, `remove`, `restore`, `reprobe`.
+// 8. Mem0's `history` rows keep the replaced text (`old_memory`), and consolidation may rewrite a placeholder: both stay
+//    outside this connector and are listed by the plan as not reached. An immutable platform memory is `failed`.
+// 9. OSS `update` merges metadata flat, so the `withsay_withheld` key cannot be dropped on restore: it is set to null and
+//    `restore` says so in `why`. On the platform the metadata sent is the exact original (whether it merges is (u)).
+// 10. `delete` then `restore` re-adds the text with `infer: false` under a new id (`restored_new_id`); the `add` options
+//     `userId` and `infer` on the platform class are (u), as no real package is imported here.
 import { Client } from './index.js';
-import { intact, META, refuse, restoredMeta, struckMeta, struckText, type Change, type Report } from './strike.js';
+import { intact, META, refuse, restoredMeta, retrievalRoute, struckMeta, struckText, type Change, type Connector, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
 
 export { META, WithsayStruck, type Change, type Report } from './strike.js';
 
@@ -36,7 +44,17 @@ export interface Mem0Options {
   limit?: number;
   /** `add` rejects on a daemon failure instead of failing open. */
   strict?: boolean;
+  /** The part of the channel name after `store:mem0:`. Default: the identity in `filters` (`user_id`, `agent_id`, `run_id`), else `default`. */
+  name?: string;
+  /** What a plan asks of this channel: `placeholder` (default) or `delete` (this store drops the row, nothing else; restore re-adds it under a new id). */
+  mode?: 'placeholder' | 'delete';
 }
+
+/** Metadata key of a placeholder written by `remove`, `"W-0042#3"`. */
+export const WITHHELD_KEY = 'withsay_withheld';
+const PLACEHOLDER = /^\[withheld (W-\d{4,}) #(\d+)\]$/;
+const IDENTITY = ['user_id', 'agent_id', 'run_id'] as const;
+const CAMEL = { user_id: 'userId', agent_id: 'agentId', run_id: 'runId' } as const;
 
 interface Item {
   id: string;
@@ -45,7 +63,14 @@ interface Item {
 }
 
 /** Strike, undo and write-back refusal for one Mem0 scope (`filters`) and one withsay `session`. */
-export class Mem0Connector {
+export class Mem0Connector implements Connector {
+  readonly channel: string;
+  readonly can = ['placeholder', 'delete'] as const;
+  readonly mode: 'placeholder' | 'delete';
+  /** Ids this connector dropped with `delete` in this process: a restore may re-add them even when the daemon's pending entry names no `act`. */
+  #dropped = new Set<string>();
+  /** Text of each item as the last `locate` read it: the compare-and-set base of `remove`. */
+  #located = new Map<string, string>();
   readonly memory: any;
   readonly filters: Record<string, unknown>;
   readonly session: string | null;
@@ -66,6 +91,85 @@ export class Mem0Connector {
     this.platform = opts.platform ?? typeof memory?.batchUpdate === 'function';
     this.limit = limit;
     this.strict = opts.strict ?? false;
+    const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
+    this.mode = opts.mode ?? 'placeholder';
+    this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
+  }
+
+  /** Reads the scope again, as it is now, and keeps each item's text for `remove`. */
+  async locate(): Promise<Scan> {
+    const { items, complete } = await this.#scan();
+    this.#located = new Map(items.map((it) => [it.id, it.text]));
+    return { items: items.map((it): StoreItem => ({ id: it.id, text: it.text, sourceVersion: null, metadata: it.meta })), complete };
+  }
+
+  /** Compare-and-set: acts only if the item's text still equals what `locate` returned for this id. */
+  async remove(action: Pending): Promise<Outcome> {
+    const id = action.locator;
+    const was = this.#located.get(id);
+    if (was === undefined) return { state: 'skipped', why: 'the item was not in the scope locate read' };
+    const now = (await this.#scan()).items.find((it) => it.id === id);
+    if (now === undefined || now.text !== was) return { state: 'skipped', why: 'changed since locate' };
+    if (action.act === 'delete') {
+      try {
+        await this.memory.delete(id);
+      } catch (e) {
+        return { state: 'failed', why: message(e) };
+      }
+      const left = (await this.#scan()).items.some((it) => it.id === id);
+      if (left) return { state: 'failed', why: 'the item is still in the store after delete' };
+      this.#dropped.add(id);
+      return { state: 'applied', readback: null };
+    }
+    const m = PLACEHOLDER.exec(action.placeholder ?? '');
+    if (m === null) return { state: 'failed', why: 'the daemon sent no placeholder of the form [withheld W-0000 #n]' };
+    const failed = await this.#update(id, action.placeholder!, { ...now.meta, [WITHHELD_KEY]: `${m[1]}#${m[2]}` });
+    if (failed !== null) return { state: 'failed', why: failed };
+    const after = (await this.#scan()).items.find((it) => it.id === id);
+    return { state: 'applied', readback: after?.text ?? null };
+  }
+
+  /** Puts `original` back, only if the item still equals the placeholder written by `remove`. */
+  async restore(action: Pending, original: Original): Promise<Outcome> {
+    const meta = original.metadata ?? {};
+    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(original, meta);
+    const now = (await this.#scan()).items.find((it) => it.id === action.locator);
+    if (now === undefined) return { state: 'not_restored', why: 'the item is not in the store' };
+    const key = now.meta[WITHHELD_KEY];
+    const m = typeof key === 'string' ? /^(W-\d{4,})#(\d+)$/.exec(key) : null;
+    const placeholder = m ? `[withheld ${m[1]} #${m[2]}]` : null;
+    if (placeholder === null || Number(m![2]) !== action.n || now.text !== placeholder || (action.placeholder != null && action.placeholder !== placeholder)) {
+      return { state: 'not_restored', why: 'changed since it was withheld' };
+    }
+    // OSS merges metadata flat and cannot drop the trail key; the platform is sent the exact original.
+    const sent = this.platform ? meta : { ...meta, [WITHHELD_KEY]: null };
+    const failed = await this.#update(action.locator, original.text, sent);
+    if (failed !== null) return { state: 'not_restored', why: failed };
+    const after = (await this.#scan()).items.find((it) => it.id === action.locator);
+    if (after === undefined || after.text !== original.text) return { state: 'not_restored', why: 'the text read back after the update differs from the original', readback: after?.text ?? null };
+    const extra = Object.keys(after.meta).filter((k) => !(k in meta));
+    const same = Object.keys(meta).every((k) => JSON.stringify(after.meta[k]) === JSON.stringify(meta[k]));
+    if (!same || extra.some((k) => k !== WITHHELD_KEY || after.meta[k] !== null)) return { state: 'not_restored', why: 'the text was put back but the metadata read back differs from the original', readback: after.text };
+    return extra.length ? { state: 'restored', readback: after.text, why: `text restored; metadata key ${WITHHELD_KEY} stays with the value null (OSS update cannot drop a key)` } : { state: 'restored', readback: after.text };
+  }
+
+  /** A retrieval route (frameworks.md §19.2) from this memory's own `search`. Never sets `complete`. */
+  async reprobe(queries: readonly string[]): Promise<Record<string, unknown>> {
+    return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null) })) };
+  }
+
+  /** `delete` mode's restore: a re-add that infers nothing; Mem0 assigns a new id. */
+  async #readd(original: Original, meta: Record<string, unknown>): Promise<Outcome> {
+    const before = new Set((await this.#scan()).items.map((it) => it.id));
+    const ids = Object.fromEntries(IDENTITY.filter((k) => this.filters[k] !== undefined).map((k) => [CAMEL[k], this.filters[k]]));
+    try {
+      await this.memory.add([{ role: 'user', content: original.text }], { ...ids, infer: false, metadata: meta });
+    } catch (e) {
+      return { state: 'not_restored', why: message(e) };
+    }
+    const added = (await this.#scan()).items.find((it) => !before.has(it.id) && it.text === original.text);
+    if (added === undefined) return { state: 'not_restored', why: 'the re-added text was not found in the store' };
+    return { state: 'restored_new_id', readback: added.text, newId: added.id };
   }
 
   /** Marks every memory that repeats an active erratum; a dry run (the default) only reports. Never deletes. */
@@ -145,10 +249,15 @@ export class Mem0Connector {
       await this.memory.update(id, { text, metadata });
       return null;
     } catch (e) {
-      const m = (e as { message?: unknown } | null)?.message;
-      return [...(typeof m === 'string' && m ? m : String(e))].slice(0, 200).join('');
+      return message(e);
     }
   }
+}
+
+/** The thrown value's message, at most 200 characters. */
+function message(e: unknown): string {
+  const m = (e as { message?: unknown } | null)?.message;
+  return [...(typeof m === 'string' && m ? m : String(e))].slice(0, 200).join('');
 }
 
 /** `res.results`, or a thrown error: an unexpected response must not pass for an empty, complete scope. */
