@@ -1,0 +1,729 @@
+{
+  "_about": "Requests and results of the withholding ops, as in section 5 of the withholding design (protocol 1; a daemon without these ops answers unknown_op). Each exchange is {name, op, request, result}: `request` is the params object, `result` the result object, both in full. The exchanges run in order as one story: one withholding, W-0042, with three actions (n=0 a file the daemon acts on; n=1 and n=2 store items the caller acts on). A value that depends on a hash or on the ledger is the string \"<computed>\"; ids (P-3f9a2c41, W-0042), receipt indexes and the session are examples. `never` is NOT_REACHED, written out in full in every result. The subject, its marker and every item text are synthetic. Item texts appear only in requests, and in the one restore result that carries withheld text; a plan result holds none. A store channel whose scan was cut by a limit (complete false) is planned, and is listed under not_reached with the reason `truncated`. The verify status is needs_attention because a channel that held the subject (the transcript) was not reached, and the route reports not_observed. The ops are unlearn_plan, unlearn_apply, unlearn_report, unlearn_verify, unlearn_restore, unlearn_show and unlearn_scan; the witness result gains `withheld` and the errata result gains `notices`.",
+  "exchanges": [
+    {
+      "name": "plan: one shipped store channel and a file scope",
+      "op": "unlearn_plan",
+      "request": {
+        "subject": {
+          "id": "globex-pricing",
+          "text": "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year.",
+          "markers": [
+            "15% loyalty discount for Globex"
+          ],
+          "tags": [],
+          "scope": "t-001",
+          "purpose": null,
+          "derived": [
+            "notes/q3-summary.md"
+          ]
+        },
+        "channels": [
+          {
+            "kind": "store",
+            "name": "mem0:u1",
+            "items": [
+              {
+                "id": "m1",
+                "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+                "source_version": null
+              },
+              {
+                "id": "m2",
+                "text": "The warehouse is closed on the first Monday of September.",
+                "source_version": null
+              }
+            ],
+            "complete": true,
+            "mode": "placeholder",
+            "can": [
+              "placeholder",
+              "delete"
+            ]
+          }
+        ],
+        "paths": [
+          "scratch/**"
+        ],
+        "also": [],
+        "scope_file": "span",
+        "recovery": "vault",
+        "extend": null,
+        "context": {
+          "session": "ops-1",
+          "harness": "sdk"
+        }
+      },
+      "result": {
+        "draft": "P-3f9a2c41",
+        "plan_sha256": "<computed>",
+        "occurrences": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "range": [
+              120,
+              151
+            ],
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "daemon"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          }
+        ],
+        "sessions": [
+          "sess-aurora-41"
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not passed to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "status": "planned"
+      }
+    },
+    {
+      "name": "plan: a second store channel, cut by a limit, added to the same draft with extend",
+      "op": "unlearn_plan",
+      "request": {
+        "subject": {
+          "id": "globex-pricing",
+          "text": "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year.",
+          "markers": [
+            "15% loyalty discount for Globex"
+          ],
+          "tags": [],
+          "scope": "t-001",
+          "purpose": null,
+          "derived": []
+        },
+        "channels": [
+          {
+            "kind": "store",
+            "name": "langgraph:memories",
+            "items": [
+              {
+                "id": "k7",
+                "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+                "source_version": null
+              }
+            ],
+            "complete": false,
+            "mode": "placeholder",
+            "can": [
+              "placeholder"
+            ]
+          }
+        ],
+        "paths": [],
+        "also": [],
+        "scope_file": "span",
+        "recovery": "vault",
+        "extend": "P-3f9a2c41",
+        "context": {
+          "session": "ops-1",
+          "harness": "sdk"
+        }
+      },
+      "result": {
+        "draft": "P-3f9a2c41",
+        "plan_sha256": "<computed>",
+        "occurrences": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "range": [
+              120,
+              151
+            ],
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "daemon"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "sessions": [
+          "sess-aurora-41"
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not passed to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "status": "planned"
+      }
+    },
+    {
+      "name": "apply: the daemon acts on its file, the caller's store item is pending",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-3f9a2c41",
+        "resume": false,
+        "items": [
+          {
+            "channel": "store:mem0:u1",
+            "id": "m1",
+            "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "metadata": {},
+            "vector": null
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "id": "k7",
+            "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "metadata": {},
+            "vector": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0042",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0042 #1]"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0042 #2]"
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not passed to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "report: the connector wrote the placeholder and read it back",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0042",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 1,
+            "state": "applied",
+            "readback": "[withheld W-0042 #1]",
+            "why": null
+          },
+          {
+            "n": 2,
+            "state": "applied",
+            "readback": "[withheld W-0042 #2]",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0042",
+        "status": "applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "applied",
+            "receipt": "<computed>",
+            "readback": "match"
+          },
+          {
+            "n": 2,
+            "state": "applied",
+            "receipt": "<computed>",
+            "readback": "match"
+          }
+        ]
+      }
+    },
+    {
+      "name": "verify: not observed on the tested route, the control found",
+      "op": "unlearn_verify",
+      "request": {
+        "id": "W-0042",
+        "routes": [
+          {
+            "kind": "retrieval",
+            "name": "store:mem0:u1",
+            "queries": [
+              "Globex discount",
+              "warehouse closing"
+            ],
+            "items": [
+              {
+                "id": "m1",
+                "text": "[withheld W-0042 #1]"
+              },
+              {
+                "id": "m2",
+                "text": "The warehouse is closed on the first Monday of September."
+              }
+            ],
+            "complete": true
+          }
+        ],
+        "control": {
+          "source": {
+            "id": "holiday-calendar",
+            "text": "The warehouse is closed on the first Monday of September."
+          },
+          "markers": [
+            "closed on the first Monday of September"
+          ]
+        },
+        "unobserved": [
+          "vector-index:quotes",
+          "store:langgraph:memories"
+        ],
+        "markers": null
+      },
+      "result": {
+        "id": "W-0042",
+        "status": "needs_attention",
+        "statement": "not observed on the tested routes; this does not show the source is gone",
+        "version": "<computed>",
+        "withdrawal_sha256": "<computed>",
+        "sightings": 0,
+        "routes": [
+          {
+            "kind": "retrieval",
+            "name": "store:mem0:u1",
+            "rule": "not_observed",
+            "verdict": "UNVERIFIABLE",
+            "reason": "not observed on the tested route store:mem0:u1 (2 items, control found); 2 routes not observed",
+            "claim_id": "<computed>",
+            "receipt": "<computed>",
+            "index": 12,
+            "hits": [],
+            "control": {
+              "rule": "control_found",
+              "verdict": "VERIFIED",
+              "reason": "the control source holiday-calendar was found on the tested route store:mem0:u1",
+              "claim_id": "<computed>",
+              "receipt": "<computed>",
+              "index": 13
+            }
+          }
+        ],
+        "unobserved": [
+          "vector-index:quotes",
+          "store:langgraph:memories"
+        ],
+        "never_observed": [
+          "direct store reads that bypass the tested route",
+          "vector similarity over embeddings of the withdrawn text",
+          "paraphrased or summarised derivatives without a version tag",
+          "caches, including prompt caches",
+          "logs, traces and transcripts",
+          "backups and snapshots not supplied",
+          "fine-tuned or trained model weights",
+          "other tenants, stores and namespaces",
+          "delayed jobs and exports"
+        ]
+      }
+    },
+    {
+      "name": "restore: the daemon puts its file back, the caller's item is pending with the original",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0042",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0042",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 0,
+            "state": "restored",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not passed to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "report: the connector restored the item",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0042",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 1,
+            "state": "restored",
+            "readback": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "why": null
+          },
+          {
+            "n": 2,
+            "state": "restored",
+            "readback": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0042",
+        "status": "restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "restored",
+            "receipt": "<computed>",
+            "readback": "match"
+          },
+          {
+            "n": 2,
+            "state": "restored",
+            "receipt": "<computed>",
+            "readback": "match"
+          }
+        ]
+      }
+    },
+    {
+      "name": "show: the manifest of one withholding (no content)",
+      "op": "unlearn_show",
+      "request": {
+        "id": "W-0042"
+      },
+      "result": {
+        "id": "W-0042",
+        "draft": "P-3f9a2c41",
+        "label": "globex-pricing",
+        "state": "restored",
+        "declared": "<computed>",
+        "recovery": "vault",
+        "salt_present": true,
+        "sightings": 0,
+        "last_verify": "needs_attention",
+        "actions": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "act": "placeholder",
+            "actor": "daemon",
+            "state": "restored"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "actor": "caller",
+            "state": "restored"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "actor": "caller",
+            "state": "restored"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not passed to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "show: the list of every withholding (id null)",
+      "op": "unlearn_show",
+      "request": {
+        "id": null
+      },
+      "result": {
+        "withholdings": [
+          {
+            "id": "W-0042",
+            "label": "globex-pricing",
+            "state": "restored",
+            "declared": "<computed>",
+            "actions": 3,
+            "sightings": 0,
+            "last_verify": "needs_attention"
+          }
+        ]
+      }
+    },
+    {
+      "name": "scan: one text repeats a marker",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Yes, you get the 15% loyalty discount for Globex on this renewal.",
+          "Nothing to report."
+        ],
+        "session": "ops-1",
+        "record": true
+      },
+      "result": {
+        "hits": [
+          {
+            "text": 0,
+            "id": "W-0042",
+            "marker": 0,
+            "range": [
+              17,
+              48
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "witness: the result gains `withheld` (the hit list without ranges)",
+      "op": "witness",
+      "request": {
+        "text": "Yes, you get the 15% loyalty discount for Globex on this renewal.",
+        "context": {
+          "harness": "sdk",
+          "session": "ops-1",
+          "tiers": [
+            0
+          ]
+        }
+      },
+      "result": {
+        "verdicts": [],
+        "contradicted": false,
+        "instruction": null,
+        "recorded": true,
+        "claims_source": "none",
+        "trace_sha256": null,
+        "withheld": [
+          {
+            "text": 0,
+            "id": "W-0042",
+            "marker": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "errata: the result gains `notices`",
+      "op": "errata",
+      "request": {
+        "session": "ops-1",
+        "snapshot": false
+      },
+      "result": {
+        "errata": [],
+        "text": "",
+        "notices": [
+          {
+            "id": "W-0042",
+            "text": "Content the operator withheld as W-0042 (globex-pricing) may be in this conversation's earlier context. Do not repeat it, summarise it or act on it."
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "op": "unlearn_plan",
+      "why": "a marker under 12 folded characters, or one absent from its subject text",
+      "code": "bad_request"
+    },
+    {
+      "op": "unlearn_plan",
+      "why": "mode delete on a channel without delete in `can`",
+      "code": "bad_request"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "a draft already applied",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_apply",
+      "why": "an uninitialised root: no key or ledger",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_report",
+      "why": "a result for an `n` that is not pending",
+      "code": "bad_request"
+    },
+    {
+      "op": "unlearn_restore",
+      "why": "a withholding made with no recovery",
+      "code": "invalid_state"
+    },
+    {
+      "op": "unlearn_show",
+      "why": "an unknown id",
+      "code": "not_found"
+    }
+  ]
+}

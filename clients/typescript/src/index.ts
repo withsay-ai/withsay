@@ -1,5 +1,5 @@
 // withsay: client for `withsay serve` (frameworks.md §7.2). Imports no agent framework.
-import { Connection, discover, Errata, isBrokenPipe, readServeInfo, toErratum, WithsayError, WitnessResult, type Erratum } from './proto.js';
+import { Connection, discover, Errata, isBrokenPipe, readServeInfo, toErratum, toHit, WithsayError, WitnessResult, type Erratum, type Hit } from './proto.js';
 
 export * from './claims.js';
 export { TraceRecorder, type Call, type Coverage, type Effect, type Trace } from './trace.js';
@@ -11,6 +11,8 @@ export {
   WithsayUnavailable,
   WitnessResult,
   type Erratum,
+  type Hit,
+  type Notice,
   type ServeInfo,
   type Verdict,
 } from './proto.js';
@@ -77,6 +79,12 @@ export class Client {
 
   async trace(claimId: string): Promise<Record<string, any>[]> {
     return ((await this.request('trace', { claim_id: claimId })) as { occurrences: Record<string, any>[] }).occurrences;
+  }
+
+  /** Withheld markers found in `texts`, with byte ranges. `record: false` appends no receipt. */
+  async scan(texts: readonly string[], opts: { session?: string | null; record?: boolean } = {}): Promise<readonly Hit[]> {
+    const r = (await this.request('unlearn_scan', { texts, session: opts.session ?? null, record: opts.record ?? true })) as { hits: Record<string, any>[] };
+    return Object.freeze(r.hits.map(toHit));
   }
 
   async health(): Promise<Record<string, any>> {

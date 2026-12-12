@@ -484,3 +484,90 @@ fn concurrent_strikes_of_one_file_never_both_apply() {
         assert_eq!(ok.iter().filter(|&&x| x).count(), 1, "{ok:?}");
     }
 }
+
+#[test]
+fn replace_range_returns_the_replaced_bytes_and_the_hashes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.md");
+    let old = b"alpha beta gamma\n";
+    fs::write(&path, old).unwrap();
+    let pre = sha256_hex(old);
+    let (held, loc) = replace_range(&path, [6, 10], Some(b"beta"), b"[x]", &pre).unwrap();
+    assert_eq!(held, b"beta");
+    assert_eq!(fs::read(&path).unwrap(), b"alpha [x] gamma\n");
+    assert_eq!(loc.path, path.to_string_lossy());
+    assert_eq!(loc.byte_range, Some([6, 10]));
+    assert_eq!(loc.pre_sha256.as_deref(), Some(pre.as_str()));
+    assert_eq!(
+        loc.post_sha256.as_deref(),
+        Some(sha256_hex(b"alpha [x] gamma\n").as_str())
+    );
+}
+
+#[test]
+fn replace_range_refuses_a_stale_hash_wrong_bytes_or_a_bad_range_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.md");
+    fs::write(&path, b"alpha beta gamma\n").unwrap();
+    let pre = sha256_hex(b"alpha beta gamma\n");
+    let stale = sha256_hex(b"something else");
+    for (range, before, hash) in [
+        ([6, 10], Some(&b"beta"[..]), stale.as_str()),
+        ([6, 10], Some(&b"zeta"[..]), pre.as_str()),
+        ([6, 999], None, pre.as_str()),
+        ([10, 6], None, pre.as_str()),
+    ] {
+        let err = replace_range(&path, range, before, b"X", hash).unwrap_err();
+        assert!(matches!(err, StrikeError::Changed(_)), "{err:?}");
+        assert_eq!(fs::read(&path).unwrap(), b"alpha beta gamma\n");
+    }
+    // Without `before` only the whole-file hash and the range are checked.
+    replace_range(&path, [0, 5], None, b"ALPHA", &pre).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"ALPHA beta gamma\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn replace_range_keeps_the_file_mode_and_leaves_no_temp_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.md");
+    fs::write(&path, b"abc").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+    replace_range(&path, [1, 2], Some(b"b"), b"BB", &sha256_hex(b"abc")).unwrap();
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o640
+    );
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+/// `apply_edit` now goes through `replace_range`: the location it returns and the journal line it writes are as before.
+#[test]
+fn apply_edit_still_reports_a_relative_location_and_journals_before_writing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("MEMORY.md");
+    fs::write(&path, format!("We {NEEDLE}.\n")).unwrap();
+    let pre = sha256_hex(&fs::read(&path).unwrap());
+    let plans = plan("E-0042", "no", RECEIPT, &occs_in(&path));
+    let Plan::Edit(e) = &plans[0] else { panic!() };
+    let journal_dir = dir.path().join("j");
+    let loc = apply(
+        "E-0042",
+        &plans[0],
+        dir.path(),
+        &journal_dir,
+        &Env::default(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(loc.path, e.path.to_string_lossy());
+    assert_eq!(loc.byte_range, Some(e.byte_range));
+    assert_eq!(loc.pre_sha256.as_deref(), Some(pre.as_str()));
+    assert_eq!(loc.post_sha256, Some(sha256_hex(&fs::read(&path).unwrap())));
+    let journal = read_journal(&journal_path(&journal_dir, "E-0042")).unwrap();
+    assert_eq!(journal.len(), 1);
+    assert_eq!(journal[0]["pre_sha256"], json!(pre));
+    assert_eq!(journal[0]["post_sha256"], json!(loc.post_sha256));
+    assert_eq!(journal[0]["before"], json!(B64.encode(&e.before)));
+}

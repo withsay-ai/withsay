@@ -3,6 +3,7 @@
 use withsay_lineage::Doc;
 
 pub mod esc;
+mod fonts;
 mod html;
 mod layout;
 pub mod strings;
@@ -23,7 +24,7 @@ pub fn to_svg(doc: &Doc) -> String {
     svg::standalone(doc, &layout::layout(doc))
 }
 
-/// Single file: CSP, CSS, static SVG + outline + tables, JSON island, script.
+/// Single file: CSP, fonts and CSS, the static page (cover, trail, outline, evidence), JSON island, script.
 pub fn to_html(doc: &Doc) -> String {
     html::to_html(doc)
 }
@@ -32,6 +33,14 @@ pub fn to_html(doc: &Doc) -> String {
 pub fn csp() -> String {
     html::csp()
 }
+
+/// The exact bytes of the page's one `<style>`: the `data:` fonts, then `VIEWER_CSS`.
+pub fn page_css() -> &'static str {
+    html::page_css()
+}
+
+/// Number of fonts embedded in the page.
+pub const FONT_FACES: usize = fonts::FACE_COUNT;
 
 /// Cut lengths the emitters use for dynamic text (tests substitute through them).
 pub const CUTS: [usize; 9] = [

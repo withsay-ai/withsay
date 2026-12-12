@@ -5,7 +5,8 @@ export default defineConfig({
   testMatch: '*.spec.mjs',
   globalSetup: './global-setup.mjs',
   timeout: 60000,
-  workers: 2,
+  workers: 4,
+  fullyParallel: true,
   reporter: [['list']],
   use: { browserName: 'chromium', acceptDownloads: false },
 });
