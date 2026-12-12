@@ -63,7 +63,9 @@ pub fn run(cli: Cli) -> i32 {
             harness,
             scope,
             anchor,
-        } => init(&ctx, &harness, scope, anchor),
+            dry_run,
+        } => init(&ctx, &harness, scope, anchor, dry_run),
+        Cmd::Uninstall { scope, dry_run } => uninstall(&ctx, scope, dry_run),
         Cmd::Anchor => crate::anchor::run(&ctx),
         Cmd::Check {
             text,
@@ -191,7 +193,91 @@ const REPO_CONFIG: &str = r#"# withsay repository settings. A repository value c
 # redact = ["secrets", "emails"]
 "#;
 
-fn init(ctx: &Ctx, harnesses: &[String], scope: Scope, anchor: Option<AnchorArg>) -> Out {
+/// The hook file `init` writes for a harness at a scope, and the hooks it holds.
+fn hook_file(
+    h: Harness,
+    scope: Scope,
+    repo: &Path,
+    paths: &Paths,
+) -> Option<(PathBuf, &'static str)> {
+    let (user, project, hooks) = match h {
+        Harness::ClaudeCode => (
+            paths.claude_dir.join("settings.json"),
+            repo.join(".claude").join("settings.json"),
+            install::CLAUDE_HOOKS,
+        ),
+        Harness::Codex => (
+            paths.codex_dir.join("hooks.json"),
+            repo.join(".codex").join("hooks.json"),
+            install::CODEX_HOOKS,
+        ),
+        _ => return None,
+    };
+    Some((if scope == Scope::User { user } else { project }, hooks))
+}
+
+fn uninstall(ctx: &Ctx, scope: Scope, dry_run: bool) -> Out {
+    let paths = ctx.paths()?;
+    let repo = match (&paths.repo_root, scope) {
+        (Some(r), _) => r.clone(),
+        (None, Scope::User) => PathBuf::new(),
+        (None, Scope::Project) => return Err(usage("not inside a git repository")),
+    };
+    let mut code = exit::OK;
+    let mut found = false;
+    for h in [Harness::ClaudeCode, Harness::Codex] {
+        let Some((file, hooks)) = hook_file(h, scope, &repo, &paths) else {
+            continue;
+        };
+        match install::uninstall(&file, hooks, dry_run) {
+            Ok(None) => {}
+            Ok(Some((n, whole))) => {
+                found = true;
+                let verb = if dry_run {
+                    "would take out"
+                } else {
+                    "took out"
+                };
+                let rest = match (whole, dry_run) {
+                    (false, _) => "; every other setting is kept",
+                    (true, true) => "; the file would hold nothing else, so it would go too",
+                    (true, false) => "; the file held nothing else, so it went too",
+                };
+                ctx.say(&format!(
+                    "{verb} {n} handler(s) in {}{rest}",
+                    file.display()
+                ));
+            }
+            Err(e) => {
+                eprintln!("withsay: {e}");
+                code = exit::INTERNAL;
+            }
+        }
+    }
+    if !found && code == exit::OK {
+        ctx.say("no withsay hooks found; nothing to take out");
+    }
+    ctx.say("Left in place, not touched:");
+    match paths.withsay_dir() {
+        Some(d) => ctx.say(&format!("  ledger  {}", d.display())),
+        None => ctx.say("  ledger  .withsay/ in each repository where init ran"),
+    }
+    ctx.say(&format!("  key     {}", paths.key_dir.display()));
+    ctx.say(&format!(
+        "  vault   {}",
+        paths.user_dir.join("vault").display()
+    ));
+    ctx.say("To keep a copy, run `withsay export` before you delete anything. To delete them, delete those paths by hand; deleting the key means new receipts cannot be signed with it.");
+    Ok(code)
+}
+
+fn init(
+    ctx: &Ctx,
+    harnesses: &[String],
+    scope: Scope,
+    anchor: Option<AnchorArg>,
+    dry_run: bool,
+) -> Out {
     // `none` (F23): ledger and key only, for framework projects driven through `withsay serve`.
     let none = harnesses.iter().any(|h| h == "none");
     let harnesses: Vec<Harness> = harnesses
@@ -209,6 +295,9 @@ fn init(ctx: &Ctx, harnesses: &[String], scope: Scope, anchor: Option<AnchorArg>
         .ok_or_else(|| usage("not inside a git repository"))?;
     if !ctx.g.no_banner && !ctx.g.quiet {
         eprintln!("withsay {}", withsay_core::VERSION);
+    }
+    if dry_run {
+        return init_preview(ctx, &harnesses, scope, &repo, &dir, &paths);
     }
     Ledger::init(&dir).map_err(internal)?;
     let cfg = dir.join("config.toml");
@@ -285,6 +374,36 @@ fn init(ctx: &Ctx, harnesses: &[String], scope: Scope, anchor: Option<AnchorArg>
     if scope == Scope::Project && !none {
         ctx.say("To check every repository, also run: withsay init --scope user");
     }
+    Ok(code)
+}
+
+/// `init --dry-run`: the file each harness would get, as it would be written. Nothing is written.
+fn init_preview(
+    ctx: &Ctx,
+    harnesses: &[Harness],
+    scope: Scope,
+    repo: &Path,
+    dir: &Path,
+    paths: &Paths,
+) -> Out {
+    let mut code = exit::OK;
+    for &h in harnesses {
+        let Some((file, hooks)) = hook_file(h, scope, repo, paths) else {
+            continue;
+        };
+        match install::preview(&file, hooks) {
+            Ok(text) => ctx.say(&format!("would write {}:\n{text}", file.display())),
+            Err(e) => {
+                eprintln!("withsay: {e}");
+                code = exit::INTERNAL;
+            }
+        }
+    }
+    ctx.say(&format!(
+        "would also create the ledger in {} and a signing key in {} if none exists. Dry run: nothing was written.",
+        dir.display(),
+        paths.key_dir.display()
+    ));
     Ok(code)
 }
 
