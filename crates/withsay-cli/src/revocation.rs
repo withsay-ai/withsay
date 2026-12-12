@@ -188,11 +188,13 @@ impl Engine {
     }
 
     /// `revocation_check`, optionally for a withholding: `(salt, ref)` makes every marker hash of the withdrawn
-    /// source the salted one and records `ref` as `inputs.withdrawal.ref`. `None` is the plain check, byte for byte.
+    /// source the salted one and records `ref` as `inputs.withdrawal.ref`; the third value says the caller already checked the
+    /// markers against the subject text it holds (the receipt then carries no "not checked" caveat). `None` is the
+    /// plain check, byte for byte.
     pub(crate) fn revocation_check_with(
         &self,
         p: &Value,
-        withholding: Option<(&[u8; 32], &str)>,
+        withholding: Option<(&[u8; 32], &str, bool)>,
     ) -> Result<Value, OpError> {
         let p: Params = params(p)?;
         let cx = p.context.unwrap_or_default();
@@ -342,7 +344,7 @@ impl Engine {
             sha,
             bytes: c.source.text.as_ref().map(String::len),
         });
-        let bound = w.source.text.is_some();
+        let bound = w.source.text.is_some() || withholding.is_some_and(|x| x.2);
         let tested: Vec<String> = p.routes.iter().map(|r| red(r.name())).collect();
         let unobserved: Vec<String> = p.unobserved.iter().map(|n| red(n)).collect();
         let withdrawal_sha256 = sha256_hex(
@@ -361,7 +363,7 @@ impl Engine {
             "purpose": w.purpose.as_deref().map(red), "by": w.by.as_deref().map(red),
             "effective": w.effective, "withdrawal_sha256": withdrawal_sha256,
         });
-        if let Some((_, r)) = withholding {
+        if let Some((_, r, _)) = withholding {
             withdrawal_json["ref"] = json!(r);
         }
         let control_json = match (&p.control, &csrc) {

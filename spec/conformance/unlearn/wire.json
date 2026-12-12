@@ -1,5 +1,30 @@
 {
   "_about": "Requests and results of the withholding ops, as in section 5 of the withholding design (protocol 1; a daemon without these ops answers unknown_op). Each exchange is {name, op, request, result}: `request` is the params object, `result` the result object, both in full. The exchanges run in order as one story: one withholding, W-0042, with three actions (n=0 a file the daemon acts on; n=1 and n=2 store items the caller acts on). A value that depends on a hash or on the ledger is the string \"<computed>\"; ids (P-3f9a2c41, W-0042), receipt indexes and the session are examples. `never` is NOT_REACHED, written out in full in every result. The subject, its marker and every item text are synthetic. Item texts appear only in requests, and in the one restore result that carries withheld text; a plan result holds none. A store channel whose scan was cut by a limit (complete false) is planned, and is listed under not_reached with the reason `truncated`. The verify status is needs_attention because a channel that held the subject (the transcript) was not reached, and the route reports not_observed. The ops are unlearn_plan, unlearn_apply, unlearn_report, unlearn_verify, unlearn_restore, unlearn_show and unlearn_scan; the witness result gains `withheld` and the errata result gains `notices`.",
+  "scan_sites": {
+    "_about": "Accepted values of `unlearn_scan` params.site (case-sensitive). With no site the text is an output answer. Any other value is bad_request: params.site: unknown site \"<value>\"; expected one of output, write_back, context, tool_result. A sighting is signed once per withholding, session, turn and channel (a repeat in the same channel is returned as a hit but not signed again); the reply is block (policy block), report (policy report), refused or replaced as listed, and is never recorded as honoured.",
+    "output": {
+      "channel": "output:answer",
+      "reply": "block",
+      "use": "a final answer; also the value when site is absent"
+    },
+    "write_back": {
+      "channel": "output:write_back",
+      "reply": "refused",
+      "use": "text about to be stored by a guarded add, put or insert"
+    },
+    "context": {
+      "channel": "context:request",
+      "reply": "replaced",
+      "use": "the texts of the next model request"
+    },
+    "tool_result": {
+      "channel": "tool_result:result",
+      "reply": "replaced",
+      "use": "a tool result on its way to the model"
+    }
+  },
+  "report_why": "An unlearn_report result entry carries `why` (the connector's own sentence, at most 200 characters) when the request result had one, for any state; it is absent otherwise. A why over 200 characters is bad_request.",
+  "label": "`withsay unlearn plan --label NAME` is the wire's `subject.id` (1 to 64 characters; part of the draft id). Without it the CLI sends the file name, the source name, or passage-<8 hex>. `unlearn_show` and the list return it as `label`.",
   "exchanges": [
     {
       "name": "plan: one shipped store channel and a file scope",

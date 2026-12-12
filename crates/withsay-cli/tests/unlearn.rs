@@ -807,3 +807,520 @@ impl Fx {
         )
     }
 }
+
+// ---------------------------------------------------------------- the daemon defects found by the examples
+
+fn draft_of(text: &str) -> String {
+    text.split_whitespace()
+        .find(|w| w.starts_with("P-") && w.len() == 10)
+        .unwrap()
+        .to_string()
+}
+
+fn w_of(text: &str) -> String {
+    text.split_whitespace()
+        .find(|w| w.starts_with("W-"))
+        .unwrap()
+        .trim_end_matches(['.', ',', ':'])
+        .to_string()
+}
+
+/// Plans `SUBJECT` over `notes/**` through the CLI; returns the draft id.
+fn cli_plan(fx: &Fx) -> String {
+    fx.write("subject.txt", SUBJECT);
+    let plan = fx.run(&[
+        "unlearn",
+        "plan",
+        "--text-file",
+        "subject.txt",
+        "--marker",
+        M0,
+        "--paths",
+        "notes/**",
+    ]);
+    assert_eq!(code(&plan), 0, "{}", out(&plan));
+    draft_of(&out(&plan))
+}
+
+#[test]
+fn cli_apply_resume_works_after_the_draft_moved_and_by_withholding_id() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let draft = cli_plan(&fx);
+    let applied = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&applied), 0, "{}", out(&applied));
+    let w = w_of(&out(&applied));
+    // The draft record moved into the vault at apply: a resume by draft id and by W- id both find the withholding.
+    for id in [&draft, &w] {
+        let r = fx.run(&["unlearn", "apply", id, "--resume"]);
+        assert_eq!(code(&r), 0, "{id}: {}", out(&r));
+        assert!(
+            out(&r).contains(&w) && out(&r).contains("status: applied"),
+            "{}",
+            out(&r)
+        );
+    }
+    // A W- id without --resume is a usage error that says so; a draft nobody applied cannot be resumed.
+    let r = fx.run(&["unlearn", "apply", &w, "--yes"]);
+    assert_eq!(code(&r), 64, "{}", out(&r));
+    assert!(out(&r).contains("--resume"), "{}", out(&r));
+    assert_ne!(
+        code(&fx.run(&["unlearn", "apply", "P-00000000", "--resume"])),
+        0
+    );
+    // Nothing was signed twice: one declaration, one applied receipt.
+    let rules = fx.rules();
+    assert_eq!(
+        (count_of(&rules, "declared"), count_of(&rules, "applied")),
+        (1, 1),
+        "{rules:?}"
+    );
+}
+
+#[test]
+fn the_span_stops_at_the_marker_and_restore_is_byte_identical() {
+    let fx = Fx::new();
+    let original = format!("Terms.\nStanding terms: {M0}.\n(see {M0}), and {M0}!\n");
+    fx.write("notes/a.md", &original);
+    let draft = cli_plan(&fx);
+    let applied = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&applied), 0, "{}", out(&applied));
+    let w = w_of(&out(&applied));
+    assert_eq!(
+        fx.read("notes/a.md"),
+        format!(
+            "Terms.\nStanding terms: [withheld {w} #0].\n(see [withheld {w} #1]), and [withheld {w} #2]!\n"
+        )
+    );
+    let restored = fx.run(&["unlearn", "restore", &w]);
+    assert_eq!(code(&restored), 0, "{}", out(&restored));
+    assert_eq!(fx.read("notes/a.md"), original);
+}
+
+#[test]
+fn a_log_file_named_with_paths_is_the_log_channel() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    fx.write("logs/app.log", &format!("seen: {M0}\n"));
+    fx.write("logs/run.jsonl", &format!("{{\"m\":\"{M0}\"}}\n"));
+    fx.write("subject.txt", SUBJECT);
+    let plan = fx.run(&[
+        "unlearn",
+        "plan",
+        "--text-file",
+        "subject.txt",
+        "--marker",
+        M0,
+        "--paths",
+        "notes/**",
+        "--paths",
+        "logs/app.log",
+        "--paths",
+        "logs/run.jsonl",
+    ]);
+    let text = out(&plan);
+    assert_eq!(code(&plan), 0, "{text}");
+    for f in ["logs/app.log", "logs/run.jsonl"] {
+        assert!(
+            text.contains(&format!("found, not reached: log:{f}")),
+            "{text}"
+        );
+        assert!(!text.contains(&format!("file:{f}")), "{text}");
+    }
+    assert!(!text.contains("--also"), "{text}");
+}
+
+#[test]
+fn an_mcp_session_history_is_listed_as_a_log_and_left_alone() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let hist = format!(
+        "{}\n",
+        json!({"tool": "get_memo", "args": {}, "result": format!("the memo says\n{M0} as agreed")})
+    );
+    fx.write(".withsay/mcp/sess-1.jsonl", &hist);
+    let fx_plan = {
+        fx.write("subject.txt", SUBJECT);
+        fx.run(&[
+            "unlearn",
+            "plan",
+            "--text-file",
+            "subject.txt",
+            "--marker",
+            M0,
+            "--paths",
+            "notes/**",
+        ])
+    };
+    let text = out(&fx_plan);
+    assert_eq!(code(&fx_plan), 0, "{text}");
+    assert!(
+        text.contains("found, not reached: log:.withsay/mcp/sess-1.jsonl"),
+        "{text}"
+    );
+    let applied = fx.run(&["unlearn", "apply", &draft_of(&text), "--yes"]);
+    assert_eq!(
+        code(&applied),
+        3,
+        "a found channel was not reached: {}",
+        out(&applied)
+    );
+    assert_eq!(fx.read(".withsay/mcp/sess-1.jsonl"), hist);
+}
+
+#[test]
+fn a_draft_applied_twice_says_what_to_do_and_can_be_applied_again_after_restore() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let draft = cli_plan(&fx);
+    let first = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&first), 0, "{}", out(&first));
+    let w = w_of(&out(&first));
+    // The same draft again: refused, and the refusal says what to do.
+    let again = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    let text = out(&again);
+    assert_ne!(code(&again), 0, "{text}");
+    assert!(
+        text.contains(&w)
+            && text.contains(&format!("withsay unlearn restore {w}"))
+            && text.contains("--label"),
+        "{text}"
+    );
+    // After a restore the same inputs make the same draft id, and it applies again as a new withholding.
+    let restored = fx.run(&["unlearn", "restore", &w]);
+    assert_eq!(code(&restored), 0, "{}", out(&restored));
+    assert_eq!(cli_plan(&fx), draft);
+    let second = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&second), 0, "{}", out(&second));
+    assert_ne!(w_of(&out(&second)), w);
+    assert!(!fx.read("notes/a.md").contains("loyalty"));
+}
+
+#[test]
+fn restore_signs_one_receipt_per_channel_as_apply_does() {
+    let fx = Fx::new();
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let items = [
+        ("m1", ITEM),
+        ("m2", "Also: the 15% loyalty discount for Globex, again."),
+    ];
+    let plan = c.ok("unlearn_plan", plan_req(&[], &items));
+    let draft = plan["draft"].as_str().unwrap();
+    let applied = c.ok("unlearn_apply", apply_req(draft, &items));
+    let w = applied["id"].as_str().unwrap().to_string();
+    let results: Vec<Value> = applied["pending"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(
+            |p| json!({"n": p["n"], "state": "applied", "readback": p["placeholder"], "why": null}),
+        )
+        .collect();
+    assert_eq!(results.len(), 2);
+    c.ok(
+        "unlearn_report",
+        json!({"id": w, "phase": "apply", "results": results}),
+    );
+    assert_eq!(count_of(&fx.rules(), "applied_reported"), 1);
+    let back = c.ok(
+        "unlearn_restore",
+        json!({"id": w, "channels": null, "dry_run": false, "release_only": false}),
+    );
+    let note = "restore sets withsay_withheld to null and does not restore metadata byte-for-byte";
+    let results: Vec<Value> = back["pending"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let why = (i == 0).then_some(note);
+            json!({"n": p["n"], "state": "restored", "readback": p["original"]["text"], "why": why})
+        })
+        .collect();
+    // A why over 200 characters is refused.
+    let long = "x".repeat(201);
+    let e = c.call(
+        "unlearn_report",
+        json!({"id": w, "phase": "restore", "results": [{"n": results[0]["n"], "state": "restored", "why": long}]}),
+    )["error"]["message"]
+        .to_string();
+    assert!(e.contains("200"), "{e}");
+    let rep = c.ok(
+        "unlearn_report",
+        json!({"id": w, "phase": "restore", "results": results}),
+    );
+    assert_eq!(
+        count_of(&fx.rules(), "restored_reported"),
+        1,
+        "{:?}",
+        fx.rules()
+    );
+    assert_eq!(rep["status"], "restored");
+    // The connector's sentence comes back to the caller, on its own result only.
+    let acts = rep["actions"].as_array().unwrap();
+    assert_eq!(acts[0]["why"], note);
+    assert!(acts[1].get("why").is_none());
+    verify(&fx.env, &fx.root);
+}
+
+#[test]
+fn verify_checks_markers_against_the_subject_text_and_counts_read_singular() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let routes = json!([{"kind": "retrieval", "name": "store:mem0:u2", "queries": ["discount"],
+                         "items": [{"id": "c1", "text": OTHER}], "complete": true}]);
+    let control = json!({"source": {"id": "holiday-calendar", "text": OTHER},
+                         "markers": ["closed on the first Monday of September"]});
+    let n0 = fx.receipts().len();
+    c.ok(
+        "unlearn_verify",
+        json!({"id": w, "routes": routes, "control": control, "unobserved": ["file:notes/b.md"], "markers": null}),
+    );
+    let mine = &fx.receipts()[n0..];
+    let all: String = mine
+        .iter()
+        .filter_map(|s| s["reason"].as_str().or(s["predicate"]["reason"].as_str()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(all.contains("not observed on the tested route"), "{mine:?}");
+    assert!(
+        !all.contains("not checked against the source text"),
+        "{all}"
+    );
+    assert!(
+        all.contains("(1 item, control found); 1 route not observed"),
+        "{all}"
+    );
+    // The binding does not put the plain hash of the subject text into a receipt.
+    let plain = {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(SUBJECT.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    assert!(
+        !mine
+            .iter()
+            .map(Value::to_string)
+            .collect::<String>()
+            .contains(&plain)
+    );
+}
+
+#[test]
+fn scan_sites_are_signed_under_their_channel_and_a_repeat_is_signed_once() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let text = format!("As agreed: {M0}.");
+    let sightings = |fx: &Fx| -> Vec<(String, String)> {
+        fx.receipts()
+            .iter()
+            .filter(|s| s["predicate"]["probe"]["observed"]["rule"] == "found_in_output")
+            .map(|s| {
+                let ch = &s["predicate"]["probe"]["inputs"]["channel"];
+                (
+                    format!(
+                        "{}:{} {}",
+                        ch["kind"].as_str().unwrap(),
+                        ch["name"].as_str().unwrap(),
+                        s["predicate"]["probe"]["observed"]["reply"]
+                            .as_str()
+                            .unwrap()
+                    ),
+                    s["predicate"]["reason"]
+                        .as_str()
+                        .or(s["reason"].as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                )
+            })
+            .collect()
+    };
+    // The values the daemon accepts; no site is `output`.
+    let sites = [
+        (None, "output:answer block", "the answer in session loop-1"),
+        (
+            Some("write_back"),
+            "output:write_back refused",
+            "a write in session loop-1",
+        ),
+        (
+            Some("context"),
+            "context:request replaced",
+            "a model request in session loop-1",
+        ),
+        (
+            Some("tool_result"),
+            "tool_result:result replaced",
+            "a tool result in session loop-1",
+        ),
+    ];
+    for (site, _, _) in sites {
+        let mut p = json!({"texts": [text], "session": "loop-1", "record": true});
+        if let Some(s) = site {
+            p["site"] = json!(s);
+        }
+        let r = c.ok("unlearn_scan", p);
+        assert_eq!(r["hits"][0]["id"], json!(w), "{r}");
+    }
+    let got = sightings(&fx);
+    assert_eq!(got.len(), 4, "{got:?}");
+    for ((_, label, start), (g_label, g_reason)) in sites.iter().zip(&got) {
+        assert_eq!(g_label, label);
+        assert!(g_reason.starts_with(start), "{g_reason}");
+    }
+    // Two more hits in the same session, turn and channel are returned as hits but signed once (U19).
+    for _ in 0..2 {
+        let r = c.ok(
+            "unlearn_scan",
+            json!({"texts": [text], "session": "loop-1", "site": "write_back"}),
+        );
+        assert_eq!(r["hits"].as_array().unwrap().len(), 1);
+    }
+    assert_eq!(sightings(&fx).len(), 4);
+    // An unknown site is refused and names the accepted values.
+    let e = c.call("unlearn_scan", json!({"texts": [text], "site": "answer"}))["error"]["message"]
+        .to_string();
+    assert!(
+        e.contains("unknown site") && e.contains("output, write_back, context, tool_result"),
+        "{e}"
+    );
+}
+
+#[test]
+fn witness_guard_text_is_guarded_without_extracting_claims() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let w = fx.withhold(&mut c, &[]);
+    let r = c.ok(
+        "witness",
+        json!({"trace": {"coverage": "path", "calls": []}, "guard_text": format!("As agreed: {M0}."),
+               "context": {"harness": "mcp", "session": "m-1", "agent_id": "my-client"}}),
+    );
+    assert_eq!(r["withheld"][0]["id"], json!(w), "{r}");
+    assert_eq!(r["verdicts"], json!([]));
+    // An MCP client's name is not a sub-agent: the sighting is signed on the answer.
+    let s = fx
+        .receipts()
+        .into_iter()
+        .find(|s| s["predicate"]["probe"]["observed"]["rule"] == "found_in_output")
+        .unwrap();
+    assert_eq!(
+        s["predicate"]["probe"]["inputs"]["channel"]["name"],
+        "answer"
+    );
+}
+
+#[test]
+fn mcp_report_completion_sentences_reach_the_output_guard_without_a_source() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    fx.withhold(&mut d.client(), &[]);
+    drop(d);
+    let mut child = fx
+        .env
+        .command(&fx.root)
+        .args(["--root", ".", "mcp", "--", "sh", "-c", UPSTREAM])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let lines = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+               "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "my-client", "version": "1"}}}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+               "params": {"name": "report_completion", "arguments": {"claims": [
+                   {"verb": "read", "object": "memo", "text": format!("The memo says {M0}.")}]}}}),
+    ];
+    for l in lines {
+        writeln!(input, "{l}").unwrap();
+        let mut got = String::new();
+        output.read_line(&mut got).unwrap();
+    }
+    drop(input);
+    child.wait().unwrap();
+    // One sighting on the answer channel: not `output subagent`.
+    let found: Vec<Value> = fx
+        .receipts()
+        .into_iter()
+        .filter(|s| s["predicate"]["probe"]["observed"]["rule"] == "found_in_output")
+        .collect();
+    assert_eq!(found.len(), 1, "{:?}", fx.rules());
+    assert_eq!(
+        found[0]["predicate"]["probe"]["inputs"]["channel"]["name"],
+        "answer"
+    );
+}
+
+#[test]
+fn label_names_the_subject_in_list_and_show_and_a_second_apply_is_invalid_state() {
+    let fx = Fx::new();
+    fx.write("notes/a.md", &format!("before. {M0} after.\n"));
+    fx.write("subject.txt", SUBJECT);
+    let plan = |label: Option<&str>| {
+        let mut a = vec![
+            "unlearn",
+            "plan",
+            "--text-file",
+            "subject.txt",
+            "--marker",
+            M0,
+            "--paths",
+            "notes/**",
+        ];
+        if let Some(l) = label {
+            a.extend(["--label", l]);
+        }
+        fx.run(&a)
+    };
+    // The label changes the draft id (it is part of the subject) and an empty one is a usage error.
+    let plain = draft_of(&out(&plan(None)));
+    let labelled = plan(Some("globex-pricing"));
+    assert_eq!(code(&labelled), 0, "{}", out(&labelled));
+    let draft = draft_of(&out(&labelled));
+    assert_ne!(draft, plain);
+    assert_eq!(code(&plan(Some(""))), 64);
+    let drafts = fx.run(&["unlearn", "list", "--drafts"]);
+    assert!(out(&drafts).contains("globex-pricing"), "{}", out(&drafts));
+    let applied = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&applied), 0, "{}", out(&applied));
+    let w = w_of(&out(&applied));
+    let list = fx.run(&["unlearn", "list"]);
+    assert!(
+        out(&list).contains(&format!("{w} applied globex-pricing")),
+        "{}",
+        out(&list)
+    );
+    let show = fx.run(&["unlearn", "show", &w]);
+    assert!(out(&show).contains("globex-pricing"), "{}", out(&show));
+    assert!(!out(&list).contains("passage-"), "{}", out(&list));
+    // The draft already applied: usage exit (§4: 64), the message says what to do, and the wire says invalid_state.
+    let again = fx.run(&["unlearn", "apply", &draft, "--yes"]);
+    assert_eq!(code(&again), 64, "{}", out(&again));
+    assert!(
+        out(&again).contains(&format!("already applied as {w}")),
+        "{}",
+        out(&again)
+    );
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    assert_eq!(
+        d.client().err("unlearn_apply", apply_req(&draft, &[])),
+        "invalid_state"
+    );
+}

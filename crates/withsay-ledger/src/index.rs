@@ -843,12 +843,13 @@ impl Index {
             .optional()?)
     }
 
-    /// The withholding made from this draft, if any.
+    /// The latest withholding made from this draft, if any. The same plan has the same draft id (U27), so a draft
+    /// that was restored and planned again names several.
     pub fn withholding_of_draft(&self, draft: &str) -> Result<Option<WithholdingRow>, LedgerError> {
         Ok(self
             .conn
             .query_row(
-                &format!("{WCOLS} WHERE draft = ?1"),
+                &format!("{WCOLS} WHERE draft = ?1 ORDER BY declared_idx DESC LIMIT 1"),
                 [draft],
                 withholding_row,
             )

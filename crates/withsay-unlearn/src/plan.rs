@@ -4,7 +4,7 @@ use crate::fold::{contains_words, words};
 use crate::model::*;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
-use withsay_core::{ArtifactKind, Stage, sha256_hex};
+use withsay_core::{ArtifactKind, Stage, plural, sha256_hex};
 use withsay_tier0::revoke::fold;
 
 const MAX_SUBJECT_TEXT: usize = 4 << 20;
@@ -105,6 +105,14 @@ fn parse_claim(claim: &str) -> (FoundBy, String) {
     (fb, hash)
 }
 
+/// An application log or JSONL record named with `--paths`: the `log` channel of §3.2 (found, never edited).
+fn is_log(locator: &str) -> bool {
+    let ext = locator
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase());
+    matches!(ext.as_deref(), Some("jsonl" | "log"))
+}
+
 fn channel_kind(k: ArtifactKind) -> ChannelKind {
     match k {
         ArtifactKind::Memory | ArtifactKind::Code => ChannelKind::File,
@@ -198,7 +206,14 @@ pub fn plan(
             _ => FoundBy::Near((f.similarity * 1000.0).round().clamp(0.0, 1000.0) as u32),
         };
         let channel = Channel {
-            kind: channel_kind(f.artifact_kind),
+            kind: match f.artifact_kind {
+                ArtifactKind::Memory | ArtifactKind::Instructions | ArtifactKind::Code
+                    if is_log(&f.locator) =>
+                {
+                    ChannelKind::Log
+                }
+                k => channel_kind(k),
+            },
             name: clip_tail(&f.locator, MAX_NAME),
         };
         let range = f.byte_start.zip(f.byte_end).map(|(s, e)| [s, e]);
@@ -220,6 +235,10 @@ pub fn plan(
             ArtifactKind::Commit | ArtifactKind::Pr => {
                 (Some("git history is not edited".to_string()), false)
             }
+            _ if channel.kind == ChannelKind::Log => (
+                Some("logs and traces written before the withholding are not edited".to_string()),
+                false,
+            ),
             kind => {
                 let near = !matches!(
                     found_by,
@@ -364,23 +383,33 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
     let why_text = why.unwrap_or("no reason was given");
     let s = match rule {
         Rule::Declared => format!(
-            "declared for {}: {} actions planned on {} channels; {} channels found and not reached",
-            counts.scope, counts.planned, counts.channels, counts.unreached
+            "declared for {}: {} planned on {}; {} found and not reached",
+            counts.scope,
+            plural(counts.planned, "action"),
+            plural(counts.channels, "channel"),
+            plural(counts.unreached, "channel")
         ),
         Rule::Applied => format!(
-            "placeholder written in {name}: {} of {} occurrences; nothing here shows the subject is absent",
-            counts.applied, counts.occurrences
+            "placeholder written in {name}: {} of {}; nothing here shows the subject is absent",
+            counts.applied,
+            plural(counts.occurrences, "occurrence")
         ),
         Rule::AppliedReported => format!(
-            "the caller reported a placeholder in {name} ({} items, readback {})",
-            counts.items,
+            "the caller reported a placeholder in {name} ({}, readback {})",
+            plural(counts.items, "item"),
             counts.readback.as_str()
         ),
         Rule::Skipped => format!("{name} changed since the plan; left as it was"),
         Rule::Failed => format!("placeholder not written in {name}: {why_text}"),
         Rule::NotReached => format!("{name} holds the subject and is not edited: {why_text}"),
         Rule::FoundInOutput => format!(
-            "the answer in session {} repeated withheld content; reply: {}",
+            "{} in session {} repeated withheld content; reply: {}",
+            match (channel.kind, name.as_str()) {
+                (ChannelKind::Output, "write_back") => "a write",
+                (ChannelKind::Context, _) => "a model request",
+                (ChannelKind::ToolResult, _) => "a tool result",
+                _ => "the answer",
+            },
             counts.session.as_deref().unwrap_or("unknown"),
             counts.reply.as_deref().unwrap_or("report")
         ),
@@ -393,6 +422,25 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
         Rule::NotRestored => format!("{name} was not restored: {why_text}"),
     };
     clip(&s, 200)
+}
+
+/// Trace matches whole whitespace-separated tokens, so a traced span can carry punctuation that is not the marker's
+/// (`...Globex.` or `(...Globex),`). The guard and verify match at word boundaries (§8, §19), so the span a
+/// placeholder replaces stops where the marker does: edge characters that are not alphanumeric and are not the
+/// marker's own first or last character are cut off. Only ever shrinks the range, on char boundaries.
+pub fn tighten(text: &str, range: [u64; 2], marker: &str) -> [u64; 2] {
+    let (s, e) = (range[0] as usize, range[1] as usize);
+    let Some(span) = text.get(s..e) else {
+        return range;
+    };
+    let m = marker.trim();
+    let own = |c: char, edge: Option<char>| c.is_alphanumeric() || Some(c) == edge;
+    let lead = span.len() - span.trim_start_matches(|c| !own(c, m.chars().next())).len();
+    let kept = span[lead..].trim_end_matches(|c| !own(c, m.chars().next_back()));
+    if kept.is_empty() {
+        return range;
+    }
+    [(s + lead) as u64, (s + lead + kept.len()) as u64]
 }
 
 /// Words of a text as the guard sees them, for tests of the fold's equivalence with `revoke::fold`.

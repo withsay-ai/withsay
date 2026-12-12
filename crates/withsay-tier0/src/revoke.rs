@@ -33,7 +33,7 @@ use base64::engine::general_purpose::{
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use withsay_core::{Verdict, sha256_hex};
+use withsay_core::{Verdict, plural, sha256_hex};
 
 pub const KIND: &str = "source.revocation";
 
@@ -1007,15 +1007,18 @@ pub fn reason(
     };
     let mut s = match rule {
         Rule::LeakMarker => format!(
-            "marker found on the tested route {name}: {} of {items} items",
-            o.hits.len()
+            "marker found on the tested route {name}: {} of {}",
+            o.hits.len(),
+            plural(items, "item")
         ),
         Rule::LeakTagged => format!(
-            "the tested route {name} returned {} items tagged with the withdrawn version",
-            o.tagged
+            "the tested route {name} returned {} tagged with the withdrawn version",
+            plural(o.tagged, "item")
         ),
         Rule::NotObserved => format!(
-            "not observed on the tested route {name} ({items} items, control found); {unobserved} routes not observed"
+            "not observed on the tested route {name} ({}, control found); {} not observed",
+            plural(items, "item"),
+            plural(unobserved, "route")
         ),
         Rule::RouteUnproven if o.control.is_none() => format!(
             "not observed on {name}; no control source was supplied, so the route shows nothing"
@@ -1027,8 +1030,8 @@ pub fn reason(
             format!("the results for {name} are not vouched complete, so absence shows nothing")
         }
         Rule::Unreadable => format!(
-            "the tested route {name} could not be read in full ({} opaque values)",
-            o.opaque
+            "the tested route {name} could not be read in full ({})",
+            plural(o.opaque, "opaque value")
         ),
         Rule::Empty => format!("the tested route {name} returned nothing to scan"),
         Rule::Echo => format!(
