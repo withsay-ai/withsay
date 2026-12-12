@@ -12,7 +12,7 @@ One deliverable in three forms: a runnable example (§2–§4), an interactive p
 
 | # | Decision | Why |
 | --- | --- | --- |
-| E1 | **Names.** Example `examples/source-withdrawal-python`; recording family `withholding` (the value `unlearn.md` phase 0 adds); docs route `/demo`; standalone file `demo/index.html`. | Outside `examples/unlearn-*`, which the unlearn `UX` package owns. No new family value. |
+| E1 | **Names.** Example `examples/source-withdrawal-python`; recording family `withholding` (the value `unlearn.md` phase 0 adds); docs route `/demo`; standalone file `demo/walkthrough.html` (the route itself builds to `demo/index.html`). | Outside `examples/unlearn-*`, which the unlearn `UX` package owns. No new family value. |
 | E2 | **The story**: one finance document, four agents with four memory stores, one store nobody listed. Fictional operator "Larkspur Freight". | A figure that a customer can be quoted is the case buyers recognise. The unlisted store is how a first round really misses a path. |
 | E3 | **The example depends on `withsay` only.** Stores are in-file fakes behind the shipped connectors (`Mem0Connector`, `PgvectorConnector` on `sqlite3`, `LangGraphStoreConnector`) plus one memory file. No framework package is imported; each agent's `harness` is a declared label. | Fast, offline CI and no new lock files. Framework behaviour is shown by the twelve `unlearn-*` examples. The page says the labels are declared. |
 | E4 | **Steps 1 and 2 have no command.** Withsay keeps no source registry and grants no access (`frameworks.md` R2). "Register" is recorded as the version id `<id>@sha256:<hex>`; "use" is recorded as one grounding receipt per answer citing that hash. | Showing a registry screen would show something that does not exist. **Flagged** (Q1). |
@@ -21,7 +21,7 @@ One deliverable in three forms: a runnable example (§2–§4), an interactive p
 | E7 | **Round 2 is a second plan and a second withholding** (`W-…` ids differ; markers hash the same). | `apply` refuses an applied draft and `extend` applies to drafts only. (u): two active withholdings with one marker are not ruled out by `unlearn.md`; `UD` confirms which id a sighting names. **Flagged** (Q4). |
 | E8 | **The last screen carries an UNVERIFIABLE stamp**, the earlier CONTRADICTED receipts beside it, and the three lists. No tick, no green, no "resolved". | U4 and L7: an all-clear does not exist. |
 | E9 | **Evidence is the ledger plus a lineage bundle**, both checked by commands that exist today (`withsay verify`, `withsay lineage --check-bundle`). The bundle subject is the source version; a `withholding:` bundle is added when lineage gains that subject. | The `withholding` subject is a follow-up in `unlearn.md` §12 with no owning package. The whole-ledger check covers the receipts the source bundle does not hold (§3, step 8). **Flagged** (Q5). |
-| E10 | **One page implementation: a dependency-free static HTML file generated from the recording**, complete without scripts, embedded in `/demo` in a sandboxed frame and downloadable. | The lineage viewer's own pattern (L3, S8). One artefact serves the site, a screen share, and an email attachment. No React re-implementation, near-zero route JS. **Flagged** (Q6). |
+| E10 | **One page implementation: a dependency-free static HTML file generated from the recording**, complete without scripts, embedded in `/demo` in a sandboxed frame and downloadable. | The lineage viewer's own pattern (L3, S8). One artefact serves the site, a screen share, and an email attachment (the page is its own download; the pack of §4 holds evidence only). No React re-implementation, near-zero route JS. **Flagged** (Q6). |
 | E11 | **Two optional additions to `withsay-recording/1`**: `steps[].key` and `artifacts[]` (§6). The schema id does not change. | Receipts in a recording carry no channel, route or `W-id` field and the schema forbids extra keys. Keyed steps resolved by the story's selectors give the page every join it needs without touching the receipt shape. |
 | E12 | **Every answer on the page is labelled "scripted model"** and every agent's harness is tagged `declared`. | A buyer must not read a scripted line as a model's behaviour. |
 
@@ -40,9 +40,11 @@ Conventions as `unlearn.md` §13: offline, self-checking, its own daemon in a te
 | Agent (session prefix) | Declared harness | Memory | Channel | Actor on that channel |
 | --- | --- | --- | --- | --- |
 | Support (`support-`) | `langchain` | Mem0 fake | `store:mem0:support` | caller (connector) |
-| Sales (`sales-`) | `openai-agents` | pgvector fake on `sqlite3`, row tagged with the v1 version id, with a vector column | `store:pgvector:sales` | caller |
+| Sales (`sales-`) | `openai-agents` | pgvector fake on `sqlite3`, row tagged with the v1 version id (u), with a vector column | `store:pgvector:sales` | caller |
 | Finance desk (`finance-`) | `claude-agent-sdk` | `finance/MEMORY.md` | `file:finance/MEMORY.md` | daemon |
 | Internal assistant (`desk-`) | `adk` | LangGraph Store fake | `store:langgraph:desk`, **not given to the first plan** | caller |
+
+(u) the tag: `leak_tagged` fires on `source_version` alone (§19.3 row 2). If the connector's placeholder write leaves the tag on the row, check 1 would read `leak_tagged` for sales. EX confirms; if the tag stays, the row is untagged in both roots, D reads "by marker" and P expects `leak_marker`.
 
 Roots: **main** (ledger 0) runs the whole story. **branch** (ledger 1) repeats steps 1–2, then applies a plan that leaves out the sales store, asks again and checks once.
 
@@ -63,7 +65,7 @@ Evidence classes as `lineage.md` §1: **signed** (a receipt), **declared** (a ca
 
 Routes in step 7 are built by the example with `withsay.revocation.retrieval_route(…, complete=True)` over each fake store's own search, and `resume_route` over the file's bytes. `unlearn.verify`'s connector `reprobe` never sets `complete` (`unlearn.md` §10.1), which would give `truncated` rather than `not_observed`.
 
-What the source bundle holds: the grounding receipts (uses) and the `source.withdrawn` / `source.control` receipts (checks), joined on the plain v1 hash, which a `--source` subject keeps (U7, U20). What it does not hold until lineage has the `withholding` subject: the `subject.withheld` receipts (declaration, actions, the sighting). Those are in the ledger copy and are covered by `withsay verify`.
+What the source bundle holds: the grounding receipts (uses) and the `source.withdrawn` / `source.control` receipts (checks), joined on the plain v1 hash, which a `--source` subject keeps (U7, U20). (u): `Subject` and the `unlearn_plan` wire show no field that tells a document from a passage. If `UD` treats `Subject(text=…)` as a passage, verify receipts carry the salted hash and the bundle holds uses only; the example then also runs checks 1–3 through today's `withsay.revocation.check` (as `support-rag-python` does), which signs the plain hash, and the page says which call produced which receipt. What it does not hold until lineage has the `withholding` subject: the `subject.withheld` receipts (declaration, actions, the sighting). Those are in the ledger copy and are covered by `withsay verify`.
 
 ### 2.3 Lettered lines and self-checks
 
@@ -81,7 +83,7 @@ Format as the existing examples: `ok   <letter> <name>: <detail>`, a failed asse
 | H `channels` | 6 | The three channels hold the placeholder; the pgvector vector is NULL; the desk store is byte-identical to before. |
 | I `check 1` | 7 | Three `not_observed` with the control found on each route; `unobserved == ["crm-export"]`; the result has none of the success attributes `unlearn.md` §10.1 rules out and no `__bool__`, and its status is not a success value. |
 | J `ask again` | 7 | The scripted model's inputs for support, sales and finance hold no marker; their answers are grounded on the v2 hash. |
-| K `resurfaced` | 7 | The desk answer holds the marker; `withheld` names `W1`; exactly one `found_in_output` CONTRADICTED receipt with `reply: block`; the answer was sent back. |
+| K `resurfaced` | 7 | The desk answer holds the marker; `withheld` names `W1`; exactly one `found_in_output` CONTRADICTED receipt with `reply: block`; the answer was sent back. (u) The same answer is witnessed against v2, which states 10%: grounding may add its own CONTRADICTED verdict and an erratum. Whatever it records is printed, counted and keyed (`s7.sighting.grounding`, an optional key); K does not assert its absence. |
 | L `check 2` | 7 | With the desk route given: `leak_marker` CONTRADICTED on it; status `found`; `sightings ≥ 1`. |
 | M `round 2` | 7 | A new draft, a new hash, `W2` applied with one `applied_reported`. |
 | N `ask again 2` | 7 | Four answers grounded on v2; the count of `found_in_output` receipts is unchanged. |
@@ -92,7 +94,7 @@ Format as the existing examples: `ok   <letter> <name>: <detail>`, a failed asse
 | S `tamper` | 8 | One flipped byte in a copy of `receipts.jsonl`: `--check-bundle` exits 4. |
 | T `reversible` | 8 | `restore(…, dry_run=True)` for `W1` reports three of three restorable and changes no channel (hashes before and after are equal). |
 | U `model` | all | The scripted model's source text hashes the same at the start and the end; prints the `HEADER` and "the model's weights are not reached". |
-| V `words` | all | The run's own stdout holds none of the words in `unlearn.md` T16's list or this design's voice rule (whole words, case ignored). |
+| V `words` | all | The example's own authored lines (not the fixed strings it prints from `withsay.unlearn` and from results) hold none of the words in `unlearn.md` T16's list or this design's voice rule (whole words, case ignored). |
 
 Expected-red rule: every line from D on is red until the unlearn packages it names (§10) are merged. The example is written in full; no check is weakened or skipped.
 
@@ -106,7 +108,7 @@ Import a store or framework package; use the network; read the real HOME; print 
 
 ### 3.1 Shape
 
-`docs/site/scripts/build-demo.mjs` (Node, no dependency) reads `data/recordings/source-withdrawal-python.json` and three hand-written sources (`docs/site/demo/template.html`, `demo.css`, `demo.js`) and writes `public/demo/index.html`: one file, no external request, a CSP meta with the script and stylesheet hashes, recording data in one JSON island, text set through `textContent` only (L15's rules). The docs route `/demo` is a short static page: the `HEADER`, the one-paragraph story, the frame (`sandbox="allow-scripts"`, as `LineageFrame`), "Open full page", "Download the pack", and the limits of §9 as text.
+`docs/site/scripts/build-demo.mjs` (Node, no dependency) reads `data/recordings/source-withdrawal-python.json` and three hand-written sources (`docs/site/demo/template.html`, `demo.css`, `demo.js`) and writes `public/demo/walkthrough.html`: one file, no external request, a CSP meta with the script and stylesheet hashes, recording data in one JSON island, text set through `textContent` only (L15's rules). The docs route `/demo` is a short static page: the `HEADER`, the one-paragraph story, the frame (`sandbox="allow-scripts"`, as `LineageFrame`), and, outside the frame, "Open full page", "Download the pack", the lineage links and the limits of §9 as text. The sandbox stops downloads, new tabs and clipboard writes, and the outer URL cannot carry the frame's state; so inside a frame the file does not render the download, lineage and copy controls (it tests `window.top`), and fragment state works full page only. Full page is the primary form.
 
 ### 3.2 Layout (binding: `website/brand.html`; family: `.claude/lineage-preview/v6/build.py`)
 
@@ -118,7 +120,7 @@ Import a store or framework package; use the network; read the real HOME; print 
 - **Evidence class marks** as lineage §9.2: solid outline (signed), solid with the tag `DECLARED`, dashed with the tag `UNSIGNED` (local or response), and a gap box with fixed text (not recorded). Never colour alone.
 - **Agent strip**: four columns, one per agent, each showing its declared harness tag, its channel, and its current answer as a terminal block (ink ground in both themes) labelled "SCRIPTED MODEL".
 - **The three lists** (acted on · looked at · not reached) are a fixed panel in steps 6–8, as `unlearn.md` §14 asks of the site.
-- **Errata-slip style** (duplicate yellow, attached with no gap) is used for exactly one thing: the "sent back" reply under the desk agent's answer.
+- **Errata-slip style** (duplicate yellow, attached with no gap) is used only under a resurfaced answer: the "sent back" reply and, when the run recorded one, the erratum.
 - Vermilion appears only on the struck figure, CONTRADICTED stamps and the wordmark. No vermilion button.
 
 ### 3.3 What a visitor can do
@@ -160,12 +162,12 @@ The generated file is a complete document: all eight sections with the main-line
 
 | Item | Limit |
 | --- | --- |
-| `demo/index.html` (everything inlined) | 300 KB; 70 KB gzip |
+| `demo/walkthrough.html` (everything inlined) | 300 KB; 70 KB gzip |
 | `demo.js` source, hand-written, not minified | 40 KB, 900 lines |
 | `demo.css` source | 16 KB |
 | `/demo` docs route, added JS over the baseline | 2 KB gzip (it is a plain page with a frame) |
 | `public/demo/**` including the pack and lineage files | 1.5 MiB, inside the existing 12 MiB growth limit |
-| New origins in any built file | none (the existing host check covers `demo/index.html`) |
+| New origins in any built file | none (the existing host check covers every built `.html`) |
 | The recording | 200 KB and 400 output lines (the existing limits) |
 
 ---
@@ -176,7 +178,6 @@ Written by the recorder from the saved ledger of root 0, under `docs/site/public
 
 ```
 pack.zip
-  walkthrough.html                 the standalone page
   ledger/log/entries.jsonl         the signed log, as saved
   ledger/log/checkpoints
   key.pub                          the run's public key
@@ -250,18 +251,18 @@ Nothing else changes: no new family, no change to a receipt row, no change to `i
 | D7 | Provenance: every receipt hash, verdict, rule and reason in the built HTML occurs in the recording; with plan = branch, no receipt of ledger 0 from step 6 on is shown, and the reverse. | PG |
 | D8 | Hostile text: a fixture recording whose excerpt, reason and output hold markup renders it as text; the file has the CSP meta, one script, one stylesheet and no `http` URL. | PG |
 | D9 | Browser (Playwright and axe-core, dev-only, in `docs/site/demo/tests/`, as the viewer's tests): keyboard-only walk of every control; no axe violation in light and dark; 320 px and 200% zoom; reduced motion shows end states. | PG |
-| D10 | Wording: T16's list and this design's voice rule, whole words, over `template.html`, `demo.js` strings, the story captions and the `/demo` page text. `HEADER` equals the constant in `withsay.unlearn`. | PG, EX |
+| D10 | Wording: T16's list and this design's voice rule, whole words, over authored strings only: `template.html`, `demo.js` literals, the story captions, the `/demo` page text. Recorded fixed strings (the §19.2 statement, `NOT_REACHED`, the never-observed list, receipt reasons) are shown verbatim, typeset as recorded evidence, and are exempt by pointer (Q10). `HEADER` equals the constant in `withsay.unlearn`. | PG, EX |
 | D11 | Budget lines of §3.6 in `check-budget.mjs`. | coordinator |
 
 ---
 
 ## 8. The 90-second script (customer-discovery call)
 
-Share `demo/index.html` full page. One sentence per step, one question, one thing the prospect can check. Roughly eleven seconds a step.
+Share `demo/walkthrough.html` full page. One sentence per step, one question, one thing the prospect can check. Roughly eleven seconds a step.
 
 | Step | Say | Ask | Checkable on the page, and how |
 | --- | --- | --- | --- |
-| 1 | "Finance publishes a discount schedule. Its identity here is a hash of its text." | "Where does a document like this live for you today, and who owns it?" | The version id; `shasum -a 256` of the file in the example gives the same hex. |
+| 1 | "Finance publishes a discount schedule. Its identity here is a hash of its text." | "Where does a document like this live for you today, and who owns it?" | The version id; the synthetic text is printed by the example, and `shasum -a 256` over it gives the same hex. |
 | 2 | "Four agents quote it. Each answer leaves a signed receipt that cites that hash." | "How many agents or assistants read your pricing or policy documents now?" | Open any of the four receipts: `inputs.sources[].sha256` equals the id. |
 | 3 | "This is what the log recorded about where it went. The dashed boxes are things nobody recorded." | "If I asked you today where one document ended up, what would you open?" | Open the lineage: four uses, each edge names its join field. |
 | 4 | "Finance withdraws the 18% version. The plan below changes nothing yet." | "Who decides a source is withdrawn, and how do the teams running agents hear of it?" | The plan's hash; the entry count before and after is the same. |
@@ -303,36 +304,38 @@ Close: "This shows what was recorded. Which of these eight steps is the one you 
 | unlearn §12 lineage additions (`withholding` subject) | unowned follow-up | a second bundle and lineage link | page shows "not available in this version" (the CLI's exit 64 text); nothing else changes |
 | Not needed | unlearn `UT`, `CF`, `UX`; any adapter option of §10.4 | — | — |
 
-Shared files with in-flight work, each edited only by the coordinator after the unlearn merge: `spec/recording/recording.schema.json`, `.github/workflows/ci.yml`, `examples/README.md`, `docs/site/scripts/check-budget.mjs`, `docs/site/content/docs/meta.json`.
+Shared files with in-flight work, each edited only by the coordinator after the whole unlearn round is merged: `spec/recording/recording.schema.json`, `.github/workflows/ci.yml`, `examples/README.md`, `docs/site/scripts/check-budget.mjs`, `docs/site/content/docs/meta.json`.
 
 ---
 
 ## 11. Work packages
 
-Three Sonnet agents, three worktrees, no shared file. **Phase 0** (coordinator, one commit, after the unlearn merge): the two schema additions of §6; `spec/recording/fixtures/source-withdrawal-python.json`, a hand-written recording with every key of §5, two ledgers, synthetic hashes, and one hostile excerpt variant for D8; this document's §5 key list is the seam between EX and PG.
+Three Sonnet agents, three worktrees, no shared file. **Phase 0** (coordinator, one commit, after the whole unlearn round): the two schema additions of §6; `spec/recording/fixtures/source-withdrawal-python.json`, a hand-written recording with every key of §5, two ledgers, synthetic hashes, and one hostile excerpt variant for D8; this document's §5 key list is the seam between EX and PG.
 
 | Package | Agent | Owns (may create or edit) | Must not touch |
 | --- | --- | --- | --- |
 | `example` | EX | `examples/source-withdrawal-python/**`, `examples/stories/source-withdrawal-python.json` | `examples/record.py`, every other example, `clients/**`, `crates/**`, `docs/site/**`, `spec/**` |
-| `recorder` | RC | `examples/record.py` (keys, artifacts, pack; §6), `docs/site/scripts/check-recordings.mjs` (key and artifact checks), `docs/site/data/recordings/source-withdrawal-python.json`, `docs/site/data/recordings/index.json`, `docs/site/public/demo/pack.zip`, `docs/site/public/demo/lineage-*.html` | every example, every story file, `spec/**`, `docs/site/demo/**`, `docs/site/app/**`, `docs/site/components/**` |
-| `page` | PG | `docs/site/demo/**` (`template.html`, `demo.css`, `demo.js`, `tests/**`), `docs/site/scripts/build-demo.mjs`, `docs/site/app/(docs)/demo/page.tsx`, `docs/site/package.json` (the `build` script gains the generator; dev-only test entries) | `docs/site/data/**`, `docs/site/public/**` (the generator writes `public/demo/index.html` at build; it is not committed), `docs/site/components/**`, `docs/site/scripts/check-*.mjs`, `website/**`, `examples/**` |
-| — | coordinator | phase 0; `ci.yml` matrix entry; `check-budget.mjs` lines (§3.6); `meta.json` nav entry; `examples/README.md` row; a README line under "Library mode" pointing at `/demo`; `website/index.html` link only (S9) | — |
+| `recorder` | RC | `examples/record.py` (keys, artifacts, pack; §6), `docs/site/scripts/check-recordings.mjs` (key and artifact checks), `docs/site/data/recordings/source-withdrawal-python.json`, `docs/site/data/recordings/index.json`, `docs/site/public/demo/pack.zip`, `docs/site/public/demo/lineage-*.html`, `docs/site/public/lineage/source-withdrawal-python.*` (written by the existing `lineage` block) | every example, every story file, `spec/**`, `docs/site/demo/**`, `docs/site/app/**`, `docs/site/components/**` |
+| `page` | PG | `docs/site/demo/**` (`template.html`, `demo.css`, `demo.js`, `tests/**`), `docs/site/scripts/build-demo.mjs`, `docs/site/app/(docs)/demo/page.tsx`, `docs/site/package.json` (the `build` script gains the generator; dev-only test entries) | `docs/site/data/**`, `docs/site/public/**` (the generator writes `public/demo/walkthrough.html` at build; it is not committed), `docs/site/components/**`, `docs/site/scripts/check-*.mjs`, `website/**`, `examples/**` |
+| — | coordinator | phase 0; `docs/site/components/recording.ts` (types for the two optional keys; (u) its guard appears to ignore unknown keys); `ci.yml` matrix entry; `check-budget.mjs` lines (§3.6); `meta.json` nav entry; `examples/README.md` row; a README line under "Library mode" pointing at `/demo`; `website/index.html` link only (S9) | — |
 
 **EX.** Deliverable: §2 in full, and the story file with every key of §5. Tests D1, D2, D10 (its strings). Done when `uv run --locked main.py` prints `all checks ok` against a binary built from the merged tree, `ruff` passes, and the run is under 200 output lines. Expected red until unlearn `UC`, `UD`, `UP`, `UK` merge: lines D–P and T.
 
 **RC.** Deliverable: §6's recorder changes and the generated files. Tests D2 (keys), D3, D4. Done when `python3 examples/record.py --check` is unchanged for every existing example and `--manifest` holds with the new one. Expected red until EX merges: the new recording.
 
-**PG.** Deliverable: §3, built against the phase-0 fixture only. Tests D5–D10. Done when `pnpm build` writes `out/demo/index.html`, the tests hold on the fixture, the file meets §3.6, and with scripts off the page reads complete. PG copies tokens from `website/brand.html` and structure from the v6 preview; it does not import from `crates/withsay-lineage-view`.
+**PG.** Deliverable: §3, built against the phase-0 fixture only. Tests D5–D10. Done when `pnpm build` writes `out/demo/walkthrough.html`, the tests hold on the fixture, the file meets §3.6, and with scripts off the page reads complete. PG copies tokens from `website/brand.html` and structure from the v6 preview; it does not import from `crates/withsay-lineage-view`.
 
-Merge order: lineage coordinator step → unlearn (through `UD`) → phase 0 → EX and PG (either order) → RC → coordinator. A red-team pass by a reviewer who wrote none of it is required before the page is linked from anywhere.
+The recording also gets the generated `/examples/source-withdrawal-python` page (existing 350 KB limit; the `withholding` diagram is the unlearn coordinator's). It stays, and links to `/demo`.
+
+Merge order: lineage coordinator step → the whole unlearn round, its coordinator step included (its `UX` and coordinator still write `index.json`, `ci.yml` and the schema) → phase 0 → EX and PG (either order) → RC → coordinator. A red-team pass by a reviewer who wrote none of it is required before the page is linked from anywhere.
 
 ### 11.1 Acceptance
 
 1. D1–D11 hold after the merge; every existing example, recording and site check is unchanged.
 2. A person with only `pack.zip` and a `withsay` binary runs the two commands of §4 and gets exit 0, then exit 4 after changing one byte.
 3. Each of the brief's eight steps has a section whose every receipt, line and figure is in the recording (D7).
-4. The final view of step 7 shows an UNVERIFIABLE stamp, the two earlier CONTRADICTED receipts, `unobserved`, and the two fixed lists, in both plans.
-5. No surface, caption or line holds a word from the voice rule; no surface names a regulation.
+4. The final view of step 7 shows an UNVERIFIABLE stamp, every earlier CONTRADICTED receipt of that ledger (at least two on the main line), `unobserved`, and the two fixed lists, in both plans.
+5. No authored string holds a word from the voice rule (D10's scope); no surface names a regulation.
 6. The page is complete with scripts off, at 320 px, at 200% zoom, with reduced motion, and by keyboard alone.
 
 ### 11.2 Red team: ways the demonstration could read better than the facts
@@ -372,3 +375,4 @@ Each needs a test or a visible statement; the answer is in brackets.
 | Q7 | Route and nav label. | `/demo`, nav label "Walkthrough", placed after "Tour". |
 | Q8 | Include `restore` as a dry run only (line T)? | **Yes, dry run only.** It answers "what if we withdrew the wrong thing" in one line without a ninth step. |
 | Q9 | Link from `website/index.html` now? | **After the red-team pass**, link only (S9). |
+| Q10 | Fixed product strings that the page must show verbatim (the §19.2 statement, one line of `NOT_REACHED`) each hold a word on the voice rule's list. | **Show them verbatim, typeset as recorded evidence, exempt by pointer.** Rewording a signed string on the page would be a fabrication. No authored sentence repeats them. |
