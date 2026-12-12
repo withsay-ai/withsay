@@ -48,14 +48,14 @@ row; empty means no `--key`) and `expected.json` (the `--json` output of the che
 | `after-rotation` | the key added by the rotation | `holds` | ok, ok, ok, ok |
 | `retired-key` | both keys | `holds` | ok, ok, ok, ok |
 | `redacted` | the first key | `holds` | skipped, ok, skipped, skipped |
-| `changed-byte` | the first key | `failed` | failed, ok, failed, failed |
+| `changed-byte` | the first key | `failed` | failed, failed, failed, failed |
 | `missing-proof` | the first key | `failed` | ok, failed, ok, ok |
 
 - `before-rotation`: every cited receipt was signed before the ledger rotated its key.
 - `after-rotation`: the ledger rotated first; every cited receipt and the checkpoint are signed by the new key.
 - `retired-key`: receipts signed by the first key (retired by a later rotation) and by the new one. Giving only one of the
   two keys fails step 1 with `key ... is not trusted`.
-- `changed-byte`: one base64 character of one receipt payload differs.
+- `changed-byte`: one base64 character of one receipt payload differs; step 2 reports the line whose hash is no longer the proof's leaf.
 - `missing-proof`: the first inclusion proof is absent from `proofs.json`.
 
 ## Limits

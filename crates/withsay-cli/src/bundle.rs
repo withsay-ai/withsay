@@ -285,18 +285,41 @@ fn signatures(text: &str, trusted: &[PublicKey], origin: &str) -> Result<Vec<Rec
     Ok(out)
 }
 
-/// Step 2: the checkpoint's signature, and each listed leaf against its root. With receipts, the
-/// leaf is recomputed from the receipt line and every receipt must be proved or listed as unanchored.
-fn inclusion(
-    p: &Value,
-    receipts: Option<&[Receipt]>,
-    trusted: &[PublicKey],
-) -> Result<String, String> {
+/// The index a receipts.jsonl line claims, read from its payload without checking the signature.
+fn claimed_index(line: &str) -> Option<u64> {
+    let v: Value = serde_json::from_str(line).ok()?;
+    let payload: Value = serde_json::from_slice(&b64(v["payload"].as_str()?)?).ok()?;
+    payload["predicate"]["ledger"]["index"].as_u64()
+}
+
+/// Step 2: the checkpoint's signature, and each listed leaf against its root. With the lines of
+/// receipts.jsonl (spec section 9: the leaves are the hashes of those lines, whether or not step 1
+/// accepted them), each leaf is recomputed from its line and every receipt must be proved or listed
+/// as unanchored.
+fn inclusion(p: &Value, lines: Option<&[&str]>, trusted: &[PublicKey]) -> Result<String, String> {
     let unanchored: Vec<u64> = p["unanchored"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_u64).collect())
         .unwrap_or_default();
     let items = p["items"].as_array().map_or(&[][..], |a| &a[..]);
+    // (line number, index, line). A line with an unreadable payload takes the index at its position among
+    // the cited indexes, since receipts.jsonl is in index order.
+    let mut order: Vec<u64> = items
+        .iter()
+        .filter_map(|it| it["index"].as_u64())
+        .chain(unanchored.iter().copied())
+        .collect();
+    order.sort_unstable();
+    let ents: Option<Vec<(usize, u64, &str)>> = lines.map(|ls| {
+        ls.iter()
+            .enumerate()
+            .filter_map(|(i, l)| {
+                claimed_index(l)
+                    .or_else(|| order.get(i).copied())
+                    .map(|x| (i + 1, x, *l))
+            })
+            .collect()
+    });
     let Some(text) = p["checkpoint"].as_str() else {
         return if items.is_empty() {
             Ok(format!(
@@ -330,14 +353,14 @@ fn inclusion(
             .as_str()
             .and_then(hash32)
             .ok_or("an item has no leaf")?;
-        let leaf = match receipts.and_then(|r| r.iter().find(|r| r.index == index)) {
-            Some(r) if leaf_hash(&r.bytes) != given => {
+        let leaf = match ents.as_ref().map(|e| e.iter().find(|e| e.1 == index)) {
+            Some(Some(&(n, _, l))) if leaf_hash(l.as_bytes()) != given => {
                 return Err(format!(
-                    "the leaf of #{index} is not the hash of its receipt"
+                    "receipt on line {n}: leaf hash of the line differs from the proof's leaf"
                 ));
             }
-            Some(_) => given,
-            None if receipts.is_some() => {
+            Some(Some(_)) => given,
+            Some(None) => {
                 return Err(format!("a proof for #{index} has no receipt in the bundle"));
             }
             None => given,
@@ -359,16 +382,15 @@ fn inclusion(
         }
         proved.insert(index);
     }
-    if let Some(rs) = receipts {
-        for r in rs {
-            let covered = r.index < cp.size;
-            if covered && !proved.contains(&r.index) {
-                return Err(format!("no proof for receipt #{}", r.index));
+    if let Some(es) = &ents {
+        for &(_, index, _) in es {
+            let covered = index < cp.size;
+            if covered && !proved.contains(&index) {
+                return Err(format!("no proof for receipt #{index}"));
             }
-            if !covered && !unanchored.contains(&r.index) {
+            if !covered && !unanchored.contains(&index) {
                 return Err(format!(
-                    "receipt #{} is after the checkpoint and not listed as unanchored",
-                    r.index
+                    "receipt #{index} is after the checkpoint and not listed as unanchored"
                 ));
             }
         }
@@ -756,11 +778,18 @@ pub(crate) fn check(ctx: &Ctx, shown: &Path, key_args: &[String], require_key: b
         Some(Ok(r)) => Some(r),
         _ => None,
     };
-    // A receipt set that failed step 1 is not used as a leaf source in step 2.
-    let step2 = match (&proofs_v, &receipts) {
-        (Err(e), _) => Err(e.clone()),
-        (Ok(p), Some(Err(_))) => inclusion(p, None, &trusted),
-        (Ok(p), _) => inclusion(p, rs, &trusted),
+    // Step 2 hashes the lines as they are, including lines step 1 did not accept.
+    let text = if redacted {
+        None
+    } else {
+        read("receipts.jsonl").ok()
+    };
+    let lines: Option<Vec<&str>> = text
+        .as_deref()
+        .map(|t| t.split('\n').filter(|l| !l.is_empty()).collect());
+    let step2 = match &proofs_v {
+        Err(e) => Err(e.clone()),
+        Ok(p) => inclusion(p, lines.as_deref(), &trusted),
     };
     step(2, "inclusion", step2);
     if let Some(rs) = rs {
@@ -977,7 +1006,8 @@ mod tests {
         let p = proofs(&f.entries, &cited, &f.cp_text, &f.origin, &[f.key]).unwrap();
         // The checkpoint covers entries 0..4; receipt 4 is after it.
         assert_eq!(p["unanchored"], json!([4]));
-        let rs = signatures(&text(&f, &[0, 3, 4]), &[f.key], &f.origin).unwrap();
+        let t = text(&f, &[0, 3, 4]);
+        let rs: Vec<&str> = t.lines().collect();
         let msg = inclusion(&p, Some(&rs), &[f.key]).unwrap();
         assert!(
             msg.contains("2 receipts included") && msg.contains("1 after it"),
@@ -1000,6 +1030,16 @@ mod tests {
         bad["unanchored"] = json!([]);
         assert!(inclusion(&bad, Some(&rs), &[f.key]).is_err());
         assert!(inclusion(&p, Some(&rs), &[Signer::generate().public()]).is_err());
+        // One changed payload character: the line no longer hashes to the proof's leaf, whatever step 1 said.
+        let at = rs[0].find("\"payload\":\"").unwrap() + 20;
+        let mut line = rs[0].to_string().into_bytes();
+        line[at] = if line[at] == b'A' { b'B' } else { b'A' };
+        let line = String::from_utf8(line).unwrap();
+        let err = inclusion(&p, Some(&[&line, rs[1], rs[2]]), &[f.key]).unwrap_err();
+        assert_eq!(
+            err,
+            "receipt on line 1: leaf hash of the line differs from the proof's leaf"
+        );
         // Without receipts (redacted) the leaves are taken as given.
         assert!(inclusion(&p, None, &[f.key]).is_ok());
     }

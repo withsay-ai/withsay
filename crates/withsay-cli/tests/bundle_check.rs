@@ -67,7 +67,7 @@ const TABLE: &[Case] = &[
     Case {
         name: "changed-byte",
         result: "failed",
-        steps: ["failed", "ok", "failed", "failed"],
+        steps: ["failed", "failed", "failed", "failed"],
         source: "caller",
         code: 4,
     },
@@ -253,6 +253,14 @@ fn check_fixture(e: &Env, dir: &Path, case: &Case) {
     assert_eq!(v["result"], case.result, "{}", at("result"));
     assert_eq!(code, Some(case.code), "{}", at("exit code"));
     assert_eq!(statuses(&v), case.steps, "{}", at("steps"));
+    if case.name == "changed-byte" {
+        assert_eq!(
+            v["steps"][1]["detail"],
+            "receipt on line 1: leaf hash of the line differs from the proof's leaf",
+            "{}",
+            at("step 2 detail")
+        );
+    }
     assert_eq!(v["trust"]["source"], case.source, "{}", at("trust source"));
     assert_eq!(
         v["trust"]["independent"],
