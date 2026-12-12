@@ -580,7 +580,6 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
                 local: local.as_ref(),
                 keys: &keys,
                 redacted: redact.is_some(),
-                repo_root: canonical_root(&paths).as_deref(),
             },
         )
         .map_err(internal)?;

@@ -142,23 +142,32 @@ impl<'a> Bld<'a> {
             self.erratum_nodes(cid, &cnode, us, &mut co);
             claim_nodes.push(cnode);
         }
-        // Declarations: one per `withdrawal_sha256`.
-        let mut decls: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        // Declarations: one per `withdrawal_sha256` and `inputs.withdrawal.ref`. The hash covers the version, tenant,
+        // purpose and a second-precision time, so two withholdings declared in the same second share it.
+        let mut decls: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
         for &p in &revs {
             if let Some(r) = self.cx.fx.f[p].rev() {
-                decls.entry(r.w_sha.to_string()).or_default().push(p);
+                let k = (r.w_sha.to_string(), r.wref.unwrap_or_default().to_string());
+                decls.entry(k).or_default().push(p);
             }
         }
+        // In ledger order: the order of the hashes says nothing, and they change with the declaration time.
+        let mut decls: Vec<_> = decls.into_iter().collect();
+        decls.sort_by_key(|(k, ps)| (self.cx.idx(ps[0]), k.clone()));
         let mut story_checks: Vec<(String, Vec<Chk>)> = Vec::new();
         let mut untested_ids: Vec<String> = Vec::new();
         let mut untested_names: Vec<String> = Vec::new();
         let mut decl_nodes = Vec::new();
         let mut earlier: Vec<(String, String)> = Vec::new();
-        for (w, ps) in &decls {
+        for ((w, wref), ps) in &decls {
             let Some(r0) = self.cx.fx.f[ps[0]].rev() else {
                 continue;
             };
-            let did = format!("decl:{}", hyg(w));
+            let dkey = match wref.is_empty() {
+                true => hyg(w),
+                false => format!("{}-{}", hyg(w), &h16(&[wref])[..8]),
+            };
+            let did = format!("decl:{dkey}");
             let tenant = hyg(r0.tenant);
             let eff = hyg(r0.effective);
             let mut fields = vec![
@@ -224,7 +233,7 @@ impl<'a> Bld<'a> {
                 n.fields = fields;
                 n.ev.insert(p);
                 n.meta.insert("idx", i.to_string());
-                n.meta.insert("decl", w.clone());
+                n.meta.insert("decl", dkey.clone());
                 n.meta
                     .insert("route", format!("{}/{rn}", vocab(r.route_kind, redact)));
                 n.meta.insert("rule", rword.clone());
@@ -268,23 +277,19 @@ impl<'a> Bld<'a> {
                 });
             }
             // A control check joins the withdrawn-source check of the same request.
+            let positions: Vec<usize> = chks.iter().map(|c| c.pos).collect();
             for c in chks.iter().filter(|c| c.control) {
-                let rc = self.cx.fx.f[c.pos].rev();
-                for w2 in chks.iter().filter(|w2| !w2.control) {
-                    let rw = self.cx.fx.f[w2.pos].rev();
-                    if let (Some(rc), Some(rw)) = (&rc, &rw)
-                        && rc.route_sha == rw.route_sha
-                        && rc.started == rw.started
-                    {
-                        let (a, b) = (c.id.clone(), w2.id.clone());
-                        self.edge(
-                            EdgeKind::ControlFor,
-                            &a,
-                            &b,
-                            Basis::ControlFor,
-                            Class::Signed,
-                        );
-                    }
+                if let Some(pw) = control_partner(self.cx.fx, &positions, c.pos)
+                    && let Some(w2) = chks.iter().find(|w2| w2.pos == pw)
+                {
+                    let (a, b) = (c.id.clone(), w2.id.clone());
+                    self.edge(
+                        EdgeKind::ControlFor,
+                        &a,
+                        &b,
+                        Basis::ControlFor,
+                        Class::Signed,
+                    );
                 }
             }
             // Untested routes: the names in the newest receipt of the declaration.
@@ -488,13 +493,9 @@ impl<'a> Bld<'a> {
                     let t = S::fill(S::SY_EARLIER, &[&idx(self.cx.idx(c.pos)), &say(self, c)]);
                     self.story.0.push((t, vec![c.id.clone()]));
                 }
-                let new_rc = self.cx.fx.f[new.pos].rev();
+                let positions: Vec<usize> = chks.iter().map(|c| c.pos).collect();
                 for c in chks.iter().filter(|c| c.control) {
-                    let rc = self.cx.fx.f[c.pos].rev();
-                    if let (Some(a), Some(b)) = (&rc, &new_rc)
-                        && a.route_sha == b.route_sha
-                        && a.started == b.started
-                    {
+                    if control_partner(self.cx.fx, &positions, c.pos) == Some(new.pos) {
                         let w = if c.rule.as_deref() == Some("control_found") {
                             S::L_CHECK_FOUND
                         } else {

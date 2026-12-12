@@ -42,6 +42,8 @@ impl Default for Wd {
 #[derive(Default)]
 pub struct Led {
     pub entries: Vec<Entry>,
+    /// Written as `inputs.withdrawal.ref` on the revocation receipts that follow, when set.
+    pub wref: Option<String>,
 }
 
 pub fn text_sha(text: &str) -> String {
@@ -218,13 +220,16 @@ impl Led {
             (true, "control_found") => "VERIFIED",
             _ => "UNVERIFIABLE",
         };
-        let inputs = json!({
+        let mut inputs = json!({
             "withdrawal": {"source": {"id": wd.id, "sha256": src, "bytes": 18342}, "markers": [],
                            "markers_bound": true, "tenant": wd.tenant, "purpose": wd.purpose, "by": wd.by,
                            "effective": wd.effective, "withdrawal_sha256": w},
             "control": null,
             "route": {"kind": wd.route_kind, "name": route, "items": 3, "bytes": 10, "sha256": text_sha(&format!("{route}{started}")),
                       "queries": 1, "queries_sha256": "x", "complete": true}});
+        if let Some(r) = &self.wref {
+            inputs["withdrawal"]["ref"] = json!(r);
+        }
         let observed = json!({"rule": rule, "route": "retrieval", "scanned": 3, "hits": 0, "tagged": 0, "echoes": 0,
                               "opaque": 0, "control": "none", "evidence": [], "tested": [route],
                               "unobserved": unobserved, "never_observed": wd.never});

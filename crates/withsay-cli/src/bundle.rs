@@ -27,7 +27,6 @@ pub(crate) struct In<'a> {
     /// The trusted keys after rotations, as verification returned them.
     pub keys: &'a [PublicKey],
     pub redacted: bool,
-    pub repo_root: Option<&'a Path>,
 }
 
 // ---------------------------------------------------------------- small codecs (no new dependency)
@@ -187,13 +186,7 @@ pub(crate) fn write(out: &Path, i: &In) -> Result<(), String> {
             cited.insert(*p);
         }
     }
-    let mut p = proofs(i.entries, &cited, &cp_text, &origin, i.keys)?;
-    // The rebuild needs the root the labels were made relative to; the receipts hold such paths already.
-    if !i.redacted
-        && let Some(r) = i.repo_root
-    {
-        p["repo_root"] = json!(r.to_string_lossy());
-    }
+    let p = proofs(i.entries, &cited, &cp_text, &origin, i.keys)?;
     let name = out
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -514,8 +507,55 @@ fn carried_verification(doc: &wl::Doc) -> wl::Verified {
     }
 }
 
-/// Step 4: build again from the bundle's receipts and rows, compare on the projection.
-fn rebuild(
+/// The repository roots the document may have been drawn relative to, recovered from the bundle alone (it holds no
+/// root): for an absolute path in a receipt or a row that the document does not print as it is, the shortest
+/// directory above it that leaves a remainder the document does print.
+fn root_candidates(doc: &wl::Doc, receipts: &[Receipt], local: Option<&Value>) -> Vec<PathBuf> {
+    let text = wl::to_json(doc);
+    let mut paths: BTreeSet<&str> = receipts
+        .iter()
+        .filter_map(|r| r.st.predicate.erratum.as_ref())
+        .flat_map(|e| e.locations.iter().map(|l| l.path.as_str()))
+        .collect();
+    let rows = local.and_then(|l| l["occurrences"].as_array());
+    paths.extend(
+        rows.into_iter()
+            .flatten()
+            .filter_map(|o| o["locator"].as_str()),
+    );
+    let roots: BTreeSet<&str> = paths
+        .into_iter()
+        .filter(|p| p.starts_with('/') && !text.contains(p))
+        .filter_map(|p| {
+            let (i, _) = p
+                .match_indices('/')
+                .find(|(i, _)| *i > 0 && text.contains(&p[i + 1..]))?;
+            Some(&p[..i])
+        })
+        .collect();
+    roots.into_iter().map(PathBuf::from).collect()
+}
+
+/// Step 4: build again from the bundle's receipts and rows, compare on the projection. A wrong root only fails.
+fn rebuild(doc: &wl::Doc, receipts: &[Receipt], local: Option<&Value>) -> Result<String, String> {
+    let mut roots: Vec<Option<PathBuf>> = root_candidates(doc, receipts, local)
+        .into_iter()
+        .map(Some)
+        .collect();
+    if roots.is_empty() {
+        roots.push(None);
+    }
+    let mut first = None;
+    for r in roots {
+        match rebuild_at(doc, receipts, local, r) {
+            Ok(done) => return Ok(done),
+            Err(e) => first = first.or(Some(e)),
+        }
+    }
+    Err(first.unwrap_or_default())
+}
+
+fn rebuild_at(
     doc: &wl::Doc,
     receipts: &[Receipt],
     local: Option<&Value>,
@@ -705,12 +745,7 @@ pub(crate) fn check(ctx: &Ctx, dir: &Path, key_args: &[String]) -> Out {
                 let local: Option<Value> = read("local.json")
                     .ok()
                     .and_then(|t| serde_json::from_str(&t).ok());
-                let root = proofs_v
-                    .as_ref()
-                    .ok()
-                    .and_then(|p| p["repo_root"].as_str())
-                    .map(PathBuf::from);
-                step(4, "rebuild", rebuild(d, rs, local.as_ref(), root));
+                step(4, "rebuild", rebuild(d, rs, local.as_ref()));
             }
             Err(e) => step(4, "rebuild", Err(e.clone())),
         }

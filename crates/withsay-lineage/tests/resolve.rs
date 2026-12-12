@@ -189,7 +189,10 @@ fn read_log_reads_a_real_ledger_and_keeps_an_unreadable_line() {
     assert_eq!(got[0].hash, withsay_ledger::receipt_hash(&got[0].line));
     assert!(got[2].statement.is_none());
     // The unreadable line is drawn, not skipped.
-    let l = Led { entries: got };
+    let l = Led {
+        entries: got,
+        ..Led::default()
+    };
     let d = doc(&l, None, "", &opts());
     assert!(d.evidence.iter().any(|e| e.kind == "unreadable"));
     assert!(matches!(

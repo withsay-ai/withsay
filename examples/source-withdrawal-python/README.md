@@ -129,7 +129,7 @@ ok   Q ledger: exit 0 on both roots and on the ledger copy: the log is intact; i
        [key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok
        [key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)
        [key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)
-       [key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded
+       [key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name
        [key] bundle: every step that ran holds
      check-bundle without --key: exit 0
        [no key] keys taken from the bundle: not independently trusted
@@ -137,9 +137,9 @@ ok   Q ledger: exit 0 on both roots and on the ledger copy: the log is intact; i
        [no key] step 2 inclusion: ok, 26 receipts included in the checkpoint of size 47; 0 after it, not anchored; checkpoint signature ok
        [no key] step 3 citations: ok, 26 evidence items found in receipts.jsonl with the same hash and index (kind: against the receipt for verdict, erratum and key_rotation; against the rebuild in step 4)
        [no key] step 4 rebuild: ok, 45 nodes and 73 edges equal the rebuild (receipts and rows of the bundle only)
-       [no key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded
+       [no key] carried, not re-checked: input.entries, input.log_sha256, input.checkpoints_sha256, input.local_sha256, all of ledger, every evidence[].chain, nodes[].seq and nodes[].row, aggregate and boundary nodes, folded, the count of other versions of a source name
        [no key] bundle: every step that ran holds
-     a bundle for the withholding: exit 64, prints: withsay: nothing matches "withholding:W-0004"
+     a bundle for the withholding: exit 0, first line: lineage withholding:W-0004 (withholding)
 ok   R bundle: 4 uses, 11 checks in the bundle; --key exits 0; no key: not independently trusted
      one byte changed in a copy: --check-bundle exit 4
 ok   S tamper: after one changed byte, --check-bundle exits 4
@@ -188,11 +188,11 @@ the two schedule texts in `main.py` and repeat.
   figure. A copy of the ledger is not edited.
 - `--check-bundle` rebuilds the bundle from its own receipts. A second version of the same source name grounded under
   one name made the rebuild differ, so the corrected version here has its own name (`discount-schedule-v2`).
-- A bundle for the withholding is not available yet: `withsay lineage withholding:W-0004` prints
-  `nothing matches` and exits 64. The example prints that text as it is.
+- `withsay lineage withholding:W-0004 --bundle` writes a bundle for the withholding too; the example prints the first
+  line of what the command says and does not check that bundle.
 - Grounding signs its own CONTRADICTED receipt and an erratum for the repeated answer, before the guard's sighting.
 - The sighting is a word-for-word match. A paraphrase of the figure would not be sighted; the fixed lists say so.
-- After the last run, `withsay lineage` on the source reads `found` ("found on a tested route at the newest check"),
-  while line O reads `not_observed` on all four routes: the earlier `leak_marker` receipt still counts there. Read the
-  two together; neither is an all-clear.
+- After the last run, `withsay lineage` on the source reads `incomplete`: the newest check of each tested route reads
+  `not_observed`, an older `leak_marker` receipt is kept as history and no longer decides the status, and `crm-export`
+  was never tested. Line O reads `not_observed` on all four routes. Read the two together; neither is an all-clear.
 - Whether an agent harness honours a sent-back reply is not recorded, and who approved a plan is not recorded.
