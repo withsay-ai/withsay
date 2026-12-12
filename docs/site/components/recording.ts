@@ -31,9 +31,18 @@ export type Ledger = {
   receipts: Receipt[];
 };
 
-export type Step = { n: number; caption: string; lines: number[]; receipts: { ledger: number; index: number }[] };
+export type Step = { n: number; key?: string; caption: string; lines: number[]; receipts: { ledger: number; index: number }[] };
 
 export type LineageRef = { subject: string; status: string; statement: string; html: string; json: string };
+
+export type Artifact = {
+  key: string;
+  kind: 'lineage' | 'bundle' | 'pack';
+  subject: string | null;
+  path: string; // relative to docs/site/public/
+  sha256: string;
+  bytes: number;
+};
 
 export type Recording = {
   schema: 'withsay-recording/1';
@@ -51,6 +60,7 @@ export type Recording = {
   ledgers: Ledger[];
   steps: Step[];
   lineage: LineageRef | null;
+  artifacts?: Artifact[];
 };
 
 export type IndexEntry = {
@@ -63,6 +73,9 @@ export type IndexEntry = {
   receipts: number;
   verdicts: Record<string, number>;
 };
+
+const STEP_KEY = /^[a-z0-9][a-z0-9.-]{0,47}$/;
+const ARTIFACT_KINDS = ['lineage', 'bundle', 'pack'];
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -115,6 +128,7 @@ export function parseRecording(input: unknown): Recording {
     const p = `steps[${i}]`;
     int(s, 'n', p);
     str(s, 'caption', p);
+    if ('key' in s && !(typeof s.key === 'string' && STEP_KEY.test(s.key))) fail(`${p}.key`, 'a string like "s7.check1"');
     for (const n of arr(s, 'lines', p)) if (!lines.has(n as number)) fail(`${p}.lines`, `output line numbers that exist (got ${n})`);
     for (const ref of arr(s, 'receipts', p)) {
       const o = obj(ref, `${p}.receipts[]`);
@@ -127,6 +141,15 @@ export function parseRecording(input: unknown): Recording {
     const l = obj(r.lineage, 'lineage');
     for (const k of ['subject', 'status', 'statement', 'html', 'json']) str(l, k, 'lineage');
   }
+  if ('artifacts' in r)
+    arr(r, 'artifacts', '').forEach((v, i) => {
+      const a = obj(v, `artifacts[${i}]`);
+      const p = `artifacts[${i}]`;
+      for (const k of ['key', 'path', 'sha256']) str(a, k, p);
+      int(a, 'bytes', p);
+      strOrNull(a, 'subject', p);
+      if (!ARTIFACT_KINDS.includes(a.kind as string)) fail(`${p}.kind`, `one of ${ARTIFACT_KINDS.join(', ')}`);
+    });
   return input as Recording;
 }
 

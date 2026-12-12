@@ -247,6 +247,10 @@
           "n": {
             "type": "integer"
           },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,47}$"
+          },
           "caption": {
             "type": "string"
           },
@@ -309,6 +313,48 @@
         }
       },
       "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "subject",
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lineage",
+              "bundle",
+              "pack"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false
