@@ -193,10 +193,15 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const seen = await U.verify(client, w, { routes: await routes(), control });
   const again = await U.verify(client, w, { routes: await routes(), control });
   const controls = (r: U.Result) => r.routes.every((x) => x.kind !== 'retrieval' || (x.control as Obj | undefined)?.rule === 'control_found');
+  // The status stays `needs_attention` after the second verify: the plan found the subject in Mem0's history rows, a channel
+  // the connector cannot reach, and a channel that held the subject and was not reached keeps the status there. Every tested
+  // route is still not_observed with its control found. D adds two sightings: the answer and the refused write, each its own channel.
+  const historyHolds = (await mem.history(copy)).some((h) => String(h.previousValue ?? '').includes(MARKER));
   checks.push(line('E', 'verify', `${again.routes.map((x) => x.name).join(', ')}: ${again.routes.every((x) => x.rule === 'not_observed') ? 'not_observed' : 'see below'}, control found; status ${again.status}`,
-    seen.status === 'needs_attention' && seen.sightings === 1 && again.status === 'not_observed' && again.routes.every((x) => x.rule === 'not_observed')
-      && controls(seen) && controls(again)));
-  console.log(`   the first verify said ${seen.status}: ${seen.sightings} guard sighting (D) since apply; the second, with nothing new, said ${again.status}`);
+    seen.status === 'needs_attention' && seen.sightings === 2 && again.status === 'needs_attention' && again.routes.every((x) => x.rule === 'not_observed')
+      && controls(seen) && controls(again) && plan.notReached.some((n) => String(n.channel ?? n.name).startsWith('history:mem0:')) && historyHolds));
+  console.log(`   the first verify said ${seen.status}: ${seen.sightings} guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said ${again.status}`);
+  console.log(`   still ${again.status}: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)`);
   console.log(`   ${again.statement}`);
 
   // F: a copy planted on a route the example did not test is listed; given as a route, it is found.
@@ -204,18 +209,19 @@ async function scenarios(client: Client, work: string, env: NodeJS.ProcessEnv, b
   const listed = await U.verify(client, w, { routes: await routes(), control, unobserved: ['retrieval:crm-export'] });
   const found = await U.verify(client, w, { routes: [...(await routes()), planted], control });
   checks.push(line('F', 'planted copy', `route not given: ${listed.status}, listed as unobserved: ${listed.unobserved.join(', ')}; route given: ${found.status} on ${found.routes.filter((x) => x.rule !== 'not_observed').map((x) => x.name).join(', ')}`,
-    listed.status === 'incomplete' && listed.unobserved.includes('retrieval:crm-export') && found.status === 'found'));
+    listed.status === 'needs_attention' && listed.unobserved.includes('retrieval:crm-export') && found.status === 'found'));
 
   // G: restore. The note is byte-identical; `u1` has its exact text back; the dropped row is re-added under a new id.
   const restored = await U.restore(client, w, { connectors: [sales, scratch] });
   const back = [...mem.rows].find(([, r]) => r.memory === COPY);
   const states = restored.acted.map((a) => String(a.state)).sort();
+  const why = restored.acted.map((a) => a.why).find((x) => typeof x === 'string' && x.includes(WITHHELD_KEY)) as string | undefined;
   checks.push(line('G', 'restore', `${restored.status}: ${states.join(', ')}`,
     restored.status === 'restored' && readFileSync(notePath, 'utf8') === NOTE && row(fact)?.memory === FACT
       && row(fact)?.metadata[WITHHELD_KEY] === null && row(fact)?.metadata.source === 'memo' && back !== undefined && back[0] !== copy
-      && states.includes('restored_new_id')));
+      && states.includes('restored_new_id') && why !== undefined && why.includes('null')));
   console.log(`   note: byte-identical. ${fact}: text exact; metadata ${JSON.stringify(row(fact)!.metadata)}`);
-  console.log(`   OSS Mem0 restore sets the \`${WITHHELD_KEY}\` metadata to null and does not restore metadata byte-for-byte (the text is exact)`);
+  console.log(`   the connector's reason, from the result: ${why}`);
   console.log(`   ${copy} was re-added as ${back?.[0]} (restored_new_id): the old id is not reused, and its history rows stay`);
 
   // H: `withsay verify` on the ledger, and the vault is outside the repository.

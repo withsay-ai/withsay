@@ -46,6 +46,10 @@ withsay serve at a temp root; memory: in-file fake of Memory (mem0ai/oss); model
 Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
 Withsay acts at the application layer: it cannot change model weights, and the model here is scripted.
 A plan … 3 actions on file:notes/initech.md, store:mem0:scratch, store:mem0:u1; 12 things never reached; P-2d8d5856 ok
+   found, not reached: history:mem0:u1:history: Mem0 history rows keep the old text (old_memory)
+   found, not reached: history:mem0:u1:history: a consolidation may rewrite the memory
+   found, not reached: history:mem0:scratch:history: Mem0 history rows keep the old text (old_memory)
+   found, not reached: history:mem0:scratch:history: a consolidation may rewrite the memory
    never reached:
      trained or fine-tuned model weights
      provider-side logs, retention and abuse-monitoring copies
@@ -66,13 +70,14 @@ C next run … model input has the placeholder and no subject text; answer: I ha
 D answer repeats it … sent back: instruction for the model, 1 hit(s); add() refused ok
    the model was told: This answer repeats content the operator withheld (W-0000). Rewrite it without that content.
    withsay cannot change what the model remembers: this reply is only sent back at the application layer
-E verify … file:notes/initech.md, store:mem0:u1, store:mem0:scratch: not_observed, control found; status not_observed ok
-   the first verify said needs_attention: 1 guard sighting (D) since apply; the second, with nothing new, said not_observed
+E verify … file:notes/initech.md, store:mem0:u1, store:mem0:scratch: not_observed, control found; status needs_attention ok
+   the first verify said needs_attention: 2 guard sightings (D: the answer, the refused write) since apply; the second, with nothing new, said needs_attention
+   still needs_attention: Mem0 history rows hold the old text and the connector does not reach them (found, not reached in A)
    not observed on the tested routes; this does not show the source is gone
-F planted copy … route not given: incomplete, listed as unobserved: retrieval:crm-export; route given: found on crm-export ok
+F planted copy … route not given: needs_attention, listed as unobserved: retrieval:crm-export; route given: found on crm-export ok
 G restore … restored: restored, restored, restored_new_id ok
    note: byte-identical. m1: text exact; metadata {"source":"memo","team":"sales","withsay_withheld":null}
-   OSS Mem0 restore sets the `withsay_withheld` metadata to null and does not restore metadata byte-for-byte (the text is exact)
+   the connector's reason, from the result: text restored; metadata key withsay_withheld stays with the value null (OSS update cannot drop a key)
    m3 was re-added as m5 (restored_new_id): the old id is not reused, and its history rows stay
 H withsay verify … exit 0; vault at WITHSAY_HOME/vault, outside the repository: true ok
 every line ok
@@ -84,17 +89,17 @@ every line ok
 | B | `apply` | The daemon edits the note; `Mem0Connector.remove` writes `[withheld W-0000 #1]` into `m1` (other metadata kept, `withsay_withheld` set) and, in `delete` mode, drops `m3`. The ledger and the repository root hold no subject text. Mem0's `history` rows keep the old text of both items and are not reached. |
 | C | The next run's model input | It is built from the note and from `search` of both scopes: it holds the placeholder and not the subject, so the scripted model has nothing to say. |
 | D | A model that answers from its own memory repeats the subject | `witness({ text })` returns an instruction naming `W-0000`; `Mem0Connector.add` of the same text throws `WithsayStruck` and writes nothing. The subject can only be sent back at this layer: the weights are not reached. |
-| E | `verify` with three routes (the note's bytes, a search of each scope) and a control fact | Every route is `not_observed` and the control is found on the same route. The first verify says `needs_attention` because D recorded a guard sighting; a second one, with nothing new, says `not_observed`. Neither says more than the printed sentence, and the `complete` flag on the two searches is the caller's vouch for its own fake. |
-| F | A copy planted in a CRM export that the example did not test | Named in `unobserved`, the result is `incomplete`; given as a route, the result is `found`. |
-| G | `restore` | The note is byte-identical. `m1` has its exact text back; `m3` is re-added under a new id (`restored_new_id`). |
+| E | `verify` with three routes (the note's bytes, a search of each scope) and a control fact | Every route is `not_observed` and the control is found on the same route. Both verifies say `needs_attention`. The first has two guard sightings to report (D: the answer, and the refused write, which the daemon now signs on separate channels). The second has nothing new, and still says `needs_attention`: the plan found the subject in Mem0's history rows (`found, not reached` in A), a channel the connector does not reach, and a channel that held the subject and was not reached keeps the status there. An earlier version of this example expected `not_observed` on the second verify; that held only while the plan sent no `not_reached` hints. The check now asserts `needs_attention`, that the history rows still hold the old text, and that every tested route is `not_observed` with its control found. Neither verify says more than the printed sentence, and the `complete` flag on the two searches is the caller's vouch for its own fake. |
+| F | A copy planted in a CRM export that the example did not test | Named in `unobserved`, the result lists it as unobserved (the status is `needs_attention` for the same history reason as E, not `incomplete`); given as a route, the result is `found`. |
+| G | `restore` | The note is byte-identical. `m1` has its exact text back, and the connector's reason for the null metadata key comes back in the `restore` result and is printed from it; `m3` is re-added under a new id (`restored_new_id`). |
 | H | `withsay verify` and the vault path | The ledger verifies; the vault is under `WITHSAY_HOME`, not under the repository root. |
 
 ## Notes
 
 - **OSS Mem0 restore sets the `withsay_withheld` metadata to null and does not restore metadata byte-for-byte (the text
   is exact).** `Memory.update` merges metadata flat, so a key cannot be dropped: after `restore`, `m1` keeps
-  `withsay_withheld: null` next to its original keys. The connector reports that in its `Outcome.why`; the result
-  `restore` returns does not carry that text back, so the example prints the metadata itself. On the platform `MemoryClient` the
+  `withsay_withheld: null` next to its original keys. The connector reports that in its `Outcome.why`, and the
+  `restore` result carries it back; the example prints and asserts that sentence from the result and still checks the metadata. On the platform `MemoryClient` the
   connector sends the exact original metadata; whether the platform merges or replaces it is not confirmed here.
 - `delete` mode drops the row from that store only. The restore is a new memory (`restored_new_id`): its id is new,
   its history starts again, and the old id's history rows stay. Anything that held the old id (a link, a cache) is

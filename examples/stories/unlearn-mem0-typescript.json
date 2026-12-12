@@ -31,10 +31,13 @@
     {
       "caption": "A model that answers from its own memory repeats the subject: the answer is sent back, a write of it into Mem0 is refused, and the output says the weights are not reached.",
       "line": {"from": "^D answer", "to": "^   withsay cannot change"},
-      "receipt": {"rule": "found_in_output"}
+      "receipt": [
+        {"rule": "found_in_output", "nth": 1},
+        {"rule": "found_in_output", "nth": 2}
+      ]
     },
     {
-      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route. Not observed on the tested routes, which does not show the source is absent elsewhere.",
+      "caption": "Verify: three routes (the note, each Mem0 scope), each with a control fact found on the same route and nothing observed. The status stays needs_attention: Mem0's history rows hold the old text and are not reached, and the guard sighted the answer and the refused write. Not observed on the tested routes does not show the source is absent elsewhere.",
       "line": {"from": "^E verify", "to": "^   not observed on"},
       "receipt": [
         {"rule": "not_observed", "nth": 1},
@@ -47,7 +50,7 @@
       "receipt": {"rule": "leak_marker"}
     },
     {
-      "caption": "Restore: the note is byte-identical, the first scope's text is exact with its trail key set to null, and the dropped row is re-added under a new id.",
+      "caption": "Restore: the note is byte-identical, the first scope's text is exact with its trail key set to null (the connector's reason comes back in the result), and the dropped row is re-added under a new id.",
       "line": {"from": "^G restore", "to": "^   m3 was re-added"},
       "receipt": [
         {"rule": "restored_identical"},
