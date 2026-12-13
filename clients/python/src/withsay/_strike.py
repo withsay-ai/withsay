@@ -379,6 +379,14 @@ def tag_of(placeholder: str | None) -> str | None:
     return f"{m[1]}#{m[2]}" if m else None
 
 
+def held_by_another(text: str | None, action: Any) -> str | None:
+    """§21.2: the id of the hold whose placeholder `text` is, unless it is the hold of `action`. Judged by the text
+    alone: a `withsay_withheld` flag left beside rewritten text (Mem0 OSS) is not a placeholder."""
+    held = _PLACEHOLDER.fullmatch(text or "")
+    own = _PLACEHOLDER.fullmatch(action.placeholder or "")
+    return None if held is None or (own is not None and own[1] == held[1]) else held[1]
+
+
 def placeholder_of(tag: Any) -> str | None:
     """`W-0042#3` -> `[withheld W-0042 #3]`, else None."""
     m = re.fullmatch(r"(W-\d{4,})#(\d+)", tag) if isinstance(tag, str) else None

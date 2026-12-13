@@ -51,6 +51,7 @@ from ._strike import (
     WithsayStruck,
     check_on_incomplete,
     decide_undo,
+    held_by_another,
     intact,
     join_notes,
     one_per_item,
@@ -233,6 +234,8 @@ class Mem0Connector:
             return Outcome("failed", why=why(e))
         if now is None or now.text != seen.text:
             return Outcome("skipped", why="changed")
+        if (other := held_by_another(now.text, action)) and "restore_coverage" in self.client.capabilities():
+            return Outcome("skipped", why=f"already withheld by {other}")  # §21.2: the first placeholder stays
         try:  # from the write on, the outcome may be unknown (unlearn.md §21.1)
             if action.act == "delete":
                 self.memory.delete(action.locator)

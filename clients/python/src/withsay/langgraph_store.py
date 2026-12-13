@@ -74,6 +74,7 @@ from ._strike import (
     WithsayStruck,
     check_on_incomplete,
     decide_undo,
+    held_by_another,
     intact,
     join_notes,
     one_per_item,
@@ -302,6 +303,9 @@ class LangGraphStoreConnector:
             now = self.store.get(seen.namespace, seen.key)
             if now is None or now.value != seen.value:
                 return Outcome("skipped", why="changed")
+            held = held_by_another(self._text(now.value), action)
+            if held and "restore_coverage" in self.client.capabilities():
+                return Outcome("skipped", why=f"already withheld by {held}")  # §21.2: the first placeholder stays
             value = None
             if action.act != "delete":
                 value = self._with_text(seen.value, str(action.placeholder))

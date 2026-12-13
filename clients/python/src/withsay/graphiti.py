@@ -71,6 +71,7 @@ from ._strike import (
     astop_on_incomplete,
     check_on_incomplete,
     correction_ids,
+    held_by_another,
     intact,
     join_notes,
     judge,
@@ -258,6 +259,8 @@ class GraphitiConnector:
             return Outcome("failed", why=why(e))
         if edge is None or edge.fact != fact:
             return Outcome("skipped", why="changed")
+        if (other := held_by_another(edge.fact, action)) and "restore_coverage" in await self.client.capabilities():
+            return Outcome("skipped", why=f"already withheld by {other}")  # §21.2: the first placeholder stays
         try:  # `_write` raises from the save on: the outcome may be unknown (unlearn.md §21.1)
             meta = {**_attrs(edge), META_WITHHELD: tag_of(action.placeholder)}
             reason = await self._write(edge, str(action.placeholder), meta)
