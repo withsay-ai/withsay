@@ -638,8 +638,10 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
     }
   }
   const params: Wire = { draft, resume: opts.resume ?? false, items };
-  if (digest !== null) Object.assign(params, { expected_plan_sha256: digest, operation_id: opts.operationId ?? `op-${globalThis.crypto.randomUUID().replaceAll('-', '')}` });
-  else if (opts.operationId !== undefined) params.operation_id = opts.operationId;
+  if (digest !== null) params.expected_plan_sha256 = digest;
+  // A resume names the withholding the draft already became, so it gets no id of its own.
+  const operationId = opts.operationId ?? (digest !== null && !opts.resume ? `op-${globalThis.crypto.randomUUID().replaceAll('-', '')}` : undefined);
+  if (operationId !== undefined) params.operation_id = operationId;
   if (opts.approval !== undefined) params.approval = { ...opts.approval };
   const raw = (await client.request('unlearn_apply', params)) as Wire;
   if (digest !== null && raw.plan_sha256 !== digest) throw new WithsayError('unsupported', UNBOUND); // the daemon did not confirm the plan it applied

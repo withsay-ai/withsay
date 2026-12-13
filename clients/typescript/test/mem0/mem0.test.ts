@@ -103,7 +103,9 @@ test('singleWriter false: strike and undo skip as remove and restore do; add sta
   mem.seed(HIT);
   mem.calls.length = 0;
   const refused = connector(mem, client, { singleWriter: false });
-  const struck = only(await refused.strike({ apply: true }));
+  const report = await refused.strike({ apply: true });
+  assert.deepEqual([report.conflicts, report.replan], [undefined, undefined], 'a refusal is not "plan again"');
+  const struck = only(report);
   assert.deepEqual([struck.applied, struck.skipped], [false, why]);
   await connector(mem, client).strike({ apply: true });
   mem.calls.length = 0;

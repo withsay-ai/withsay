@@ -100,6 +100,14 @@ describe('§21.1 unknown outcomes', () => {
     }
   });
 
+  test('a resume of a Plan sends no operation id of its own', async () => {
+    await withStub(ALL, {}, async (client, stub) => {
+      const plan = await U.plan(client, { id: 's', text: FACT, markers: [] }, { connectors: [] });
+      await U.apply(client, plan, [], { resume: true });
+      assert.ok(!('operation_id' in ops(stub, 'unlearn_apply')[0]!));
+    }, { script: { bindsDigest: true } });
+  });
+
   test('conflicts and replan count the changed items', async () => {
     await withStub(ALL, { unlearn_apply: () => applyReply({ actions: [{ n: 0, state: 'skipped', why: 'conflict: changed since it was read' }, { n: 1, state: 'intent' }] }), unlearn_report: report }, async (client) => {
       const c = new FakeConnector('s', { a: 'x' });
@@ -430,10 +438,10 @@ describe('the framework review ops against a real daemon', () => {
   });
 
   // F01 "before acknowledgment": the store is written, the client stops before `unlearn_report`, then retries.
-  for (const mode of ['placeholder', 'delete'] as const) {
-    test(`§21.1: a ${mode} written and never reported is not final on retry, and the original comes back`, async (t) => {
+  for (const [mode, how] of [['placeholder', 'same id'], ['delete', 'same id'], ['placeholder', 'resume'], ['delete', 'resume']] as const) {
+    test(`§21.1: a ${mode} written and never reported is not final on retry (${how}), and the original comes back`, async (t) => {
       if (!(await client.capabilities()).has('unlearn_reconcile')) return t.skip('the daemon lacks unlearn_reconcile');
-      const user = `ack-${mode}`;
+      const user = `ack-${mode}-${how.replace(' ', '-')}`;
       const memory = new FakeMemory();
       Object.assign(memory, { delete: async (id: string) => void memory.rows.delete(id) });
       await memory.add(FACT, { userId: user, infer: false });
@@ -453,8 +461,8 @@ describe('the framework review ops against a real daemon', () => {
       assert.ok(mode === 'delete' ? stored.length === 0 : /^\[withheld W-/.test(stored[0]!), 'premise: the store was written');
 
       const retry = connector(); // a new process: nothing remembered
-      let again = await U.apply(client, p, [retry], { operationId: user });
-      assert.equal(again.replayed, true);
+      let again = await U.apply(client, p, [retry], how === 'resume' ? { resume: true } : { operationId: user });
+      if (how === 'same id') assert.equal(again.replayed, true);
       assert.ok(!again.lookedAt.some((a) => a.state === 'failed' || a.state === 'skipped'), JSON.stringify(again.lookedAt));
       if (again.unresolved.length) again = { ...again, ...(await U.reconcile(client, again.id, [retry])) };
       assert.deepEqual([again.status, again.unresolved], ['applied', []]);
