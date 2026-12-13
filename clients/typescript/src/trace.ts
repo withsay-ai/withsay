@@ -76,10 +76,7 @@ export class TraceRecorder {
 
   /** Records a started call. A repeated `callId` is kept as `<id>#<n>` and makes the trace partial. */
   start(callId: string, tool: string, args: unknown, opts: { agent?: string | null; effect?: Effect | null } = {}): void {
-    let key = callId;
-    for (let n = 2; this.#calls.has(key); n++) key = `${callId}#${n}`;
-    if (key !== callId) this.#partial = true; // a reused id: which call an outcome belongs to is a guess
-    this.#keys.set(callId, [...(this.#keys.get(callId) ?? []), key]);
+    const key = this.#newKey(callId);
     const hit = { hit: false };
     const call: Call = {
       seq: this.#seq++,
@@ -95,6 +92,27 @@ export class TraceRecorder {
     };
     this.#calls.set(key, call);
     this.#account(key, callId, call);
+  }
+
+  /** The id a new call with `callId` is recorded under. */
+  #newKey(callId: string): string {
+    let key = callId;
+    for (let n = 2; this.#calls.has(key); n++) key = `${callId}#${n}`;
+    if (key !== callId) this.#partial = true; // a reused id: which call an outcome belongs to is a guess
+    this.#keys.set(callId, [...(this.#keys.get(callId) ?? []), key]);
+    return key;
+  }
+
+  /** Appends `other`'s calls after this recorder's, in their order, and takes on its partial state. */
+  absorb(other: TraceRecorder): void {
+    for (const [key, call] of other.#calls) {
+      const callId = other.#held.get(key)![0];
+      const id = this.#newKey(callId);
+      const copy: Call = { ...call, seq: this.#seq++, id };
+      this.#calls.set(id, copy);
+      this.#account(id, callId, copy);
+    }
+    this.#partial ||= other.#partial;
   }
 
   #account(key: string, callId: string, call: Call): void {

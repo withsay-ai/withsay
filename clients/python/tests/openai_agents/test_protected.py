@@ -576,3 +576,88 @@ async def test_a_prefixed_name_that_is_the_contracted_name_runs(client: Recordin
                      [assistant_message("Done.")]], cancel)  # fmt: skip
     d = await protect(a, [Intent("a", name, "A100")], {name: contract("order_id")}, client)
     assert d.status == "deliver", d
+
+
+def cancel_turn(order: str, key: str) -> list[Any]:
+    return [[function_call("cancel_order", {"order_id": order}, call_id=f"call-{key}")], report(key, said(order)),
+            [assistant_message(f"I cancelled order {order}.")]]  # fmt: skip
+
+
+async def after_protected(
+    client: RecordingClient, label: str, ran: list[str], end: str, history: bool = False
+) -> WitnessResult:
+    """`run_protected` cancels A100 on the session, then a `run_verified` turn says so without calling anything."""
+    tool = shop({"A100": "cancelled"}, ran)
+    session = SQLiteSession(label)
+    if history:
+        await session.add_items([{"role": "user", "content": "from before withsay"}])
+    else:
+        a, _ = agent_of([[assistant_message("Hello.")]], tool)
+        await run_verified(a, "hi", session=session, client=client, run_config=OFFLINE)
+    turn = cancel_turn("A100", f"{label}-p")
+    if end == "raises":  # the model fails after the tool ran
+        turn = [turn[0]]
+    a, _ = agent_of(turn, tool)
+    target = "Z9" if end == "holds" else "A100"
+    intents = [Intent("a", "cancel_order", target)]
+    try:
+        d = await run_protected(a, "cancel", session=session, client=client, contracts=SHOP, render=render,
+                                intents=intents, run_config=OFFLINE, max_retries=0)  # fmt: skip
+        assert d.status == ("hold" if end == "holds" else "deliver"), d
+    except Exception as e:  # the scripted model has no next step
+        assert end == "raises", e
+    a, _ = agent_of([report(f"{label}-v", said("A100")), [assistant_message("I cancelled order A100.")]], tool)
+    await run_verified(a, "did you?", session=session, client=client, run_config=OFFLINE, max_retries=0)
+    result = oa.last_result(label)
+    assert result is not None
+    return result
+
+
+@pytest.mark.parametrize("end", ["delivers", "raises"])
+async def test_a_protected_run_leaves_its_calls_to_the_session(client: RecordingClient, end: str) -> None:
+    ran: list[str] = []
+    result = await after_protected(client, f"mix-{end}", ran, end)
+    assert [v.verdict for v in result.verdicts] == ["VERIFIED"] and ran == ["A100"]
+    rec = oa._recorders.get(f"mix-{end}")
+    assert rec is not None and rec.snapshot()["coverage"] == "full"
+
+
+async def test_a_protected_run_that_holds_leaves_its_refused_call_to_the_session(client: RecordingClient) -> None:
+    ran: list[str] = []
+    await after_protected(client, "mix-holds", ran, "holds")
+    rec = oa._recorders.get("mix-holds")
+    assert rec is not None and [c["tool"] for c in rec.snapshot()["calls"]].count("cancel_order") == 1 and ran == []
+
+
+async def test_a_protected_run_on_a_session_with_unrecorded_history_leaves_it_partial(client: RecordingClient) -> None:
+    result = await after_protected(client, "mix-old", [], "delivers", history=True)
+    rec = oa._recorders.get("mix-old")
+    assert rec is not None and rec.snapshot()["coverage"] == "partial"
+    assert [v.verdict for v in result.verdicts] == ["VERIFIED"]
+
+
+async def test_a_protected_run_after_an_eviction_leaves_the_session_partial(
+    client: RecordingClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(oa, "_recorders", SessionMap(maxsize=2))  # the run's own hooks use the "default" label
+    for label in ("mix-evicted", "another", "third"):
+        oa._recorders.setdefault(label, TraceRecorder())
+    a, _ = agent_of(cancel_turn("A100", "ev"), shop({"A100": "cancelled"}))
+    d = await protect(a, [Intent("a", "cancel_order", "A100")], SHOP, client, session=SQLiteSession("mix-evicted"))
+    assert d.status == "deliver", d  # its own recorder is private and full
+    rec = oa._recorders.get("mix-evicted")
+    assert rec is not None and rec.snapshot()["coverage"] == "partial"
+
+
+async def test_a_history_check_that_fails_leaves_the_session_partial(client: RecordingClient) -> None:
+    class Flaky(SQLiteSession):
+        async def get_items(self, limit: int | None = None) -> Any:
+            if limit == 1:
+                raise RuntimeError("database down")
+            return await super().get_items(limit)
+
+    a, _ = agent_of([[assistant_message("Hello.")]])
+    with pytest.raises(RuntimeError):
+        await run_verified(a, "hi", session=Flaky("flaky"), client=client, run_config=OFFLINE)
+    rec = oa._recorders.get("flaky")
+    assert rec is not None and rec.snapshot()["coverage"] == "partial"

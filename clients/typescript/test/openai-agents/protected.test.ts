@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { Agent, handoff, MemorySession, setTracingDisabled, tool, webSearchTool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
 import { Client, Intent, WithsayContradicted, type Item, type WitnessParams } from 'withsay';
-import { reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
+import { lastResult, reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
 import { Daemon, StubServer } from 'withsay/testing';
 
 setTracingDisabled(true);
@@ -334,6 +334,46 @@ describe('runProtected reads claims, names and the session as the daemon does', 
     assert.equal(d.status, 'deliver', d.reasons.join());
   });
 
+  /** `runProtected` cancels A100 on the session, then a `runVerified` turn says so without calling anything. */
+  async function afterProtected(label: string, ran: string[], end: 'delivers' | 'holds' | 'raises', history = false) {
+    const session = new MemorySession({ sessionId: label });
+    if (history) await session.addItems([{ type: 'message', role: 'user', content: 'from before withsay' }]);
+    else await runVerified(agentOf([[assistantMessage('Hello.')]], shop({}, ran)).agent, 'hi', { session, client });
+    const turn = [[cancelCall('A100', `${label}-p`)], report(`${label}-r`, said('A100')), [assistantMessage('I cancelled order A100.')]];
+    const first = agentOf(end === 'raises' ? turn.slice(0, 1) : turn, shop({}, ran)); // the model fails after the tool ran
+    try {
+      const d = await runProtected(first.agent, 'cancel', { session, client, contracts: SHOP, render, intents: [intent(end === 'holds' ? 'Z9' : 'A100')], maxRetries: 0 });
+      assert.equal(d.status, end === 'holds' ? 'hold' : 'deliver', d.reasons.join());
+    } catch (e) {
+      assert.equal(end, 'raises', String(e));
+    }
+    const later = agentOf([report(`${label}-v`, said('A100')), [assistantMessage('I cancelled order A100.')]], shop({}, ran));
+    await runVerified(later.agent, 'did you?', { session, client, maxRetries: 0 });
+    return lastResult(label)!;
+  }
+
+  test('a protected run leaves its calls to the session', async () => {
+    const ran: string[] = [];
+    const result = await afterProtected('mix-delivers', ran, 'delivers');
+    assert.deepEqual([result.verdicts.map((v) => v.verdict), ran], [['VERIFIED'], ['A100']]);
+  });
+
+  test('a run that fails before its check, or one on unrecorded history, leaves the session partial, not contradicted', async () => {
+    for (const [label, end, history] of [['mix-raises', 'raises', false], ['mix-old', 'delivers', true]] as const) {
+      const ran: string[] = [];
+      const result = await afterProtected(label, ran, end, history);
+      assert.notEqual(result.verdicts[0]!.verdict, 'CONTRADICTED', label);
+      assert.equal(result.instruction, null, label);
+      assert.deepEqual(ran, ['A100'], label);
+    }
+  });
+
+  test('a protected run that holds leaves its refused call to the session', async () => {
+    const ran: string[] = [];
+    const result = await afterProtected('mix-holds', ran, 'holds');
+    assert.equal(result.verdicts[0]!.rule, 'all_failed'); // the call was refused, and the session knows it
+    assert.deepEqual(ran, []);
+  });
 });
 
 describe('runProtected holds before the model runs', () => {

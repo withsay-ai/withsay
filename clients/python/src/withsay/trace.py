@@ -38,19 +38,37 @@ class TraceRecorder:
         args, cut = clean(args)
         tool, agent = _utf8(tool), None if agent is None else _utf8(agent)
         with self._lock:
-            key, n = call_id, 1
-            while key in self._calls:
-                n += 1
-                key = f"{call_id}#{n}"
-            if key != call_id:  # a reused id: which call an outcome belongs to is a guess
-                self._partial = True
-            self._keys.setdefault(call_id, []).append(key)
+            key = self._new_key(call_id)
             self._calls[key] = {
                 "seq": self._seq, "tool": tool, "args": args, "result": None, "error": None, "effect": effect,
                 "pending": True, "truncated": cut, "agent": agent, "id": _utf8(key),
             }  # fmt: skip
             self._seq += 1
             self._bound(key, call_id)
+
+    def _new_key(self, call_id: str) -> str:
+        """With the lock held: the id a new call with `call_id` is recorded under."""
+        key, n = call_id, 1
+        while key in self._calls:
+            n += 1
+            key = f"{call_id}#{n}"
+        if key != call_id:  # a reused id: which call an outcome belongs to is a guess
+            self._partial = True
+        self._keys.setdefault(call_id, []).append(key)
+        return key
+
+    def _absorb(self, other: TraceRecorder) -> None:
+        """Append `other`'s calls after this recorder's, in their order, and take on its partial state."""
+        with other._lock:
+            calls = [(other._sizes[key][0], dict(call)) for key, call in other._calls.items()]
+            partial = other._partial
+        with self._lock:
+            for call_id, call in calls:
+                key = self._new_key(call_id)
+                self._calls[key] = {**call, "seq": self._seq, "id": _utf8(key)}
+                self._seq += 1
+                self._bound(key, call_id)
+            self._partial = self._partial or partial
 
     def end(self, call_id: str, *, result: Any = None, error: str | None = None, pending: bool = False) -> None:
         """Record a call's outcome: the oldest still-pending call with this id, else its latest one.

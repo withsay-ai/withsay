@@ -410,6 +410,22 @@ report_completion = FunctionTool(
 _RUN_GUARD = withsay_guardrail()  # run-level instance used by run_verified; it always reads the bound state
 
 
+async def _session_recorder(label: str, session: Session) -> TraceRecorder:
+    """The recorder `label` accumulates across runs, made on first use: partial when the session already has history
+    from before it, or an earlier recorder of the label was evicted."""
+    rec = _recorders.get(label)
+    if rec is None:
+        rec = TraceRecorder()
+        _recorders[label] = rec  # partial already if this label's recorder was evicted
+        try:
+            if await session.get_items(limit=1):
+                rec.mark_partial()  # history from before withsay was attached
+        except BaseException:
+            rec.mark_partial()  # nothing says there is none
+            raise
+    return rec
+
+
 async def run_verified(
     agent: Agent[Any],
     input: str | list[Any],
@@ -448,12 +464,7 @@ async def run_verified(
                 withhold_context=withhold_context, context_ok=True, on_incomplete=on_incomplete,
                 min_evidence=min_evidence)  # fmt: skip
     st.turn = uuid.uuid4().hex
-    st.rec = _recorder if _recorder is not None else _recorders.get(st.session)
-    if st.rec is None:
-        st.rec = rec = TraceRecorder()
-        _recorders[st.session] = rec  # partial already if this label's recorder was evicted
-        if await session.get_items(limit=1):
-            rec.mark_partial()  # history from before withsay was attached
+    st.rec = _recorder if _recorder is not None else await _session_recorder(st.session, session)
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
@@ -583,6 +594,8 @@ async def run_protected(
 
     recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
     decision = partial(decide, intents, contracts, render=render, fallback=fallback, refused=refused)
+    # Taken before the run writes to the session, so that its own items do not count as unrecorded history.
+    shared = None if session is None else await _session_recorder(session.session_id or "default", session)
     try:
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
@@ -600,6 +613,9 @@ async def run_protected(
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
         return decision(recorder.snapshot(), None)
+    finally:
+        if shared is not None:  # a later `run_verified` turn must know these calls were made, however this run ended
+            shared._absorb(recorder)
     # The gate's result of this run only; none when the run stopped before the guardrail (a tool awaiting approval).
     seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
     result = next((r for r in seen if isinstance(r, WitnessResult)), None)

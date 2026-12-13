@@ -130,6 +130,16 @@ const recorderFor = (session: string): TraceRecorder => {
   return r;
 };
 
+/** The label's recorder, made now if new: partial when the session has history it holds no calls of. */
+async function sessionRecorder(label: string, session: Session): Promise<TraceRecorder> {
+  const known = recorders.get(label);
+  if (known) return known;
+  const history = (await session.getItems(1)).length > 0;
+  const made = recorderFor(label);
+  if (history) made.markPartial(); // calls from before withsay was attached
+  return made;
+}
+
 /** Forgets a session's recorder and last result. */
 export function closeSession(session: string): void {
   recorders.delete(session);
@@ -482,8 +492,11 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
     return blocked('capability_missing');
   }
 
+  // Taken before the run writes to the session, so that its own items do not count as unrecorded history.
+  const shared = session === undefined ? undefined : await sessionRecorder(await session.getSessionId(), session);
   try {
     const out = await verified(safe, input, { client, session, maxRetries, runner, context, maxTurns, tools: contracts, strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
+    if (out.interruptions?.length) shared?.markPartial(); // the guardrail never ran: this run's calls are not recorded
     const final = out.interruptions?.length ? undefined : out.finalOutput;
     return judge(run.last, { candidate: final === undefined || final === null ? null : typeof final === 'string' ? final : JSON.stringify(final) });
   } catch (e) {
@@ -495,5 +508,9 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
     }
     if (e instanceof WithsayError) return judge(null);
     throw e;
+  } finally {
+    // A later runVerified turn must know these calls were made, however this run ended. A run that failed before its
+    // check recorded none, and `verified` has marked its recorder partial: the session's then is too.
+    shared?.absorb(run.recorder);
   }
 }
