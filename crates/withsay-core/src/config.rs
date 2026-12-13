@@ -209,11 +209,17 @@ impl UnlearnPolicy {
 pub struct UnlearnCfg {
     /// The environment variable that holds 64 hex characters: the vault key (U13).
     pub vault_key_env: Option<String>,
+    /// §21.4: approvers whose approval no longer applies anything. A repository may only add to it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revoked_approvers: Vec<String>,
+    /// §21.4: an irreversible plan needs a reviewer other than the approver. A repository may turn it on, never off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_reviewer: bool,
 }
 
 impl UnlearnCfg {
     fn is_default(&self) -> bool {
-        self.vault_key_env.is_none()
+        self.vault_key_env.is_none() && self.revoked_approvers.is_empty() && !self.require_reviewer
     }
 }
 
@@ -346,13 +352,15 @@ pub enum ConfigError {
     Invalid { key: String, message: String },
 }
 
-const KEYS: [&str; 23] = [
+const KEYS: [&str; 25] = [
     "profile",
     "policy.strike",
     "policy.block_stop_on",
     "policy.withheld",
     "policy.unlearn.require_plan_digest",
     "unlearn.vault_key_env",
+    "unlearn.revoked_approvers",
+    "unlearn.require_reviewer",
     "probes.test.command",
     "probes.test.timeout_s",
     "probes.test.network",
@@ -467,17 +475,20 @@ fn flatten(prefix: &str, table: toml::Table, out: &mut Vec<(String, toml::Value)
 
 fn env_value(key: &str, raw: &str) -> Result<toml::Value, String> {
     Ok(match key {
-        "policy.block_stop_on" | "trace.paths" | "privacy.redact" => toml::Value::Array(
-            raw.split(',')
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(|s| toml::Value::String(s.into()))
-                .collect(),
-        ),
+        "policy.block_stop_on" | "trace.paths" | "privacy.redact" | "unlearn.revoked_approvers" => {
+            toml::Value::Array(
+                raw.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| toml::Value::String(s.into()))
+                    .collect(),
+            )
+        }
         "probes.test.network"
         | "probes.test.allow_unsandboxed"
         | "trace.embeddings"
         | "policy.unlearn.require_plan_digest"
+        | "unlearn.require_reviewer"
         | "privacy.store_excerpts" => match raw {
             "true" => toml::Value::Boolean(true),
             "false" => toml::Value::Boolean(false),
@@ -506,6 +517,8 @@ fn set(c: &mut Config, key: &str, v: toml::Value) -> Result<bool, String> {
         "policy.withheld" => c.policy.withheld = de(v)?,
         "policy.unlearn.require_plan_digest" => c.policy.unlearn.require_plan_digest = de(v)?,
         "unlearn.vault_key_env" => c.unlearn.vault_key_env = Some(de(v)?),
+        "unlearn.revoked_approvers" => c.unlearn.revoked_approvers = de(v)?,
+        "unlearn.require_reviewer" => c.unlearn.require_reviewer = de(v)?,
         "probes.test.command" => t.command = Some(de(v)?),
         "probes.test.timeout_s" => t.timeout_s = de(v)?,
         "probes.test.network" => t.network = de(v)?,
@@ -608,6 +621,17 @@ fn tighten(c: &mut Config, base_command_set: bool, key: &str, v: toml::Value) ->
         "unlearn.vault_key_env" => {
             return Some(format!("{key} is read from the user config only; ignored"));
         }
+        "unlearn.revoked_approvers" => {
+            union(
+                &mut c.unlearn.revoked_approvers,
+                r.unlearn.revoked_approvers,
+            );
+            true
+        }
+        "unlearn.require_reviewer" => {
+            c.unlearn.require_reviewer |= r.unlearn.require_reviewer;
+            c.unlearn.require_reviewer == r.unlearn.require_reviewer
+        }
         "privacy.store_excerpts" => {
             c.privacy.store_excerpts &= r.privacy.store_excerpts;
             c.privacy.store_excerpts == r.privacy.store_excerpts
@@ -665,6 +689,35 @@ mod tests {
             fs::write(paths.repo_config().unwrap(), repo).unwrap();
         }
         Fixture { _dir: dir, paths }
+    }
+
+    /// §21.4: a repository may name more revoked approvers and ask for a reviewer, never the reverse.
+    #[test]
+    fn a_repository_only_tightens_the_approval_keys() {
+        let user = "[unlearn]\nrevoked_approvers = [\"a\"]\nrequire_reviewer = true\n";
+        let repo = "[unlearn]\nrevoked_approvers = [\"b\"]\nrequire_reviewer = false\n";
+        let l = load_with(user, repo, &[]);
+        assert_eq!(l.config.unlearn.revoked_approvers, ["a", "b"]);
+        assert!(l.config.unlearn.require_reviewer);
+        assert!(
+            l.warnings
+                .iter()
+                .any(|w| w.contains("unlearn.require_reviewer"))
+        );
+        let env = [
+            ("WITHSAY_UNLEARN_REVOKED_APPROVERS", "c, d"),
+            ("WITHSAY_UNLEARN_REQUIRE_REVIEWER", "true"),
+        ];
+        let l = load_with("", "", &env);
+        assert_eq!(l.config.unlearn.revoked_approvers, ["c", "d"]);
+        assert!(l.config.unlearn.require_reviewer);
+        // Neither key set: the table is left out of the hash, as before.
+        let plain = load_with("", "", &[]);
+        assert!(
+            !serde_json::to_string(&plain.config)
+                .unwrap()
+                .contains("unlearn")
+        );
     }
 
     fn load_with(user: &str, repo: &str, env: &[(&str, &str)]) -> Loaded {

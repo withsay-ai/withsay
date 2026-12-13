@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use withsay_core::{
     ArtifactKind, Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Harness, Loaded, Paths,
-    Privacy, ProbeRecord, ReceiptBody, Source, Stage, VERSION, Verdict, WithheldPolicy, exit,
-    new_id, now_rfc3339, redact_excerpt, sha256_hex,
+    Privacy, ProbeRecord, ReceiptBody, Source, Stage, UnlearnCfg, VERSION, Verdict, WithheldPolicy,
+    exit, new_id, now_rfc3339, redact_excerpt, sha256_hex,
 };
 use withsay_ledger::{Ledger, Signer, Writer};
 use withsay_tier0::revoke;
@@ -35,6 +35,7 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "restore_coverage",
     "channel_support",
     "hold_scope",
+    "approval_binding",
 ];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
@@ -1211,6 +1212,56 @@ struct ApprovalP {
     /// RFC 3339 with an offset.
     #[serde(default)]
     expires_at: Option<String>,
+    /// §21.4: what the approval was given for. Checked against the plan, never against who sent it.
+    #[serde(default)]
+    plan_sha256: Option<String>,
+    #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
+    action_class: Option<ActionClass>,
+    #[serde(default)]
+    reviewer: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum ActionClass {
+    Reversible,
+    Irreversible,
+}
+
+/// §21.4: why an apply of this plan is refused. Every value is the caller's word; only whether they fit is checked.
+fn unbound(
+    a: Option<&ApprovalP>,
+    cfg: &UnlearnCfg,
+    plan: &Plan,
+    digest: &str,
+    scope: &str,
+) -> Option<&'static str> {
+    // A delete, or nothing kept to put back.
+    let irreversible = plan.recovery == RecoveryMode::None
+        || plan.actions.iter().any(|x| x.act == wu::Act::Delete);
+    if let Some(a) = a {
+        if cfg.revoked_approvers.contains(&a.approver) {
+            return Some("approval.approver is revoked");
+        }
+        if a.plan_sha256
+            .as_deref()
+            .is_some_and(|s| !s.eq_ignore_ascii_case(digest))
+        {
+            return Some("approval.plan_sha256 is not the digest of this plan");
+        }
+        if a.scope.as_deref().is_some_and(|s| s != scope) {
+            return Some("approval.scope is not the subject's scope");
+        }
+        if a.action_class == Some(ActionClass::Reversible) && irreversible {
+            return Some("approval.action_class: this plan is not reversible");
+        }
+    }
+    let reviewed = a.is_some_and(|a| a.reviewer.as_ref().is_some_and(|r| *r != a.approver));
+    (cfg.require_reviewer && irreversible && !reviewed).then_some(
+        "approval.reviewer: an irreversible plan needs a reviewer other than the approver",
+    )
 }
 
 /// What a signed receipt says about an approval the caller declared.
@@ -2514,6 +2565,20 @@ impl Engine {
                 if a.policy_version.as_deref().is_some_and(|v| !text(v, 64)) {
                     return Err(bad("params.approval.policy_version: 1 to 64 characters"));
                 }
+                if a.plan_sha256
+                    .as_deref()
+                    .is_some_and(|s| s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
+                {
+                    return Err(bad(
+                        "params.approval.plan_sha256: expected 64 hex characters",
+                    ));
+                }
+                if a.scope.as_deref().is_some_and(|v| !text(v, 128)) {
+                    return Err(bad("params.approval.scope: 1 to 128 characters"));
+                }
+                if a.reviewer.as_deref().is_some_and(|v| !text(v, 200)) {
+                    return Err(bad("params.approval.reviewer: 1 to 200 characters"));
+                }
                 match a.expires_at.as_deref() {
                     None => None,
                     Some(t) => Some((
@@ -2533,10 +2598,24 @@ impl Engine {
         let privacy = env.loaded.config.privacy.clone();
         let sha = env.loaded.config_sha256.clone();
         let approval = p.approval.as_ref().map(|a| {
-            json!({
+            let mut v = json!({
                 "approver": red(&privacy, &a.approver), "policy_version": a.policy_version,
                 "expires_at": a.expires_at, "recorded_as": APPROVAL_LABEL,
-            })
+            });
+            // The §21.4 members only when sent, so that an older approval is recorded as before.
+            for (k, x) in [
+                ("plan_sha256", a.plan_sha256.clone()),
+                ("scope", a.scope.as_deref().map(|s| red(&privacy, s))),
+                ("reviewer", a.reviewer.as_deref().map(|s| red(&privacy, s))),
+            ] {
+                if let Some(x) = x {
+                    v[k] = json!(x);
+                }
+            }
+            if let Some(c) = a.action_class {
+                v["action_class"] = json!(c);
+            }
+            v
         });
         // A retry of an apply that completed: the same operation id, draft and digest returns the stored result.
         if let (Some(op), false) = (&p.operation_id, p.resume) {
@@ -2644,6 +2723,13 @@ impl Engine {
                     ));
                 }
                 _ => {}
+            }
+            let cfg = &env.loaded.config.unlearn;
+            if let Some(why) = unbound(p.approval.as_ref(), cfg, &plan, &now, &meta.scope) {
+                return Err(op_err(
+                    "invalid_state",
+                    format!("{why}; preview the plan again"),
+                ));
             }
         }
         let salt = salt_opt.ok_or_else(salt_missing)?;
@@ -6477,12 +6563,19 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
         }
         if let Some(a) = res.get("approval_declared").filter(|a| a.is_object()) {
             text += &format!(
-                "  approval ({}): approver {}, policy version {}, expires {}\n",
+                "  approval ({}): approver {}, policy version {}, expires {}",
                 s_of(&a["recorded_as"]),
                 v.s(s_of(&a["approver"])),
                 a["policy_version"].as_str().unwrap_or("not given"),
                 a["expires_at"].as_str().unwrap_or("not given"),
             );
+            if let Some(c) = a["action_class"].as_str() {
+                text += &format!(", action class {c}");
+            }
+            if let Some(r) = a["reviewer"].as_str() {
+                text += &format!(", reviewer {}", v.s(r));
+            }
+            text += "\n";
         }
         for r in res["delivery_reports"].as_array().into_iter().flatten() {
             let said = match s_of(&r["outcome"]) {

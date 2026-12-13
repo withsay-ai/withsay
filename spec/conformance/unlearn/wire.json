@@ -3228,7 +3228,7 @@
     },
     {
       "op": "unlearn_apply",
-      "why": "an approval with no approver, an approver or policy_version over its length, an expires_at that is not RFC 3339 with an offset, or a member that is not approver, policy_version or expires_at",
+      "why": "an approval with no approver, an approver or policy_version over its length, an expires_at that is not RFC 3339 with an offset, a plan_sha256, scope, action_class or reviewer out of its bounds, or a member that is not approver, policy_version, expires_at, plan_sha256, scope, action_class or reviewer",
       "code": "bad_request"
     },
     {
