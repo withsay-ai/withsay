@@ -93,6 +93,14 @@ describe('session labels', () => {
     clearSessions();
   });
 
+  test('exactly the label limit evicts none, one more evicts the oldest', () => {
+    const map = new Sessions<number>();
+    for (let n = 0; n < MAX_SESSIONS; n++) map.set(`s${n}`, n);
+    assert.deepEqual([map.size, map.has('s0'), map.dropped('s0')], [MAX_SESSIONS, true, false]);
+    map.set('over', 0);
+    assert.deepEqual([map.size, map.has('s0'), map.dropped('s0')], [MAX_SESSIONS, false, true]);
+  });
+
   test('two overlapping runs on one label share one trace and lose no call', async () => {
     const client = new Seen();
     const gate = deferred();

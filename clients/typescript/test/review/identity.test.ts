@@ -40,6 +40,11 @@ describe('a look-alike id beside the authorised one', { skip: real }, () => {
     assert.equal(d.status, 'hold', `${d.status} daemon: ${d.result?.verdicts[0]?.verdict}`);
   });
 
+  test('control: a cancelled call of an unrelated id beside it holds', async () => {
+    const d = await run('B-99');
+    assert.equal(d.status, 'hold', `${d.status} daemon: ${d.result?.verdicts[0]?.verdict}`);
+  });
+
   for (const lookalike of ['a-17', 'A17']) {
     test(`${lookalike} does not confirm A-17`, failsToday('id leftover, framework review', async () => {
       const d = await run(lookalike);
