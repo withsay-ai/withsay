@@ -107,7 +107,7 @@ fn strict_json(text: &str) -> Result<Value, String> {
 }
 
 /// Standard base64, padding optional.
-fn b64(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn b64(s: &str) -> Option<Vec<u8>> {
     let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0u32);
     for c in s.trim_end_matches('=').bytes() {
         let v = match c {

@@ -458,6 +458,7 @@ fn every_drill_runs_and_reports_what_was_and_was_not_recovered() {
         "truncated-tail",
         "missing-checkpoint",
         "bad-key",
+        "restore-backup",
     ] {
         let j = run_report(&m, &["--json", "drill", "--kind", kind]);
         assert_eq!(j["ok"], true, "{kind}: {j}");
@@ -510,6 +511,35 @@ fn drill_findings_are_specific() {
 }
 
 #[test]
+fn the_restore_backup_drill_replays_only_the_active_hold() {
+    let m = M::new();
+    let j = run_report(
+        &m,
+        &["--json", "drill", "--kind", "restore-backup", "--keep"],
+    );
+    assert_eq!(j["ok"], true, "{j}");
+    let all = j.to_string();
+    for want in [
+        "positive control found",
+        "the released record is not withheld again",
+        "not tested: ",
+        "backups and snapshots",
+    ] {
+        assert!(all.contains(want), "{want}: {all}");
+    }
+    // The store after the run: the held record is a placeholder, the released one and the control are intact.
+    let dir = std::fs::read_dir(&m.root).unwrap().next().unwrap();
+    let store = dir.unwrap().path().join("drill/store/records.md");
+    let store = std::fs::read_to_string(store).unwrap();
+    assert!(!store.contains("Zorvane"), "{store}");
+    assert!(store.contains("[withheld W-"), "{store}");
+    assert!(
+        store.contains("Quillet") && store.contains("opens at eight"),
+        "{store}"
+    );
+}
+
+#[test]
 fn the_rotation_rehearsal_runs_each_step_and_says_where_it_ran() {
     let m = M::new();
     let j = run_report(&m, &["--json", "rehearse-rotation"]);
@@ -539,6 +569,24 @@ fn the_rotation_rehearsal_runs_each_step_and_says_where_it_ran() {
     assert!(text(&t).contains("result: every step behaved as the runbook says"));
     let kept: Vec<_> = std::fs::read_dir(&m.root).unwrap().collect();
     assert_eq!(kept.len(), 1);
+    // Both exports, read by the second verifier with the two keys.
+    let dir = kept[0].as_ref().unwrap().path();
+    let key = |name: &str| std::fs::read_to_string(dir.join("drill/keys").join(name)).unwrap();
+    let (a, b) = (key("origin.pub"), key("key.pub"));
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../spec/verifier/verify.mjs");
+    for bundle in ["bundle-before-the-rotation", "bundle-after-the-rotation"] {
+        let out = std::process::Command::new("node")
+            .arg(&script)
+            .arg(dir.join(bundle))
+            .args(["--key", a.trim(), "--key", b.trim(), "--require-key"])
+            .output();
+        // Skipped only when node cannot be started; CI's Rust runners have it.
+        let Ok(out) = out else { return };
+        let v: Value = serde_json::from_slice(&out.stdout)
+            .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+        assert_eq!(out.status.code(), Some(0), "{bundle}: {v}");
+        assert_eq!(v["result"], "holds", "{bundle}: {v}");
+    }
 }
 
 // ---------------------------------------------------------------- operators and incomplete operations

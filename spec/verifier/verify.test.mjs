@@ -101,3 +101,59 @@ test('bundle with a key whose id does not match its name is not trusted', () => 
   const got = mutated((d) => { const p = json(join(d, 'proofs.json')); p.keys = p.keys.map((k) => k.replace(/\+[0-9a-f]{8}\+/, '+00000000+')); writeFileSync(join(d, 'proofs.json'), JSON.stringify(p)); });
   assert.equal(got.result, 'failed');
 });
+
+// A head the caller kept (frameworks.md §21.5). The valid vector: 5 entries, checkpoints over 2 and 5.
+const ROOT2 = '8e95b4bc05f26c9df341597edc02acc3f8a4a6876b94f5453e71d3cd263769bb';
+const ROOT5 = 'af36997bea90ad3174b60e47995d1407283e1f1d1b191264d56104eefc0c8748';
+const cut = (entries, checkpoints) => {
+  const d = mkdtempSync(join(tmpdir(), 'wsh-'));
+  cpSync(join(led, 'valid'), d, { recursive: true });
+  const take = (f, n) => writeFileSync(join(d, 'log', f), readFileSync(join(d, 'log', f), 'utf8').split('\n').slice(0, n).join('\n') + '\n');
+  take('entries.jsonl', entries);
+  take('checkpoints.txt', checkpoints * 7);
+  return d;
+};
+const against = (entries, checkpoints, head, keys = exp.trusted) => {
+  const d = cut(entries, checkpoints);
+  try {
+    const r = spawnSync('node', [join(here, 'verify.mjs'), d, ...keys.flatMap((k) => ['--key', k]), '--expect-head', head], { encoding: 'utf8' });
+    return { status: r.status, ...JSON.parse(r.stdout) };
+  } finally { rmSync(d, { recursive: true, force: true }); }
+};
+
+test('expect-head: a matching head', () => {
+  const got = against(5, 2, `4:${ROOT5}`);
+  assert.equal(got.status, 0);
+  assert.equal(got.signatures, 'valid');
+  assert.equal(got.current_state, 'not_established');
+  const head = { index: 4, root: ROOT5 };
+  assert.deepEqual(got.history, { expected_head: head, observed_head: head, consistent: true, unchecked_suffix: [], missing: [] });
+});
+test('expect-head: a shorter log names the missing entries', () => {
+  const got = against(2, 1, `4:${ROOT5}`);
+  assert.equal(got.status, 4);
+  assert.equal(got.result, 'failed');
+  assert.equal(got.signatures, 'valid');
+  assert.equal(got.history.consistent, false);
+  assert.deepEqual(got.history.observed_head, { index: 1, root: ROOT2 });
+  assert.deepEqual(got.history.missing, [2, 3, 4]);
+});
+test('expect-head: a longer log has an unchecked suffix', () => {
+  const got = against(5, 2, `1:${ROOT2}`);
+  assert.equal(got.status, 0);
+  assert.equal(got.history.consistent, true);
+  assert.deepEqual(got.history.unchecked_suffix, [2, 3, 4]);
+  assert.equal(against(5, 2, `1:${ROOT5}`).status, 4);
+});
+test('expect-head: a wrong key fails the signatures and not the history', () => {
+  const other = 'withsay-ed25519 ' + Buffer.from(exp.vkeys.b.split('+').slice(2).join('+'), 'base64').subarray(1).toString('base64');
+  const got = against(5, 2, `4:${ROOT5}`, [other]);
+  assert.equal(got.status, 4);
+  assert.equal(got.signatures, 'invalid');
+  assert.equal(got.history.consistent, true);
+});
+test('expect-head: not a head, or a bundle, is a usage error', () => {
+  const run = (...a) => spawnSync('node', [join(here, 'verify.mjs'), ...a], { encoding: 'utf8' }).status;
+  assert.equal(run(join(led, 'valid'), '--expect-head', '4'), 64);
+  assert.equal(run(join(bdir, 'own-key', 'bundle'), '--expect-head', `4:${ROOT5}`), 64);
+});
