@@ -2,7 +2,7 @@
 """Write release-manifest.json and SHA256SUMS for the artifact files in a directory.
 
 The manifest lists each artifact with its size and sha256, plus the git revision, the build time, the labels the
-manifests carry, a scope block (where this ran) and what the manifest does not establish. SHA256SUMS lists the
+manifests carry, what releaselib.compatibility() states, a scope block (where this ran) and what the manifest does not establish. SHA256SUMS lists the
 artifacts and the manifest in the format `sha256sum -c` reads.
 """
 import argparse
@@ -12,7 +12,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from releaselib import MANIFEST, SUMS, artifact_files, classify, labels, sha256_file
+from releaselib import MANIFEST, SUMS, artifact_files, classify, compatibility, labels, sha256_file
 
 NOT_ESTABLISHED = [
     "Who built these files: a hash shows a file matches this list, not where the list came from.",
@@ -36,6 +36,7 @@ def build(directory, tag, revision, build_time, root, where, skipped):
         "git_revision": revision,
         "build_time": build_time,
         "labels": labels(root),
+        **compatibility(root),
         "scope": {"where": where, "machine": platform.platform(), "release": tag, "skipped": skipped},
         "not_established": NOT_ESTABLISHED,
         "artifacts": arts,
