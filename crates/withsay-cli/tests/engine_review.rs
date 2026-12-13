@@ -302,7 +302,8 @@ fn verdicts_carry_evidence_and_health_lists_capabilities() {
             "delivery_report",
             "version_guard",
             "unlearn_reconcile",
-            "restore_coverage"
+            "restore_coverage",
+            "channel_support"
         ])
     );
     // A bad tools value still names the offending word.

@@ -30,7 +30,8 @@ use wu::{
 };
 
 /// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
-pub(crate) const CAPABILITIES: &[&str] = &["unlearn_reconcile", "restore_coverage"];
+pub(crate) const CAPABILITIES: &[&str] =
+    &["unlearn_reconcile", "restore_coverage", "channel_support"];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
@@ -706,6 +707,16 @@ struct Meta {
     /// A restore released the guard of this hold while actions stayed withheld: not signed twice.
     #[serde(default)]
     guard_released: bool,
+    /// frameworks.md §21.1: what each connector channel said it can do, as planned. Shown, never signed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    support: Vec<ChannelSupport>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ChannelSupport {
+    kind: ChannelKind,
+    name: String,
+    support: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -1087,6 +1098,8 @@ struct ChannelP {
     /// lists the vectors as not reached; absent says nothing.
     #[serde(default, deserialize_with = "present")]
     vector_column: Option<Value>,
+    #[serde(default)]
+    support: BTreeMap<String, String>,
 }
 
 fn yes() -> bool {
@@ -1344,6 +1357,13 @@ fn rel_to(root: &Path, p: &str) -> String {
         .strip_prefix(root)
         .map(|r| r.display().to_string())
         .unwrap_or_else(|_| p.to_string())
+}
+
+/// `channels[].support` of a plan, only for the channels that declared it.
+fn add_support(out: &mut Value, meta: &Meta) {
+    if !meta.support.is_empty() {
+        out["channels"] = json!(meta.support);
+    }
 }
 
 fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
@@ -1616,7 +1636,21 @@ impl Engine {
             None => wu::load_or_create_salt(&self.paths.key_dir).map_err(vmap)?,
         };
 
+        let printable = |s: &str, max: usize| (1..=max).contains(&s.len()) && plain_name(s);
+        if p.channels.iter().any(|c| {
+            c.support.len() > 16
+                || c.support
+                    .iter()
+                    .any(|(k, v)| !printable(k, 64) || !printable(v, 128))
+        }) {
+            return Err(bad(
+                "params.channels[].support: at most 16 entries, each name 1 to 64 and value 1 to 128 bytes, none with \
+                 control characters",
+            ));
+        }
+
         // Stores: scanned and dropped (a draft never holds an item's text).
+        let mut support: Vec<ChannelSupport> = Vec::new();
         let mut stores: Vec<(Channel, Vec<StoreItem>, bool)> = Vec::new();
         let mut delete: Vec<Channel> = Vec::new();
         let mut hints: Vec<(Channel, String)> = Vec::new();
@@ -1642,6 +1676,13 @@ impl Engine {
                 kind: c.kind,
                 name: c.name,
             };
+            if !c.support.is_empty() {
+                support.push(ChannelSupport {
+                    kind: ch.kind,
+                    name: ch.name.clone(),
+                    support: c.support,
+                });
+            }
             match c.mode.as_deref() {
                 None | Some("placeholder") => {}
                 Some("delete") if c.can.iter().any(|x| x == "delete") => delete.push(ch.clone()),
@@ -2099,7 +2140,18 @@ impl Engine {
             truncated_all.extend(old_meta.truncated.clone());
             meta.delete.extend(old_meta.delete.clone());
             meta.label = old_meta.label;
+            let new = std::mem::replace(&mut support, old_meta.support);
+            for c in new {
+                match support
+                    .iter_mut()
+                    .find(|o| o.kind == c.kind && o.name == c.name)
+                {
+                    Some(o) => *o = c,
+                    None => support.push(c),
+                }
+            }
         }
+        meta.support = support;
         meta.truncated = truncated_all.clone();
         let _ = p.context;
         private_dir(&env.vault.join("drafts"))?;
@@ -2109,6 +2161,7 @@ impl Engine {
         save_meta(&env.vault, &plan.draft, &meta)?;
         let mut out = plan_json(&plan, &truncated_all);
         out["warnings"] = json!(plan_warnings(&plan, &folded));
+        add_support(&mut out, &meta);
         Ok(out)
     }
 }
@@ -4206,6 +4259,9 @@ impl Engine {
             let (plan, _) = vault.draft(&id).map_err(vmap)?;
             let meta = load_meta(&env.vault, &id);
             let mut v = plan_json(&plan, meta.as_ref().map_or(&[][..], |m| &m.truncated));
+            if let Some(m) = &meta {
+                add_support(&mut v, m);
+            }
             v["label"] = json!(meta.map(|m| m.label));
             return Ok(v);
         }
@@ -5674,7 +5730,20 @@ fn plan_text(v: &View, plan: &Value) -> String {
             s_of(&o["found_by"]),
         );
     }
-    out += "stores: none given\n";
+    let mut stores = String::new();
+    for c in plan["channels"].as_array().into_iter().flatten() {
+        let said = |k: &str| v.s(c["support"][k].as_str().unwrap_or("not stated"));
+        stores += &format!(
+            "{}\n  writers: {}   conditional mutation: {}\n",
+            v.s(&format!("{}:{}", s_of(&c["kind"]), s_of(&c["name"]))),
+            said("writers"),
+            said("conditional_mutation"),
+        );
+    }
+    if stores.is_empty() {
+        stores = "stores: none given\n".into();
+    }
+    out += &stores;
     for w in plan["warnings"].as_array().into_iter().flatten() {
         out += &format!("warning: {}\n", s_of(w));
     }
