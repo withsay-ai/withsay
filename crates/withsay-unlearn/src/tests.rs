@@ -272,7 +272,7 @@ proptest! {
         for r in [Rule::Declared, Rule::Applied, Rule::AppliedReported, Rule::Skipped, Rule::Failed, Rule::NotReached,
                   Rule::FoundInOutput, Rule::Released, Rule::DeliveryReported, Rule::RestoredIdentical, Rule::RestoredReported, Rule::RestoredNewId, Rule::NotRestored,
                   Rule::OutcomeUnknown, Rule::RestoreUnknown, Rule::AppliedReconciled, Rule::RestoredReconciled,
-                  Rule::ReconciledDeclared, Rule::RestoreDeclared] {
+                  Rule::ReconciledDeclared, Rule::RestoreDeclared, Rule::StillWithheld] {
             let t = reason(r, ch, &counts, Some("changed since it was withheld"));
             prop_assert!(t.chars().count() <= 200);
             seen += &t;
@@ -369,7 +369,7 @@ fn restore_after(
     apply_files(W, &p, &root, &mut v, RecoveryMode::Vault);
     let now = String::from_utf8(read(&root, "n.md")).unwrap();
     fs::write(root.join("n.md"), edit(&now)).unwrap();
-    let back = restore_files_with(W, &root, &mut v, None, force);
+    let back = restore_files_with(W, &root, &mut v, None, force, &[]);
     let states = back
         .iter()
         .filter(|a| p.occurrences[a.occurrence as usize].locator == "n.md")

@@ -23,6 +23,7 @@ fn act_word(rule: &str) -> Option<&'static str> {
         "restored_reconciled" => "restore shown by a later read",
         "reconciled_declared" => "outcome declared by the operator",
         "restore_declared" => "restore outcome declared by the operator",
+        "still_withheld" => "still withheld by another hold",
         _ => return None,
     })
 }

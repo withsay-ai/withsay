@@ -38,6 +38,7 @@ fn only_a_byte_identical_restore_is_verified_and_a_sighting_is_contradicted() {
         RestoredReconciled,
         ReconciledDeclared,
         RestoreDeclared,
+        StillWithheld,
     ];
     for r in all {
         let want = match r {
@@ -56,6 +57,7 @@ fn only_a_byte_identical_restore_is_verified_and_a_sighting_is_contradicted() {
                 | RestoreUnknown
                 | RestoredReconciled
                 | RestoreDeclared
+                | StillWithheld
         );
         assert_eq!(
             r.claim_type(),

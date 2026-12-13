@@ -453,6 +453,9 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
         Rule::ReconciledDeclared => {
             format!("an operator declared the outcome of the write in {name}; not observed")
         }
+        Rule::StillWithheld => {
+            format!("{name} was not put back: still covered by {why_text}")
+        }
         Rule::RestoreDeclared => {
             format!("an operator declared the outcome of the restore in {name}; not observed")
         }

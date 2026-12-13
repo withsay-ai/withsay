@@ -57,6 +57,8 @@ pub enum Rule {
     RestoredReconciled,
     ReconciledDeclared,
     RestoreDeclared,
+    /// §21.2: a restore left an action as it was because another active hold still covers its original.
+    StillWithheld,
 }
 
 impl Rule {
@@ -91,6 +93,7 @@ impl Rule {
             Rule::RestoredReconciled => "restored_reconciled",
             Rule::ReconciledDeclared => "reconciled_declared",
             Rule::RestoreDeclared => "restore_declared",
+            Rule::StillWithheld => "still_withheld",
         }
     }
 
@@ -104,7 +107,8 @@ impl Rule {
             | Rule::NotRestored
             | Rule::RestoreUnknown
             | Rule::RestoredReconciled
-            | Rule::RestoreDeclared => ClaimType::SubjectRestored,
+            | Rule::RestoreDeclared
+            | Rule::StillWithheld => ClaimType::SubjectRestored,
             _ => ClaimType::SubjectWithheld,
         }
     }

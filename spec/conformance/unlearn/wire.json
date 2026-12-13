@@ -3134,6 +3134,35 @@
           "message": "approval.reviewer: an irreversible plan needs a reviewer other than the approver; preview the plan again"
         }
       }
+    },
+    {
+      "name": "restore coverage: a second hold that found a placeholder reports skipped",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0057",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 0,
+            "state": "skipped",
+            "readback": null,
+            "why": "already withheld by W-0056"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0057",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "skipped",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "already withheld by W-0056"
+          }
+        ]
+      }
     }
   ],
   "errors": [

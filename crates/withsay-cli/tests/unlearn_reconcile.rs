@@ -1,6 +1,6 @@
 //! Uncertain outcomes and reconciliation (unlearn design §21.1): the `unknown` action state, `unlearn_reconcile`, and
-//! a replayed apply. The `reconcile:` rows of the shared wire fixture run against the daemon. Temp env only; every
-//! text is synthetic.
+//! a replayed apply. The `reconcile:` and `restore coverage:` rows of the shared wire fixture run against the daemon.
+//! Temp env only; every text is synthetic.
 #![cfg(unix)]
 
 mod common;
@@ -636,7 +636,10 @@ fn wire(name: &str) -> Value {
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["name"] == format!("reconcile: {name}"))
+        .find(|e| {
+            e["name"] == format!("reconcile: {name}")
+                || e["name"] == format!("restore coverage: {name}")
+        })
         .unwrap_or_else(|| panic!("no wire row {name}"))
         .clone()
 }
@@ -765,5 +768,72 @@ fn the_daemon_answers_the_restore_phase_reconcile_rows() {
         "W-0052",
         &w,
         &graphiti,
+    );
+}
+
+/// A hold with no action of its own: its marker is all it covers.
+fn marker_only(c: &mut Client, label: &str, marker: &str) -> String {
+    let plan = c.ok(
+        "unlearn_plan",
+        json!({"subject": {"id": label, "text": marker, "markers": [marker], "tags": [], "scope": "t-001",
+                           "purpose": null, "derived": []},
+               "channels": [], "paths": [], "also": [], "scope_file": "span", "recovery": "vault", "extend": null,
+               "context": {"session": "ops-1", "harness": "sdk"}}),
+    );
+    c.ok(
+        "unlearn_apply",
+        json!({"draft": plan["draft"], "resume": false, "items": []}),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn the_daemon_answers_the_restore_coverage_rows() {
+    let fx = Fx::new();
+    let d = Daemon::start(&fx.env, &fx.root, &[]);
+    let mut c = d.client();
+    let a = fx.hold(&mut c, &TWO, true);
+    applied(&mut c, &a, &[1, 2]);
+    let b = marker_only(&mut c, "b", "Per the memo we apply");
+    for name in [
+        "a dry run says what would stay withheld",
+        "an item another active hold covers is not offered to the connector",
+        "the report of what was offered",
+    ] {
+        row(&mut c, name, "W-0053", &a, &[("W-0054", &b)]);
+    }
+    let name = "releasing the covering hold makes the action eligible";
+    row(&mut c, name, "W-0054", &b, &[("W-0053", &a)]);
+    row(
+        &mut c,
+        "restoring again offers what is no longer covered",
+        "W-0053",
+        &a,
+        &[],
+    );
+    let cov = marker_only(&mut c, "c", "Per the memo we apply");
+    row(
+        &mut c,
+        "a hold declared before the report is named as covering the restored item",
+        "W-0053",
+        &a,
+        &[("W-0055", &cov)],
+    );
+    // The fixture's action number is an example: this hold's only action is 0.
+    let mut req = fx.prepare(&mut c, &TWO[..1], false);
+    req.as_object_mut().unwrap().remove("operation_id");
+    let last = c.ok("unlearn_apply", req)["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    applied(&mut c, &last, &[0]);
+    row(
+        &mut c,
+        "a restore that puts nothing back answers released",
+        "W-0056",
+        &last,
+        &[("W-0055", &cov), ("\"n\":1", "\"n\":0")],
     );
 }

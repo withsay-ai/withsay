@@ -62,7 +62,7 @@ impl<'a> Idx<'a> {
     /// A restore receipt that says something was put back.
     fn says_back(&self, p: usize) -> bool {
         match self.rule(p) {
-            "not_restored" | "restore_unknown" => false,
+            "not_restored" | "restore_unknown" | "still_withheld" => false,
             "restore_declared" => self.fx.f[p].wh().is_some_and(|w| w.n[1] > 0),
             _ => true,
         }
@@ -96,7 +96,8 @@ impl<'a> Idx<'a> {
                     | "not_restored"
                     | "restore_unknown"
                     | "restored_reconciled"
-                    | "restore_declared",
+                    | "restore_declared"
+                    | "still_withheld",
                     Some(k),
                 ) => v.chans.entry(k).or_default().restores.push(p),
                 _ => v.other.push(p),

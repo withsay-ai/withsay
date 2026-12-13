@@ -2,6 +2,7 @@
 //! replaced in a local vault so it can be put back (docs/design/unlearn.md). No model is changed.
 //! No ledger access (as strike): the CLI records receipts from the returned values.
 
+pub mod coverage;
 mod files;
 mod fold;
 pub mod guard;

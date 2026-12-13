@@ -470,17 +470,19 @@ pub fn restore_files(
     vault: &mut Vault,
     only: Option<&[String]>,
 ) -> Vec<Action> {
-    restore_files_with(w, root, vault, only, false)
+    restore_files_with(w, root, vault, only, false, &[])
 }
 
 /// Puts back each placeholder where it stands, whatever else changed in the file since (the span is compared, not
-/// the file). With `force` a placeholder that was edited but still starts as written is replaced too.
+/// the file). With `force` a placeholder that was edited but still starts as written is replaced too. The actions in
+/// `skip` are left as they are: another hold still covers them.
 pub fn restore_files_with(
     w: &str,
     root: &Path,
     vault: &mut Vault,
     only: Option<&[String]>,
     force: bool,
+    skip: &[u32],
 ) -> Vec<Action> {
     let Ok(_lock) = vault.lock() else {
         return Vec::new();
@@ -488,7 +490,11 @@ pub fn restore_files_with(
     let Ok(m) = vault.manifest(w) else {
         return Vec::new();
     };
-    for (locator, acts) in groups(&m) {
+    for (locator, mut acts) in groups(&m) {
+        acts.retain(|a| !skip.contains(&a.n));
+        if acts.is_empty() {
+            continue;
+        }
         let chosen = only.is_none_or(|names| {
             let o = &m.plan.occurrences[acts[0].occurrence as usize];
             names

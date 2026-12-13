@@ -30,7 +30,7 @@ use wu::{
 };
 
 /// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
-pub(crate) const CAPABILITIES: &[&str] = &["unlearn_reconcile"];
+pub(crate) const CAPABILITIES: &[&str] = &["unlearn_reconcile", "restore_coverage"];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
@@ -143,15 +143,17 @@ fn active_set(index: &withsay_ledger::Index) -> Vec<wu::ActiveMarker> {
         .active_markers()
         .unwrap_or_default()
         .iter()
-        .filter_map(|m| {
-            Some(wu::ActiveMarker {
-                id: m.id.clone(),
-                marker: m.marker,
-                words: m.words,
-                h: hex32(&m.h)?,
-            })
-        })
+        .filter_map(|m| active_marker(&m.id, m.marker, m.words, &m.h))
         .collect()
+}
+
+fn active_marker(id: &str, marker: u32, words: u32, h: &str) -> Option<wu::ActiveMarker> {
+    Some(wu::ActiveMarker {
+        id: id.into(),
+        marker,
+        words,
+        h: hex32(h)?,
+    })
 }
 
 /// What makes the guard unable to match an active withholding, as lines: the salt file, and markers past the bound.
@@ -382,6 +384,227 @@ fn add_unresolved(out: &mut Value, actions: &[Action]) {
     }
 }
 
+/// `compute_state`, for a hold whose guard may be released: by `--release-only`, or by a restore that left actions
+/// to other holds. The second answers `released` only when it has put nothing back (§21.2).
+fn hold_state(actions: &[Action], meta: &Meta) -> State {
+    let state = compute_state(actions, meta.released);
+    if meta.guard_released && !matches!(state, State::Restored | State::PartlyRestored) {
+        State::Released
+    } else {
+        state
+    }
+}
+
+/// §21.2, the one rule for when a restore releases its hold's guard: something is left to another hold, nothing is
+/// pending, unknown or not restored, and every action still applied is left that way for that reason.
+fn releasable(actions: &[Action], meta: &Meta) -> bool {
+    !meta.released
+        && !meta.guard_released
+        && !meta.still_withheld.is_empty()
+        && actions.iter().all(|a| match a.state {
+            ActionState::Intent | ActionState::Unknown { .. } | ActionState::NotRestored(_) => {
+                false
+            }
+            ActionState::Applied => meta.still_withheld.contains_key(&a.n),
+            _ => true,
+        })
+}
+
+/// Markers and tags of holds, as coverage takes them.
+struct Holds {
+    markers: Vec<wu::ActiveMarker>,
+    tags: Vec<(String, String)>,
+}
+
+impl Holds {
+    /// Every active hold the guard can match with this salt. An index that cannot be read covers nothing to anyone,
+    /// so it is an error, not an empty set.
+    fn active(index: &withsay_ledger::Index, salt: &[u8; 32]) -> Result<Holds, OpError> {
+        let off: BTreeSet<String> = salt_checks(index)
+            .into_iter()
+            .filter(|(_, c)| salt_state(Some(salt), c.as_deref()) == "mismatch")
+            .map(|(id, _)| id)
+            .collect();
+        let markers = index.active_markers().map_err(internal)?;
+        let mut tags = index.active_tags().map_err(internal)?;
+        tags.retain(|(id, _)| !off.contains(id));
+        Ok(Holds {
+            markers: markers
+                .iter()
+                .filter(|m| !off.contains(&m.id))
+                .filter_map(|m| active_marker(&m.id, m.marker, m.words, &m.h))
+                .collect(),
+            tags,
+        })
+    }
+
+    /// The holds other than `own` that cover this original.
+    fn covering(&self, own: &str, original: &Original, salt: &[u8; 32]) -> Vec<String> {
+        let (text, version) = match original {
+            Original::Bytes(b) => (String::from_utf8_lossy(b), None),
+            Original::Item { text, metadata, .. } => (
+                text.as_str().into(),
+                metadata.get("source_version").and_then(Value::as_str),
+            ),
+        };
+        let markers: Vec<wu::ActiveMarker> = self
+            .markers
+            .iter()
+            .filter(|m| m.id != own)
+            .cloned()
+            .collect();
+        let tags: Vec<(String, String)> =
+            self.tags.iter().filter(|t| t.0 != own).cloned().collect();
+        wu::coverage::covered_by(&text, version, &markers, &tags, salt)
+    }
+
+    /// Of `ns`, the actions of `own` that another hold covers, each with those holds.
+    fn cover(
+        &self,
+        vault: &Vault,
+        own: &str,
+        ns: impl IntoIterator<Item = u32>,
+        salt: &[u8; 32],
+    ) -> BTreeMap<u32, Vec<String>> {
+        ns.into_iter()
+            .filter_map(|n| {
+                let original = vault.original(own, n).ok().flatten()?;
+                let by = self.covering(own, &original, salt);
+                (!by.is_empty()).then_some((n, by))
+            })
+            .collect()
+    }
+}
+
+fn is_active(env: &Env, id: &str) -> bool {
+    env.ledger
+        .index()
+        .withholding(id)
+        .ok()
+        .flatten()
+        .is_some_and(|w| w.active)
+}
+
+/// §21.2: after the cover of `ended` stopped, the actions other holds had left withheld that nothing covers now.
+fn now_eligible(
+    env: &Env,
+    vault: &Vault,
+    salt: &[u8; 32],
+    ended: &str,
+) -> Result<Vec<Value>, OpError> {
+    let index = env.ledger.index();
+    let before = Holds {
+        markers: index
+            .markers_of(ended)
+            .map_err(internal)?
+            .iter()
+            .filter_map(|m| active_marker(&m.id, m.marker, m.words, &m.h))
+            .collect(),
+        tags: load_meta(&env.vault, ended)
+            .map(|m| m.tags.into_iter().map(|t| (ended.into(), t)).collect())
+            .unwrap_or_default(),
+    };
+    let after = Holds::active(index, salt)?;
+    let mut ids: Vec<String> = index
+        .withholdings()
+        .map_err(internal)?
+        .into_iter()
+        .map(|w| w.id)
+        .filter(|w| w != ended)
+        .collect();
+    ids.sort();
+    let mut out = Vec::new();
+    for id in ids {
+        let (Some(meta), Ok(m)) = (load_meta(&env.vault, &id), vault.manifest(&id)) else {
+            continue;
+        };
+        let left = m
+            .actions
+            .iter()
+            .filter(|a| meta.still_withheld.contains_key(&a.n) && held(&a.state))
+            .map(|a| a.n);
+        let was = before.cover(vault, &id, left, salt);
+        let is = after.cover(vault, &id, was.keys().copied(), salt);
+        let ns: Vec<u32> = was.into_keys().filter(|n| !is.contains_key(n)).collect();
+        if !ns.is_empty() {
+            out.push(json!({"id": id, "n": ns}));
+        }
+    }
+    Ok(out)
+}
+
+/// The receipt of the actions of one channel that stay withheld for other holds.
+fn still_withheld_rcpt(
+    plan: &Plan,
+    ch: &Channel,
+    mine: &[&Action],
+    meta: &Meta,
+    left: u32,
+) -> Rcpt {
+    let by: BTreeSet<&str> = mine
+        .iter()
+        .filter_map(|a| meta.still_withheld.get(&a.n))
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    let by: Vec<&str> = by.into_iter().collect();
+    let mut o = base_observed(Rule::StillWithheld);
+    set(&mut o, "occurrences", json!(mine.len()));
+    set(&mut o, "remaining", json!(left));
+    set(
+        &mut o,
+        "found_by",
+        found_by_counts(mine.iter().map(|a| occ_of(plan, a))),
+    );
+    Rcpt {
+        rule: Rule::StillWithheld,
+        channel: Some(ch.clone()),
+        session: None,
+        action: first_action(mine),
+        observed: o,
+        reason: wu::reason(
+            Rule::StillWithheld,
+            ch,
+            &Counts::default(),
+            Some(&by.join(", ")),
+        ),
+        markers: None,
+    }
+}
+
+/// The `released` receipt: the guard and the notice of this withholding stop, its channels stay as they are.
+fn released_rcpt(id: &str, left: u32) -> Rcpt {
+    let ch = Channel {
+        kind: ChannelKind::Ledger,
+        name: id.into(),
+    };
+    let mut o = base_observed(Rule::Released);
+    set(&mut o, "remaining", json!(left));
+    Rcpt {
+        rule: Rule::Released,
+        channel: None,
+        session: None,
+        action: None,
+        observed: o,
+        reason: wu::reason(Rule::Released, &ch, &Counts::default(), None),
+        markers: None,
+    }
+}
+
+/// One sentence for each hold that covers something just put back.
+fn covered_reasons(covered: &BTreeMap<u32, Vec<String>>) -> Vec<String> {
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for id in covered.values().flatten() {
+        *by.entry(id).or_default() += 1;
+    }
+    by.into_iter()
+        .map(|(id, n)| {
+            let items = withsay_core::plural(n, "restored item");
+            format!("{id} covers {items}; plan {id} again")
+        })
+        .collect()
+}
+
 fn red(privacy: &Privacy, s: &str) -> String {
     redact_excerpt(s, privacy)
 }
@@ -477,6 +700,12 @@ struct Meta {
     /// What `unlearn_reconcile` settled, so the same results sent again sign nothing.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     settled: BTreeMap<u32, Settled>,
+    /// §21.2: actions a restore left as they were, with the holds that covered them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    still_withheld: BTreeMap<u32, Vec<String>>,
+    /// A restore released the guard of this hold while actions stayed withheld: not signed twice.
+    #[serde(default)]
+    guard_released: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -2107,7 +2336,7 @@ fn replay(done: &mut Value, w: &str, m: &wu::vault::Manifest, meta: &Meta) {
     } else {
         pending_json(w, &m.plan, &m.actions)
     };
-    done["status"] = json!(state_name(compute_state(&m.actions, meta.released)));
+    done["status"] = json!(state_name(hold_state(&m.actions, meta)));
     done["actions"] = json!(actions);
     done["pending"] = json!(pending);
     done["caller_reported"] = json!(caller_reported(&m.actions));
@@ -2515,7 +2744,7 @@ impl Engine {
         }
         let done = tx.finish(&sha)?;
         meta.receipts_by_n.extend(receipts.clone());
-        let state = compute_state(&acts, meta.released);
+        let state = hold_state(&acts, &meta);
         let mut out = json!({
             "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
             "caller_reported": caller_reported(&acts),
@@ -2616,6 +2845,18 @@ impl Engine {
                 return Err(bad("params.results[].why: at most 200 characters"));
             }
         }
+        // §21.2: a hold declared since the restore was asked for is detected here, not prevented.
+        let covered = if applying {
+            BTreeMap::new()
+        } else {
+            let back = p
+                .results
+                .iter()
+                .filter(|r| matches!(r.state.as_str(), "restored" | "restored_new_id"))
+                .map(|r| r.n);
+            Holds::active(env.ledger.index(), &salt)?.cover(&vault, &p.id, back, &salt)
+        };
+        let was_active = is_active(&env, &p.id);
         let wr = env
             .ledger
             .writer(&env.signer, WRITER_WAIT)
@@ -2680,6 +2921,9 @@ impl Engine {
             };
             meta.restore_pending.retain(|n| *n != r.n);
             meta.settled.remove(&r.n);
+            if matches!(r.state.as_str(), "restored" | "restored_new_id") {
+                meta.still_withheld.remove(&r.n);
+            }
             if applying {
                 meta.reported.push(r.n);
             }
@@ -2762,6 +3006,10 @@ impl Engine {
                 if !applying {
                     set(&mut o, "remaining", json!(left));
                 }
+                let after = mine.iter().filter(|a| covered.contains_key(&a.n)).count();
+                if after > 0 {
+                    set(&mut o, "covered_after_restore", json!(after));
+                }
                 let (_, hash) = tx.put(Rcpt {
                     rule,
                     channel: Some(ch.clone()),
@@ -2776,12 +3024,16 @@ impl Engine {
                 }
             }
         }
+        if !applying && releasable(&m.actions, &meta) {
+            tx.put(released_rcpt(&p.id, left))?;
+            meta.guard_released = true;
+        }
         meta.mark = tx.wr.index().next_index().map_err(internal)?;
         let done = tx.finish(&sha)?;
         meta.receipts_by_n.extend(receipts.clone());
         vault.write_manifest(&m).map_err(vmap)?;
         save_meta(&env.vault, &p.id, &meta)?;
-        let state = compute_state(&m.actions, meta.released);
+        let state = hold_state(&m.actions, &meta);
         let actions: Vec<Value> = p
             .results
             .iter()
@@ -2791,12 +3043,24 @@ impl Engine {
                 if let Some(why) = r.why.as_deref().filter(|w| !w.is_empty()) {
                     v["why"] = json!(why);
                 }
+                if let Some(by) = covered.get(&r.n) {
+                    v["covered_by"] = json!(by);
+                }
                 v
             })
             .collect();
         let mut out = json!({"id": p.id, "status": state_name(state), "actions": actions,
                              "caller_reported": caller_reported(&m.actions), "receipts": done});
         add_unresolved(&mut out, &m.actions);
+        if !covered.is_empty() {
+            out["reasons"] = json!(covered_reasons(&covered));
+        }
+        if was_active && !is_active(&env, &p.id) {
+            let eligible = now_eligible(&env, &vault, &salt, &p.id)?;
+            if !eligible.is_empty() {
+                out["now_eligible"] = json!(eligible);
+            }
+        }
         Ok(out)
     }
 }
@@ -2813,6 +3077,8 @@ const OPERATOR_DECLARED: &str = "by the operator; not observed";
 enum Said {
     Read(Found),
     Declared,
+    /// The read-back would send a restore again, and another hold covers it now (§21.2).
+    Covered,
     /// Settled earlier by the same results.
     Again,
 }
@@ -2954,6 +3220,7 @@ impl Engine {
                             | (Found::Resend, Phase::Apply, ActionState::Intent) => true,
                             (Found::Resend, Phase::Restore, ActionState::Applied) => {
                                 meta.restore_pending.contains(&n)
+                                    || meta.still_withheld.contains_key(&n)
                             }
                             _ => false,
                         }
@@ -2964,6 +3231,36 @@ impl Engine {
             }
             steps.push((n, was.phase, Said::Again, None));
         }
+
+        // §21.2: what another hold covers is not sent back, and what was put back under one is named.
+        let back = steps
+            .iter()
+            .filter(|s| {
+                s.1 == Phase::Restore
+                    && matches!(
+                        s.2,
+                        Said::Read(Found::Resend | Found::Restored) | Said::Again
+                    )
+            })
+            .map(|s| s.0);
+        let cover = Holds::active(env.ledger.index(), &salt)?.cover(&vault, &p.id, back, &salt);
+        let mut covered: BTreeMap<u32, Vec<String>> = BTreeMap::new();
+        for s in &mut steps {
+            let Some(by) = cover.get(&s.0) else {
+                continue;
+            };
+            match s.2 {
+                Said::Read(Found::Resend) => {
+                    s.2 = Said::Covered;
+                    meta.still_withheld.insert(s.0, by.clone());
+                }
+                Said::Read(Found::Restored) => {
+                    covered.insert(s.0, by.clone());
+                }
+                _ => {}
+            }
+        }
+        let was_active = is_active(&env, &p.id);
 
         // The transitions.
         for (n, phase, how, to) in &steps {
@@ -2977,6 +3274,7 @@ impl Engine {
                 .and_then(|r| r.readback.as_deref());
             match how {
                 Said::Again | Said::Read(Found::Unknown) => continue,
+                Said::Covered => a.state = ActionState::Applied,
                 Said::Declared => {
                     if let Some(to) = to {
                         a.state = to.clone();
@@ -2994,6 +3292,9 @@ impl Engine {
                         (Found::Resend, Phase::Restore) => ActionState::Applied,
                         (Found::Unknown, _) => continue,
                     };
+                    if *found == Found::Restored {
+                        meta.still_withheld.remove(n);
+                    }
                     if *found == Found::Resend {
                         match phase {
                             Phase::Apply => meta.reported.retain(|x| x != n),
@@ -3018,7 +3319,9 @@ impl Engine {
         let signs = |h: &Said| {
             matches!(
                 h,
-                Said::Declared | Said::Read(Found::Applied | Found::Restored | Found::Conflict)
+                Said::Declared
+                    | Said::Covered
+                    | Said::Read(Found::Applied | Found::Restored | Found::Conflict)
             )
         };
         let mut done = Vec::new();
@@ -3056,6 +3359,7 @@ impl Engine {
                                 *n == a.n
                                     && *ph == phase
                                     && signs(how)
+                                    && *how != Said::Covered
                                     && (*how == Said::Declared) == declared
                             })
                         })
@@ -3114,6 +3418,10 @@ impl Engine {
                         "found_by",
                         found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
                     );
+                    let after = mine.iter().filter(|a| covered.contains_key(&a.n)).count();
+                    if after > 0 {
+                        set(&mut o, "covered_after_restore", json!(after));
+                    }
                     if declared {
                         set(&mut o, "declared", json!(OPERATOR_DECLARED));
                     } else {
@@ -3136,6 +3444,28 @@ impl Engine {
                         receipts.insert(a.n, hash.clone());
                     }
                 }
+            }
+            for (ch, group) in by_channel(&m.plan, &m.actions) {
+                let kept: Vec<&Action> = group
+                    .iter()
+                    .copied()
+                    .filter(|a| steps.iter().any(|s| s.0 == a.n && s.2 == Said::Covered))
+                    .collect();
+                if kept.is_empty() {
+                    continue;
+                }
+                tx.who.declared_by = None;
+                let (_, hash) = tx.put(still_withheld_rcpt(&m.plan, &ch, &kept, &meta, left))?;
+                for a in &kept {
+                    receipts.insert(a.n, hash.clone());
+                }
+            }
+            if steps.iter().any(|s| s.1 == Phase::Restore && signs(&s.2))
+                && releasable(&m.actions, &meta)
+            {
+                tx.who.declared_by = None;
+                tx.put(released_rcpt(&p.id, left))?;
+                meta.guard_released = true;
             }
             let mark = tx.wr.index().next_index().map_err(internal)?;
             done = tx.finish(&sha)?;
@@ -3169,7 +3499,7 @@ impl Engine {
                                     && (a.state == ActionState::Intent
                                         || meta.restore_pending.contains(n))
                             }),
-                            Said::Declared => false,
+                            Said::Declared | Said::Covered => false,
                         }
                 })
                 .map(|s| s.0)
@@ -3187,13 +3517,12 @@ impl Engine {
                 .collect();
             pending_json(&p.id, &m.plan, &acts)
         };
-        pending.extend(restore_pending_json(
-            &vault,
-            &salt,
-            &p.id,
-            &m,
-            &again_restore,
-        ));
+        let offered: Vec<u32> = again_restore
+            .iter()
+            .copied()
+            .filter(|n| !cover.contains_key(n))
+            .collect();
+        pending.extend(restore_pending_json(&vault, &salt, &p.id, &m, &offered));
         let actions: Vec<Value> = steps
             .iter()
             .filter_map(|(n, _, how, _)| {
@@ -3206,16 +3535,38 @@ impl Engine {
                     _ => "settled",
                 };
                 let receipt = was.and_then(|w| w.receipt.clone());
-                Some(json!({"n": n, "state": state_word(&a.state), "receipt": receipt, "decision": decision}))
+                let by = meta
+                    .still_withheld
+                    .get(n)
+                    .filter(|_| a.state == ActionState::Applied);
+                let state = by.map_or(state_word(&a.state), |_| "still_withheld");
+                let mut v =
+                    json!({"n": n, "state": state, "receipt": receipt, "decision": decision});
+                if let Some(by) = by {
+                    v["by"] = json!(by);
+                }
+                if let Some(by) = covered.get(n) {
+                    v["covered_by"] = json!(by);
+                }
+                Some(v)
             })
             .collect();
-        let state = compute_state(&m.actions, meta.released);
+        let state = hold_state(&m.actions, &meta);
         let mut out = json!({
             "id": p.id, "status": state_name(state), "actions": actions, "pending": pending,
             "unresolved": unresolved(&m.actions), "receipts": done,
         });
         if !steps.is_empty() && steps.iter().all(|s| s.2 == Said::Again) {
             out["replayed"] = json!(true);
+        }
+        if !covered.is_empty() {
+            out["reasons"] = json!(covered_reasons(&covered));
+        }
+        if was_active && !is_active(&env, &p.id) {
+            let eligible = now_eligible(&env, &vault, &salt, &p.id)?;
+            if !eligible.is_empty() {
+                out["now_eligible"] = json!(eligible);
+            }
         }
         Ok(out)
     }
@@ -3294,6 +3645,20 @@ impl Engine {
             })
             .map(|a| a.n)
             .collect();
+        // §21.2: what another active hold still covers is neither offered to a connector nor put back.
+        let asked_of = todo.iter().map(|a| a.n);
+        let pending_before = meta.restore_pending.iter().copied();
+        let covered = Holds::active(env.ledger.index(), &salt)?.cover(
+            &vault,
+            &p.id,
+            asked_of.chain(pending_before).collect::<BTreeSet<u32>>(),
+            &salt,
+        );
+        let stays: Vec<u32> = todo
+            .iter()
+            .map(|a| a.n)
+            .filter(|n| covered.contains_key(n))
+            .collect();
         // A wrong key is refused up front, with nothing changed (U13).
         if let Some(a) = todo.first()
             && let Err(e) = vault.original(&p.id, a.n)
@@ -3306,7 +3671,9 @@ impl Engine {
                 .iter()
                 .map(|a| {
                     let o = occ_of(&m0.plan, a);
-                    let (state, why) = if a.actor == Actor::Daemon {
+                    let (state, why) = if stays.contains(&a.n) {
+                        ("would_stay_withheld", None)
+                    } else if a.actor == Actor::Daemon {
                         let at = env.root.join(&o.locator);
                         if wu::placeholder_in(&at, &wu::placeholder(&p.id, a.n))
                             || (p.force && at.is_file())
@@ -3326,7 +3693,7 @@ impl Engine {
                     v
                 })
                 .collect();
-            let state = compute_state(&m0.actions, meta.released);
+            let state = hold_state(&m0.actions, &meta);
             let mut out = json!({
                 "id": p.id, "status": state_name(state), "dry_run": true, "actions": actions,
                 "pending": [], "recovery": recovery_word(m0.plan.recovery), "never": never(),
@@ -3358,14 +3725,28 @@ impl Engine {
                 "nothing to restore: every action here is restored, was never applied, or awaits a report",
             ));
         }
+        let was_active = is_active(&env, &p.id);
+        for a in &todo {
+            match covered.get(&a.n) {
+                Some(by) => meta.still_withheld.insert(a.n, by.clone()),
+                None => meta.still_withheld.remove(&a.n),
+            };
+        }
         let only: Option<Vec<String>> = p.channels.clone();
         if todo.iter().any(|a| a.actor == Actor::Daemon) {
-            wu::restore_files_with(&p.id, &env.root, &mut vault, only.as_deref(), p.force);
+            wu::restore_files_with(
+                &p.id,
+                &env.root,
+                &mut vault,
+                only.as_deref(),
+                p.force,
+                &stays,
+            );
         }
         let mut m = vault.manifest(&p.id).map_err(vmap)?;
         let mut asked: Vec<u32> = Vec::new();
         for a in m.actions.iter_mut().filter(|a| a.actor == Actor::Caller) {
-            if !todo.iter().any(|t| t.n == a.n) {
+            if !todo.iter().any(|t| t.n == a.n) || stays.contains(&a.n) {
                 continue;
             }
             match vault.original(&p.id, a.n) {
@@ -3407,9 +3788,23 @@ impl Engine {
                 .iter()
                 .copied()
                 .filter(|a| {
-                    (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n)) && !asked.contains(&a.n)
+                    (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n))
+                        && !asked.contains(&a.n)
+                        && !stays.contains(&a.n)
                 })
                 .collect();
+            let kept: Vec<&Action> = group
+                .iter()
+                .copied()
+                .filter(|a| stays.contains(&a.n))
+                .collect();
+            if !kept.is_empty() {
+                let r = still_withheld_rcpt(&m.plan, &ch, &kept, &meta, left);
+                let (_, hash) = tx.put(r)?;
+                for a in &kept {
+                    receipts.insert(a.n, hash.clone());
+                }
+            }
             if mine.is_empty() {
                 continue;
             }
@@ -3468,24 +3863,48 @@ impl Engine {
                 receipts.insert(a.n, hash.clone());
             }
         }
+        if releasable(&m.actions, &meta) {
+            tx.put(released_rcpt(&p.id, left))?;
+            meta.guard_released = true;
+        }
         let done = tx.finish(&sha)?;
+        meta.receipts_by_n.extend(receipts.clone());
         save_meta(&env.vault, &p.id, &meta)?;
-        let pending = restore_pending_json(&vault, &salt, &p.id, &m, &meta.restore_pending);
-        let state = compute_state(&m.actions, meta.released);
+        let offered: Vec<u32> = meta
+            .restore_pending
+            .iter()
+            .copied()
+            .filter(|n| !covered.contains_key(n))
+            .collect();
+        let pending = restore_pending_json(&vault, &salt, &p.id, &m, &offered);
+        let state = hold_state(&m.actions, &meta);
         let acts: Vec<Action> = m
             .actions
             .iter()
             .filter(|a| {
-                (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n)) && !asked.contains(&a.n)
+                (todo.iter().any(|t| t.n == a.n) || due.contains(&a.n))
+                    && !asked.contains(&a.n)
+                    && !stays.contains(&a.n)
             })
             .cloned()
             .collect();
+        let mut actions = actions_json(&acts, &receipts);
+        actions.extend(stays.iter().map(|n| {
+            json!({"n": n, "state": "still_withheld", "receipt": receipts.get(n), "by": covered[n]})
+        }));
+        actions.sort_by_key(|a| a["n"].as_u64());
         let mut out = json!({
-            "id": p.id, "status": state_name(state), "actions": actions_json(&acts, &receipts),
+            "id": p.id, "status": state_name(state), "actions": actions,
             "pending": pending, "recovery": recovery_word(m.plan.recovery),
             "not_reached": not_reached_json(&m.plan), "never": never(), "receipts": done,
         });
         add_unresolved(&mut out, &m.actions);
+        if was_active && !is_active(&env, &p.id) {
+            let eligible = now_eligible(&env, &vault, &salt, &p.id)?;
+            if !eligible.is_empty() {
+                out["now_eligible"] = json!(eligible);
+            }
+        }
         Ok(out)
     }
 }
@@ -3566,6 +3985,7 @@ impl Engine {
                 (who, 0, Vec::new(), recovery_word_of(&row.recovery))
             }
         };
+        let was_active = is_active(env, &p.id);
         let wr = env
             .ledger
             .writer(&env.signer, WRITER_WAIT)
@@ -3578,21 +3998,7 @@ impl Engine {
             done: Vec::new(),
             prior: Vec::new(),
         };
-        let ch = Channel {
-            kind: ChannelKind::Ledger,
-            name: p.id.clone(),
-        };
-        let mut o = base_observed(Rule::Released);
-        set(&mut o, "remaining", json!(left));
-        tx.put(Rcpt {
-            rule: Rule::Released,
-            channel: None,
-            session: None,
-            action: None,
-            observed: o,
-            reason: wu::reason(Rule::Released, &ch, &Counts::default(), None),
-            markers: None,
-        })?;
+        tx.put(released_rcpt(&p.id, left))?;
         let done = tx.finish(sha)?;
         let mut out = json!({
             "id": p.id, "status": "released", "actions": [], "pending": [],
@@ -3602,6 +4008,12 @@ impl Engine {
             meta.released = true;
             save_meta(&env.vault, &p.id, &meta)?;
             add_unresolved(&mut out, &m0.actions);
+        }
+        if was_active && let Some(salt) = env.salt() {
+            let eligible = now_eligible(env, vault, &salt, &p.id)?;
+            if !eligible.is_empty() {
+                out["now_eligible"] = json!(eligible);
+            }
         }
         Ok(out)
     }
@@ -3761,7 +4173,7 @@ impl Engine {
                 let (state, actions, reported) =
                     match (vault.manifest(&r.id), load_meta(&env.vault, &r.id)) {
                         (Ok(m), Some(meta)) => (
-                            state_name(compute_state(&m.actions, meta.released)),
+                            state_name(hold_state(&m.actions, &meta)),
                             m.actions.len(),
                             caller_reported(&m.actions),
                         ),
@@ -3860,7 +4272,7 @@ impl Engine {
             })
             .collect();
         let mut v = json!({
-            "id": id, "draft": m.draft, "label": row.label, "state": state_name(compute_state(&m.actions, meta.released)),
+            "id": id, "draft": m.draft, "label": row.label, "state": state_name(hold_state(&m.actions, &meta)),
             "declared": row.declared_at, "recovery": recovery_word(m.recovery), "salt_present": salt_present,
             "sightings": row.sightings, "last_verify": row.last_verify, "actions": actions,
             "caller_reported": caller_reported(&m.actions),
@@ -5752,6 +6164,7 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
                 "--from-vault reads originals with no ledger to check and signs nothing: pass --yes",
             ));
         }
+        eprintln!("coverage by other holds is not checked");
         engine
             .unlearn_restore_from_vault(&a.id, (!a.channel.is_empty()).then(|| a.channel.clone()))
             .map_err(|e| fail(e, &["not_found", "invalid_state"]))?
@@ -5771,9 +6184,14 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
         }
     }
     for x in &acts {
+        let by = x["by"].as_array().map(|ids| {
+            let ids: Vec<&str> = ids.iter().map(s_of).collect();
+            format!("by {}", ids.join(", "))
+        });
         let why = x["why"]
             .as_str()
             .map(|w| format!("not restored: {w}"))
+            .or(by)
             .unwrap_or_default();
         let place = x["channel"]
             .as_str()
@@ -5821,8 +6239,10 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
         }
     }
     emit(ctx, v, &res, text);
-    let clean_run = res["status"] == "released"
+    let kept = acts.iter().any(|x| x["state"] == "still_withheld");
+    let clean_run = (res["status"] == "released" && !kept)
         || (res["dry_run"] != true
+            && !kept
             && pending == 0
             && acts.iter().all(|x| x["state"] == "restored"))
         || (res["dry_run"] == true && acts.iter().all(|x| x["state"] == "would_restore"));

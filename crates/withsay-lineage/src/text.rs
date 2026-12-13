@@ -109,7 +109,7 @@ pub(crate) fn vocab(s: &str, redact: bool) -> String {
 }
 
 /// The rules, replies, recoveries and channel kinds a withholding's receipts carry (unlearn design sections 3 and 6).
-const WVOCAB: [&str; 42] = [
+const WVOCAB: [&str; 43] = [
     "declared",
     "applied",
     "applied_reported",
@@ -133,6 +133,7 @@ const WVOCAB: [&str; 42] = [
     "restored_reconciled",
     "reconciled_declared",
     "restore_declared",
+    "still_withheld",
     "block",
     "report",
     "refused",
