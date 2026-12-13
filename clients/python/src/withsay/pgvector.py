@@ -10,7 +10,8 @@ active erratum in its text.
 The only SQL is three statements built from allow-listed, double-quoted identifiers and `%s` parameters:
 
     SELECT "id", "text", "meta" FROM T [WHERE "k" = %s AND … AND "id" > %s] ORDER BY "id" LIMIT %s
-    UPDATE T SET "text" = %s, "meta" = %s WHERE "id" = %s AND "text" = %s [AND "k" = %s …]
+    UPDATE T SET "text" = %s, "meta" = %s WHERE "id" = %s AND "text" = %s
+        AND CAST("meta" AS jsonb) = CAST(%s AS jsonb) [AND "k" = %s …]
     INSERT INTO T ("c1", …) VALUES (%s, …)
 
 Mapping for LangChain's `PGVector` table: `table="langchain_pg_embedding", id_column="id", text_column="document",
@@ -21,8 +22,11 @@ Limits:
    PostgreSQL typing (`jsonb` coercion of a string parameter, a `uuid` id, `rowcount` under a given driver).
 2. The vector column is untouched: similarity search still finds a struck row (the model then reads the marker),
    and a row is not re-embedded on undo either. The stored vector encodes the original text throughout.
-3. The metadata column is written whole: a concurrent change to other metadata keys between scan and write is
-   overwritten (the compare-and-set covers the text only).
+3. A write requires the text, the metadata and, with `vector_column`, the vector (as text) to be as they were read
+   (frameworks.md §20.3); else the row is `"changed"`. Metadata is compared as `jsonb`, so key order and spacing do
+   not count and a `json` or text column works too; NULL is compared with `IS NULL`. A driver that decodes JSON loses
+   digits beyond a double, so such a row always reads as `"changed"`, never overwritten. A database whose
+   `CAST(x AS jsonb)` is not a JSON cast (sqlite makes it a number) does not compare the metadata.
 4. Rows inserted by any path other than `insert`, or without `check`, are not guarded.
 5. `asyncpg` and other non-`%s` drivers, dict row factories, composite keys and non-orderable id types are not
    supported; tables without a JSON metadata column are out of scope (`ALTER TABLE … ADD COLUMN withsay jsonb`).
@@ -43,8 +47,13 @@ Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` mak
 `store:pgvector:<table>:<where values>`. Beside the three statements above it uses, and only for these:
 
     SELECT "id", "text", "meta" [, CAST("vec" AS text)] FROM T WHERE "id" = %s [AND "k" = %s …]
-    DELETE FROM T WHERE "id" = %s AND "text" = %s [AND "k" = %s …]
-    UPDATE T SET "text" = %s, "meta" = %s [, "vec" = %s] WHERE "id" = %s AND "text" = %s [AND "k" = %s …]
+    DELETE FROM T WHERE <unchanged>
+    UPDATE T SET "text" = %s, "meta" = %s [, "vec" = %s] WHERE <unchanged>
+
+where <unchanged> is `"id" = %s AND "text" = %s AND CAST("meta" AS jsonb) = CAST(%s AS jsonb)
+[AND CAST("vec" AS text) = %s] [AND "k" = %s …]` (`IS NULL` for a NULL metadata or vector).
+
+`SUPPORT` on the instance says what this connector can do; `"fixture-only"` was proven on a sqlite fake only.
 
 `remove` is one compare-and-set UPDATE that writes the daemon's placeholder and the metadata key `withsay_withheld`;
 with `vector_column` it also sets the vector to NULL (zeros of the same length when NULL is refused) after saving it
@@ -129,7 +138,8 @@ class _Row:
     raw_id: Any  # what goes back as a parameter
     text: str
     meta: dict[str, Any] | None  # None: the metadata is not a JSON object, so the row can only be reported
-    vector: str | None = None  # the vector as text, only when the scan was asked for it
+    stored: Any = None  # the metadata column as read, which a write requires to be unchanged
+    vector: str | None = None  # the vector as text, only with `vector_column`
 
 
 class PgvectorConnector:
@@ -147,7 +157,8 @@ class PgvectorConnector:
     full.
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `pgvector:<table>` and the `where`
-    values, joined by `:`), `vector_column` names the column to save, null and put back (never read otherwise), and
+    values, joined by `:`), `vector_column` names the column to save, null and put back (every scan reads it, so that a
+    write can require it unchanged), and
     `search` is the caller's own retrieval (`query -> rows`, each `(id, text)` or a mapping with `id` and `text`).
     """
 
@@ -193,6 +204,14 @@ class PgvectorConnector:
             "rows of other tables that embed the same text",
             *(() if vector_column else ("the old vector stays: no vector_column was given",)),
         )
+        self.SUPPORT: Mapping[str, str] = {
+            "discovery": "fixture-only",
+            "conditional_mutation": "fixture-only",  # the SQL predicate has not run on PostgreSQL
+            "recovery_fidelity": "fixture-only",
+            "version_propagation": "fixture-only",
+            "write_interception": "fixture-only",  # `insert` and `check` only
+            "retrieval_coverage": "unsupported",  # `reprobe` never sets `complete`
+        }
         self._search = search
         self._located: dict[str, _Row] = {}
         self.conn = conn
@@ -225,7 +244,7 @@ class PgvectorConnector:
             if r.meta is None:  # known before any write, so reported in a dry run too
                 skipped: str | None = "metadata"
             else:
-                skipped = self._update(r.raw_id, r.text, after, struck_meta(r.meta, r.text, found)) if apply else None
+                skipped = self._update(r, after, struck_meta(r.meta, r.text, found)) if apply else None
             changes.append(Change(str(r.raw_id), e.erratum_id, e.receipt, r.text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = one_per_item(self.client) if changes else None
@@ -252,7 +271,7 @@ class PgvectorConnector:
             if u.state == "changed":
                 changes.append(Change(str(r.raw_id), eid, receipt, r.text, r.text, False, "changed", note))
                 continue
-            skipped = self._update(r.raw_id, r.text, u.text, {**meta, **u.flags})
+            skipped = self._update(r, u.text, {**meta, **u.flags})
             changes.append(Change(str(r.raw_id), eid, receipt, r.text, u.text, skipped is None, skipped, note))
         return Report(tuple(changes), scanned, complete)
 
@@ -290,14 +309,14 @@ class PgvectorConnector:
             self.conn.rollback()
             raise
 
-    def _scan(self, vectors: bool = False) -> tuple[list[_Row], int, bool]:
+    def _scan(self) -> tuple[list[_Row], int, bool]:
         """Keyset pages by id over the scope: the rows with text, the row count, and whether that was all of them."""
         rows: list[_Row] = []
         seen, last, first = 0, None, True
         while True:
             n = min(PAGE_SIZE, self.limit - seen)
             conds = self._where + ([] if first else [f"{self._id} > %s"])
-            sql = f"SELECT {self._columns(vectors)} FROM {self._table}"
+            sql = f"SELECT {self._columns()} FROM {self._table}"
             sql += (" WHERE " + " AND ".join(conds) if conds else "") + f" ORDER BY {self._id} LIMIT %s"
             try:
                 cur = self.conn.cursor()
@@ -325,7 +344,7 @@ class PgvectorConnector:
         """Read the scope again, as it is now. `complete` is false when `limit` cut the scan. With `vector_column`,
         a row's vector (as text) is in `Item.metadata["withsay_vector"]`. A string `source_version` in the row's
         metadata is `Item.source_version`, the tag a plan finds a row by."""
-        rows, _, complete = self._scan(vectors=self._vec is not None)
+        rows, _, complete = self._scan()
         self._located = {str(r.raw_id): r for r in rows}
         items = []
         for k, r in self._located.items():
@@ -336,8 +355,8 @@ class PgvectorConnector:
         return Scan(tuple(items), complete)
 
     def remove(self, action: Pending) -> Outcome:
-        """Placeholder (one compare-and-set UPDATE) or delete (DELETE ... WHERE id AND text), only if the row still
-        has the text `locate` read; the outcome carries the text read back after the write."""
+        """Placeholder (one compare-and-set UPDATE) or delete (one compare-and-set DELETE), only if the row still has
+        the text, metadata and vector `locate` read; the outcome carries the text read back after the write."""
         if (refused := unsupported(self.can, action)) is not None:
             return refused
         seen = self._located.get(action.locator)
@@ -349,14 +368,14 @@ class PgvectorConnector:
             if now is None or now.text != seen.text:
                 return Outcome("skipped", why="changed")
             if action.act == "delete":
-                reason = self._delete(seen.raw_id, seen.text)
+                reason = self._delete(seen)
             elif seen.meta is None:
                 return Outcome("skipped", why="metadata")
             else:
                 meta = {**seen.meta, META_WITHHELD: tag_of(ph)}
-                reason = self._update(seen.raw_id, seen.text, ph, meta, vector=None)
+                reason = self._update(seen, ph, meta, vector=None)
                 if reason not in (None, "changed") and seen.vector is not None:  # NULL refused: zeros, same length
-                    reason = self._update(seen.raw_id, seen.text, ph, meta, vector=_zeros(seen.vector))
+                    reason = self._update(seen, ph, meta, vector=_zeros(seen.vector))
             if reason is not None:
                 return Outcome("skipped" if reason == "changed" else "failed", why=reason)
             back = self._get(seen.raw_id)
@@ -393,7 +412,7 @@ class PgvectorConnector:
             if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
                 return Outcome("not_restored", why="changed since it was withheld" if now else "the row is absent")
             meta, kept = restore_meta(now.meta or {}, before)  # `remove` changed only the text and the flag
-            reason = self._update(raw_id, now.text, original.text, meta, vector=vector)
+            reason = self._update(now, original.text, meta, vector=vector)
             if reason is not None:
                 return Outcome("not_restored" if reason == "changed" else "failed", why=reason)
             back = self._get(raw_id)
@@ -423,7 +442,7 @@ class PgvectorConnector:
 
     def _get(self, raw_id: Any) -> _Row | None:
         """The row with this id in the scope, or None."""
-        sql = f"SELECT {self._columns(self._vec is not None)} FROM {self._table} WHERE {self._id} = %s"
+        sql = f"SELECT {self._columns()} FROM {self._table} WHERE {self._id} = %s"
         sql += "".join(f" AND {c}" for c in self._where)
         try:
             cur = self.conn.cursor()
@@ -435,13 +454,28 @@ class PgvectorConnector:
             raise
         return _row(rows[0]) if len(rows) == 1 else None
 
-    def _delete(self, raw_id: Any, text: str) -> str | None:
-        """DELETE compare-and-set on the text that was read; why it was not deleted, or None."""
-        sql = f"DELETE FROM {self._table} WHERE {self._id} = %s AND {self._text} = %s"
-        sql += "".join(f" AND {c}" for c in self._where)
+    def _unchanged(self, row: _Row) -> tuple[str, list[Any]]:
+        """The WHERE of a write to `row`: its id and scope, and its text, metadata and vector still as read."""
+        conds, params = [f"{self._id} = %s", f"{self._text} = %s"], [row.raw_id, row.text]
+        meta = row.stored
+        if meta is None:
+            conds.append(f"{self._meta} IS NULL")
+        else:  # the column is cast too, so that a `json` or text column compares as well as `jsonb`
+            conds.append(f"CAST({self._meta} AS jsonb) = CAST(%s AS jsonb)")
+            params.append(meta if isinstance(meta, str) else self.to_json(meta))
+        if self._vec is not None and row.vector is None:
+            conds.append(f"{self._vec} IS NULL")
+        elif self._vec is not None:
+            conds.append(f"CAST({self._vec} AS text) = %s")
+            params.append(row.vector)
+        return " AND ".join(conds + self._where), params + list(self.where.values())
+
+    def _delete(self, row: _Row) -> str | None:
+        """DELETE compare-and-set on the row as it was read; why it was not deleted, or None."""
         try:
+            where, params = self._unchanged(row)
             cur = self.conn.cursor()
-            cur.execute(sql, [raw_id, text, *self.where.values()])
+            cur.execute(f"DELETE FROM {self._table} WHERE {where}", params)
             if cur.rowcount != 1:
                 self.conn.rollback()
                 return "changed" if cur.rowcount == 0 else f"{cur.rowcount} rows matched; rolled back"
@@ -451,21 +485,20 @@ class PgvectorConnector:
             return why(e)
         return None
 
-    def _columns(self, vectors: bool) -> str:
-        return f"{self._id}, {self._text}, {self._meta}" + (f", CAST({self._vec} AS text)" if vectors else "")
+    def _columns(self) -> str:
+        vector = "" if self._vec is None else f", CAST({self._vec} AS text)"
+        return f"{self._id}, {self._text}, {self._meta}{vector}"
 
-    def _update(self, raw_id: Any, old: str, new: str, meta: dict[str, Any], vector: Any = _UNSET) -> str | None:
-        """Compare-and-set on the text that was read, one commit per row; why it was not written, or None.
+    def _update(self, row: _Row, new: str, meta: dict[str, Any], vector: Any = _UNSET) -> str | None:
+        """Compare-and-set on the row as it was read, one commit per row; why it was not written, or None.
         `vector` (a value, or None for NULL) is written too when given and the connector has a `vector_column`."""
         with_vec = vector is not _UNSET and self._vec is not None
         sql = f"UPDATE {self._table} SET {self._text} = %s, {self._meta} = %s"
         sql += f", {self._vec} = %s" if with_vec else ""
-        sql += f" WHERE {self._id} = %s AND {self._text} = %s"
-        sql += "".join(f" AND {c}" for c in self._where)
         try:
+            where, params = self._unchanged(row)
             cur = self.conn.cursor()
-            params = [new, self.to_json(meta), *([vector] if with_vec else []), raw_id, old, *self.where.values()]
-            cur.execute(sql, params)
+            cur.execute(f"{sql} WHERE {where}", [new, self.to_json(meta), *([vector] if with_vec else []), *params])
             if cur.rowcount != 1:  # 0: edited, deleted or moved out of scope since the scan; >1: id not unique
                 self.conn.rollback()
                 if cur.rowcount == 0:
@@ -485,7 +518,7 @@ def _row(raw: Any) -> _Row | None:
     vec = str(raw[3]) if len(raw) > 3 and raw[3] is not None else None
     if not isinstance(text, str) or not text:
         return None
-    return _Row(raw_id, text, _meta(meta), vec)
+    return _Row(raw_id, text, _meta(meta), meta, vec)
 
 
 def _meta(meta: Any) -> dict[str, Any] | None:
