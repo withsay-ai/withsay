@@ -48,7 +48,8 @@ repeats withheld content does (`None` acts as "block"; "off" also drops the noti
 `withhold_context=True` makes `before_model_callback` send the text of `llm_request.contents` (text parts and the
 string values of function responses) to `unlearn_scan` and put the placeholder over matched spans, in deep copies:
 the events the session service holds keep their text. Hosted tools and what the model saw in earlier calls are not
-reached.
+reached. A `write_tools` call whose text holds withheld content is refused too ("report" records the hit and lets it
+run; "off" sends no scan; frameworks.md §21.10).
 
 `on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
 argument wins): under "stop", a final answer whose
@@ -85,6 +86,7 @@ except ImportError as e:  # pragma: no cover
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
 from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
+from ._writes import ascan_write
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -356,11 +358,15 @@ class WithsayPlugin(BasePlugin):
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return None
-        if hit is None:
+        notice = hit.text if hit is not None else await ascan_write(
+            self.client, text, self._sid(tool_context), withheld=self.withheld,
+            on_incomplete=self.on_incomplete, strict=self.strict,
+        )  # fmt: skip
+        if notice is None:
             return None
-        rec.end(call_id, error=hit.text)  # refused: the write never happened
+        rec.end(call_id, error=notice)  # refused: the write never happened
         self._done.add(call_id)
-        return {"error": hit.text}
+        return {"error": notice}
 
     async def after_tool_callback(
         self, *, tool: BaseTool, tool_args: dict[str, Any], tool_context: ToolContext, result: dict[str, Any]

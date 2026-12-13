@@ -22,7 +22,9 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that are injected beside the
-errata). `withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
+errata). A `write_tools` call whose text holds withheld content is refused too ("report" records the hit and lets
+it run; "off" sends no scan; frameworks.md §21.10).
+`withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
 (site `context`) and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps
 what it holds. It also scans the `ToolMessage` a tool returns (site `tool_result`) and returns a copy with the
 placeholder over matched spans, so the state and the next model call hold the placeholder; the trace records what the
@@ -60,6 +62,7 @@ except ImportError as e:  # pragma: no cover
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
 from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld, stop_on_incomplete
+from ._writes import ascan_write, scan_write
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -291,12 +294,27 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         return rec, call_id, text if call["name"] in self.write_tools and text else None
 
     @staticmethod
-    def _refuse(request: ToolCallRequest, rec: TraceRecorder, call_id: str, hit: Any) -> ToolMessage | None:
-        if hit is None:
-            return None
-        rec.end(call_id, error=hit.text)  # refused: the write never happened
+    def _refuse(request: ToolCallRequest, rec: TraceRecorder, call_id: str, notice: str) -> ToolMessage:
+        rec.end(call_id, error=notice)  # refused: the write never happened
         call = request.tool_call
-        return ToolMessage(content=hit.text, tool_call_id=call.get("id") or "", name=call["name"], status="error")
+        return ToolMessage(content=notice, tool_call_id=call.get("id") or "", name=call["name"], status="error")
+
+    def _write_notice(self, request: ToolCallRequest, text: str) -> str | None:
+        """Why this write is refused: a struck claim (`reasserts`), else withheld content (§21.10)."""
+        if (hit := self._sync("reasserts", text, self._scope(request.state))) is not None:
+            return str(hit.text)
+        return scan_write(
+            self.client, text, request.state.get("withsay_session"), withheld=self.withheld,
+            on_incomplete=self.on_incomplete, strict=self.strict,
+        )  # fmt: skip
+
+    async def _awrite_notice(self, request: ToolCallRequest, text: str) -> str | None:
+        if (hit := await self._async("reasserts", text, self._scope(request.state))) is not None:
+            return str(hit.text)
+        return await ascan_write(
+            self.client, text, request.state.get("withsay_session"), withheld=self.withheld,
+            on_incomplete=self.on_incomplete, strict=self.strict,
+        )  # fmt: skip
 
     def _withheld_result(self, out: Any, hits: Any) -> Any:
         return self._withheld_messages([out], self._slots([out]), hits)[0] if hits else out
@@ -330,9 +348,8 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]]
     ) -> ToolMessage | Command[Any]:
         rec, call_id, text = self._start(request)
-        scope = self._scope(request.state)
-        if text and (refusal := self._refuse(request, rec, call_id, self._sync("reasserts", text, scope))):
-            return refusal
+        if text and (notice := self._write_notice(request, text)) is not None:
+            return self._refuse(request, rec, call_id, notice)
         try:
             out = handler(request)
         except GraphBubbleUp:  # an interrupt: the outcome is unknown, not a failure
@@ -352,9 +369,8 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]]
     ) -> ToolMessage | Command[Any]:
         rec, call_id, text = self._start(request)
-        scope = self._scope(request.state)
-        if text and (refusal := self._refuse(request, rec, call_id, await self._async("reasserts", text, scope))):
-            return refusal
+        if text and (notice := await self._awrite_notice(request, text)) is not None:
+            return self._refuse(request, rec, call_id, notice)
         try:
             out = await handler(request)
         except GraphBubbleUp:  # an interrupt: the outcome is unknown, not a failure

@@ -20,7 +20,8 @@ PreCompact on the next PostToolUse. A resumed session cannot be detected, so pas
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a Stop or SubagentStop
 whose message repeats withheld content does (`None` acts as "block"; "off" also drops the notices injected beside
 the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
-reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
+reads (PreCompact cannot inject or edit), so the adapter does not pretend to. A `write_tools` call whose text holds
+withheld content is denied too ("report" records the hit and lets it run; "off" sends no scan; frameworks.md §21.10).
 
 `on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
 argument wins): under "stop", a Stop whose `WitnessResult.unresolved` is not
@@ -49,6 +50,7 @@ from . import __version__
 from ._proto import WithsayError, WithsayIncomplete, WitnessResult
 from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text
+from ._writes import ascan_write
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -220,11 +222,18 @@ class _Hooks:
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return {}
-        if hit is None:
+        notice = (
+            hit.text
+            if hit is not None
+            else await ascan_write(
+                self.client, text, sid, withheld=self.withheld, on_incomplete=self.on_incomplete, strict=self.strict
+            )
+        )
+        if notice is None:
             return {}
-        rec.end(call_id, error=hit.text)  # refused: the write never happened
+        rec.end(call_id, error=notice)  # refused: the write never happened
         return cast(HookJSONOutput, {"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": hit.text,
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": notice,
         }})  # fmt: skip
 
     async def post_tool_use(self, input: HookInput, tool_use_id: str | None, ctx: HookContext) -> HookJSONOutput:
