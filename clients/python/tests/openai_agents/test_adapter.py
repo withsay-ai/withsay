@@ -24,6 +24,7 @@ from withsay import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_SCHEMA,
     AsyncClient,
+    Client,
     WithsayContradicted,
     WithsayUnavailable,
     WitnessResult,
@@ -285,3 +286,23 @@ async def test_hosted_tools_make_the_trace_partial(standalone: bool) -> None:
         plain, _ = agent([assistant_message("ok")])
         await run_verified(plain, "go", client=client, run_config=OFFLINE)
         assert [w["trace"]["coverage"] for w in stub.ops("witness")] == ["partial", "partial", "partial", "full"]
+
+
+async def test_an_agent_used_as_a_tool_is_pending_and_the_trace_partial(stub: StubServer) -> None:
+    """§21.9: the nested run's calls are not in this trace. `run_config` of its own keeps the gate on the lead's
+    answer: a nested run that inherits `run_verified`'s guardrail takes the check for itself."""
+    worker = Agent(name="billing", instructions="x", model=ScriptedModel([[assistant_message("done")]]))
+    nested = worker.as_tool("billing", "Refunds orders.", run_config=RunConfig(tracing_disabled=True))
+    lead = Agent(
+        name="lead",
+        instructions="x",
+        tools=[nested],
+        model=ScriptedModel(
+            [[function_call("billing", {"input": "Refund order A-19."}, call_id="t")], [assistant_message("Refunded.")]]
+        ),
+    )
+    with Client(stub.endpoint) as c:
+        await run_verified(lead, "go", client=c, run_config=RunConfig(tracing_disabled=True))
+    (sent,) = stub.ops("witness")
+    assert sent["text"] == "Refunded." and sent["trace"]["coverage"] == "partial"
+    assert [(c["tool"], c["pending"], c["error"]) for c in sent["trace"]["calls"]] == [("billing", True, None)]

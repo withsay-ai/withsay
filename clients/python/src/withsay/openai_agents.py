@@ -25,6 +25,10 @@ Checked against openai-agents 0.27.0 (offline, `agents.testing.ScriptedModel`):
   `UserError` on Responses models, so `run_verified` refuses them up front.
 Unsupported (untested): streaming (`Runner.run_streamed`) and structured `output_type` agents.
 
+An agent used as a tool (`Agent.as_tool`) is recorded as pending and the trace as partial (frameworks.md §21.9). Give it
+its own `run_config=`: with none it inherits the run's, so `run_verified`'s guardrail checks the nested agent's answer
+and not the final one.
+
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that `with_errata` appends).
 `withhold_context=True` is an option of `run_verified` only: it chains a `RunConfig.call_model_input_filter` after
@@ -243,6 +247,11 @@ def _check_hosted(rec: TraceRecorder, agent: Agent[Any]) -> None:
         rec.mark_partial()
 
 
+def _delegates(tool: Tool) -> bool:
+    """`Agent.as_tool`: its result says the nested agent returned, not that the claimed effect happened."""
+    return bool(getattr(tool, "_is_agent_tool", False))
+
+
 class WithsayHooks(RunHooks[Any]):
     """Records every function-tool call into the session trace, then forwards each event to `inner`."""
 
@@ -259,6 +268,8 @@ class WithsayHooks(RunHooks[Any]):
             self._rec().mark_partial()
         else:
             self._rec().start(call_id, tool.name, getattr(context, "tool_arguments", None) or "{}")
+            if _delegates(tool):  # the nested run's calls are not in this trace (§21.9)
+                self._rec().mark_partial()
         if self.inner:
             await self.inner.on_tool_start(context, agent, tool)
 
@@ -268,7 +279,7 @@ class WithsayHooks(RunHooks[Any]):
             if isinstance(result, str) and (result.startswith("ERROR:") or result == SDK_TOOL_ERROR):
                 self._rec().end(call_id, error=result)
             else:
-                self._rec().end(call_id, result=result)
+                self._rec().end(call_id, result=result, pending=_delegates(tool))
         if self.inner:
             await self.inner.on_tool_end(context, agent, tool, result)
 

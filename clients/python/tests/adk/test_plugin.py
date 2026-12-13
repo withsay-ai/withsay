@@ -13,6 +13,7 @@ from typing import Any, cast
 import pytest
 from google.adk.agents import LlmAgent
 from google.adk.events import Event
+from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
@@ -218,3 +219,16 @@ async def test_a_run_is_in_flight_and_a_scope_partitions_the_results(stub: StubS
 async def test_a_scoped_gate_result_is_read_with_its_scope(runner: Any, stub: StubServer) -> None:
     await runner(finals("hello"), RecordingClient(stub.endpoint), session="scoped-1", scope="acme")
     assert last_result("scoped-1", scope="acme") is not None and last_result("scoped-1") is None
+
+
+async def test_an_agent_used_as_a_tool_is_pending_and_the_trace_partial(stub: StubServer) -> None:
+    """§21.9: the nested runner has its own session, so the sub-agent's calls are not in this trace."""
+    plugin = WithsayPlugin(client=Client(stub.endpoint))
+    ctx: Any = SimpleNamespace(session=SimpleNamespace(id="deleg", events=[]), function_call_id="t1", agent_name="lead")
+    tool = AgentTool(agent=LlmAgent(name="billing", model="gemini-2.0-flash"))
+    args = {"request": "Refund order A-19."}
+    await plugin.before_tool_callback(tool=tool, tool_args=args, tool_context=ctx)
+    await plugin.after_tool_callback(tool=tool, tool_args=args, tool_context=ctx, result={"result": "done"})
+    trace = plugin.recorders["deleg"].snapshot()
+    assert trace["coverage"] == "partial"
+    assert [(c["tool"], c["pending"], c["error"]) for c in trace["calls"]] == [("billing", True, None)]

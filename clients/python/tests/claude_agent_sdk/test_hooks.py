@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import threading
 import typing
 from pathlib import Path
@@ -26,7 +27,7 @@ from withsay.claude_agent_sdk import (
     report_completion_server,
     withsay_hooks,
 )
-from withsay.testing import StubServer
+from withsay.testing import Daemon, StubServer
 
 BASE = {"session_id": "s1", "transcript_path": "/nonexistent", "cwd": "/", "prompt_id": "p1"}
 INSTRUCTION = "withsay: 1 claim in your last message does not match what was observed.\n- ...\nMake it true."
@@ -288,3 +289,35 @@ async def test_a_turn_is_in_flight_until_its_stop_is_let_through(stub: StubServe
     await h("Stop", last_assistant_message="c")
     assert not running()
     assert last_result("scoped-2", scope="acme") is not None and last_result("scoped-2") is None
+
+
+DELEGATE = {"description": "Refund order A-19.", "prompt": "Refund order A-19.", "subagent_type": "billing"}
+
+
+@pytest.mark.parametrize("name", ["Agent", "Task"])
+async def test_a_delegation_is_pending_and_the_subagents_calls_are_kept(stub: StubServer, name: str) -> None:
+    """§21.9: the subagent returning is not the work done; its own calls reach these hooks, so the trace stays full."""
+    h = hooks_for(stub)
+    await h("PreToolUse", tool_name=name, tool_input=DELEGATE, tool_use_id="t")
+    await h.tool("w", "refund_order", {"order_id": "A-19"}, error="payment API 503", agent_id="sub")
+    await h("PostToolUse", tool_name=name, tool_input=DELEGATE, tool_use_id="t", tool_response="I refunded it.")
+    await h("Stop", stop_hook_active=False)
+    trace = stub.ops("witness")[0]["trace"]
+    assert trace["coverage"] == "full"
+    assert [(c["tool"], c["pending"]) for c in trace["calls"]] == [(name, True), ("refund_order", False)]
+
+
+@pytest.mark.skipif(not os.environ.get("WITHSAY_BIN"), reason="the verdicts need a real daemon")
+@pytest.mark.parametrize(("worked", "verdict"), [(False, "UNVERIFIABLE"), (True, "VERIFIED")])
+async def test_a_delegated_claim_that_names_no_tool_rests_on_the_subagents_call(worked: bool, verdict: str) -> None:
+    with Daemon() as server, Client(server.endpoint) as c:
+        h = Hooks(withsay_hooks(client=c, tools={"refund_order": "write"}), session_id=f"deleg-{worked}")
+        await h("PreToolUse", tool_name="Agent", tool_input=DELEGATE, tool_use_id="t")
+        outcome: dict[str, Any] = {"response": {"ok": True}} if worked else {"error": "payment API 503"}
+        await h.tool("w", "refund_order", {"order_id": "A-19"}, agent_id="sub", **outcome)
+        await h("PostToolUse", tool_name="Agent", tool_input=DELEGATE, tool_use_id="t", tool_response="I refunded it.")
+        claim = {"verb": "refunded", "object": "order", "id": "A-19"}
+        await h.tool("r", "mcp__withsay__report_completion", {"claims": [claim]}, response="recorded")
+        await h("Stop", stop_hook_active=False, last_assistant_message="I refunded order A-19.")
+        last = last_result(f"deleg-{worked}")
+        assert last is not None and [v.verdict for v in last.verdicts] == [verdict]

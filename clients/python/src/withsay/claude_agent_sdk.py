@@ -131,6 +131,9 @@ def withsay_hooks(
     }
 
 
+_DELEGATION = ("Agent", "Task")  # the tool that runs a subagent, by its current and its earlier name
+
+
 def _is_report(tool_name: str) -> bool:
     return tool_name == REPORT_COMPLETION_NAME or tool_name.endswith("__" + REPORT_COMPLETION_NAME)
 
@@ -239,7 +242,11 @@ class _Hooks:
     async def post_tool_use(self, input: HookInput, tool_use_id: str | None, ctx: HookContext) -> HookJSONOutput:
         d = cast(dict[str, Any], input)
         sid = self._sid(d)
-        self._recorder(sid).end(tool_use_id or str(d.get("tool_use_id")), result=d.get("tool_response"))
+        self._recorder(sid).end(
+            tool_use_id or str(d.get("tool_use_id")), result=d.get("tool_response"),
+            # A subagent returned, which is not the claimed effect; its own calls reach these hooks (§21.9).
+            pending=d.get("tool_name") in _DELEGATION,
+        )  # fmt: skip
         if sid not in self.compacted:
             return {}
         self.compacted.discard(sid)

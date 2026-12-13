@@ -76,6 +76,7 @@ try:
     from google.adk.models.llm_request import LlmRequest
     from google.adk.models.llm_response import LlmResponse
     from google.adk.plugins.base_plugin import BasePlugin
+    from google.adk.tools.agent_tool import AgentTool
     from google.adk.tools.base_tool import BaseTool
     from google.adk.tools.tool_context import ToolContext
     from google.adk.utils.content_utils import SKIP_THOUGHT_SIGNATURE_VALIDATOR
@@ -350,6 +351,8 @@ class WithsayPlugin(BasePlugin):
             return {"withsay": self._pending.pop(call_id, "")}
         rec = self._recorder(tool_context)
         rec.start(call_id, tool.name, tool_args, agent=tool_context.agent_name)
+        if isinstance(tool, AgentTool):  # its runner has its own session: those calls are not in this trace (§21.9)
+            rec.mark_partial()
         text = next((v for k in self.write_args if isinstance(v := tool_args.get(k), str)), None)
         if tool.name not in self.write_tools or not text:
             return None
@@ -377,7 +380,9 @@ class WithsayPlugin(BasePlugin):
         if call_id in self._done:  # ADK runs this even after a refusal or a recovered error
             self._done.discard(call_id)
             return None
-        self._recorder(tool_context).end(call_id, result=result, pending=tool.is_long_running)
+        self._recorder(tool_context).end(
+            call_id, result=result, pending=tool.is_long_running or isinstance(tool, AgentTool)
+        )
         return None
 
     async def on_tool_error_callback(
