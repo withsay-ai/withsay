@@ -213,7 +213,7 @@ export interface Result {
   readonly raw: Record<string, unknown>;
 }
 
-/** The result of `reconcile`: the same lists as `Applied`. An action sent back to be dispatched again is in `lookedAt`. */
+/** The result of `reconcile`: the same lists as `Applied`. An action the daemon sent back and no connector took is in `lookedAt`. */
 export interface Reconciled {
   readonly status: string;
   readonly id: string;
@@ -295,7 +295,7 @@ type Wire = Record<string, any>;
 /** Not for callers: a test lowers these to page a small scope. */
 export const _limits = { channels: 8, items: 2000, bytes: 4 * 1024 * 1024 };
 const ACTS = new Set(['placeholder', 'delete']);
-const NOT_ACTED = new Set(['skipped', 'failed', 'pending', 'not_restored', 'intent', 'unknown', 'still_withheld']);
+const NOT_ACTED = new Set(['skipped', 'failed', 'pending', 'not_restored', 'intent', 'unknown', 'still_withheld', 'would_stay_withheld']);
 const CONFLICT = /^(?:conflict:|changed)/;
 
 /** A required key of a daemon reply: a reply without it is the daemon's fault, as in the Python library (`internal`). */
@@ -455,9 +455,9 @@ async function actOn(c: Connector, p: Pending, phase: 'apply' | 'restore', knows
 /**
  * Runs the pending actions through their connectors, reports them in one `unlearn_report` and folds the report in.
  * A pending action with no connector is left unreported: nothing was tried, and the result lists it. Also returns every
- * `why` seen, the connectors' and the daemon's, for the conflict count.
+ * `why` seen, the connectors' and the daemon's, for the conflict count, and the connectors' own.
  */
-async function settle(client: Client, raw: Wire, phase: 'apply' | 'restore', by: Map<string, Connector>): Promise<[Wire, unknown[]]> {
+async function settle(client: Client, raw: Wire, phase: 'apply' | 'restore', by: Map<string, Connector>): Promise<[Wire, unknown[], unknown[]]> {
   const results: Wire[] = [];
   const left: Wire[] = [];
   const todo: [Connector, Wire][] = [];
@@ -476,11 +476,76 @@ async function settle(client: Client, raw: Wire, phase: 'apply' | 'restore', by:
     results.push(row);
   }
   const whys = [...(raw.actions ?? []).filter((a: Wire) => !results.some((r) => r.n === a.n)), ...results].map((x: Wire) => x.why);
-  if (results.length === 0) return [{ ...raw }, whys];
+  const ran = results.map((x: Wire) => x.why);
+  if (results.length === 0) return [{ ...raw }, whys, ran];
   const rep = (await client.request('unlearn_report', { id: String(raw.id), phase, results })) as Wire;
   const merged = new Map<number, Wire>();
   for (const a of [...(raw.actions ?? []), ...(rep.actions ?? [])]) merged.set(a.n, a);
-  return [{ ...raw, status: rep.status ?? raw.status, actions: [...merged.values()], pending: left, unresolved: rep.unresolved ?? [], report: rep }, whys];
+  return [{ ...raw, status: rep.status ?? raw.status, actions: [...merged.values()], pending: left, unresolved: rep.unresolved ?? [], report: rep }, whys, ran];
+}
+
+type Tally = { remove: number; restore: number };
+const lost = (whys: unknown[]): number => whys.filter((w) => typeof w === 'string' && CONFLICT.test(w)).length;
+
+/**
+ * Reads what the store holds for each unknown action, lets the daemon classify it (§21.1), and dispatches only what it
+ * sends back. A connector is located before it is read, so an edit made after the read is refused by `remove`.
+ */
+async function readBack(client: Client, id: string, by: Map<string, Connector>, opts: ReconcileOptions = {}): Promise<[Wire, Tally]> {
+  const shown = (await client.request('unlearn_show', { id })) as Wire;
+  const open = new Set<number>(shown.unresolved ?? []);
+  const todo: Wire[] = (shown.actions ?? []).filter((a: Wire) => open.has(a.n) && a.actor !== 'daemon' && by.has(String(a.channel))); // the daemon reads its own files
+  for (const ch of new Set(todo.map((a) => String(a.channel)))) await by.get(ch)!.locate();
+  const results: Wire[] = [];
+  for (const a of todo) {
+    const c = by.get(String(a.channel))!;
+    if (c.read === undefined || c.read === null) continue;
+    let seen: Read | null = null;
+    try {
+      seen = await c.read(toPending({ ...a, placeholder: `[withheld ${id} #${a.n}]` }, 'apply'));
+    } catch (e) {
+      if (e instanceof WithsayError) throw e;
+    }
+    results.push({ n: a.n, available: seen !== null, present: seen?.present ?? false, readback: seen?.present ? (seen.text ?? null) : null });
+  }
+  let raw = (await client.request('unlearn_reconcile', {
+    id,
+    results,
+    ...(opts.declaredBy && { declared_by: { ...opts.declaredBy } }),
+    ...(opts.declare && { declare: { ...opts.declare } }),
+  })) as Wire;
+  const settledAs = (state: string) => (raw.actions ?? []).filter((a: Wire) => a.decision === 'settled' && a.state === state).length;
+  const tally: Tally = { remove: settledAs('skipped'), restore: settledAs('not_restored') }; // what the daemon itself found changed
+  const sent: Wire[] = raw.pending ?? [];
+  const left: Wire[] = [];
+  for (const phase of ['apply', 'restore'] as const) {
+    const again = sent.filter((e) => ('original' in e) === (phase === 'restore')); // a restore entry carries its original
+    if (again.length === 0) continue;
+    const [next, , ran] = await settle(client, { ...raw, pending: again }, phase, by);
+    raw = next;
+    left.push(...(next.pending ?? []));
+    tally[phase === 'apply' ? 'remove' : 'restore'] += lost(ran);
+  }
+  // The pending entries carry withheld text; the result a caller keeps does not.
+  return [{ ...raw, pending: left.map(withoutOriginal) }, tally];
+}
+
+/**
+ * A replay or a resume of `apply` (§21.1). The first call may have written before it stopped, so each pending action is
+ * reported `unknown` and reconciled: the daemon, which alone can tell the original from an edit, says what to send
+ * again. A daemon without `unlearn_reconcile` cannot, so nothing is dispatched.
+ */
+async function resend(client: Client, raw: Wire, by: Map<string, Connector>): Promise<[Wire, Tally]> {
+  const pending: Wire[] = raw.pending ?? [];
+  const mine = pending.filter((e) => by.has(String(e.channel)));
+  if (mine.length === 0 || !(await client.capabilities()).has('unlearn_reconcile')) return [{ ...raw }, { remove: 0, restore: 0 }];
+  const why = 'the apply stopped before this action was reported';
+  const rep = (await client.request('unlearn_report', { id: String(raw.id), phase: 'apply', results: mine.map((e) => ({ n: e.n, state: 'unknown', readback: null, why })) })) as Wire;
+  const [done, tally] = await readBack(client, String(raw.id), by);
+  const actions = new Map<number, Wire>();
+  for (const a of [...(raw.actions ?? []), ...(rep.actions ?? []), ...(done.actions ?? [])]) actions.set(a.n, a);
+  const left = [...pending.filter((e) => !by.has(String(e.channel))), ...(done.pending ?? [])];
+  return [{ ...raw, status: done.status ?? raw.status, actions: [...actions.values()], pending: left, unresolved: done.unresolved ?? [] }, tally];
 }
 
 /** (acted, looked at): what the daemon or a connector acted on, and what was left as it was (`why` for a pending action). */
@@ -511,7 +576,7 @@ function outcome(raw: Wire, why: string, verb: 'remove' | 'restore', whys: unkno
     never: never(raw),
     raw,
     unresolved: Object.freeze([...(raw.unresolved ?? [])]) as readonly number[],
-    ...conflictsOf({ [verb]: whys.filter((w) => typeof w === 'string' && CONFLICT.test(w)).length }),
+    ...conflictsOf({ [verb]: lost(whys) }),
   };
 }
 
@@ -561,10 +626,17 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
   if (opts.approval !== undefined) params.approval = { ...opts.approval };
   const raw = (await client.request('unlearn_apply', params)) as Wire;
   if (digest !== null && raw.plan_sha256 !== digest) throw new WithsayError('unsupported', UNBOUND); // the daemon did not confirm the plan it applied
-  // A replay settles what is still pending (§21.1); an older daemon's replay lists stale actions, so nothing is called.
-  const stale = raw.replayed === true && !(await client.capabilities()).has('unlearn_reconcile');
-  const [settled, whys]: [Wire, unknown[]] = stale ? [{ ...raw }, []] : await settle(client, raw, 'apply', by);
-  return Object.freeze({ ...outcome(settled, 'no connector was given for this channel', 'remove', whys), mode: String(raw.mode ?? (digest === null ? 'local' : 'bound')), planSha256: raw.plan_sha256 ?? null, replayed: raw.replayed === true, approvalDeclared: raw.approval_declared ?? null });
+  let settled: Wire;
+  let conflicts: ReturnType<typeof conflictsOf> | undefined;
+  let whys: unknown[] = [];
+  if (opts.resume || raw.replayed === true) {
+    const [done, tally] = await resend(client, raw, by);
+    settled = done;
+    conflicts = conflictsOf(tally);
+  } else {
+    [settled, whys] = await settle(client, raw, 'apply', by);
+  }
+  return Object.freeze({ ...outcome(settled, 'no connector was given for this channel', 'remove', whys), mode: String(raw.mode ?? (digest === null ? 'local' : 'bound')), planSha256: raw.plan_sha256 ?? null, ...conflicts, replayed: raw.replayed === true, approvalDeclared: raw.approval_declared ?? null });
 }
 
 /**
@@ -639,7 +711,7 @@ export async function restore(client: Client, id: string, opts: RestoreOptions =
   const raw = (await client.request('unlearn_restore', { id, channels: opts.channels ? [...opts.channels] : null, dry_run: opts.dryRun ?? false, release_only: opts.releaseOnly ?? false })) as Wire;
   // A dry run or a release puts nothing back, so no connector is called and nothing is reported.
   const quiet = opts.dryRun || opts.releaseOnly;
-  const [settled, whys]: [Wire, unknown[]] = quiet ? [{ ...raw }, []] : await settle(client, raw, 'restore', by);
+  const [settled, whys]: [Wire, unknown[], unknown[]] = quiet ? [{ ...raw }, [], []] : await settle(client, raw, 'restore', by);
   // The pending entries carry withheld text; the result a caller keeps does not.
   settled.pending = (settled.pending ?? []).map(withoutOriginal);
   const both = (key: string): any[] => [...(raw[key] ?? []), ...(settled.report?.[key] ?? [])];
@@ -652,42 +724,23 @@ export async function restore(client: Client, id: string, opts: RestoreOptions =
 }
 
 /**
- * Settles the unknown actions of `id` (§21.1): reads each through its connector and lets the daemon classify what was
- * read; the client never names an outcome and writes to no store. An action the daemon sends back to be dispatched is
- * sent by `apply` with the same `operationId`, or by `restore`. A daemon that predates the op answers `unknown_op`.
+ * Settles the unknown actions of `id` (§21.1): each connector's `read` says what the store holds, the daemon decides,
+ * and only what it sends back is dispatched. The client never names an outcome. `declare` with `declaredBy` settles one
+ * no read-back can. An action never reported is not unknown: retry `apply` or resume it. Rejects `unsupported` on a
+ * daemon without `unlearn_reconcile`.
  */
 export async function reconcile(client: Client, id: string, connectors: readonly Connector[] = [], opts: ReconcileOptions = {}): Promise<Reconciled> {
   const by = byChannel(connectors);
-  const shown = (await client.request('unlearn_show', { id })) as Wire;
-  const open = new Set<number>(shown.unresolved ?? []);
-  const results: Wire[] = [];
-  for (const a of shown.actions ?? []) {
-    const c = by.get(String(a.channel));
-    if (!open.has(a.n) || a.actor === 'daemon' || c === undefined) continue; // the daemon reads its own files
-    let seen: Read | null = null;
-    try {
-      seen = (await c.read?.(toPending(a, 'apply'))) ?? null;
-    } catch (e) {
-      if (e instanceof WithsayError) throw e;
-    }
-    results.push({ n: a.n, available: seen !== null, present: seen?.present ?? false, readback: seen?.present ? (seen.text ?? null) : null });
-  }
-  const raw = (await client.request('unlearn_reconcile', {
-    id,
-    results,
-    ...(opts.declaredBy && { declared_by: { ...opts.declaredBy } }),
-    ...(opts.declare && { declare: { ...opts.declare } }),
-  })) as Wire;
-  if (raw.pending) raw.pending = raw.pending.map(withoutOriginal);
+  if (!(await client.capabilities()).has('unlearn_reconcile')) throw new WithsayError('unsupported', 'this daemon cannot reconcile an unknown outcome');
+  const [raw, tally] = await readBack(client, id, by, opts);
   const actions: Wire[] = raw.actions ?? [];
   const waits = (a: Wire) => NOT_ACTED.has(a.state) || a.decision === 'pending' || a.decision === 'unknown';
-  const settledAs = (state: string) => actions.filter((a) => a.decision === 'settled' && a.state === state).length;
   return Object.freeze({
     ...outcome({ ...raw, pending: [] }, '', 'remove', []),
     raw,
     acted: list(actions.filter((a) => !waits(a))),
     lookedAt: list(actions.filter(waits)),
-    ...conflictsOf({ remove: settledAs('skipped'), restore: settledAs('not_restored') }),
+    ...conflictsOf(tally),
   });
 }
 

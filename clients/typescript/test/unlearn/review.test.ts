@@ -2,7 +2,7 @@
 // cases at the end skip on a binary without the capability.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { Client, WithsayIncomplete } from 'withsay';
+import { Client, WithsayError, WithsayIncomplete } from 'withsay';
 import { Mem0Connector, WithsayStruck, WITHHELD_KEY } from 'withsay/mem0';
 import { Daemon, StubServer, type Handler, type StubOptions } from 'withsay/testing';
 import * as U from 'withsay/unlearn';
@@ -72,18 +72,31 @@ describe('§21.1 unknown outcomes', () => {
     });
   });
 
-  test('a replay settles the pending actions, only with the capability; resume is passed on', async () => {
-    const replay = () => applyReply({ replayed: true, actions: [{ n: 1, state: 'intent' }, { n: 2, state: 'unknown' }], unresolved: [2] });
-    for (const caps of [ALL, []]) {
-      await withStub(caps, { unlearn_apply: replay, unlearn_report: (p) => ({ id: p.id, status: 'partly_applied', actions: [{ n: 1, state: 'applied' }], unresolved: [2] }) }, async (client, stub) => {
-        const c = new FakeConnector('s', { a: 'x', b: 'y' });
-        const a = await U.apply(client, 'P-1', [c], { operationId: 'op', resume: true });
-        assert.equal(ops(stub, 'unlearn_apply')[0]!.resume, true);
-        assert.equal(c.calls.filter((x) => x === 'remove').length, caps.length ? 1 : 0);
-        assert.deepEqual(a.unresolved, [2]);
-        assert.deepEqual(a.acted.map((x) => x.n), caps.length ? [1] : []);
-        assert.ok(a.lookedAt.some((x) => x.n === 2));
-      });
+  // §21.1: the first call may have written before it stopped, so a replay or a resume never writes blind.
+  test('a replay or a resume reports the pending actions unknown and dispatches only what the daemon sends back', async () => {
+    for (const how of [{ operationId: 'op' }, { resume: true }]) {
+      for (const caps of [ALL, []]) {
+        const handlers: Record<string, Handler> = {
+          unlearn_apply: () => applyReply({ replayed: 'operationId' in how, actions: [{ n: 1, state: 'intent' }, { n: 2, state: 'intent' }], pending: [pending(1, 'a'), pending(2, 'b')] }),
+          unlearn_report: (p) => ({ id: p.id, status: 'partly_applied', actions: p.results.map((r: any) => ({ n: r.n, state: r.state })), ...(p.results[0].state === 'unknown' && { unresolved: [1, 2] }) }),
+          unlearn_show: () => ({ id: 'W-0042', unresolved: [1, 2], actions: [{ n: 1, channel: 'store:s', locator: 'a', act: 'placeholder', state: 'unknown' }, { n: 2, channel: 'store:s', locator: 'b', act: 'placeholder', state: 'unknown' }] }),
+          unlearn_reconcile: () => ({ id: 'W-0042', status: 'partly_applied', actions: [{ n: 1, state: 'intent', decision: 'pending' }, { n: 2, state: 'skipped', decision: 'settled', why: 'changed' }], pending: [pending(1, 'a')], unresolved: [] }),
+        };
+        await withStub(caps, handlers, async (client, stub) => {
+          const c = new FakeConnector('s', { a: 'x', b: 'y' });
+          (c as U.Connector).read = async (p) => ({ present: true, text: c.rows.get(p.locator)!.text });
+          const a = await U.apply(client, 'P-1', [c], how);
+          const removes = c.calls.filter((x) => x === 'remove').length;
+          if (!caps.length) {
+            assert.deepEqual([removes, ops(stub, 'unlearn_report'), a.lookedAt.map((x) => x.state)], [0, [], ['pending', 'pending']]);
+            return;
+          }
+          assert.deepEqual(ops(stub, 'unlearn_report').map((p) => p.results.map((r: any) => [r.n, r.state])), [[[1, 'unknown'], [2, 'unknown']], [[1, 'applied']]]);
+          assert.equal(removes, 1);
+          assert.deepEqual([a.acted.map((x) => x.n), a.lookedAt.map((x) => x.n), a.unresolved], [[1], [2], []]);
+          assert.deepEqual(a.conflicts, { remove: 1 });
+        });
+      }
     }
   });
 
@@ -116,10 +129,11 @@ describe('§21.1 unknown outcomes', () => {
       id: 'W-0042',
       status: 'partly_applied',
       actions: [{ n: 1, state: 'applied', decision: 'settled' }, { n: 2, state: 'intent', decision: 'pending' }, { n: 3, state: 'unknown', decision: 'unknown' }, { n: 4, state: 'applied', decision: 'pending' }],
-      pending: [{ n: 4, channel: 'store:s', locator: 'b', original: { text: 'secret' } }],
+      pending: [{ n: 4, channel: 'store:s', locator: 'b', act: 'placeholder', original: { text: 'secret' } }],
       unresolved: [3],
     };
-    await withStub(ALL, { unlearn_show: () => show, unlearn_reconcile: () => reply }, async (client, stub) => {
+    const unlearn_report: Handler = () => ({ id: 'W-0042', status: 'partly_applied', actions: [{ n: 4, state: 'restored' }], unresolved: [3] });
+    await withStub(ALL, { unlearn_show: () => show, unlearn_reconcile: () => reply, unlearn_report }, async (client, stub) => {
       const c = new FakeConnector('s', { a: PH });
       (c as U.Connector).read = async (p) => (p.locator === 'a' ? { present: true, text: PH } : null);
       const r = await U.reconcile(client, 'W-0042', [c], { declare: { 3: 'not_applied' }, declaredBy: { operator: 'kim', note: 'checked' } });
@@ -129,11 +143,24 @@ describe('§21.1 unknown outcomes', () => {
         declared_by: { operator: 'kim', note: 'checked' },
         declare: { '3': 'not_applied' },
       });
-      assert.deepEqual(r.acted.map((a) => a.n), [1]);
-      assert.deepEqual(r.lookedAt.map((a) => a.n), [2, 3, 4]);
+      assert.deepEqual(r.acted.map((a) => a.n), [1, 4]);
+      assert.deepEqual(r.lookedAt.map((a) => a.n), [2, 3]);
       assert.deepEqual(r.unresolved, [3]);
       assert.ok(!JSON.stringify(r).includes('secret'), 'no withheld text is kept');
-      assert.equal(c.calls.includes('remove') || c.calls.includes('restore'), false, 'reconcile writes nothing');
+      assert.deepEqual(c.calls.filter((x) => x === 'remove' || x === 'restore'), ['restore'], 'only what the daemon sends back is written');
+      assert.ok(c.calls.indexOf('locate') < c.calls.indexOf('restore'), 'located before it is read');
+    });
+  });
+
+  test('a daemon without unlearn_reconcile cannot reconcile; a dry run\'s would_stay_withheld is not acted', async () => {
+    await withStub([], {}, async (client, stub) => {
+      await assert.rejects(U.reconcile(client, 'W-0042'), { code: 'unsupported' });
+      assert.equal(ops(stub, 'unlearn_reconcile').length, 0);
+    });
+    const dry = { id: 'W-0042', status: 'applied', actions: [{ n: 1, state: 'would_stay_withheld' }] };
+    await withStub(ALL, { unlearn_restore: () => dry }, async (client) => {
+      const r = await U.restore(client, 'W-0042', { dryRun: true });
+      assert.deepEqual([r.acted.length, r.lookedAt.map((a) => a.n)], [0, [1]]);
     });
   });
 });
@@ -300,7 +327,7 @@ describe('the framework review ops against a real daemon', () => {
     assert.equal(c.rows.get('m1')!.text, FACT);
   });
 
-  test('§21.1: a write that did not happen goes back to pending and the replay sends it', async (t) => {
+  test('§21.1: a write that did not happen goes back to pending and reconcile sends it', async (t) => {
     if (!(await client.capabilities()).has('unlearn_reconcile')) return t.skip('the daemon lacks unlearn_reconcile');
     const c = new FakeConnector('mem0:r2', { m1: FACT });
     const remove = c.remove.bind(c);
@@ -315,9 +342,7 @@ describe('the framework review ops against a real daemon', () => {
     assert.equal(applied.unresolved.length, 1);
     lost = false;
     const settled = await U.reconcile(client, applied.id, [c]);
-    assert.deepEqual([settled.unresolved, settled.lookedAt.map((a) => a.state)], [[], ['intent']]);
-    const replay = await U.apply(client, p, [c], { operationId: 'op-not-sent' });
-    assert.equal(replay.status, 'applied');
+    assert.deepEqual([settled.status, settled.unresolved, settled.acted.map((a) => a.state)], ['applied', [], ['applied']]);
     assert.match(c.rows.get('m1')!.text, /^\[withheld W-/);
     await U.restore(client, applied.id, { connectors: [c] });
   });
@@ -357,6 +382,27 @@ describe('the framework review ops against a real daemon', () => {
       assert.deepEqual(texts(), [FACT]);
     });
   }
+
+  test('§21.1: a retry keeps an edit made while the client was down', async (t) => {
+    if (!(await client.capabilities()).has('unlearn_reconcile')) return t.skip('the daemon lacks unlearn_reconcile');
+    const memory = new FakeMemory();
+    await memory.add(FACT, { userId: 'edit', infer: false });
+    const connector = () => new Mem0Connector(memory, { filters: { user_id: 'edit' }, session: null, client });
+    const p = await U.plan(client, subject('edit'), { connectors: [connector()], recovery: true });
+    const stops = new Client({ endpoint: daemon.endpoint, timeout: 10 });
+    const c = connector();
+    c.remove = async () => {
+      throw new WithsayError('io', 'the process stops here');
+    };
+    await assert.rejects(U.apply(stops, p, [c], { operationId: 'edit' }), /stops here/);
+    await stops.close();
+    const row = [...memory.rows.values()][0]!;
+    row.memory = 'Rewritten since the plan.';
+    const again = await U.apply(client, p, [connector()], { operationId: 'edit' });
+    assert.equal(row.memory, 'Rewritten since the plan.');
+    assert.deepEqual(again.lookedAt.map((a) => a.state), ['skipped']);
+    await U.restore(client, again.id, { releaseOnly: true }); // the other cases use the same markers
+  });
 
   for (const order of ['first hold first', 'second hold first'] as const) {
     test(`§21.2: two holds on one item, releasing the ${order}, end with the original`, async (t) => {
