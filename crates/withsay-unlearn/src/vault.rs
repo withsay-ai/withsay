@@ -10,7 +10,7 @@
 
 use crate::model::{Action, Original, Plan, RecoveryMode, Subject};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
-use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -313,9 +313,10 @@ impl Vault {
         };
         let mut nonce = [0u8; 24];
         getrandom::fill(&mut nonce).map_err(io)?;
-        let ct = XChaCha20Poly1305::new(Key::from_slice(key))
+        let ct = XChaCha20Poly1305::new_from_slice(&key[..])
+            .map_err(|_| io("seal failed"))?
             .encrypt(
-                XNonce::from_slice(&nonce),
+                &XNonce::from(nonce),
                 Payload {
                     msg: plain,
                     aad: AAD,
@@ -337,9 +338,12 @@ impl Vault {
             return Err(invalid("vault record is damaged"));
         }
         let (nonce, ct) = payload.split_at(24);
-        XChaCha20Poly1305::new(Key::from_slice(key))
-            .decrypt(XNonce::from_slice(nonce), Payload { msg: ct, aad: AAD })
-            .map_err(|_| invalid("the vault key does not open this record"))
+        let wrong_key = || invalid("the vault key does not open this record");
+        let nonce = XNonce::try_from(nonce).map_err(|_| wrong_key())?;
+        XChaCha20Poly1305::new_from_slice(&key[..])
+            .map_err(|_| wrong_key())?
+            .decrypt(&nonce, Payload { msg: ct, aad: AAD })
+            .map_err(|_| wrong_key())
     }
 
     /// Frames records; `header` adds the header byte, which says whether this vault seals. Always the checked framing.
