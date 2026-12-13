@@ -1,11 +1,11 @@
 //! The append-only log, its single-writer lock and checkpoints (contract §3.1, §3.6).
 use crate::LedgerError;
 use crate::checkpoint::Checkpoint;
-use crate::dsse::{STATEMENT_TYPE, receipt_hash, seal};
-use crate::index::Index;
+use crate::dsse::{STATEMENT_TYPE, open_unverified, receipt_hash, seal};
+use crate::index::{Index, ReceiptRow};
 use crate::keys::{PublicKey, Signer};
 use crate::merkle::root;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -114,6 +114,32 @@ impl Ledger {
 
     pub fn index(&self) -> &Index {
         &self.index
+    }
+
+    /// The verdict rows with these receipt hashes (frameworks.md §21.2 `receipt_get`). A hash that is unknown, or
+    /// that of another kind of receipt, has no row.
+    // shortcut: reads the whole log, newest line first; use an `Index` lookup by `receipt.hash` when there is one.
+    pub fn verdicts_by_receipt(&self, hashes: &[String]) -> Result<Vec<ReceiptRow>, LedgerError> {
+        let mut wanted: HashSet<&str> = hashes.iter().map(String::as_str).collect();
+        let log = std::fs::read(entries_path(&self.dir)).map_err(io)?;
+        let mut rows = Vec::new();
+        for line in log.rsplit(|b| *b == b'\n') {
+            if wanted.is_empty() {
+                break;
+            }
+            let hash = receipt_hash(line);
+            if !wanted.remove(hash.as_str()) {
+                continue;
+            }
+            let claim = open_unverified(line).and_then(|st| st.predicate.claim);
+            if let Some(claim) = claim
+                && let Some(row) = self.index.claim(&claim.id)?
+                && row.hash == hash
+            {
+                rows.push(row);
+            }
+        }
+        Ok(rows)
     }
 
     /// How the last checkpoint stands against the entries held, without checking a signature (`verify` does that).

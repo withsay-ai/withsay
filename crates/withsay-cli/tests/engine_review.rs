@@ -290,19 +290,19 @@ fn verdicts_carry_evidence_and_health_lists_capabilities() {
     assert!(v.get("reason_code").is_none(), "{v}");
     assert!(r.get("uncovered_text").is_none());
     let caps = c.ok("health", json!({}))["capabilities"].clone();
-    assert_eq!(
-        caps,
-        json!([
-            "evidence_levels",
-            "tool_contracts",
-            "min_evidence",
-            "reasserts_all",
-            "errata_named",
-            "uncovered_text",
-            "delivery_report",
-            "version_guard"
-        ])
-    );
+    // The engine's own come first; `unlearn::CAPABILITIES` follow.
+    let own = [
+        "evidence_levels",
+        "tool_contracts",
+        "min_evidence",
+        "reasserts_all",
+        "errata_named",
+        "uncovered_text",
+        "delivery_report",
+        "version_guard",
+        "receipt_required",
+    ];
+    assert_eq!(caps.as_array().unwrap()[..own.len()], own.map(|c| json!(c)));
     // A bad tools value still names the offending word.
     let bad = c.call(
         "witness",
