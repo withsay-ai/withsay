@@ -304,12 +304,13 @@ def test_the_recheck_is_quiet_for_a_new_hit_at_an_unchanged_generation(
     assert len(stub.ops("unlearn_scan")) == 2 and (NS, "k") in store.data
 
 
-def test_today_a_daemon_without_a_generation_is_not_rechecked_under_stop(
+def test_a_daemon_without_a_generation_refuses_the_write_under_stop(
     store: FakeStore, stub: StubServer, stubbed: Client
 ) -> None:
     stub.on("unlearn_scan", {"hits": []})
-    writer(store, stubbed, on_incomplete="stop").put(NS, "k", {"text": "fine"})
-    assert len(stub.ops("unlearn_scan")) == 1
+    with pytest.raises(WithsayIncomplete, match="the write cannot be rechecked"):
+        writer(store, stubbed, on_incomplete="stop").put(NS, "k", {"text": "fine"})
+    assert len(stub.ops("unlearn_scan")) == 1 and (NS, "k") not in store.data
 
 
 def test_today_a_correction_recorded_between_check_and_put_is_not_seen_under_stop(

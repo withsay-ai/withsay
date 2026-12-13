@@ -79,6 +79,7 @@ from ._strike import (
     join_notes,
     judge,
     legacy_id,
+    note_no_generation,
     ordered,
     placeholder_of,
     report_conflicts,
@@ -417,6 +418,8 @@ class GraphitiConnector:
                     unresolved.append("the daemon cannot scan for withheld content")
                 else:
                     hits = tuple(scan.hits)
+                    if scan.generation is None:
+                        note_no_generation(stop, unresolved)
                     unresolved += ["guard scan was cut"] * scan.truncated + [
                         f"guard warning: {w}" for w in scan.warnings
                     ]

@@ -12,6 +12,7 @@ import contextlib
 import dataclasses
 import hashlib
 import inspect
+import logging
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -39,6 +40,7 @@ MAX_VERSIONS, MAX_VERSION_BYTES = 64, 4096
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
 META_WITHHELD = "withsay_withheld"  # "W-0042#3": the withholding and the action that wrote the placeholder
 NO_SCOPES = "the daemon cannot scope holds"
+NO_GENERATION = "the daemon reports no hold generation; the write cannot be rechecked"
 NO_PRECONDITION = "this store offers no atomic precondition; use a controlled writer"
 META_VECTOR = "withsay_vector"  # pgvector only: the saved vector travels in `Item.metadata`, which has no vector field
 _PLACEHOLDER = re.compile(r"\[withheld (W-\d{4,}) #(\d+)\]")
@@ -264,6 +266,20 @@ def check_guard_scope(value: str | None) -> None:
         raise ValueError("guard_scope must be 1 to 128 bytes")
 
 
+_warned_no_generation = False
+
+
+def note_no_generation(stop: bool, unresolved: list[str]) -> None:
+    """A scan reply without `generation` (frameworks.md §21.1): incomplete under stop, one warning per process under
+    proceed."""
+    global _warned_no_generation
+    if stop:
+        unresolved.append(NO_GENERATION)
+    elif not _warned_no_generation:
+        _warned_no_generation = True
+        logging.getLogger("withsay").warning("withsay: %s", NO_GENERATION)
+
+
 def stop_on_incomplete(client: Any, value: str | None) -> bool:
     """Whether an incomplete check holds the write or the answer. An explicit `value` wins; `None` follows the
     daemon's `health.profile` (`strict` means stop), read once per connection. A client without `profile` is
@@ -340,6 +356,8 @@ def refuse(
                 held = [h.id for h in scan.hits] + [h.id for h in scan.version_hits]
                 withheld = held[0] if held else None
                 generation = scan.generation
+                if generation is None:
+                    note_no_generation(stop, unresolved)
                 unresolved += ["guard scan was cut"] * scan.truncated + [f"guard warning: {w}" for w in scan.warnings]
     except WithsayError as e:
         # A text too large for one scan (4 MiB) or one request (8 MiB) refuses the whole check: still ask about the
