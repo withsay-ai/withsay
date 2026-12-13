@@ -291,6 +291,40 @@ describe('Mem0: §21.1 states, single_writer, the same item held twice', () => {
   });
 });
 
+describe('Mem0: a restore that already landed is not written again (§21.1)', () => {
+  const act = (locator: string, a: 'placeholder' | 'delete'): U.Pending => ({ n: 1, channel: 'store:mem0:u1', locator, act: a, placeholder: PH });
+
+  test('a placeholder restore that finds the original writes nothing', async () => {
+    await withStub(ALL, {}, async (client) => {
+      const memory = new FakeMemory();
+      await memory.add(FACT, { userId: 'u1', infer: false });
+      const id = [...memory.rows.keys()][0]!;
+      memory.update = async () => assert.fail('no write');
+      const c = new Mem0Connector(memory, { filters: { user_id: 'u1' }, session: null, client });
+      assert.deepEqual(await c.restore(act(id, 'placeholder'), { text: FACT, metadata: {} }), { state: 'restored', readback: FACT });
+    });
+  });
+
+  test('a re-add whose reply is lost is found by its mark, not added twice; an id that exists again is left', async () => {
+    await withStub(ALL, {}, async (client) => {
+      const memory = new FakeMemory();
+      const connector = () => new Mem0Connector(memory, { filters: { user_id: 'u1' }, session: null, client, mode: 'delete' });
+      const add = memory.add.bind(memory);
+      memory.add = async (...args: Parameters<typeof add>) => {
+        await add(...args);
+        throw new Error('TimeoutError: the store did not reply');
+      };
+      await assert.rejects(connector().restore(act('gone', 'delete'), { text: FACT, metadata: { source: 'chat' } }), /TimeoutError/);
+      memory.add = add;
+      const again = await connector().restore(act('gone', 'delete'), { text: FACT, metadata: { source: 'chat' } });
+      assert.equal(again.state, 'restored_new_id');
+      assert.equal(memory.rows.size, 1);
+      assert.equal([...memory.rows.values()][0]!.metadata?.withsay_restored, 'W-0042#1');
+      assert.deepEqual(await connector().restore(act(again.newId!, 'delete'), { text: FACT, metadata: {} }), { state: 'not_restored', why: 'the id exists again' });
+    });
+  });
+});
+
 describe('the framework review ops against a real daemon', () => {
   let daemon: Daemon;
   let client: Client;
