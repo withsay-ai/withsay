@@ -486,6 +486,43 @@ describe('the framework review ops against a real daemon', () => {
     await U.restore(client, again.id, { releaseOnly: true }); // the other cases use the same markers
   });
 
+  for (const how of ['reconcile', 'restore again'] as const) {
+    test(`§21.1: a delete restored with its reply lost is not added twice (${how})`, async (t) => {
+      if (!(await client.capabilities()).has('unlearn_reconcile')) return t.skip('the daemon lacks unlearn_reconcile');
+      const user = `twice-${how.replace(' ', '-')}`;
+      const memory = new FakeMemory();
+      Object.assign(memory, { delete: async (id: string) => void memory.rows.delete(id) });
+      for (let i = 0; i < 2; i++) await memory.add(FACT, { userId: user, infer: false }); // two identical: both come back
+      const connector = () => new Mem0Connector(memory, { filters: { user_id: user }, session: null, client, mode: 'delete' });
+      const p = await U.plan(client, subject(user), { connectors: [connector()], recovery: true });
+      const applied = await U.apply(client, p, [connector()]);
+      assert.deepEqual([applied.status, memory.rows.size], ['applied', 0]);
+      let done: U.Restored | U.Reconciled;
+      if (how === 'reconcile') {
+        const add = memory.add.bind(memory); // the adds land and their replies are lost
+        memory.add = async (...args: Parameters<typeof add>) => {
+          await add(...args);
+          throw new Error('TimeoutError: the store did not reply');
+        };
+        assert.equal((await U.restore(client, applied.id, { connectors: [connector()] })).unresolved.length, 2);
+        memory.add = add;
+        done = await U.reconcile(client, applied.id, [connector()]);
+      } else {
+        const stops = new Client({ endpoint: daemon.endpoint, timeout: 10 }); // the client stops before the report
+        const request = stops.request.bind(stops);
+        stops.request = async (op, params) => {
+          if (op === 'unlearn_report') throw new Error('the process stops here');
+          return request(op, params);
+        };
+        await assert.rejects(U.restore(stops, applied.id, { connectors: [connector()] }), /stops here/);
+        await stops.close();
+        done = await U.restore(client, applied.id, { connectors: [connector()] });
+      }
+      assert.deepEqual([done.status, done.unresolved], ['restored', []]);
+      assert.deepEqual([...memory.rows.values()].map((r) => r.memory), [FACT, FACT]);
+    });
+  }
+
   for (const order of ['first hold first', 'second hold first'] as const) {
     test(`§21.2: two holds on one item, releasing the ${order}, end with the original`, async (t) => {
       if (!(await client.capabilities()).has('restore_coverage')) return t.skip('the daemon lacks restore_coverage');
