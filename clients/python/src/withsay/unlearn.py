@@ -759,6 +759,7 @@ def _plan_flow(
 
 
 _UNBOUND = "this daemon does not bind an apply to a plan digest"
+_APPROVAL = ("approver", "policy_version", "expires_at")  # what every daemon takes; the rest needs `approval_binding`
 
 
 def _apply_flow(
@@ -776,6 +777,9 @@ def _apply_flow(
         if not plan_.binds_digest:
             raise WithsayError("unsupported", _UNBOUND)
         digest = plan_.plan_sha256
+    if approval is not None and set(approval) - set(_APPROVAL) and "approval_binding" not in (yield _Caps()):
+        # Sending it without them would apply under an approval that binds less than the caller gave.
+        raise WithsayError("unsupported", "this daemon cannot bind an approval")
     draft = plan_ if isinstance(plan_, str) else plan_.draft
     # A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
     want = None if isinstance(plan_, str) else {(o["channel"], o["locator"]) for o in plan_.occurrences}
@@ -966,6 +970,11 @@ def apply(
     `approval` is `{"approver": ..., "policy_version": ..., "expires_at": <RFC 3339 time with an offset>}`. It is a
     declaration by the caller: the daemon does not authenticate it, records it as declared by the caller, and refuses
     an `expires_at` in the past (`invalid_state`, nothing applied). It is not an authorisation.
+
+    It may also name `plan_sha256`, `scope` (the subject's `scope`), `action_class` (`"reversible"` or
+    `"irreversible"`) and `reviewer` (§21.4). A daemon with `approval_binding` refuses one that does not fit the plan
+    or the host's approval policy (`invalid_state`, nothing applied); for a daemon without it, nothing is sent and
+    `apply` raises `unsupported`. These are declared by the caller too; not authenticated.
     """
     return _drive(client, _apply_flow(plan, connectors, operation_id, bound, approval, resume))
 
