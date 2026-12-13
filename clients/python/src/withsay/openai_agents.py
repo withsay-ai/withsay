@@ -178,6 +178,7 @@ class _State:
     context: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # more `witness` members, when set
     unseen: bool = False  # calls of this session were made where no recorder saw them
     scope: str | None = None  # the application's partition of session labels (§21.4)
+    stand: Callable[[WitnessResult], bool] | None = None  # true: release this result, do not send it back
 
     @property
     def key(self) -> str:
@@ -330,6 +331,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
             )
         _last[st.key] = result
     trip = result.instruction is not None and (not st.final or st.on_exhausted == "raise" or bool(why))
+    trip = trip and not (st.stand is not None and st.stand(result))
     return GuardrailFunctionOutput(output_info=result, tripwire_triggered=trip)
 
 
@@ -469,6 +471,7 @@ async def run_verified(
     scope: str | None = None,
     _recorder: TraceRecorder | None = None,
     _context: Mapping[str, Any] | None = None,
+    _stand: Callable[[WitnessResult], bool] | None = None,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -490,7 +493,7 @@ async def run_verified(
                 min_evidence=min_evidence, scope=scope)  # fmt: skip
     st.turn = uuid.uuid4().hex
     st.rec = _recorder if _recorder is not None else await _session_recorder(st.key, session)
-    st.context = _context or {}
+    st.context, st.stand = _context or {}, _stand
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
@@ -750,6 +753,10 @@ async def run_protected(
     once (a finished one returns its stored decision, `replayed=True`); a contract's `status` lets
     `resolve_pending` settle a pending or lost write; `assurance="high"` requires all of the first four.
 
+    With any of these options, an answer is not sent back to the model while a write is neither proved nor known to
+    have failed: the decision holds it instead. Without them the send-back is `run_verified`'s, and a model told that
+    a timed-out write failed may write again.
+
     `ValueError` for options under which the gate could not hold. An error that is not a `WithsayError` (the model,
     a tool that raises without a failure handler, `max_turns`) propagates, and nothing is to be delivered.
     """
@@ -793,6 +800,12 @@ async def run_protected(
     if operations is not None and (stored := _begin(operations, intents, blocked)) is not None:
         return stored
 
+    def may_have_written(result: WitnessResult) -> bool:
+        """Whether a write is neither proved nor known to have failed: asking the model to fix its answer then invites
+        it to write again, so the result goes to `decide` as it is (§21.3)."""
+        made = decide(intents, contracts, recorder.snapshot(), result, render=lambda _: "", refused=refused)
+        return any(i.state in ("pending", "unknown") for i in made.items)
+
     async def decision(result: WitnessResult | None, **kwargs: Any) -> Decision:
         receipts = None if evidence == "observational" else await _receipts(client, result)
         made = decide(intents, contracts, recorder.snapshot(), result, render=render, fallback=fallback,
@@ -816,7 +829,8 @@ async def run_protected(
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
             max_retries=max_retries, tools=tools, strict=True, on_exhausted="raise", on_incomplete="stop",
-            min_evidence=MIN_EVIDENCE, scope=scope, _recorder=recorder, _context=context, **runner_kwargs,
+            min_evidence=MIN_EVIDENCE, scope=scope, _recorder=recorder, _context=context,
+            _stand=may_have_written if opted else None, **runner_kwargs,
         )  # fmt: skip
     except WithsayContradicted as e:
         return await settled(e.result, exhausted=True)

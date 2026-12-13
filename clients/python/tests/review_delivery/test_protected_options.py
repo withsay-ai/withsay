@@ -50,7 +50,14 @@ class World:
         self.answer, self.delay = answer, delay
         self.calls: list[dict[str, Any]] = []
 
-    def agent(self, *, extra: tuple[Any, ...] = (), timeout: float | None = None, key: str | None = None) -> Agent[Any]:
+    def agent(
+        self,
+        *,
+        extra: tuple[Any, ...] = (),
+        timeout: float | None = None,
+        key: str | None = None,
+        repeats: bool = False,
+    ) -> Agent[Any]:
         async def cancel(order_id: str, reason: str, request_key: str = "") -> str:
             self.calls.append({"order_id": order_id, "reason": reason, "request_key": request_key})
             if self.delay:
@@ -63,6 +70,8 @@ class World:
         args = {"order_id": "#W1", "reason": "asked"} | ({} if key is None else {"request_key": key})
         steps: list[Any] = [[function_call("cancel", args, call_id="c-1")]]
         for k in range(3):
+            if repeats and k:  # a model that was sent back does the write again
+                steps.append([function_call("cancel", args, call_id=f"c-again-{k}")])
             steps.append([function_call("report_completion", {"claims": [claim]}, call_id=f"r-{k}")])
             steps.append([assistant_message("done")])
         write = function_tool(cancel, failure_error_function=tool_error, timeout=timeout, strict_mode=False)
@@ -438,7 +447,49 @@ async def test_an_observational_decision_cannot_be_acknowledged(signing: Any, st
     assert len(stub.requests) == asked
 
 
+# --- a write that may have happened is not sent back to be done again ---
+
+
+def contradicting(signing: Any) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """A daemon without `status_contract`: it reads a lost write as failed and asks the model to fix it."""
+    signing.judge = lambda _p: {"verdict": "CONTRADICTED", "rule": "all_failed", "evidence": "E1"}
+    return lambda p: {**signing.witness(p), "contradicted": True, "instruction": "Do it, or say you could not."}
+
+
+@pytest.mark.parametrize("answer", [TimeoutError("no reply"), "processing"], ids=["lost", "not-done-yet"])
+@pytest.mark.parametrize("option", ["params", "operations", "receipt_required"])
+async def test_a_write_that_may_have_happened_is_not_sent_back(
+    signing: Any, stub: StubServer, answer: str | Exception, option: str
+) -> None:
+    stub.on("witness", contradicting(signing))
+    world = World(answer)
+    plain = dataclasses.replace(INTENT, params=None)
+    options: dict[str, dict[str, Any]] = {
+        "params": {},
+        "operations": {"intent": plain, "operations": MemoryOperations()},
+        "receipt_required": {"intent": plain, "evidence": "receipt_required"},
+    }
+    with Client(stub.endpoint) as c:
+        d = await run(world, c, agent={"repeats": True}, **options[option])
+    assert len(world.calls) == 1 and len(stub.ops("witness")) == 1, d.reasons
+    assert d.status == "hold" and d.items[0].state == "unknown" and "exhausted" not in d.reasons
+
+
+async def test_a_write_that_was_never_tried_is_still_sent_back(signing: Any, stub: StubServer) -> None:
+    stub.on("witness", contradicting(signing))
+    with Client(stub.endpoint) as c:
+        d = await run(World(), c, intent=dataclasses.replace(INTENT, params={"reason": "other"}))
+    assert len(stub.ops("witness")) == 3 and "exhausted" in d.reasons  # the guard refused: nothing was written
+
+
 # --- against the real daemon ---
+
+
+async def test_a_real_daemon_does_not_lead_to_a_second_write(client: RecordingClient) -> None:
+    world = World(TimeoutError("no reply"))
+    d = await run(world, client, agent={"repeats": True})
+    assert len(world.calls) == 1, d.reasons
+    assert d.status == "hold" and d.items[0].state == "unknown" and "outcome_unknown" in d.reasons
 
 
 async def test_a_real_daemon_accepts_a_lost_write(client: RecordingClient) -> None:
