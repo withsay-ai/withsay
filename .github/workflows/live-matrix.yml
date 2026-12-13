@@ -49,7 +49,7 @@ jobs:
             packages: langgraph langgraph-checkpoint-sqlite
             version_of: langgraph-checkpoint-sqlite
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Does this repository hold what the job needs
@@ -107,7 +107,7 @@ jobs:
           --health-cmd "pg_isready -U withsay -d withsay_live" --health-interval 2s --health-timeout 3s
           --health-retries 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - uses: actions/setup-python@v7
@@ -144,7 +144,7 @@ jobs:
           --health-cmd "cypher-shell -u neo4j -p withsay-live-local 'RETURN 1'" --health-interval 3s
           --health-timeout 5s --health-retries 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - uses: actions/setup-python@v7
@@ -184,7 +184,7 @@ jobs:
             flag: WITHSAY_LIVE_MEM0_PLATFORM
             secret_name: MEM0_API_KEY
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Does this repository hold the secret
@@ -229,7 +229,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - uses: actions/download-artifact@v4
