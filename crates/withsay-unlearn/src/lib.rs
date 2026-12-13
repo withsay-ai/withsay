@@ -7,6 +7,7 @@ mod fold;
 pub mod guard;
 pub mod model;
 mod plan;
+pub mod reconcile;
 pub mod vault;
 
 pub use files::{NO_COPY, apply_files, placeholder_in, restore_files, restore_files_with, resume};

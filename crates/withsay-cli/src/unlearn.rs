@@ -22,14 +22,15 @@ use withsay_core::{
 use withsay_ledger::{Ledger, Signer, Writer};
 use withsay_tier0::revoke;
 use withsay_unlearn as wu;
+use wu::reconcile::{Outcome as Found, Text};
 use wu::vault::{Line, Step, Vault};
 use wu::{
-    Action, ActionState, Actor, Channel, ChannelKind, Counts, Original, Plan, PlanOpts,
+    Action, ActionState, Actor, Channel, ChannelKind, Counts, Original, Phase, Plan, PlanOpts,
     RecoveryMode, Rule, ScopeFile, State, StoreItem, Subject,
 };
 
 /// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
-pub(crate) const CAPABILITIES: &[&str] = &[];
+pub(crate) const CAPABILITIES: &[&str] = &["unlearn_reconcile"];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
@@ -284,12 +285,16 @@ fn state_word(s: &ActionState) -> &'static str {
         ActionState::Restored => "restored",
         ActionState::RestoredNewId => "restored_new_id",
         ActionState::NotRestored(_) => "not_restored",
+        ActionState::Unknown { .. } => "unknown",
     }
 }
 
 fn state_why(s: &ActionState) -> Option<&str> {
     match s {
-        ActionState::Skipped(w) | ActionState::Failed(w) | ActionState::NotRestored(w) => Some(w),
+        ActionState::Skipped(w)
+        | ActionState::Failed(w)
+        | ActionState::NotRestored(w)
+        | ActionState::Unknown { why: w, .. } => Some(w),
         _ => None,
     }
 }
@@ -305,11 +310,14 @@ pub(crate) fn state_name(s: State) -> &'static str {
     }
 }
 
-/// Still holds a placeholder (or awaits a caller's report of one).
+/// Still holds a placeholder (or awaits a caller's report of one, or a reconciliation).
 fn held(s: &ActionState) -> bool {
     matches!(
         s,
-        ActionState::Applied | ActionState::Intent | ActionState::NotRestored(_)
+        ActionState::Applied
+            | ActionState::Intent
+            | ActionState::NotRestored(_)
+            | ActionState::Unknown { .. }
     )
 }
 
@@ -325,7 +333,18 @@ fn compute_state(actions: &[Action], released: bool) -> State {
     if actions.is_empty() {
         return State::NoActions;
     }
-    if actions.iter().any(|a| restored(&a.state)) {
+    // A restore whose outcome is unknown is a restore under way.
+    let under_way = |s: &ActionState| {
+        restored(s)
+            || matches!(
+                s,
+                ActionState::Unknown {
+                    phase: Phase::Restore,
+                    ..
+                }
+            )
+    };
+    if actions.iter().any(|a| under_way(&a.state)) {
         return if actions.iter().any(|a| held(&a.state)) {
             State::PartlyRestored
         } else {
@@ -344,6 +363,23 @@ fn compute_state(actions: &[Action], released: bool) -> State {
 
 fn remaining(actions: &[Action]) -> u32 {
     actions.iter().filter(|a| held(&a.state)).count() as u32
+}
+
+/// The actions nobody knows the outcome of (§21.1).
+fn unresolved(actions: &[Action]) -> Vec<u32> {
+    actions
+        .iter()
+        .filter(|a| matches!(a.state, ActionState::Unknown { .. }))
+        .map(|a| a.n)
+        .collect()
+}
+
+/// `unresolved` is a member of a reply only when it is not empty.
+fn add_unresolved(out: &mut Value, actions: &[Action]) {
+    let u = unresolved(actions);
+    if !u.is_empty() {
+        out["unresolved"] = json!(u);
+    }
 }
 
 fn red(privacy: &Privacy, s: &str) -> String {
@@ -435,6 +471,19 @@ struct Meta {
     /// `approval` of the apply, as the caller declared it (never authenticated).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     approval: Option<Value>,
+    /// The newest receipt of each action, for a replayed apply.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    receipts_by_n: BTreeMap<u32, String>,
+    /// What `unlearn_reconcile` settled, so the same results sent again sign nothing.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    settled: BTreeMap<u32, Settled>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Settled {
+    phase: Phase,
+    declared: bool,
+    receipt: Option<String>,
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -475,6 +524,8 @@ struct Who {
     shield: Option<(Vec<wu::ActiveMarker>, [u8; 32])>,
     /// The approval the caller declared when it applied: recorded under a key that says so, never checked.
     approval: Option<Value>,
+    /// Who declared an outcome, on the receipts of that declaration only.
+    declared_by: Option<Value>,
 }
 
 impl Who {
@@ -528,6 +579,7 @@ impl Who {
             tags: m.tags.clone(),
             recovery: recovery_word(plan.recovery),
             approval: m.approval.clone(),
+            declared_by: None,
         }
     }
 
@@ -551,6 +603,7 @@ impl Who {
             },
             shield: None,
             approval: None,
+            declared_by: None,
         }
     }
 }
@@ -691,6 +744,9 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
     });
     if let Some(a) = &who.approval {
         inputs["approval_declared"] = a.clone();
+    }
+    if let Some(d) = &who.declared_by {
+        inputs["declared_by"] = d.clone();
     }
     // The reason templates name the scope and the channel: with excerpts off they go out as the ordinals too.
     let mut reason = r.reason;
@@ -898,6 +954,34 @@ struct ReportP {
     id: String,
     phase: String,
     results: Vec<ResultP>,
+}
+
+#[derive(Deserialize)]
+struct ReadP {
+    n: u32,
+    available: bool,
+    present: bool,
+    #[serde(default)]
+    readback: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DeclaredByP {
+    operator: String,
+    #[serde(default)]
+    note: String,
+}
+
+#[derive(Deserialize)]
+struct ReconcileP {
+    id: String,
+    #[serde(default)]
+    results: Vec<ReadP>,
+    #[serde(default)]
+    declared_by: Option<DeclaredByP>,
+    /// Action number to `applied`, `not_applied`, `restored` or `not_restored`.
+    #[serde(default)]
+    declare: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -1991,15 +2075,44 @@ fn actions_json(actions: &[Action], receipts: &BTreeMap<u32, String>) -> Vec<Val
     actions
         .iter()
         .filter(|a| !matches!(a.state, ActionState::Planned | ActionState::Intent))
-        .map(|a| {
-            let mut v = json!({"n": a.n, "state": state_word(&a.state), "receipt": receipts.get(&a.n),
-                               "basis": if a.actor == Actor::Caller { "caller_reported" } else { "daemon" }});
-            if let Some(w) = state_why(&a.state) {
-                v["why"] = json!(w);
-            }
-            v
-        })
+        .map(|a| action_json(a, receipts.get(&a.n)))
         .collect()
+}
+
+fn action_json(a: &Action, receipt: Option<&String>) -> Value {
+    let mut v = json!({"n": a.n, "state": state_word(&a.state), "receipt": receipt,
+                       "basis": if a.actor == Actor::Caller { "caller_reported" } else { "daemon" }});
+    if let Some(w) = state_why(&a.state) {
+        v["why"] = json!(w);
+    }
+    v
+}
+
+/// §21.1: a replayed apply answers with what the manifest says now, every action of the hold included.
+fn replay(done: &mut Value, w: &str, m: &wu::vault::Manifest, meta: &Meta) {
+    let stored: BTreeMap<u32, String> = done["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| Some((a["n"].as_u64()? as u32, a["receipt"].as_str()?.into())))
+        .collect();
+    let actions: Vec<Value> = m
+        .actions
+        .iter()
+        .map(|a| action_json(a, meta.receipts_by_n.get(&a.n).or_else(|| stored.get(&a.n))))
+        .collect();
+    // A released hold has nothing left to send.
+    let pending = if meta.released {
+        Vec::new()
+    } else {
+        pending_json(w, &m.plan, &m.actions)
+    };
+    done["status"] = json!(state_name(compute_state(&m.actions, meta.released)));
+    done["actions"] = json!(actions);
+    done["pending"] = json!(pending);
+    done["caller_reported"] = json!(caller_reported(&m.actions));
+    done["replayed"] = json!(true);
+    add_unresolved(done, &m.actions);
 }
 
 // ------------------------------------------------------------------------------------------------ unlearn_apply
@@ -2103,8 +2216,10 @@ impl Engine {
                         ),
                     ));
                 }
-                if let Some(mut done) = load_meta(&env.vault, &r.id).and_then(|m| m.apply_result) {
-                    done["replayed"] = json!(true);
+                if let Some(meta) = load_meta(&env.vault, &r.id)
+                    && let Some(mut done) = meta.apply_result.clone()
+                {
+                    replay(&mut done, &r.id, &m, &meta);
                     return Ok(done);
                 }
                 break;
@@ -2399,6 +2514,7 @@ impl Engine {
             }
         }
         let done = tx.finish(&sha)?;
+        meta.receipts_by_n.extend(receipts.clone());
         let state = compute_state(&acts, meta.released);
         let mut out = json!({
             "id": w, "status": state_name(state), "actions": actions_json(&acts, &receipts),
@@ -2411,6 +2527,7 @@ impl Engine {
         if let Some(a) = &meta.approval {
             out["approval_declared"] = a.clone();
         }
+        add_unresolved(&mut out, &acts);
         if manifest.operation_id.is_some() {
             meta.apply_result = Some(out.clone());
         }
@@ -2472,11 +2589,14 @@ impl Engine {
                 .iter()
                 .find(|a| a.n == r.n && a.actor == Actor::Caller);
             let ok_state = if applying {
-                matches!(r.state.as_str(), "applied" | "skipped" | "failed")
+                matches!(
+                    r.state.as_str(),
+                    "applied" | "skipped" | "failed" | "unknown"
+                )
             } else {
                 matches!(
                     r.state.as_str(),
-                    "restored" | "restored_new_id" | "not_restored"
+                    "restored" | "restored_new_id" | "not_restored" | "unknown"
                 )
             };
             let pending = a.is_some_and(|a| {
@@ -2548,9 +2668,18 @@ impl Engine {
                 "failed" => ActionState::Failed(why),
                 "restored" => ActionState::Restored,
                 "restored_new_id" => ActionState::RestoredNewId,
+                "unknown" => ActionState::Unknown {
+                    phase: if applying {
+                        Phase::Apply
+                    } else {
+                        Phase::Restore
+                    },
+                    why,
+                },
                 _ => ActionState::NotRestored(why),
             };
             meta.restore_pending.retain(|n| *n != r.n);
+            meta.settled.remove(&r.n);
             if applying {
                 meta.reported.push(r.n);
             }
@@ -2571,7 +2700,13 @@ impl Engine {
             let units: Vec<Vec<&Action>> = vec![mine];
             for mine in units {
                 let has = |f: fn(&ActionState) -> bool| mine.iter().any(|a| f(&a.state));
-                let rule = if applying {
+                let rule = if has(|s| matches!(s, ActionState::Unknown { .. })) {
+                    if applying {
+                        Rule::OutcomeUnknown
+                    } else {
+                        Rule::RestoreUnknown
+                    }
+                } else if applying {
                     if has(|s| matches!(s, ActionState::Failed(_))) {
                         Rule::Failed
                     } else if has(|s| matches!(s, ActionState::Skipped(_))) {
@@ -2643,6 +2778,7 @@ impl Engine {
         }
         meta.mark = tx.wr.index().next_index().map_err(internal)?;
         let done = tx.finish(&sha)?;
+        meta.receipts_by_n.extend(receipts.clone());
         vault.write_manifest(&m).map_err(vmap)?;
         save_meta(&env.vault, &p.id, &meta)?;
         let state = compute_state(&m.actions, meta.released);
@@ -2658,14 +2794,432 @@ impl Engine {
                 v
             })
             .collect();
-        Ok(
-            json!({"id": p.id, "status": state_name(state), "actions": actions,
-                  "caller_reported": caller_reported(&m.actions), "receipts": done}),
-        )
+        let mut out = json!({"id": p.id, "status": state_name(state), "actions": actions,
+                             "caller_reported": caller_reported(&m.actions), "receipts": done});
+        add_unresolved(&mut out, &m.actions);
+        Ok(out)
     }
 }
 
 use wu::Readback;
+
+// ------------------------------------------------------------------------------------------------ unlearn_reconcile
+
+const CONFLICT: &str = "conflict: changed since it was read";
+const OPERATOR_DECLARED: &str = "by the operator; not observed";
+
+/// What one request says about one action.
+#[derive(Clone, Copy, PartialEq)]
+enum Said {
+    Read(Found),
+    Declared,
+    /// Settled earlier by the same results.
+    Again,
+}
+
+impl Engine {
+    /// §21.1: settles actions whose outcome is unknown from what the caller reads now. The daemon classifies; the
+    /// read-back is compared and hashed, never stored.
+    pub(crate) fn unlearn_reconcile(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ReconcileP = params(p)?;
+        if p.results.len() > MAX_ITEMS * MAX_CHANNELS
+            || p.results
+                .iter()
+                .filter_map(|r| r.readback.as_ref().map(String::len))
+                .sum::<usize>()
+                > MAX_TEXT
+        {
+            return Err(bad(
+                "params.results: at most 16,000 items and 4 MiB of text",
+            ));
+        }
+        let mut named: Vec<u32> = Vec::new();
+        for r in &p.results {
+            if named.contains(&r.n) {
+                return Err(bad(format!(
+                    "params.results: action {} is named twice",
+                    r.n
+                )));
+            }
+            named.push(r.n);
+        }
+        let mut words: BTreeMap<u32, &str> = BTreeMap::new();
+        for (k, v) in &p.declare {
+            let n: u32 = k
+                .parse()
+                .map_err(|_| bad("params.declare: its keys are action numbers"))?;
+            words.insert(n, v);
+            if !named.contains(&n) {
+                named.push(n);
+            }
+        }
+        let text = |s: &str| s.chars().count() <= 200 && !s.chars().any(char::is_control);
+        if !words.is_empty()
+            && !p
+                .declared_by
+                .as_ref()
+                .is_some_and(|d| !d.operator.is_empty() && text(&d.operator) && text(&d.note))
+        {
+            return Err(bad(
+                "params.declared_by: a declaration names its operator (1 to 200 characters) and a note of at most 200",
+            ));
+        }
+        let _g = lock();
+        let mut env = self.uenv()?;
+        let salt = env.salt().ok_or_else(salt_missing)?;
+        let mut vault = env.open_vault()?;
+        let (mut m, mut meta) = open_withholding(&env, &vault, &p.id)?;
+        let privacy = env.loaded.config.privacy.clone();
+        let sha = env.loaded.config_sha256.clone();
+
+        // Every result is checked before anything is written.
+        let mut steps: Vec<(u32, Phase, Said, Option<ActionState>)> = Vec::new();
+        for n in &named {
+            let n = *n;
+            let not_unknown = || bad(format!("params.results: action {n} is not unknown"));
+            let a = m
+                .actions
+                .iter()
+                .find(|a| a.n == n && a.actor == Actor::Caller)
+                .ok_or_else(not_unknown)?;
+            let read = p.results.iter().find(|r| r.n == n);
+            let classify = |phase: Phase| -> Result<Found, OpError> {
+                let Some(r) = read else {
+                    return Ok(Found::Unknown);
+                };
+                let ph = wu::placeholder(&p.id, n);
+                let seen = match r.readback.as_deref() {
+                    None => None,
+                    Some(t) if phase == Phase::Apply => Some(if t == ph {
+                        Text::Placeholder
+                    } else if wu::hs(&salt, t) == occ_of(&m.plan, a).pre {
+                        Text::Original
+                    } else {
+                        Text::Other
+                    }),
+                    Some(t) => Some(match vault.original(&p.id, n).map_err(vmap)? {
+                        Some(Original::Item { text, .. }) if text == t => Text::Original,
+                        _ if t == ph => Text::Placeholder,
+                        _ => Text::Other,
+                    }),
+                };
+                Ok(wu::reconcile::classify(
+                    phase,
+                    a.act == wu::Act::Delete,
+                    r.available,
+                    r.present,
+                    seen,
+                ))
+            };
+            let word = words.get(&n).copied();
+            let declared_state = |phase: Phase, w: &str| match (phase, w) {
+                (Phase::Apply, "applied") => Ok(ActionState::Applied),
+                (Phase::Apply, "not_applied") => Ok(ActionState::Failed(
+                    "declared not applied by the operator".into(),
+                )),
+                (Phase::Restore, "restored") => Ok(ActionState::Restored),
+                (Phase::Restore, "not_restored") => Ok(ActionState::NotRestored(
+                    "declared not restored by the operator".into(),
+                )),
+                _ => Err(bad(format!(
+                    "params.declare: action {n} takes applied or not_applied after an apply, and restored or not_restored after a restore"
+                ))),
+            };
+            if let ActionState::Unknown { phase, .. } = a.state {
+                let found = classify(phase)?;
+                match word {
+                    Some(_) if found != Found::Unknown => {
+                        return Err(bad(format!(
+                            "params.declare: action {n} is settled by its read-back"
+                        )));
+                    }
+                    Some(w) => {
+                        let to = declared_state(phase, w)?;
+                        steps.push((n, phase, Said::Declared, Some(to)));
+                    }
+                    None => steps.push((n, phase, Said::Read(found), None)),
+                }
+                continue;
+            }
+            let was = meta.settled.get(&n).ok_or_else(not_unknown)?;
+            let same = match word {
+                Some(w) => was.declared && declared_state(was.phase, w)? == a.state,
+                None => {
+                    !was.declared
+                        && match (classify(was.phase)?, was.phase, &a.state) {
+                            (Found::Applied, _, ActionState::Applied)
+                            | (Found::Restored, _, ActionState::Restored)
+                            | (Found::Conflict, Phase::Apply, ActionState::Skipped(_))
+                            | (Found::Conflict, Phase::Restore, ActionState::NotRestored(_))
+                            | (Found::Resend, Phase::Apply, ActionState::Intent) => true,
+                            (Found::Resend, Phase::Restore, ActionState::Applied) => {
+                                meta.restore_pending.contains(&n)
+                            }
+                            _ => false,
+                        }
+                }
+            };
+            if !same {
+                return Err(not_unknown());
+            }
+            steps.push((n, was.phase, Said::Again, None));
+        }
+
+        // The transitions.
+        for (n, phase, how, to) in &steps {
+            let Some(a) = m.actions.iter_mut().find(|a| a.n == *n) else {
+                continue;
+            };
+            let read = p
+                .results
+                .iter()
+                .find(|r| r.n == *n)
+                .and_then(|r| r.readback.as_deref());
+            match how {
+                Said::Again | Said::Read(Found::Unknown) => continue,
+                Said::Declared => {
+                    if let Some(to) = to {
+                        a.state = to.clone();
+                    }
+                }
+                Said::Read(found) => {
+                    a.state = match (found, phase) {
+                        (Found::Applied, _) => ActionState::Applied,
+                        (Found::Restored, _) => ActionState::Restored,
+                        (Found::Conflict, Phase::Apply) => ActionState::Skipped(CONFLICT.into()),
+                        (Found::Conflict, Phase::Restore) => {
+                            ActionState::NotRestored(CONFLICT.into())
+                        }
+                        (Found::Resend, Phase::Apply) => ActionState::Intent,
+                        (Found::Resend, Phase::Restore) => ActionState::Applied,
+                        (Found::Unknown, _) => continue,
+                    };
+                    if *found == Found::Resend {
+                        match phase {
+                            Phase::Apply => meta.reported.retain(|x| x != n),
+                            Phase::Restore => meta.restore_pending.push(*n),
+                        }
+                    } else {
+                        a.post = read.map(|t| wu::hs(&salt, t)).or(a.post.take());
+                    }
+                }
+            }
+            meta.settled.insert(
+                *n,
+                Settled {
+                    phase: *phase,
+                    declared: *how == Said::Declared,
+                    receipt: None,
+                },
+            );
+        }
+
+        // One receipt per channel and phase; what was declared is signed apart from what was read.
+        let signs = |h: &Said| {
+            matches!(
+                h,
+                Said::Declared | Said::Read(Found::Applied | Found::Restored | Found::Conflict)
+            )
+        };
+        let mut done = Vec::new();
+        let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        if steps.iter().any(|s| signs(&s.2)) {
+            let left = remaining(&m.actions);
+            let wr = env
+                .ledger
+                .writer(&env.signer, WRITER_WAIT)
+                .map_err(internal)?;
+            let mut tx = Tx {
+                wr,
+                who: Who::of(&p.id, &m.plan, &meta, Some(salt)),
+                privacy: privacy.clone(),
+                started: now_rfc3339(),
+                done: Vec::new(),
+                prior: Vec::new(),
+            };
+            tx.keep_prior(meta.mark)?;
+            let declared_by = p.declared_by.as_ref().map(|d| {
+                json!({"operator": tx.who.name(&privacy, &d.operator), "note": tx.who.name(&privacy, &d.note)})
+            });
+            for (ch, group) in by_channel(&m.plan, &m.actions) {
+                for (phase, declared) in [
+                    (Phase::Apply, false),
+                    (Phase::Apply, true),
+                    (Phase::Restore, false),
+                    (Phase::Restore, true),
+                ] {
+                    let mine: Vec<&Action> = group
+                        .iter()
+                        .copied()
+                        .filter(|a| {
+                            steps.iter().any(|(n, ph, how, _)| {
+                                *n == a.n
+                                    && *ph == phase
+                                    && signs(how)
+                                    && (*how == Said::Declared) == declared
+                            })
+                        })
+                        .collect();
+                    if mine.is_empty() {
+                        continue;
+                    }
+                    let count = |f: fn(&ActionState) -> bool| {
+                        mine.iter().filter(|a| f(&a.state)).count() as u32
+                    };
+                    let skipped = count(|s| matches!(s, ActionState::Skipped(_)));
+                    let failed = count(|s| matches!(s, ActionState::Failed(_)));
+                    let lost = count(|s| matches!(s, ActionState::NotRestored(_)));
+                    let applied = match phase {
+                        Phase::Apply => count(|s| matches!(s, ActionState::Applied)),
+                        Phase::Restore => count(|s| matches!(s, ActionState::Restored)),
+                    };
+                    let rule = match (phase, declared) {
+                        (Phase::Apply, true) => Rule::ReconciledDeclared,
+                        (Phase::Restore, true) => Rule::RestoreDeclared,
+                        (Phase::Apply, false) if skipped > 0 => Rule::Skipped,
+                        (Phase::Apply, false) => Rule::AppliedReconciled,
+                        (Phase::Restore, false) if lost > 0 => Rule::NotRestored,
+                        (Phase::Restore, false) => Rule::RestoredReconciled,
+                    };
+                    let reads: Vec<bool> = mine
+                        .iter()
+                        .map(|a| p.results.iter().any(|r| r.n == a.n && r.readback.is_some()))
+                        .collect();
+                    let readback = if declared {
+                        Readback::None
+                    } else if skipped + lost > 0 {
+                        Readback::Differs
+                    } else if reads.iter().all(|x| *x) {
+                        Readback::Match
+                    } else {
+                        Readback::None
+                    };
+                    let counts = Counts {
+                        items: mine.len() as u32,
+                        occurrences: group.len() as u32,
+                        readback,
+                        applied,
+                        skipped,
+                        failed,
+                        ..Counts::default()
+                    };
+                    let why = mine.iter().find_map(|a| state_why(&a.state));
+                    let mut o = base_observed(rule);
+                    set(&mut o, "occurrences", json!(mine.len()));
+                    set(&mut o, "applied", json!(applied));
+                    set(&mut o, "skipped", json!(skipped));
+                    set(&mut o, "failed", json!(failed));
+                    set(
+                        &mut o,
+                        "found_by",
+                        found_by_counts(mine.iter().map(|a| occ_of(&m.plan, a))),
+                    );
+                    if declared {
+                        set(&mut o, "declared", json!(OPERATOR_DECLARED));
+                    } else {
+                        set(&mut o, "readback", json!(readback.as_str()));
+                    }
+                    if phase == Phase::Restore {
+                        set(&mut o, "remaining", json!(left));
+                    }
+                    tx.who.declared_by = declared_by.clone().filter(|_| declared);
+                    let (_, hash) = tx.put(Rcpt {
+                        rule,
+                        channel: Some(ch.clone()),
+                        session: None,
+                        action: first_action(&mine),
+                        observed: o,
+                        reason: wu::reason(rule, &ch, &counts, why),
+                        markers: None,
+                    })?;
+                    for a in &mine {
+                        receipts.insert(a.n, hash.clone());
+                    }
+                }
+            }
+            let mark = tx.wr.index().next_index().map_err(internal)?;
+            done = tx.finish(&sha)?;
+            for (n, hash) in &receipts {
+                if let Some(x) = meta.settled.get_mut(n) {
+                    x.receipt = Some(hash.clone());
+                }
+            }
+            meta.receipts_by_n.extend(receipts.clone());
+            // Saved on both sides of the manifest: a kill between them leaves an action that is still unknown (its
+            // receipt is found again) or one that is settled and known to be.
+            save_meta(&env.vault, &p.id, &meta)?;
+            vault.write_manifest(&m).map_err(vmap)?;
+            meta.mark = mark;
+            save_meta(&env.vault, &p.id, &meta)?;
+        } else if steps.iter().any(|s| s.2 == Said::Read(Found::Resend)) {
+            save_meta(&env.vault, &p.id, &meta)?;
+            vault.write_manifest(&m).map_err(vmap)?;
+        }
+
+        // What was sent back, by these results or the same ones before.
+        let resent = |phase: Phase| -> Vec<u32> {
+            steps
+                .iter()
+                .filter(|(n, ph, how, _)| {
+                    *ph == phase
+                        && match how {
+                            Said::Read(f) => *f == Found::Resend,
+                            Said::Again => m.actions.iter().any(|a| {
+                                a.n == *n
+                                    && (a.state == ActionState::Intent
+                                        || meta.restore_pending.contains(n))
+                            }),
+                            Said::Declared => false,
+                        }
+                })
+                .map(|s| s.0)
+                .collect()
+        };
+        let (again_apply, again_restore) = (resent(Phase::Apply), resent(Phase::Restore));
+        let mut pending = if meta.released {
+            Vec::new()
+        } else {
+            let acts: Vec<Action> = m
+                .actions
+                .iter()
+                .filter(|a| again_apply.contains(&a.n))
+                .cloned()
+                .collect();
+            pending_json(&p.id, &m.plan, &acts)
+        };
+        pending.extend(restore_pending_json(
+            &vault,
+            &salt,
+            &p.id,
+            &m,
+            &again_restore,
+        ));
+        let actions: Vec<Value> = steps
+            .iter()
+            .filter_map(|(n, _, how, _)| {
+                let a = m.actions.iter().find(|a| a.n == *n)?;
+                let was = meta.settled.get(n);
+                let decision = match how {
+                    Said::Read(Found::Unknown) => "unknown",
+                    _ if again_apply.contains(n) || again_restore.contains(n) => "pending",
+                    _ if was.is_some_and(|w| w.declared) => "declared",
+                    _ => "settled",
+                };
+                let receipt = was.and_then(|w| w.receipt.clone());
+                Some(json!({"n": n, "state": state_word(&a.state), "receipt": receipt, "decision": decision}))
+            })
+            .collect();
+        let state = compute_state(&m.actions, meta.released);
+        let mut out = json!({
+            "id": p.id, "status": state_name(state), "actions": actions, "pending": pending,
+            "unresolved": unresolved(&m.actions), "receipts": done,
+        });
+        if !steps.is_empty() && steps.iter().all(|s| s.2 == Said::Again) {
+            out["replayed"] = json!(true);
+        }
+        Ok(out)
+    }
+}
 
 // ------------------------------------------------------------------------------------------------ unlearn_restore
 
@@ -2773,12 +3327,33 @@ impl Engine {
                 })
                 .collect();
             let state = compute_state(&m0.actions, meta.released);
-            return Ok(json!({
+            let mut out = json!({
                 "id": p.id, "status": state_name(state), "dry_run": true, "actions": actions,
                 "pending": [], "recovery": recovery_word(m0.plan.recovery), "never": never(),
-            }));
+            });
+            add_unresolved(&mut out, &m0.actions);
+            return Ok(out);
         }
         if todo.is_empty() && due.is_empty() {
+            let unknown = m0
+                .actions
+                .iter()
+                .filter(|a| chosen(a) && matches!(a.state, ActionState::Unknown { .. }))
+                .count();
+            if unknown > 0 {
+                let (noun, them) = if unknown == 1 {
+                    ("action has", "it")
+                } else {
+                    ("actions have", "them")
+                };
+                return Err(op_err(
+                    "invalid_state",
+                    format!(
+                        "{}: {unknown} {noun} an unknown outcome; reconcile {them} first",
+                        p.id
+                    ),
+                ));
+            }
             return Err(bad(
                 "nothing to restore: every action here is restored, was never applied, or awaits a report",
             ));
@@ -2895,36 +3470,7 @@ impl Engine {
         }
         let done = tx.finish(&sha)?;
         save_meta(&env.vault, &p.id, &meta)?;
-        let mut pending = Vec::new();
-        for n in &meta.restore_pending {
-            let Some(a) = m.actions.iter().find(|a| a.n == *n) else {
-                continue;
-            };
-            let o = occ_of(&m.plan, a);
-            let Ok(Some(Original::Item {
-                text,
-                metadata,
-                vector,
-            })) = vault.original(&p.id, *n)
-            else {
-                continue;
-            };
-            let post_hs = a.post.clone().unwrap_or_else(|| {
-                wu::hs(
-                    &salt,
-                    &if a.act == wu::Act::Delete {
-                        String::new()
-                    } else {
-                        wu::placeholder(&p.id, a.n)
-                    },
-                )
-            });
-            pending.push(json!({
-                "n": n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
-                "placeholder": wu::placeholder(&p.id, *n), "post_hs": post_hs,
-                "original": {"text": text, "metadata": metadata, "vector": vector},
-            }));
-        }
+        let pending = restore_pending_json(&vault, &salt, &p.id, &m, &meta.restore_pending);
         let state = compute_state(&m.actions, meta.released);
         let acts: Vec<Action> = m
             .actions
@@ -2934,12 +3480,59 @@ impl Engine {
             })
             .cloned()
             .collect();
-        Ok(json!({
+        let mut out = json!({
             "id": p.id, "status": state_name(state), "actions": actions_json(&acts, &receipts),
             "pending": pending, "recovery": recovery_word(m.plan.recovery),
             "not_reached": not_reached_json(&m.plan), "never": never(), "receipts": done,
-        }))
+        });
+        add_unresolved(&mut out, &m.actions);
+        Ok(out)
     }
+}
+
+/// The caller's restores still to be made, each with its original. An unknown action is never offered again before
+/// a reconciliation sends it back (§21.1).
+fn restore_pending_json(
+    vault: &Vault,
+    salt: &[u8; 32],
+    id: &str,
+    m: &wu::vault::Manifest,
+    ns: &[u32],
+) -> Vec<Value> {
+    let mut pending = Vec::new();
+    for n in ns {
+        let Some(a) = m.actions.iter().find(|a| a.n == *n) else {
+            continue;
+        };
+        if matches!(a.state, ActionState::Unknown { .. }) {
+            continue;
+        }
+        let o = occ_of(&m.plan, a);
+        let Ok(Some(Original::Item {
+            text,
+            metadata,
+            vector,
+        })) = vault.original(id, *n)
+        else {
+            continue;
+        };
+        let post_hs = a.post.clone().unwrap_or_else(|| {
+            wu::hs(
+                salt,
+                &if a.act == wu::Act::Delete {
+                    String::new()
+                } else {
+                    wu::placeholder(id, a.n)
+                },
+            )
+        });
+        pending.push(json!({
+            "n": n, "channel": channel_label(&o.channel), "locator": o.locator, "act": act_word(a.act),
+            "placeholder": wu::placeholder(id, *n), "post_hs": post_hs,
+            "original": {"text": text, "metadata": metadata, "vector": vector},
+        }));
+    }
+    pending
 }
 
 impl Engine {
@@ -3001,14 +3594,16 @@ impl Engine {
             markers: None,
         })?;
         let done = tx.finish(sha)?;
-        if let Ok((_, mut meta)) = full {
-            meta.released = true;
-            save_meta(&env.vault, &p.id, &meta)?;
-        }
-        Ok(json!({
+        let mut out = json!({
             "id": p.id, "status": "released", "actions": [], "pending": [],
             "recovery": recovery, "not_reached": reached, "never": never(), "receipts": done,
-        }))
+        });
+        if let Ok((m0, mut meta)) = full {
+            meta.released = true;
+            save_meta(&env.vault, &p.id, &meta)?;
+            add_unresolved(&mut out, &m0.actions);
+        }
+        Ok(out)
     }
 }
 
@@ -3106,9 +3701,12 @@ impl Engine {
     }
 }
 
-/// A store action that is still holding its placeholder.
+/// A store action that is still holding, or may still be holding, its placeholder.
 fn held_item(s: &ActionState) -> bool {
-    matches!(s, ActionState::Applied | ActionState::NotRestored(_))
+    matches!(
+        s,
+        ActionState::Applied | ActionState::NotRestored(_) | ActionState::Unknown { .. }
+    )
 }
 
 // ------------------------------------------------------------------------------------------------ show and list
@@ -3271,6 +3869,7 @@ impl Engine {
         });
         merge(&mut v, extra);
         add_reports(&mut v, &env, &id);
+        add_unresolved(&mut v, &m.actions);
         if let Some(a) = &meta.approval {
             v["approval_declared"] = a.clone();
         }
@@ -4431,6 +5030,8 @@ enum Sub {
     Verify(VerifyA),
     /// Put back what a withholding replaced, byte for byte, or stop its guard.
     Restore(RestoreA),
+    /// Settle actions whose outcome is unknown: what a file holds is read here, a store item is declared.
+    Reconcile(ReconcileA),
     /// Print one withholding or draft.
     Show(ShowA),
     /// List withholdings, newest first, or drafts.
@@ -4544,6 +5145,19 @@ struct RestoreA {
     /// Confirm --from-vault: nothing in the ledger is checked and no receipt is signed.
     #[arg(long, requires = "from_vault")]
     yes: bool,
+}
+
+#[derive(clap::Args)]
+struct ReconcileA {
+    id: String,
+    /// The outcome of one action, as N=applied, not-applied, restored or not-restored. Repeatable.
+    #[arg(long, value_name = "N=OUTCOME", requires = "operator")]
+    declare: Vec<String>,
+    /// Who declares it. Recorded as given; not authenticated.
+    #[arg(long, value_name = "NAME", requires = "declare")]
+    operator: Option<String>,
+    #[arg(long, value_name = "TEXT", requires = "declare")]
+    note: Option<String>,
 }
 
 #[derive(clap::Args)]
@@ -4723,6 +5337,7 @@ pub(crate) fn run(ctx: &Ctx, a: Args) -> Out {
         Sub::Apply(p) => apply_cmd(ctx, &engine, &v, p),
         Sub::Verify(p) => verify_cmd(ctx, &engine, &v, p),
         Sub::Restore(p) => restore_cmd(ctx, &engine, &v, p),
+        Sub::Reconcile(p) => reconcile_cmd(ctx, &engine, &v, p),
         Sub::Show(p) => show_cmd(ctx, &engine, &v, p),
         Sub::List(p) => list_cmd(ctx, &engine, &v, p),
         Sub::Lineage(_) => unreachable!("lineage is handled before the engine opens"),
@@ -5212,6 +5827,38 @@ fn restore_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: RestoreA) -> Out {
             && acts.iter().all(|x| x["state"] == "restored"))
         || (res["dry_run"] == true && acts.iter().all(|x| x["state"] == "would_restore"));
     Ok(if clean_run {
+        exit::OK
+    } else {
+        exit::UNVERIFIABLE
+    })
+}
+
+fn reconcile_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ReconcileA) -> Out {
+    let mut declare = serde_json::Map::new();
+    for d in &a.declare {
+        let (n, word) = d
+            .split_once('=')
+            .ok_or_else(|| cmd::usage("--declare takes N=OUTCOME"))?;
+        declare.insert(n.into(), json!(word.replace('-', "_")));
+    }
+    let mut req = json!({"id": a.id, "results": [], "declare": declare});
+    if let Some(operator) = &a.operator {
+        req["declared_by"] = json!({"operator": operator, "note": a.note.unwrap_or_default()});
+    }
+    let res = engine
+        .unlearn_reconcile(&req)
+        .map_err(|e| fail(e, &["not_found", "invalid_state"]))?;
+    let mut text = format!("{}\n{}", wu::HEADER, receipt_lines(v, &res));
+    for x in res["actions"].as_array().into_iter().flatten() {
+        text += &format!("{} {}\n", x["n"], s_of(&x["state"]));
+    }
+    let left = res["unresolved"].as_array().map_or(0, Vec::len);
+    text += &format!(
+        "{} with an unknown outcome\n",
+        withsay_core::plural(left, "action")
+    );
+    emit(ctx, v, &res, text);
+    Ok(if left == 0 {
         exit::OK
     } else {
         exit::UNVERIFIABLE

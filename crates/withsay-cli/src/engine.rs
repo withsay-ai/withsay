@@ -260,6 +260,7 @@ impl Engine {
             "unlearn_plan" => self.unlearn_plan(p),
             "unlearn_apply" => self.unlearn_apply(p),
             "unlearn_report" => self.unlearn_report(p),
+            "unlearn_reconcile" => self.unlearn_reconcile(p),
             "unlearn_verify" => self.unlearn_verify(p),
             "unlearn_restore" => self.unlearn_restore(p),
             "unlearn_show" => self.unlearn_show(p),

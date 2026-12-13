@@ -32,6 +32,12 @@ fn only_a_byte_identical_restore_is_verified_and_a_sighting_is_contradicted() {
         RestoredReported,
         RestoredNewId,
         NotRestored,
+        OutcomeUnknown,
+        RestoreUnknown,
+        AppliedReconciled,
+        RestoredReconciled,
+        ReconciledDeclared,
+        RestoreDeclared,
     ];
     for r in all {
         let want = match r {
@@ -43,7 +49,13 @@ fn only_a_byte_identical_restore_is_verified_and_a_sighting_is_contradicted() {
         assert_eq!(serde_json::to_value(r).unwrap(), r.as_str());
         let restored = matches!(
             r,
-            RestoredIdentical | RestoredReported | RestoredNewId | NotRestored
+            RestoredIdentical
+                | RestoredReported
+                | RestoredNewId
+                | NotRestored
+                | RestoreUnknown
+                | RestoredReconciled
+                | RestoreDeclared
         );
         assert_eq!(
             r.claim_type(),
@@ -158,4 +170,19 @@ fn subject_defaults_match_the_wire() {
         serde_json::from_str(r#"{"id":"x","markers":["a marker of twelve+"]}"#).unwrap();
     assert_eq!(s.scope, "local");
     assert!(s.text.is_none() && s.tags.is_empty() && s.derived.is_empty());
+}
+
+/// §21.5 row 5: a manifest written by core `ddb6a9a` (its states and members) is still read.
+#[test]
+fn a_manifest_written_before_the_unknown_state_still_opens() {
+    let m: withsay_unlearn::vault::Manifest =
+        serde_json::from_str(include_str!("fixtures/manifest-ddb6a9a.json")).unwrap();
+    assert_eq!(m.operation_id.as_deref(), Some("old-1"));
+    assert_eq!(
+        m.actions
+            .iter()
+            .map(|a| a.state.clone())
+            .collect::<Vec<_>>(),
+        [ActionState::Applied, ActionState::Intent]
+    );
 }

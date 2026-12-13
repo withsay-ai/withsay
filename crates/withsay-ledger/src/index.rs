@@ -388,8 +388,13 @@ fn withholding_rows(
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
                     set_guard_generation(c, idx)?;
                 }
-                "restored_identical" | "restored_span" | "restored_reported"
-                | "restored_new_id" | "not_restored"
+                "restored_identical"
+                | "restored_span"
+                | "restored_reported"
+                | "restored_new_id"
+                | "not_restored"
+                | "restored_reconciled"
+                | "restore_declared"
                     if probe.observed.get("remaining").and_then(|v| v.as_u64()) == Some(0) =>
                 {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;

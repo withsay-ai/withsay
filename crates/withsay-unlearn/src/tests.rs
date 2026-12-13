@@ -270,7 +270,9 @@ proptest! {
         let counts = Counts { scope: "local".into(), planned: 1, channels: 1, applied: 1, occurrences: 1, ..Counts::default() };
         let ch = &p.occurrences[0].channel;
         for r in [Rule::Declared, Rule::Applied, Rule::AppliedReported, Rule::Skipped, Rule::Failed, Rule::NotReached,
-                  Rule::FoundInOutput, Rule::Released, Rule::DeliveryReported, Rule::RestoredIdentical, Rule::RestoredReported, Rule::RestoredNewId, Rule::NotRestored] {
+                  Rule::FoundInOutput, Rule::Released, Rule::DeliveryReported, Rule::RestoredIdentical, Rule::RestoredReported, Rule::RestoredNewId, Rule::NotRestored,
+                  Rule::OutcomeUnknown, Rule::RestoreUnknown, Rule::AppliedReconciled, Rule::RestoredReconciled,
+                  Rule::ReconciledDeclared, Rule::RestoreDeclared] {
             let t = reason(r, ch, &counts, Some("changed since it was withheld"));
             prop_assert!(t.chars().count() <= 200);
             seen += &t;

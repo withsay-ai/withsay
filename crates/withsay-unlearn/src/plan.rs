@@ -438,6 +438,24 @@ pub fn reason(rule: Rule, channel: &Channel, counts: &Counts, why: Option<&str>)
         Rule::RestoredReported => format!("the caller reported {name} restored"),
         Rule::RestoredNewId => format!("{name} was restored under a new id"),
         Rule::NotRestored => format!("{name} was not restored: {why_text}"),
+        Rule::OutcomeUnknown => {
+            format!("the outcome of the write in {name} is unknown: {why_text}")
+        }
+        Rule::RestoreUnknown => {
+            format!("the outcome of the restore in {name} is unknown: {why_text}")
+        }
+        Rule::AppliedReconciled => {
+            format!("a later read the caller sent shows the act in {name}")
+        }
+        Rule::RestoredReconciled => {
+            format!("a later read the caller sent shows {name} restored")
+        }
+        Rule::ReconciledDeclared => {
+            format!("an operator declared the outcome of the write in {name}; not observed")
+        }
+        Rule::RestoreDeclared => {
+            format!("an operator declared the outcome of the restore in {name}; not observed")
+        }
     };
     clip(&s, 200)
 }

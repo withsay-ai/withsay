@@ -49,6 +49,14 @@ pub enum Rule {
     RestoredReported,
     RestoredNewId,
     NotRestored,
+    /// §21.1: a write whose outcome nobody knows, and how it was settled later. The `Restore*` and
+    /// `RestoredReconciled` rules belong to `subject.restored`.
+    OutcomeUnknown,
+    RestoreUnknown,
+    AppliedReconciled,
+    RestoredReconciled,
+    ReconciledDeclared,
+    RestoreDeclared,
 }
 
 impl Rule {
@@ -77,6 +85,12 @@ impl Rule {
             Rule::RestoredReported => "restored_reported",
             Rule::RestoredNewId => "restored_new_id",
             Rule::NotRestored => "not_restored",
+            Rule::OutcomeUnknown => "outcome_unknown",
+            Rule::RestoreUnknown => "restore_unknown",
+            Rule::AppliedReconciled => "applied_reconciled",
+            Rule::RestoredReconciled => "restored_reconciled",
+            Rule::ReconciledDeclared => "reconciled_declared",
+            Rule::RestoreDeclared => "restore_declared",
         }
     }
 
@@ -87,7 +101,10 @@ impl Rule {
             | Rule::RestoredSpan
             | Rule::RestoredReported
             | Rule::RestoredNewId
-            | Rule::NotRestored => ClaimType::SubjectRestored,
+            | Rule::NotRestored
+            | Rule::RestoreUnknown
+            | Rule::RestoredReconciled
+            | Rule::RestoreDeclared => ClaimType::SubjectRestored,
             _ => ClaimType::SubjectWithheld,
         }
     }
@@ -259,6 +276,19 @@ pub enum ActionState {
     Restored,
     RestoredNewId,
     NotRestored(String),
+    /// §21.1: the write was sent and nobody knows whether it happened. It counts as held until it is reconciled.
+    Unknown {
+        phase: Phase,
+        why: String,
+    },
+}
+
+/// Which write an unknown outcome belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    Apply,
+    Restore,
 }
 
 /// One act on one occurrence. `placeholder` is `[withheld W-0042 #n]`; `post` is the hash after the write.

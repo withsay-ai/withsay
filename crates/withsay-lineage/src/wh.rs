@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The receipts of one withholding on one channel, as positions in index order.
 #[derive(Default)]
 pub(crate) struct Chan {
-    /// `applied`, `applied_reported`, `skipped`, `failed`.
+    /// `applied`, `applied_reported`, `skipped`, `failed`, and the outcomes of §21.1 for a write.
     pub acts: Vec<usize>,
-    /// `restored_identical`, `restored_reported`, `restored_new_id`, `not_restored`.
+    /// `restored_identical`, `restored_reported`, `restored_new_id`, `not_restored`, and the outcomes of §21.1.
     pub restores: Vec<usize>,
     /// `not_reached`.
     pub nr: Vec<usize>,
@@ -50,6 +50,24 @@ impl<'a> Idx<'a> {
         self.fx.f[p].wh().map_or("", |w| w.rule)
     }
 
+    /// The newest word on a write says the placeholder is there. A declaration says which way by its count.
+    fn says_applied(&self, p: usize) -> bool {
+        match self.rule(p) {
+            "applied" | "applied_reported" | "applied_reconciled" => true,
+            "reconciled_declared" => self.fx.f[p].wh().is_some_and(|w| w.n[1] > 0),
+            _ => false,
+        }
+    }
+
+    /// A restore receipt that says something was put back.
+    fn says_back(&self, p: usize) -> bool {
+        match self.rule(p) {
+            "not_restored" | "restore_unknown" => false,
+            "restore_declared" => self.fx.f[p].wh().is_some_and(|w| w.n[1] > 0),
+            _ => true,
+        }
+    }
+
     pub fn wh_view(&self, id: &str) -> WhView {
         let mut v = WhView::default();
         for &p in self.whs.get(id).map_or(&[][..], |x| x.as_slice()) {
@@ -60,12 +78,25 @@ impl<'a> Idx<'a> {
                 ("released", _) => v.released.push(p),
                 ("found_in_output", _) => v.sightings.push(p),
                 ("delivery_reported", _) => v.reports.push(p),
-                ("applied" | "applied_reported" | "skipped" | "failed", Some(k)) => {
-                    v.chans.entry(k).or_default().acts.push(p)
-                }
+                (
+                    "applied"
+                    | "applied_reported"
+                    | "skipped"
+                    | "failed"
+                    | "outcome_unknown"
+                    | "applied_reconciled"
+                    | "reconciled_declared",
+                    Some(k),
+                ) => v.chans.entry(k).or_default().acts.push(p),
                 ("not_reached", Some(k)) => v.chans.entry(k).or_default().nr.push(p),
                 (
-                    "restored_identical" | "restored_reported" | "restored_new_id" | "not_restored",
+                    "restored_identical"
+                    | "restored_reported"
+                    | "restored_new_id"
+                    | "not_restored"
+                    | "restore_unknown"
+                    | "restored_reconciled"
+                    | "restore_declared",
                     Some(k),
                 ) => v.chans.entry(k).or_default().restores.push(p),
                 _ => v.other.push(p),
@@ -126,11 +157,7 @@ impl<'a> Idx<'a> {
     pub fn wh_status(&self, id: &str) -> (Status, String) {
         let v = self.wh_view(id);
         let idx = |p: usize| self.index(p);
-        let held = |c: &Chan| {
-            c.acts
-                .last()
-                .is_some_and(|&p| matches!(self.rule(p), "applied" | "applied_reported"))
-        };
+        let held = |c: &Chan| c.acts.last().is_some_and(|&p| self.says_applied(p));
         let acted: Vec<&Chan> = v.chans.values().filter(|c| !c.acts.is_empty()).collect();
         let n_held = acted.iter().filter(|c| held(c)).count() as u64;
         let n_reported = acted
@@ -150,10 +177,7 @@ impl<'a> Idx<'a> {
         let n_restored = acted
             .iter()
             .filter(|c| {
-                restored_after_act(c)
-                    && c.restores
-                        .last()
-                        .is_some_and(|&p| self.rule(p) != "not_restored")
+                restored_after_act(c) && c.restores.last().is_some_and(|&p| self.says_back(p))
             })
             .count() as u64;
         let n_back = acted
@@ -168,10 +192,7 @@ impl<'a> Idx<'a> {
         let n_not_restored = acted
             .iter()
             .filter(|c| {
-                restored_after_act(c)
-                    && c.restores
-                        .last()
-                        .is_some_and(|&p| self.rule(p) == "not_restored")
+                restored_after_act(c) && c.restores.last().is_some_and(|&p| !self.says_back(p))
             })
             .count() as u64;
         let n_acted = acted.len() as u64;
@@ -186,7 +207,7 @@ impl<'a> Idx<'a> {
             .chans
             .values()
             .flat_map(|c| c.acts.iter().copied())
-            .filter(|&p| matches!(self.rule(p), "applied" | "applied_reported"))
+            .filter(|&p| self.says_applied(p))
             .map(idx)
             .max();
         let after = |i: u64| newest_apply.is_none_or(|a| i > a);

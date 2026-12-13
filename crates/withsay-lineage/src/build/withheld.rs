@@ -17,6 +17,12 @@ fn act_word(rule: &str) -> Option<&'static str> {
         "restored_reported" => "restore reported by the caller",
         "restored_new_id" => "restored under a new id",
         "not_restored" => "not restored",
+        "outcome_unknown" => "outcome unknown",
+        "restore_unknown" => "restore outcome unknown",
+        "applied_reconciled" => "placeholder shown by a later read",
+        "restored_reconciled" => "restore shown by a later read",
+        "reconciled_declared" => "outcome declared by the operator",
+        "restore_declared" => "restore outcome declared by the operator",
         _ => return None,
     })
 }
@@ -724,7 +730,7 @@ impl<'a> Bld<'a> {
         let w = f.wh();
         let rule = w.as_ref().map_or("", |w| w.rule);
         let word = act_word(rule).map_or_else(|| wvocab(rule, redact), str::to_string);
-        let reported = rule.ends_with("_reported");
+        let reported = rule.ends_with("_reported") || rule.ends_with("_reconciled");
         let mut fields = vec![("rule".to_string(), wvocab(rule, redact))];
         if let Some(w) = &w {
             if let Some((ck, cn)) = w.channel {
