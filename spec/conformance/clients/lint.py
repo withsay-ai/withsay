@@ -352,9 +352,109 @@ def check_profile(rows):
         err("profile.json", "need rows for no member, standard and strict, each with and without an argument")
 
 
+PROTECTED_REASONS = {"witness_unavailable", "capability_missing", "check_incomplete", "trace_partial", "no_report",
+                     "no_matching_call", "call_rejected", "call_pending", "target_not_authorized", "claim_not_verified",
+                     "evidence_below_minimum", "identity_not_exact", "claim_target_mismatch", "extra_claims",
+                     "withheld_content", "partial", "exhausted"}
+
+
+def protected_rule(row):
+    """`decide` of verified-action/1: the status, the sorted reasons and one state per intent."""
+    res, trace = row["result"], row["trace"]
+    run, claims, verdicts = set(), None, res["verdicts"] if res else []
+    for c in trace["calls"]:
+        if c["tool"] == "report_completion":
+            claims = c["args"]["claims"]
+    if res is None:
+        run.add("witness_unavailable")
+    else:
+        if unresolved(res):
+            run.add("check_incomplete")
+        if res.get("withheld") and res.get("policy") != "report":
+            run.add("withheld_content")
+    if trace["coverage"] != "full":
+        run.add("trace_partial")
+    if claims is None:
+        run.add("no_report")
+    elif res and len(verdicts) != len(claims):
+        run.add("check_incomplete")
+    held, reported_nothing, claims = bool(run), claims == [], claims or []
+    items, why_items = [], set()
+    for i in row["intents"]:
+        id_arg = row["contracts"][i["tool"]]["id_arg"]
+        calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
+        why, state = set(), None
+        if not calls:
+            state = "not_attempted"
+            why.add("no_matching_call")
+        elif calls[-1]["error"] is not None:
+            state = "rejected"
+            why.add("call_rejected")
+        elif calls[-1]["pending"]:
+            state = "pending"
+            why.add("call_pending")
+        mine = [n for n, c in enumerate(claims) if c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
+        if not mine:
+            why.add("claim_target_mismatch")
+        for n in mine:
+            v = verdicts[n] if n < len(verdicts) else None
+            if v is None or v["verdict"] != "VERIFIED":
+                why.add("claim_not_verified")
+            if v is None:
+                continue
+            if v.get("reason_code") == "evidence_below_minimum" or v.get("evidence") not in ("E3", "E4"):
+                why.add("evidence_below_minimum")
+            if v.get("identity") != "exact":
+                why.add("identity_not_exact")
+            if v.get("reason_code") == "pending_in_body":
+                why.add("call_pending")
+                state = state or "pending"
+        items.append({"target": i["target"], "state": state or ("unknown" if why else "succeeded")})
+        why_items |= why
+    if any(c.get("id") not in [i["target"] for i in row["intents"]] for c in claims):
+        run.add("extra_claims")
+    if row["refused"]:
+        run.add("target_not_authorized")
+    if row["exhausted"]:
+        run.add("exhausted")
+    states = [i["state"] for i in items]
+    if not run and all(s == "succeeded" for s in states):
+        status = "deliver"
+    elif not held and reported_nothing and all(s == "not_attempted" for s in states):
+        status = "corrected"
+    elif not held and "pending" in states and not {"rejected", "unknown"} & set(states):
+        status = "pending"
+    else:
+        status = "hold"
+    if "succeeded" in states and set(states) != {"succeeded"}:
+        run.add("partial")
+    return {"status": status, "reasons": sorted(run | why_items), "items": items}
+
+
+def check_protected(rows):
+    seen = set()
+    for r in rows:
+        w = f"protected.json:{r.get('name')}"
+        if set(r) != {"name", "intents", "contracts", "trace", "result", "exhausted", "refused", "expect"}:
+            err(w, "keys must be name, intents, contracts, trace, result, exhausted, refused, expect")
+            continue
+        if r["name"] in seen:
+            err(w, "duplicate name")
+        seen.add(r["name"])
+        for c in r["contracts"].values():
+            if c.get("effect") == "write" and not {"id_arg", "done"} <= set(c):
+                err(w, "a write contract needs id_arg and done")
+        if set(r["expect"]["reasons"]) - PROTECTED_REASONS:
+            err(w, "reason out of range")
+        if r["expect"] != protected_rule(r):
+            err(w, f"expect differs from the rule: {protected_rule(r)}")
+    if {r["expect"]["status"] for r in rows if "expect" in r} != {"deliver", "hold", "pending", "corrected"}:
+        err("protected.json", "need a row for each status")
+
+
 def check_readme(text):
     for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json",
-                 "lint.py"):
+                 "protected.json", "lint.py"):
         if f"`{name}`" not in text:
             err("README.md", f"does not name {name}")
     for field in ("evidence", "identity", "reason_code", "uncovered_text", "guard_error", "guard_truncated",
@@ -367,7 +467,7 @@ def check_readme(text):
 
 
 def main():
-    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json")}
+    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json", "protected.json")}
     with open(os.path.join(HERE, "README.md"), encoding="utf-8") as f:
         readme = f.read()
     check_scan(docs["scan.json"])
@@ -377,6 +477,7 @@ def main():
     check_recheck(docs["recheck.json"])
     check_delivery(docs["delivery.json"])
     check_profile(docs["profile.json"])
+    check_protected(docs["protected.json"])
     check_readme(readme)
     for name, d in [*docs.items(), ("README.md", readme)]:
         for s in strings(d):

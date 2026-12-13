@@ -15,6 +15,7 @@ Every row is synthetic. Every new member is optional: a reply without it is a va
 | `recheck.json` | Store rows and the route items `reprobe` sends | WP6, WP7, WP8 |
 | `delivery.json` | `delivery_report` results and errors, and how a client decodes them | the delivery-report package |
 | `profile.json` | `health` replies and an `on_incomplete` argument, and the default each client derives from `health.profile` | the defaults-profile package |
+| `protected.json` | Inputs of `decide` (policy `verified-action/1`) and the status, reasons and item states it must give | the protected-delivery packages, Python and TypeScript |
 | `lint.py` | Standard library only. Checks shape, the word list, and recomputes every derived value | CI, WP0 |
 
 Run `python3 spec/conformance/clients/lint.py`; it exits 0 when the fixtures agree with this file.
@@ -176,3 +177,15 @@ connector checks the text first and the daemon cut the scan (`{"hits": [], "trun
 (`WithsayIncomplete`), `allowed` under `proceed`. `strict` the client option keeps its meaning and is off in every row.
 
 No default is changed by these rows. The `standard` rows pin what the clients did before.
+
+## `protected.json`
+
+An array of `{name, intents, contracts, trace, result, exhausted, refused, expect}`; the rules are section 20.2 of
+`docs/design/frameworks.md`, which `lint.py` recomputes for every row. `intents` are `{operation_id, tool, target}`
+(no `scope`). `contracts` and `trace` are what `witness` is sent. `result` is the daemon's `witness` result with
+`context.min_evidence` `E3`, or `null` when there is none; ids, receipts and `trace_sha256` are placeholders, and a few
+rows edit the result (a cut guard scan, withheld content, a missing verdict). `refused` lists `[tool, value]` pairs the
+adapter refused before dispatch. `expect` is `{status, reasons, items}`: `reasons` sorted and unique, `items` one
+`{target, state}` per intent, in the order of `intents`. Run each row through `decide` with `render` equal to
+`"done: " + ",".join(item.intent.target for item in items)`: `text` is that for `deliver` and the default `fallback`
+for every other status.
