@@ -281,7 +281,12 @@ class Result:
 
 @dataclass(frozen=True)
 class Restored:
-    """The result of `restore`; the same lists as `Applied`."""
+    """The result of `restore`; the same lists as `Applied`.
+
+    `still_withheld`: actions left as placeholders because another active hold covers them, each with `by`; no
+    connector is asked to put them back. `now_eligible`: actions of other holds that this restore or release
+    uncovered (`id`, `n`). `needs_attention`: what the daemon says to plan again.
+    """
 
     status: str
     id: str
@@ -292,6 +297,9 @@ class Restored:
     never: tuple[str, ...]
     raw: Mapping[str, Any]
     unresolved: tuple[int, ...] = ()
+    still_withheld: tuple[Mapping[str, Any], ...] = ()
+    now_eligible: tuple[Mapping[str, Any], ...] = ()
+    needs_attention: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -338,7 +346,9 @@ _MAX_ITEMS = 2000
 _MAX_BYTES = 4 * 1024 * 1024
 
 _ACTS = ("placeholder", "delete")
-_NOT_ACTED = frozenset({"skipped", "failed", "pending", "not_restored", "intent", "unknown", "still_withheld"})
+_NOT_ACTED = frozenset(
+    {"skipped", "failed", "pending", "not_restored", "intent", "unknown", "still_withheld", "would_stay_withheld"}
+)
 
 
 @dataclass(frozen=True)
@@ -538,10 +548,13 @@ def _applied(raw: dict[str, Any], why: str, mode: str) -> Applied:
 
 def _restored(raw: dict[str, Any], why: str) -> Restored:
     acted, looked = _split(raw, why)
+    report = raw.get("report") or {}  # the reply to `unlearn_report`, kept by `_settle`
     return Restored(
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
-        unresolved=_unresolved(raw),
+        unresolved=_unresolved(raw), still_withheld=tuple(a for a in looked if a.get("state") == "still_withheld"),
+        now_eligible=_lst(raw, "now_eligible") + _lst(report, "now_eligible"),
+        needs_attention=tuple(str(r) for r in (*_lst(raw, "reasons"), *_lst(report, "reasons"))),
     )  # fmt: skip
 
 
