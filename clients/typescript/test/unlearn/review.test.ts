@@ -151,6 +151,7 @@ describe('§21.1 unknown outcomes', () => {
         declared_by: { operator: 'kim', note: 'checked' },
         declare: { '3': 'not_applied' },
       });
+      assert.equal(r.replayed, false);
       assert.deepEqual(r.acted.map((a) => a.n), [1, 4]);
       assert.deepEqual(r.lookedAt.map((a) => a.n), [2, 3]);
       assert.deepEqual(r.unresolved, [3]);

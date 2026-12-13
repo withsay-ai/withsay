@@ -226,6 +226,8 @@ export interface Reconciled {
   readonly unresolved: readonly number[];
   readonly conflicts: Readonly<Record<string, number>>;
   readonly replan: string | null;
+  /** `reconcile` only: the same results had settled these before, and nothing was signed. */
+  readonly replayed?: boolean;
 }
 
 /** The result of `restore`; the same lists as `Applied`. */
@@ -760,6 +762,7 @@ export async function reconcile(client: Client, id: string, connectors: readonly
     acted: list(actions.filter((a) => !waits(a))),
     lookedAt: list(actions.filter(waits)),
     ...conflictsOf(tally),
+    replayed: raw.replayed === true,
   });
 }
 
