@@ -10,7 +10,7 @@
 
 Withsay checks what an AI agent says it did against what actually happened:<br>its own tool calls, Git, the file system, a re-run of the tests.
 
-**[Website](https://withsay.ai/)** · **[Tutorial](https://withsay.ai/learn/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
+**[Website](https://withsay.ai/)** · **[Tutorial](https://withsay.ai/tutorial/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
 
 <a href="https://github.com/withsay-ai/withsay/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/withsay-ai/withsay/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-23408E"></a>
@@ -76,7 +76,7 @@ Take a record back out of what your agents can read: a retired price, an old cla
   <img src="assets/withsay-unlearn-light.svg" alt="A recorded Unlearn run. Apply: a retired discount in notes/pricing.md becomes the placeholder [withheld W-0000 #0]. Verify: a copy in archive/old.md the plan missed is found, CONTRADICTED. Restore: the note is back byte-identical, VERIFIED." width="100%">
 </picture>
 
-[How Unlearn works](https://withsay.ai/docs/concepts/unlearn/) · [Try it in your browser](https://withsay.ai/learn/)
+[How Unlearn works](https://withsay.ai/docs/concepts/unlearn/) · [Try it in your browser](https://withsay.ai/tutorial/#unlearn)
 
 ## Good to know
 
