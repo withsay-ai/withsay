@@ -248,6 +248,7 @@ fn framing_and_error_codes() {
     let mut extra = d.client();
     let r = extra.send_raw("{\"v\":1,\"op\":\"health\"}\n").unwrap();
     assert_eq!(r["error"]["code"], "busy");
+    assert_eq!(r["error"]["data"]["retry_after_ms"], 1000, "{r}");
     drop(held.pop());
     std::thread::sleep(Duration::from_millis(100));
     d.client().ok("health", json!({}));
@@ -1166,4 +1167,137 @@ fn trace_sources_end_to_end() {
     );
     drop(d);
     verify(&env, &p);
+}
+
+// ------------------------------------------------------------ service bounds (frameworks.md §21.5)
+
+/// One order claim under `receipt_required`; a pending write decides nothing.
+fn order(c: &mut Client, operation: &str, pending: bool) -> Value {
+    let claims =
+        json!([{"verb": "refunded", "object": "order", "id": "A-17", "tool": "refund_order"}]);
+    let mut write = call(
+        0,
+        "refund_order",
+        json!({"order_id": "A-17"}),
+        json!({"order_id": "A-17", "status": "ok"}),
+    );
+    if pending {
+        write["pending"] = json!(true);
+        write["result"] = Value::Null;
+    }
+    let mut context = ctx("secret-session");
+    context["evidence"] = json!("receipt_required");
+    context["operation"] = json!(operation);
+    let trace = json!({"coverage": "full", "calls": [write, report(1, claims)]});
+    c.ok("witness", json!({"trace": trace, "context": context}))
+}
+
+fn load(c: &mut Client) -> Value {
+    c.ok("health", json!({}))["load"].clone()
+}
+
+#[test]
+fn health_load_counts_and_holds_no_text() {
+    let env = Env::new();
+    let p = project(&env, false);
+    let d = Daemon::start(&env, &p, &[]);
+    let mut c = d.client();
+    assert_eq!(
+        load(&mut c),
+        json!({"connections": 1, "pending": 0, "unresolved": {"count": 0, "oldest_age_s": null}})
+    );
+
+    let r = order(&mut c, "secret-op-1", true);
+    assert_eq!(r["verdicts"][0]["verdict"], "UNVERIFIABLE", "{r}");
+    order(&mut c, "secret-op-2", true);
+    let l = load(&mut c);
+    assert_eq!(l["unresolved"]["count"], 2, "{l}");
+    assert!(
+        l["unresolved"]["oldest_age_s"].as_u64().unwrap() < 600,
+        "{l}"
+    );
+    for text in ["secret", "A-17", "refund"] {
+        assert!(!l.to_string().contains(text), "{l}");
+    }
+
+    // A later receipt that decides the claim resolves its operation; an acknowledgement does not.
+    let r = order(&mut c, "secret-op-1", false);
+    assert_eq!(r["verdicts"][0]["verdict"], "VERIFIED", "{r}");
+    c.ok(
+        "delivery_ack",
+        json!({"operation": "secret-op-1", "response_sha256": "a".repeat(64), "sink": "chat",
+               "outcome": "delivered"}),
+    );
+    assert_eq!(load(&mut c)["unresolved"]["count"], 1);
+
+    let mut other = d.client();
+    other.ok("health", json!({}));
+    assert_eq!(load(&mut c)["connections"], 2);
+
+    // The count comes from the ledger, so a restart keeps it.
+    drop(d);
+    let d = Daemon::start_keep(&env, &p);
+    assert_eq!(load(&mut d.client())["unresolved"]["count"], 1);
+}
+
+#[test]
+fn timing_is_reported_only_when_asked() {
+    let env = Env::new();
+    let p = project(&env, false);
+    let d = Daemon::start(&env, &p, &[]);
+    let mut c = d.client();
+    let params = |timing: Value| {
+        json!({"claims": [{"verb": "sent", "object": "email"}],
+               "trace": {"coverage": "full", "calls": []}, "context": {"timing": timing}})
+    };
+    for off in [Value::Null, json!(false)] {
+        let r = c.ok("witness", params(off));
+        assert!(r.get("timing").is_none(), "{r}");
+    }
+    let r = c.ok("witness", params(json!(true)));
+    let t = r["timing"].as_object().unwrap();
+    let mut keys: Vec<&str> = t.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["check_ms", "encode_ms", "queue_ms", "record_ms"]);
+    assert!(
+        t.values().all(|v| v.as_f64().is_some_and(|v| v >= 0.0)),
+        "{r}"
+    );
+    assert!(t["record_ms"].as_f64().unwrap() > 0.0, "{r}");
+}
+
+#[test]
+fn a_request_past_its_time_is_told_timeout() {
+    let env = Env::new();
+    let p = project(&env, false);
+    // A repository may not set it; the user may.
+    std::fs::write(
+        p.join(".withsay/config.toml"),
+        "[serve]\nrequest_timeout_ms = 1\n",
+    )
+    .unwrap();
+    let user = env.home().join(".config/withsay");
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::write(
+        user.join("config.toml"),
+        "[serve]\nrequest_timeout_ms = 300\n",
+    )
+    .unwrap();
+    let d = Daemon::start(&env, &p, &[]);
+    let mut c = d.client();
+    c.ok("health", json!({}));
+
+    // Another writer holds the ledger, so this witness waits its full second for the lock.
+    let signer = withsay_ledger::Signer::load(&env.home().join("keys")).unwrap();
+    let mut ledger = withsay_ledger::Ledger::open(&p.join(".withsay")).unwrap();
+    let held = ledger.writer(&signer, Duration::from_secs(1)).unwrap();
+    let claims = json!({"claims": [{"verb": "sent", "object": "email"}],
+                        "trace": {"coverage": "full", "calls": []}});
+    let r = c.call("witness", claims.clone());
+    assert_eq!(r["error"]["code"], "timeout", "{r}");
+    assert_eq!(r["error"]["data"]["retry_after_ms"], 1000, "{r}");
+    drop(held);
+    // The late result is dropped: the next reply on this connection answers the next request.
+    let r = c.ok("witness", claims);
+    assert_eq!(r["recorded"], json!(true), "{r}");
 }

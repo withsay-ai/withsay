@@ -11,8 +11,9 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
-use withsay_core::{VERSION, exit};
+use withsay_core::{ServeCfg, VERSION, exit};
 use withsay_ledger::Signer;
 
 const MAX_LINE: usize = 8 << 20;
@@ -22,6 +23,15 @@ const IDLE: Duration = Duration::from_secs(60);
 const AUTH: Duration = Duration::from_secs(3);
 /// TCP peers not yet authenticated; bounded so they cannot exhaust file descriptors.
 const MAX_PENDING: usize = 2 * MAX_CONNS;
+/// The `data.retry_after_ms` of a `busy` or `timeout` error (§21.5).
+const RETRY_AFTER_MS: u64 = 1000;
+/// Connections being served and TCP peers not yet authenticated: the two counts `health.load` reports.
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+static PENDING: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) fn connections() -> (usize, usize) {
+    (LIVE.load(Ordering::SeqCst), PENDING.load(Ordering::SeqCst))
+}
 /// sockaddr_un holds ~104 bytes on macOS; leave room for the terminator.
 #[cfg(unix)]
 const MAX_SOCKET_PATH: usize = 100;
@@ -36,6 +46,13 @@ pub fn run(ctx: &Ctx, socket: Option<PathBuf>, tcp: Option<String>, otel: &otel:
     let dir = withsay_dir(&engine.paths).ok_or_else(not_init)?;
     Signer::load(&engine.paths.key_dir).map_err(|_| not_init())?;
     engine.otel = otel::Sinks::open(otel)?;
+    // The first read of a long ledger happens here, not inside a caller's `health`.
+    let _ = engine.handle("health", &json!({}));
+    // Read once: a change takes effect at the next start.
+    let limit = engine.config().map_or_else(
+        |_| ServeCfg::default().request_timeout_ms,
+        |c| c.config.serve.request_timeout_ms,
+    );
     let tcp_addr = match (&tcp, cfg!(unix)) {
         (Some(a), _) => Some(loopback(a)?),
         (None, false) => Some(loopback("127.0.0.1:0")?),
@@ -75,7 +92,7 @@ pub fn run(ctx: &Ctx, socket: Option<PathBuf>, tcp: Option<String>, otel: &otel:
         .or(record["addr"].as_str())
         .unwrap_or("");
     eprintln!("withsay serve {VERSION} on {on}");
-    accept(Arc::new(engine), listener);
+    accept(Arc::new(engine), listener, Duration::from_millis(limit));
     Ok(exit::OK)
 }
 
@@ -211,7 +228,7 @@ fn ask(mut s: impl Read + Write, req: &Value) -> Option<String> {
 }
 
 /// Decrements the connection count it was taken from when a connection thread ends, panic or not.
-struct Slot(Arc<AtomicUsize>);
+struct Slot(&'static AtomicUsize);
 impl Drop for Slot {
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::SeqCst);
@@ -219,21 +236,19 @@ impl Drop for Slot {
 }
 
 /// A place in `count`, unless `max` are taken.
-fn take(count: &Arc<AtomicUsize>, max: usize) -> Option<Slot> {
+fn take(count: &'static AtomicUsize, max: usize) -> Option<Slot> {
     if count.fetch_add(1, Ordering::SeqCst) >= max {
         count.fetch_sub(1, Ordering::SeqCst);
         return None;
     }
-    Some(Slot(count.clone()))
+    Some(Slot(count))
 }
 
 fn busy() -> Result<Value, OpError> {
     Err(op_err("busy", "too many connections"))
 }
 
-fn accept(engine: Arc<Engine>, listener: Listener) {
-    let live = Arc::new(AtomicUsize::new(0));
-    let pending = Arc::new(AtomicUsize::new(0));
+fn accept(engine: Arc<Engine>, listener: Listener, limit: Duration) {
     macro_rules! serve_one {
         ($stream:expr, $token:expr) => {{
             let mut s = $stream;
@@ -241,8 +256,8 @@ fn accept(engine: Arc<Engine>, listener: Listener) {
             // Unix peers passed the 0600 socket and count at once; a TCP peer counts once its first
             // line carries the token, so tokenless peers cannot make the daemon busy.
             let slot = match &token {
-                None => take(&live, MAX_CONNS),
-                Some(_) => take(&pending, MAX_PENDING),
+                None => take(&LIVE, MAX_CONNS),
+                Some(_) => take(&PENDING, MAX_PENDING),
             };
             // Accept first, then refuse: a 65th client gets an answer instead of a hang.
             let Some(slot) = slot else {
@@ -250,7 +265,7 @@ fn accept(engine: Arc<Engine>, listener: Listener) {
                 let _ = reply(&mut s, Value::Null, busy());
                 continue;
             };
-            let (engine, live) = (engine.clone(), live.clone());
+            let engine = engine.clone();
             let _ = s.set_read_timeout(Some(if token.is_some() { AUTH } else { IDLE }));
             match s.try_clone() {
                 Ok(r) => {
@@ -265,7 +280,7 @@ fn accept(engine: Arc<Engine>, listener: Listener) {
                             &s,
                             token,
                             slot,
-                            &live,
+                            limit,
                         );
                     });
                 }
@@ -330,7 +345,7 @@ fn conn<R: Read, F: Fn(Duration)>(
     mut out: impl Write,
     token: Option<&str>,
     mut _slot: Slot,
-    live: &Arc<AtomicUsize>,
+    limit: Duration,
 ) {
     let mut r = BufReader::new(read);
     let mut line = Vec::new();
@@ -356,7 +371,7 @@ fn conn<R: Read, F: Fn(Duration)>(
             && serde_json::from_slice::<Value>(&line).is_ok_and(|req| authorized(&req, t))
         {
             // Authenticated: leave the pending count for a real slot (the old one drops here).
-            let Some(s) = take(live, MAX_CONNS) else {
+            let Some(s) = take(&LIVE, MAX_CONNS) else {
                 let _ = reply(&mut out, Value::Null, busy());
                 return;
             };
@@ -365,9 +380,18 @@ fn conn<R: Read, F: Fn(Duration)>(
             d.until = None;
             (d.set)(IDLE);
         }
-        let (id, res) = respond(engine, &line, token);
-        let close = matches!(&res, Err(e) if e.code == "unauthorized");
-        if reply(&mut out, id, res).is_err() || close {
+        let (id, request) = parse(&line, token);
+        let (op, params) = match request {
+            Ok(r) => r,
+            Err(e) => {
+                let close = e.code == "unauthorized";
+                if reply(&mut out, id, Err(e)).is_err() || close {
+                    return;
+                }
+                continue;
+            }
+        };
+        if !answer(engine, &op, &params, id, limit, &mut out) {
             return;
         }
     }
@@ -379,7 +403,45 @@ fn authorized(req: &Value, token: &str) -> bool {
         .is_some_and(|g| same(g.as_bytes(), token.as_bytes()))
 }
 
-fn respond(engine: &Engine, line: &[u8], token: Option<&str>) -> (Value, Result<Value, OpError>) {
+/// Runs one request and writes its reply; false when the reply could not be written. A handler cannot be
+/// cancelled, so past `limit` the caller is told `timeout` while it runs on (what it writes still lands) and its
+/// result is dropped. This connection reads nothing more until it ends, so no more than MAX_CONNS ever run.
+fn answer(
+    engine: &Engine,
+    op: &str,
+    params: &Value,
+    id: Value,
+    limit: Duration,
+    out: &mut impl Write,
+) -> bool {
+    std::thread::scope(|scope| {
+        let (tx, rx) = mpsc::channel();
+        scope.spawn(move || {
+            let run = std::panic::AssertUnwindSafe(|| engine.handle(op, params));
+            let res = std::panic::catch_unwind(run)
+                .unwrap_or_else(|_| Err(op_err("internal", "handler panicked")));
+            let _ = tx.send(res);
+        });
+        let res = match rx.recv_timeout(limit) {
+            Ok(res) => res.map(encode_time),
+            Err(_) => Err(op_err("timeout", "the request is still running")),
+        };
+        reply(out, id, res).is_ok()
+    })
+}
+
+/// `timing.encode_ms` (§21.5) is only known here, where the reply is encoded.
+fn encode_time(mut result: Value) -> Value {
+    if result.get("timing").is_some() {
+        let from = Instant::now();
+        let _ = serde_json::to_vec(&result);
+        result["timing"]["encode_ms"] = json!(from.elapsed().as_secs_f64() * 1000.0);
+    }
+    result
+}
+
+/// The id, and the op and params of a request this peer may make.
+fn parse(line: &[u8], token: Option<&str>) -> (Value, Result<(String, Value), OpError>) {
     let req: Value = match serde_json::from_slice(line) {
         Ok(v @ Value::Object(_)) => v,
         // On TCP an unparseable line carries no token: an unauthenticated peer gets nothing more.
@@ -415,9 +477,8 @@ fn respond(engine: &Engine, line: &[u8], token: Option<&str>) -> (Value, Result<
         None | Some(Value::Null) => json!({}),
         Some(p) => p.clone(),
     };
-    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.handle(op, &params)))
-        .unwrap_or_else(|_| Err(op_err("internal", "handler panicked")));
-    (id, res)
+    let op = op.to_string();
+    (id, Ok((op, params)))
 }
 
 /// Constant-time for equal lengths; the token length is public.
@@ -428,8 +489,13 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 fn reply(out: &mut impl Write, id: Value, res: Result<Value, OpError>) -> std::io::Result<()> {
     let v = match res {
         Ok(result) => json!({"v": 1, "id": id, "ok": true, "result": result}),
-        Err(e) => json!({"v": 1, "id": id, "ok": false,
-                         "error": {"code": e.code, "message": e.message}}),
+        Err(e) => {
+            let mut error = json!({"code": e.code, "message": e.message});
+            if matches!(e.code, "busy" | "timeout") {
+                error["data"] = json!({"retry_after_ms": RETRY_AFTER_MS});
+            }
+            json!({"v": 1, "id": id, "ok": false, "error": error})
+        }
     };
     let mut bytes = serde_json::to_vec(&v).unwrap_or_default();
     bytes.push(b'\n');

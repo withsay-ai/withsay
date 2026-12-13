@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use withsay_core::{
     ErratumAction, LedgerRef, PREDICATE_TYPE, Predicate, PredicateKind, ReceiptBody, Statement,
-    Subject, sha256_hex,
+    Subject, Verdict, sha256_hex,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -242,6 +242,61 @@ impl Drop for Writer<'_> {
         // Runs before `_lock` is released. An error here leaves an entry that a power loss may drop;
         // the index notices a shorter log on the next open and rebuilds.
         let _ = self.sync();
+    }
+}
+
+/// The protected claims (frameworks.md §21.2) whose newest receipt decided nothing, as far as the log was read.
+#[derive(Default)]
+pub struct Unresolved {
+    lines: usize,
+    /// (operation, claim hash) → when the claim was first left undecided.
+    open: BTreeMap<(String, String), String>,
+}
+
+impl Ledger {
+    /// Reads the entries appended since `seen` was last used: how many operations hold an undecided claim, and
+    /// since when the oldest one has.
+    // shortcut: reads the whole file to find the new lines; keep a byte offset when that costs too much.
+    pub fn unresolved(
+        &self,
+        seen: &mut Unresolved,
+    ) -> Result<(usize, Option<String>), LedgerError> {
+        let log = std::fs::read(entries_path(&self.dir)).map_err(io)?;
+        // Only whole lines: a torn last line is read again once it is finished.
+        let lines = || {
+            log.split_inclusive(|b| *b == b'\n')
+                .filter(|l| l.ends_with(b"\n"))
+        };
+        if lines().count() < seen.lines {
+            *seen = Unresolved::default(); // the log was replaced
+        }
+        for line in lines().skip(seen.lines) {
+            seen.lines += 1;
+            let Some(p) = open_unverified(&line[..line.len() - 1]).map(|s| s.predicate) else {
+                continue;
+            };
+            let (Some(claim), Some(probe), Some(verdict)) = (p.claim, p.probe, p.verdict) else {
+                continue;
+            };
+            // An acknowledgement is UNVERIFIABLE by construction: it says nothing about the claim.
+            let Some(operation) = probe.observed["operation"].as_str() else {
+                continue;
+            };
+            if probe.observed["rule"] == "delivery_acked" {
+                continue;
+            }
+            let key = (operation.to_string(), claim.text_sha256);
+            match verdict {
+                Verdict::Unverifiable | Verdict::Stale => {
+                    seen.open.entry(key).or_insert(probe.started);
+                }
+                Verdict::Verified | Verdict::Contradicted => {
+                    seen.open.remove(&key);
+                }
+            }
+        }
+        let operations: HashSet<&String> = seen.open.keys().map(|(o, _)| o).collect();
+        Ok((operations.len(), seen.open.values().min().cloned()))
     }
 }
 

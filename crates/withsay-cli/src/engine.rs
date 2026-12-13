@@ -6,6 +6,7 @@ use crate::pipeline::{self, Witnessed, probe_claim, step, withsay_dir};
 use crate::render::{self, Blocked};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,11 +15,13 @@ use std::time::{Duration, Instant, SystemTime};
 use withsay_core::{
     Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags,
     Harness, Loaded, Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, ReceiptBody,
-    Source, StrikePolicy, Verdict, decide, exit, new_id, now_rfc3339, reason, redact_excerpt,
-    sha256_hex,
+    Source, StrikePolicy, Verdict, decide, exit, new_id, now_rfc3339, parse_rfc3339, reason,
+    redact_excerpt, sha256_hex,
 };
 use withsay_extract::Extracted;
-use withsay_ledger::{ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, display_id};
+use withsay_ledger::{
+    ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, Unresolved, display_id,
+};
 use withsay_tier0::{
     Effect, Evidence, Extra, KIND, StructuredClaim, ToolDecl, Trace, ground, otel::to_trace, revoke,
 };
@@ -32,6 +35,11 @@ static WAITS: AtomicU64 = AtomicU64::new(0);
 static WAIT_US: AtomicU64 = AtomicU64::new(0);
 static WAIT_MAX_US: AtomicU64 = AtomicU64::new(0);
 
+thread_local! {
+    /// The time this thread's request spent waiting for the ledger lock: `timing.queue_ms` (§21.5).
+    static QUEUED: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+}
+
 pub(crate) fn lock() -> MutexGuard<'static, ()> {
     ACQUIRED.fetch_add(1, Ordering::Relaxed);
     // A handler that panicked under the lock left no partial state the next one depends on.
@@ -42,6 +50,7 @@ pub(crate) fn lock() -> MutexGuard<'static, ()> {
     }
     let from = Instant::now();
     let g = LEDGER.lock().unwrap_or_else(|e| e.into_inner());
+    QUEUED.set(QUEUED.get() + from.elapsed());
     let us = from.elapsed().as_micros() as u64;
     WAITS.fetch_add(1, Ordering::Relaxed);
     WAIT_US.fetch_add(us, Ordering::Relaxed);
@@ -100,6 +109,8 @@ pub struct Engine {
     pub paths: Paths,
     /// §14.4 sinks; None unless `--otel-file` / `--otel-endpoint` was given.
     pub otel: Option<Sinks>,
+    /// What `health.load.unresolved` has read of the ledger so far.
+    unresolved: Mutex<Unresolved>,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +144,8 @@ pub(crate) struct Context {
     pub(crate) session: Option<String>,
     pub(crate) turn: Option<String>,
     pub(crate) agent_id: Option<String>,
+    /// Ask for `timing` in the reply (§21.5).
+    pub(crate) timing: Option<bool>,
     tiers: Option<Vec<u8>>,
     /// "E1" to "E4": a VERIFIED below this level is not a confirmation.
     min_evidence: Option<String>,
@@ -238,6 +251,7 @@ impl Engine {
                 cwd: ctx.cwd.clone(),
             },
             otel: None,
+            unresolved: Mutex::default(),
         })
     }
 
@@ -299,6 +313,7 @@ impl Engine {
     // ------------------------------------------------------------ witness (§5.4)
 
     pub fn witness(&self, p: &Value) -> Result<Value, OpError> {
+        QUEUED.set(Duration::ZERO);
         let start = SystemTime::now();
         let (result, span) = self.witness_result(p, start)?;
         if let Some(o) = &self.otel {
@@ -308,6 +323,7 @@ impl Engine {
     }
 
     fn witness_result(&self, p: &Value, start: SystemTime) -> Result<(Value, Span), OpError> {
+        let began = Instant::now();
         let p: WitnessParams = params(p)?;
         if p.claims.is_none() && p.text.is_none() && p.trace.is_none() {
             return Err(bad("params: one of claims, text, trace is required"));
@@ -656,11 +672,13 @@ impl Engine {
                 }
             }
         }
+        let (queued, from) = (QUEUED.get(), Instant::now());
         // Nothing to record is not a failure to record.
         let failed = match ws.is_empty() {
             true => None,
             false => self.record(&loaded, &source, &mut ws, required).err(),
         };
+        let recording = from.elapsed().saturating_sub(QUEUED.get() - queued);
         let recorded = !ws.is_empty() && failed.is_none();
         let blocked: Vec<Blocked> = ws
             .iter()
@@ -694,6 +712,15 @@ impl Engine {
         }
         if let Some(text) = p.text.as_deref().or(p.guard_text.as_deref()) {
             self.witness_guard(&loaded, &source, text, &mut result);
+        }
+        if cx.timing == Some(true) {
+            // `check_ms` is everything that was neither waiting for the ledger nor writing it.
+            let queued = QUEUED.get();
+            let check = began.elapsed().saturating_sub(queued + recording);
+            let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+            result["timing"] = json!({
+                "queue_ms": ms(queued), "check_ms": ms(check), "record_ms": ms(recording),
+            });
         }
         let span = Span {
             start,
@@ -1075,8 +1102,19 @@ impl Engine {
             .initialised()
             .ok_or_else(|| internal("withsay is not initialised here (run withsay init)"))?;
         let profile = self.config()?.config.profile.as_str(); // read before the ledger lock is taken
+        let mut seen = self.unresolved.lock().unwrap_or_else(|e| e.into_inner());
         let _g = lock();
         let (_, ledger) = self.ledger()?;
+        // §21.5: counts and an age, never a name. A decision is unresolved while the newest receipt of one of
+        // the claims of its operation (§21.2) says UNVERIFIABLE.
+        let (unresolved, since) = ledger.unresolved(&mut seen).map_err(internal)?;
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
+        let age = since
+            .and_then(|t| parse_rfc3339(&t))
+            .map(|t| (now - t).max(0));
+        let (connections, pending) = crate::serve::connections();
         let mut capabilities = vec![
             "evidence_levels",
             "tool_contracts",
@@ -1102,6 +1140,11 @@ impl Engine {
             "capabilities": capabilities,
             "ledger_wait_ms": ledger_wait(),
             "profile": profile,
+            "load": {
+                "connections": connections,
+                "pending": pending,
+                "unresolved": {"count": unresolved, "oldest_age_s": age},
+            },
         }))
     }
 }
