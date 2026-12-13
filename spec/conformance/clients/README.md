@@ -188,4 +188,5 @@ rows edit the result (a cut guard scan, withheld content, a missing verdict). `r
 adapter refused before dispatch. `expect` is `{status, reasons, items}`: `reasons` sorted and unique, `items` one
 `{target, state}` per intent, in the order of `intents`. Run each row through `decide` with `render` equal to
 `"done: " + ",".join(item.intent.target for item in items)`: `text` is that for `deliver` and the default `fallback`
-for every other status.
+for every other status. A row whose `expect` is `{error}` is refused before anything is decided: `decide` raises, and
+its message holds that text.

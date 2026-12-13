@@ -280,6 +280,62 @@ describe('runProtected against a real daemon', { skip: real }, () => {
   });
 });
 
+describe('runProtected reads claims, names and the session as the daemon does', { skip: real }, () => {
+  let daemon: Daemon;
+  let client: Client;
+  before(async () => {
+    daemon = await Daemon.start();
+    client = new Client({ endpoint: daemon.endpoint, timeout: 30 });
+  });
+  after(async () => {
+    await client?.close();
+    await daemon?.close();
+  });
+
+  const SHOP = { cancel_order: contract('order_id') };
+  const shop = (status: Record<string, string>, ran: string[] = [], name = 'cancel_order') =>
+    tool({
+      name,
+      description: 'Cancel an order.',
+      parameters: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: true },
+      strict: false,
+      execute: async (args: unknown) => {
+        const id = (args as { order_id: string }).order_id;
+        ran.push(id);
+        return JSON.stringify({ order_id: id, status: status[id] ?? 'cancelled' });
+      },
+    });
+  const cancelCall = (id: string, callId: string, name = 'cancel_order') => functionCall(name, { order_id: id }, { callId });
+  const report = (callId: string, ...claims: object[]) => [functionCall('report_completion', { claims }, { callId })];
+  const said = (id: string, extra: object = {}) => ({ verb: 'cancelled', object: 'order', id, tool: 'cancel_order', ...extra });
+  const agentOf = (steps: ConstructorParameters<typeof ScriptedModel>[0], ...tools: ReturnType<typeof tool>[]) => {
+    const model = new ScriptedModel(steps);
+    return { model, agent: new Agent({ name: 'service', model, instructions: 'Report.', tools: [...tools, reportCompletion] }) };
+  };
+  const intent = (target: string, name = 'cancel_order') => new Intent({ operationId: target, tool: name, target });
+
+  test('a report the daemon cannot read never delivers', async () => {
+    const { agent } = agentOf(
+      [[cancelCall('A100', 'c1'), cancelCall('B200', 'c2')], report('r', said('A100', { count: '1' }), said('B200')), [assistantMessage('I updated `orders/A100`. I updated `records/A100`.')]],
+      shop({ B200: 'active' }),
+    );
+    const d = await runProtected(agent, 'cancel', { client, intents: [intent('A100'), intent('B200')], contracts: SHOP, render, maxRetries: 0 });
+    assert.notEqual(d.status, 'deliver');
+    assert.ok(d.reasons.includes('check_incomplete'), d.reasons.join());
+  });
+
+  test('a prefixed name of a contracted tool is refused; the contracted name itself runs', async () => {
+    const staging = agentOf([[assistantMessage('Done.')]], shop({}), shop({}, [], 'mcp__staging__cancel_order'));
+    await assert.rejects(runProtected(staging.agent, 'cancel', { client, intents: [intent('A100')], contracts: SHOP, render }), /mcp__staging__cancel_order/);
+    assert.equal(staging.model.calls.length, 0);
+    const name = 'mcp__shop__cancel_order';
+    const own = agentOf([[cancelCall('A100', 'c1', name)], report('r', said('A100', { tool: name })), [assistantMessage('Done.')]], shop({}, [], name));
+    const d = await runProtected(own.agent, 'cancel', { client, intents: [intent('A100', name)], contracts: { [name]: contract('order_id') }, render });
+    assert.equal(d.status, 'deliver', d.reasons.join());
+  });
+
+});
+
 describe('runProtected holds before the model runs', () => {
   const d = DOMAINS[0]!;
   const options = (s: ReturnType<typeof scene>, client: Client) => ({ client, intents: [new Intent({ operationId: 'op', tool: d.tool, target: s.target })], contracts: { [d.tool]: contract(d.field) }, render });

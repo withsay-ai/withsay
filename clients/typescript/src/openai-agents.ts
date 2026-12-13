@@ -47,7 +47,7 @@ import {
   WitnessResult,
   type WitnessParams,
 } from './index.js';
-import { checkIntents, decide, MIN_EVIDENCE, type Contracts, type Decision, type DecisionReason, type Intent, type Item } from './protected.js';
+import { checkIntents, daemonName, decide, MIN_EVIDENCE, type Contracts, type Decision, type DecisionReason, type Intent, type Item } from './protected.js';
 import { Sessions } from './sessions.js';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 
@@ -426,6 +426,10 @@ function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contra
   if (agent.handoffs.length > 0) throw new Error('withsay: runProtected does not cover handoff agents yet');
   if (agent.mcpServers.length > 0) throw new Error('withsay: runProtected does not cover MCP servers yet: their tools cannot be guarded');
   if (agent.tools.some((t) => 'on' in t)) throw new Error('withsay: runProtected does not cover agents used as tools yet'); // only `asTool` results have `on`
+  for (const t of agent.tools) {
+    const short = daemonName(t.name); // the daemon would read its call as the contracted tool's, and it is not guarded as that tool
+    if (t.type === 'function' && short !== t.name && Object.hasOwn(contracts, short)) throw new Error(`withsay: tool ${t.name} is ${short} to the daemon, which has a contract: rename one of them`);
+  }
   const tools = [...agent.tools];
   for (const [name, c] of Object.entries(contracts)) {
     if (c.effect !== 'write') continue;

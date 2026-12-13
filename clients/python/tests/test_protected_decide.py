@@ -29,6 +29,10 @@ def render(items: tuple[Item, ...]) -> str:
 @pytest.mark.parametrize("row", ROWS, ids=[r["name"] for r in ROWS])
 def test_shared_rows(row: dict[str, Any]) -> None:
     res = None if row["result"] is None else WitnessResult.from_dict(row["result"])
+    if "error" in row["expect"]:
+        with pytest.raises(ValueError, match=row["expect"]["error"]):
+            decide([Intent(**i) for i in row["intents"]], row["contracts"], row["trace"], res, render=render)
+        return
     d = decide([Intent(**i) for i in row["intents"]], row["contracts"], row["trace"], res, render=render,
                exhausted=row["exhausted"], refused=[tuple(x) for x in row["refused"]])  # fmt: skip
     expect = row["expect"]
@@ -121,3 +125,60 @@ def test_options_that_would_weaken_the_gate_are_refused(intents: list[Intent], c
 
 def test_digest() -> None:
     assert Intent("op", "cancel", "é").digest == hashlib.sha256('["op","cancel","é",null]'.encode()).hexdigest()
+
+
+@pytest.mark.parametrize("source", ["text", "none", "explicit"])
+def test_verdicts_that_are_not_the_reports_claims_never_deliver(source: str) -> None:
+    """A report the daemon cannot parse makes it witness claims from the answer: verdict n is then not claim n."""
+    d = run([call("cancel", {"order_id": ID})], [CLAIM], result(verified(), claims_source=source))
+    assert d.status == "hold" and "check_incomplete" in d.reasons
+    assert d.items[0].state == "unknown" and d.items[0].receipt is None  # nothing is taken from a mispaired verdict
+
+
+def test_the_report_is_the_one_the_daemon_reads() -> None:
+    calls = [
+        call("cancel", {"order_id": ID}),
+        call("report_completion", {"claims": [CLAIM]}),
+        call("mcp__x__report_completion", {"claims": [{**CLAIM, "id": "#W2"}]}),  # later: the daemon reads this one
+    ]
+    d = decide([INTENT], CONTRACTS, {"coverage": "full", "calls": calls}, result(verified()), render=render)
+    assert d.status == "hold" and "claim_target_mismatch" in d.reasons
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [("ORD-B", "ORD-b"), ("A-12", "A12"), ("é-1", "è-1"), ("\u212a-17", "k-17")],
+    ids=["case", "punctuation", "non-ascii", "kelvin-lowercases-to-k"],
+)
+def test_two_targets_the_daemon_reads_as_one_are_refused(a: str, b: str) -> None:
+    with pytest.raises(ValueError, match="same"):
+        run([], None, None, [Intent("a", "cancel", a), Intent("b", "cancel", b)])
+
+
+@pytest.mark.parametrize("target", ["#", "--", "é"])
+def test_a_target_that_names_nothing_to_the_daemon_is_refused(target: str) -> None:
+    with pytest.raises(ValueError, match="letter or digit"):
+        run([], None, None, [Intent("a", "cancel", target)])
+
+
+def test_leading_zeros_and_other_tools_keep_targets_apart() -> None:
+    run([], None, None, [Intent("a", "cancel", "007"), Intent("b", "cancel", "7"), Intent("c", "refund", "007")])
+
+
+@pytest.mark.parametrize(
+    ("tool", "other"), [("cancel", "Cancel"), ("cancel_order", "cancelOrder"), ("refund", "mcp__x__refund")]
+)
+def test_two_contract_names_the_daemon_reads_as_one_tool_are_refused(tool: str, other: str) -> None:
+    contracts = {tool: DONE, other: {**DONE, "effect": "read"}}
+    with pytest.raises(ValueError, match="one tool"):
+        decide([Intent("a", tool, ID)], contracts, {"coverage": "full", "calls": []}, None, render=render)
+
+
+@pytest.mark.parametrize("tool", [None, "cancel"])
+def test_a_call_under_a_prefixed_name_is_not_proof(tool: str | None) -> None:
+    """The daemon drops `mcp__<server>__`, so that call may be what it verified."""
+    name = "mcp__x__refund" if tool is None else "mcp__x__cancel"
+    calls = [call("cancel", {"order_id": ID}), call(name, {"order_id": ID})]
+    claim = {k: v for k, v in CLAIM.items() if k != "tool"} if tool is None else CLAIM
+    d = run(calls, [claim], result(verified()))
+    assert d.status == "hold" and "claim_not_verified" in d.reasons

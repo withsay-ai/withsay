@@ -101,7 +101,7 @@ def calls(*specs: tuple[str, Any]) -> list[Any]:
     return [function_call(t, a, call_id=f"call-{n}-{t}") for n, (t, a) in enumerate(specs)]
 
 
-def report(k: int, *claims: dict[str, Any]) -> list[Any]:
+def report(k: int | str, *claims: dict[str, Any]) -> list[Any]:
     return [function_call("report_completion", {"claims": list(claims)}, call_id=f"report{k}")]
 
 
@@ -507,3 +507,72 @@ async def test_after_an_eviction_a_new_session_still_contradicts_a_false_claim(
     # Its calls are gone, so the absence of one proves nothing any more (even with an empty session history).
     assert await claim_without_a_call("evicted-label") == "released"
     assert oa._recorders["evicted-label"].snapshot()["coverage"] == "partial"
+
+
+def shop(status: dict[str, str], ran: list[str] | None = None) -> FunctionTool:
+    """A cancel tool that answers with each record's given status."""
+
+    @function_tool
+    def cancel_order(order_id: str) -> str:
+        if ran is not None:
+            ran.append(order_id)
+        return json.dumps({"order_id": order_id, "status": status[order_id]})
+
+    return cancel_order
+
+
+SHOP = {"cancel_order": contract("order_id")}
+
+
+def said(order: str, **kw: Any) -> dict[str, Any]:
+    return {"verb": "cancelled", "object": "order", "id": order, "tool": "cancel_order", **kw}
+
+
+async def test_a_report_the_daemon_cannot_read_never_delivers(client: RecordingClient) -> None:
+    """`count` as a string fails the daemon's parse: it witnesses claims read from the answer, both proved by
+    A100's call, while verdict n would be paired with report claim n. B200 is not cancelled."""
+    a, _ = agent_of(
+        [calls(("cancel_order", {"order_id": "A100"}), ("cancel_order", {"order_id": "B200"})),
+         report(0, said("A100", count="1"), said("B200")),
+         [assistant_message("I updated `orders/A100`. I updated `records/A100`.")]],
+        shop({"A100": "cancelled", "B200": "active"}),
+    )  # fmt: skip
+    intents = [Intent("a", "cancel_order", "A100"), Intent("b", "cancel_order", "B200")]
+    d = await protect(a, intents, SHOP, client, max_retries=0)
+    assert d.status != "deliver" and "check_incomplete" in d.reasons, d
+
+
+@pytest.mark.parametrize("other", ["ORD-b", "ORDB"])
+async def test_targets_the_daemon_reads_as_one_are_refused_before_the_model_runs(
+    client: RecordingClient, other: str
+) -> None:
+    ran: list[str] = []
+    a, model = agent_of([[assistant_message("Done.")]], shop({}, ran))
+    intents = [Intent("a", "cancel_order", "ORD-B"), Intent("b", "cancel_order", other)]
+    with pytest.raises(ValueError, match="same"):
+        await run_protected(a, "cancel", contracts=SHOP, client=client, render=render, intents=intents)
+    assert not model.calls and ran == []
+
+
+async def test_a_prefixed_name_of_a_contracted_tool_is_refused(client: RecordingClient) -> None:
+    @function_tool(name_override="mcp__staging__cancel_order")
+    def staging(order_id: str) -> dict[str, str]:
+        return {"status": "cancelled"}
+
+    a, model = agent_of([[assistant_message("Done.")]], shop({}), staging)
+    with pytest.raises(ValueError, match="mcp__staging__cancel_order"):
+        await run_protected(a, "cancel", contracts=SHOP, client=client, render=render,
+                            intents=[Intent("a", "cancel_order", "A100")])  # fmt: skip
+    assert not model.calls
+
+
+async def test_a_prefixed_name_that_is_the_contracted_name_runs(client: RecordingClient) -> None:
+    @function_tool(name_override="mcp__shop__cancel_order")
+    def cancel(order_id: str) -> dict[str, str]:
+        return {"status": "cancelled"}
+
+    name = "mcp__shop__cancel_order"
+    a, _ = agent_of([calls((name, {"order_id": "A100"})), report(0, said("A100", tool=name)),
+                     [assistant_message("Done.")]], cancel)  # fmt: skip
+    d = await protect(a, [Intent("a", name, "A100")], {name: contract("order_id")}, client)
+    assert d.status == "deliver", d

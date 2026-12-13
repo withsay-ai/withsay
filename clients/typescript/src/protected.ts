@@ -107,6 +107,17 @@ const hasDone = (contracts: Contracts, tool: string): boolean => {
   return isObject(done) && Object.keys(done).length > 0;
 };
 
+/** The tool name as the daemon reads it: without a leading `mcp__<server>__` (withsay-tier0 `stripped`). */
+export function daemonName(name: string): string {
+  const at = name.startsWith('mcp__') ? name.indexOf('__', 5) : -1;
+  return at < 0 ? name : name.slice(at + 2);
+}
+
+/** The daemon's `norm` (withsay-tier0): the ASCII letters and digits of `s`, lower-cased. */
+const norm = (s: string): string => s.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+/** Two tool names with one key are one tool to the daemon. */
+const toolKey = (name: string): string => norm(daemonName(name));
+
 /** Throws for options under which the gate could not hold, before anything runs. */
 export function checkIntents(intents: readonly Intent[], contracts: Contracts): void {
   for (const [name, c] of Object.entries(contracts)) {
@@ -118,7 +129,15 @@ export function checkIntents(intents: readonly Intent[], contracts: Contracts): 
     if (!i.operationId || !i.tool || !i.target) throw new Error('withsay: intent operationId, tool and target must be non-empty strings');
     if (!isWrite(contracts, i.tool)) throw new Error(`withsay: intent tool ${i.tool} needs a contract with effect "write"`);
   }
-  if (new Set(intents.map((i) => JSON.stringify([i.tool, i.target]))).size !== intents.length) throw new Error('withsay: two intents name the same tool and target'); // one call would satisfy both
+  if (intents.some((i) => norm(i.target) === '')) throw new Error('withsay: an intent target needs an ASCII letter or digit: the daemon compares nothing else');
+  // The daemon reads two targets as one when they are equal lower-cased or by `norm`: one call would satisfy both.
+  for (const key of [(s: string) => s.toLowerCase(), norm]) {
+    if (new Set(intents.map((i) => JSON.stringify([i.tool, key(i.target)]))).size !== intents.length) throw new Error('withsay: two intents name the same tool and target, as the daemon compares them');
+  }
+  for (const tool of new Set(intents.map((i) => i.tool))) {
+    const other = Object.keys(contracts).find((k) => k !== tool && toolKey(k) === toolKey(tool));
+    if (other !== undefined) throw new Error(`withsay: contracts ${tool} and ${other} are one tool to the daemon`);
+  }
 }
 
 export function decide(intents: readonly Intent[], contracts: Contracts, trace: Trace, result: WitnessResult | null, opts: DecideOptions): Decision {
@@ -127,11 +146,11 @@ export function decide(intents: readonly Intent[], contracts: Contracts, trace: 
 
   let claims: unknown[] | undefined;
   for (const c of trace.calls) {
-    if (c.tool !== 'report_completion') continue;
+    if (daemonName(c.tool) !== 'report_completion') continue; // the daemon reads the last such call
     const given = isObject(c.args) ? c.args.claims : undefined;
     claims = Array.isArray(given) ? given : undefined;
   }
-  const verdicts = result?.verdicts ?? [];
+  let verdicts = result?.verdicts ?? [];
 
   if (result === null) run.add('witness_unavailable');
   else {
@@ -140,17 +159,22 @@ export function decide(intents: readonly Intent[], contracts: Contracts, trace: 
   }
   if (trace.coverage !== 'full') run.add('trace_partial');
   if (claims === undefined) run.add('no_report');
-  else if (result !== null && verdicts.length !== claims.length) run.add('check_incomplete');
+  else if (result !== null && claims.length > 0 && result.claimsSource !== 'report_completion') {
+    run.add('check_incomplete');
+    verdicts = []; // the daemon could not read the report: these are about claims it made itself
+  } else if (result !== null && verdicts.length !== claims.length) run.add('check_incomplete');
   const unsure = run.size > 0; // a reason from here on never gives "corrected" or "pending"
   const reported = (claims ?? []).map((c) => (isObject(c) ? c : {}));
-  // The tools whose call could give a verdict E3: only a `done` condition does.
-  const provers = new Set(trace.calls.map((c) => c.tool).filter((t) => hasDone(contracts, t)));
+  // The names whose call could give a verdict E3: only a `done` condition does, found as the daemon finds it.
+  const provers = new Set(trace.calls.map((c) => c.tool).filter((t) => hasDone(contracts, Object.hasOwn(contracts, t) ? t : daemonName(t))));
 
   const items = intents.map((intent): Item => {
     const why = new Set<DecisionReason>();
     let state: ItemState | undefined;
     const idArg = contracts[intent.tool]!.id_arg;
-    const elsewhere = [...provers].some((t) => t !== intent.tool);
+    const others = [...provers].filter((t) => t !== intent.tool);
+    const elsewhere = others.length > 0;
+    const sameName = others.some((t) => toolKey(t) === toolKey(intent.tool));
     const last = trace.calls.filter((c) => c.tool === intent.tool && idOf(c.args, idArg) === intent.target).at(-1);
     if (!last) {
       state = 'not_attempted';
@@ -168,8 +192,9 @@ export function decide(intents: readonly Intent[], contracts: Contracts, trace: 
     reported.forEach((claim, n) => {
       if (claim.id !== intent.target || (claim.tool != null && claim.tool !== intent.tool)) return;
       matched = true;
-      // A claim that names no tool may have been proved by another tool's call: it is not proof of this one.
-      if (claim.tool == null && elsewhere) why.add('claim_not_verified');
+      // Another tool's call may have proved it: any tool's for a claim naming none, else one the daemon reads as
+      // this tool. That is not proof of this one.
+      if ((claim.tool == null && elsewhere) || sameName) why.add('claim_not_verified');
       const v = verdicts[n]; // verdict n belongs to claim n
       if (v?.verdict !== 'VERIFIED') why.add('claim_not_verified');
       if (!v) return;

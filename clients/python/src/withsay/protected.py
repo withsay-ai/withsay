@@ -58,6 +58,22 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def daemon_name(name: str) -> str:
+    """The tool name as the daemon reads it: without a leading `mcp__<server>__` (withsay-tier0 `stripped`)."""
+    parts = name[5:].split("__", 1) if name.startswith("mcp__") else []
+    return parts[1] if len(parts) == 2 else name
+
+
+def _norm(s: str) -> str:
+    """The daemon's `norm` (withsay-tier0): the ASCII letters and digits of `s`, lower-cased."""
+    return "".join(c for c in s if c.isascii() and c.isalnum()).lower()
+
+
+def _tool_key(name: str) -> str:
+    """Two tool names with one key are one tool to the daemon."""
+    return _norm(daemon_name(name))
+
+
 def check_intents(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str, Any]]) -> None:
     """`ValueError` for options under which the gate could not hold: raise before anything runs."""
     for name, contract in contracts.items():
@@ -74,8 +90,15 @@ def check_intents(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str
             raise ValueError(f"intent operation_id, tool and target must be non-empty strings: {i!r}")
         if contracts.get(i.tool, {}).get("effect") != "write":
             raise ValueError(f"intent tool {i.tool!r} needs a contract with effect 'write'")
-    if len({(i.tool, i.target) for i in intents}) != len(intents):  # one call would satisfy both
-        raise ValueError("two intents name the same tool and target")
+        if not _norm(i.target):
+            raise ValueError(f"intent target needs an ASCII letter or digit: the daemon compares nothing else: {i!r}")
+    # The daemon reads two targets as one when they are equal lower-cased or by `norm`: one call would satisfy both.
+    for key in (str.lower, _norm):
+        if len({(i.tool, key(i.target)) for i in intents}) != len(intents):
+            raise ValueError("two intents name the same tool and target, as the daemon compares them")
+    for tool in {i.tool for i in intents}:
+        if other := next((k for k in contracts if k != tool and _tool_key(k) == _tool_key(tool)), None):
+            raise ValueError(f"contracts {tool!r} and {other!r} are one tool to the daemon")
 
 
 def decide(
@@ -94,7 +117,7 @@ def decide(
     calls = trace.get("calls") or []
     claims: list[Any] | None = None
     for c in calls:
-        if c["tool"] == REPORT_COMPLETION_NAME:
+        if daemon_name(c["tool"]) == REPORT_COMPLETION_NAME:  # the daemon reads the last such call
             args = c.get("args")
             got = args.get("claims") if isinstance(args, dict) else None
             claims = got if isinstance(got, list) else None  # the last report wins, even a broken one
@@ -112,14 +135,21 @@ def decide(
         run.add("trace_partial")
     if claims is None:
         run.add("no_report")
+    elif result is not None and claims and result.claims_source != "report_completion":
+        run.add("check_incomplete")
+        verdicts = ()  # the daemon could not read the report: these are about claims it made itself
     elif result is not None and len(verdicts) != len(claims):
         run.add("check_incomplete")
     held = bool(run)
     reported_nothing = claims == []
     claims = claims or []
 
-    # The tools whose call could give a verdict E3: only a `done` condition does.
-    provers = {c["tool"] for c in calls if (contracts.get(c["tool"]) or {}).get("done")}
+    # The names whose call could give a verdict E3: only a `done` condition does, found as the daemon finds it.
+    provers = {
+        name
+        for name in (c["tool"] for c in calls)
+        if (contracts.get(name) or contracts.get(daemon_name(name)) or {}).get("done")
+    }
     items = tuple(_item(i, contracts[i.tool]["id_arg"], calls, claims, verdicts, provers) for i in intents)
 
     targets = [i.target for i in intents]
@@ -183,8 +213,10 @@ def _item(
     if not matched:
         why.add("claim_target_mismatch")
     for n in matched:
-        # A claim that names no tool may have been proved by another tool's call: it is not proof of this one.
-        if claims[n].get("tool") is None and provers - {intent.tool}:
+        # Another tool's call may have proved it: any tool's for a claim naming none, else one the daemon reads as
+        # this tool. That is not proof of this one.
+        others = provers - {intent.tool}
+        if (claims[n].get("tool") is None and others) or any(_tool_key(o) == _tool_key(intent.tool) for o in others):
             why.add("claim_not_verified")
         v = verdicts[n] if n < len(verdicts) else None
         if v is None or v.verdict != "VERIFIED":
@@ -202,4 +234,4 @@ def _item(
     return Item(intent, state or ("unknown" if why else "succeeded"), tuple(sorted(why)), claim_id, receipt)
 
 
-__all__ = ["MIN_EVIDENCE", "POLICY", "Decision", "Intent", "Item", "check_intents", "decide"]
+__all__ = ["MIN_EVIDENCE", "POLICY", "Decision", "Intent", "Item", "check_intents", "daemon_name", "decide"]

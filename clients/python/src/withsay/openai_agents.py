@@ -95,7 +95,17 @@ from .claims import (
     report_completion_ack,
 )
 from .client import AsyncClient, Client, fail_open
-from .protected import FALLBACK, MIN_EVIDENCE, POLICY, Decision, Intent, Item, check_intents, decide
+from .protected import (
+    FALLBACK,
+    MIN_EVIDENCE,
+    POLICY,
+    Decision,
+    Intent,
+    Item,
+    check_intents,
+    daemon_name,
+    decide,
+)
 from .trace import TraceRecorder
 
 TESTED_WITH = "openai-agents 0.27.0"
@@ -510,6 +520,9 @@ def _guarded_agent(
         raise ValueError("run_protected does not cover MCP servers yet: their tools cannot be guarded")
     if any(getattr(t, "_is_agent_tool", False) for t in agent.tools):
         raise ValueError("run_protected does not cover agents used as tools yet")
+    for t in agent.tools:  # the daemon would read its call as the contracted tool's, and it is not guarded as that tool
+        if isinstance(t, FunctionTool) and (short := daemon_name(t.name)) != t.name and short in contracts:
+            raise ValueError(f"tool {t.name!r} is {short!r} to the daemon, which has a contract: rename one of them")
     tools = list(agent.tools)
     for name, contract in contracts.items():
         if contract.get("effect") != "write":

@@ -358,12 +358,39 @@ PROTECTED_REASONS = {"witness_unavailable", "capability_missing", "check_incompl
                      "withheld_content", "partial", "exhausted"}
 
 
+def daemon_name(name):
+    """The tool name as the daemon reads it: without a leading `mcp__<server>__`."""
+    parts = name[5:].split("__", 1) if name.startswith("mcp__") else []
+    return parts[1] if len(parts) == 2 else name
+
+
+def norm(s):
+    """The daemon's `norm`: the ASCII letters and digits, lower-cased."""
+    return "".join(c for c in s if c.isascii() and c.isalnum()).lower()
+
+
+def refusal(row):
+    """Why `decide` refuses the intents, or None. The daemon reads targets that are equal lower-cased or by `norm` as
+    one, and tool names with one `norm` as one tool."""
+    intents = row["intents"]
+    if not all(norm(i["target"]) for i in intents):
+        return "letter or digit"
+    if any(len({(i["tool"], key(i["target"])) for i in intents}) != len(intents) for key in (str.lower, norm)):
+        return "same tool and target"
+    if any(k != i["tool"] and norm(daemon_name(k)) == norm(daemon_name(i["tool"]))
+           for i in intents for k in row["contracts"]):
+        return "one tool"
+    return None
+
+
 def protected_rule(row):
-    """`decide` of verified-action/1: the status, the sorted reasons and one state per intent."""
+    """`decide` of verified-action/1: the status, the sorted reasons and one state per intent, or the refusal."""
+    if why := refusal(row):
+        return {"error": why}
     res, trace = row["result"], row["trace"]
     run, claims, verdicts = set(), None, res["verdicts"] if res else []
     for c in trace["calls"]:
-        if c["tool"] == "report_completion":
+        if daemon_name(c["tool"]) == "report_completion":
             claims = c["args"]["claims"]
     if res is None:
         run.add("witness_unavailable")
@@ -376,11 +403,15 @@ def protected_rule(row):
         run.add("trace_partial")
     if claims is None:
         run.add("no_report")
+    elif res and claims and res["claims_source"] != "report_completion":
+        run.add("check_incomplete")
+        verdicts = []  # about claims the daemon made itself: none belongs to a report claim
     elif res and len(verdicts) != len(claims):
         run.add("check_incomplete")
     held, reported_nothing, claims = bool(run), claims == [], claims or []
     items, why_items = [], set()
-    provers = {c["tool"] for c in trace["calls"] if row["contracts"].get(c["tool"], {}).get("done")}
+    provers = {t for t in (c["tool"] for c in trace["calls"])
+               if (row["contracts"].get(t) or row["contracts"].get(daemon_name(t), {})).get("done")}
     for i in row["intents"]:
         id_arg = row["contracts"][i["tool"]]["id_arg"]
         calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
@@ -398,7 +429,9 @@ def protected_rule(row):
         if not mine:
             why.add("claim_target_mismatch")
         for n in mine:
-            if claims[n].get("tool") is None and provers - {i["tool"]}:  # proved, maybe, by that other tool's call
+            others = provers - {i["tool"]}  # another tool's call may have proved it
+            same = any(norm(daemon_name(t)) == norm(daemon_name(i["tool"])) for t in others)
+            if (claims[n].get("tool") is None and others) or same:
                 why.add("claim_not_verified")
             v = verdicts[n] if n < len(verdicts) else None
             if v is None or v["verdict"] != "VERIFIED":
@@ -447,11 +480,11 @@ def check_protected(rows):
         for c in r["contracts"].values():
             if c.get("effect") == "write" and not {"id_arg", "done"} <= set(c):
                 err(w, "a write contract needs id_arg and done")
-        if set(r["expect"]["reasons"]) - PROTECTED_REASONS:
+        if set(r["expect"].get("reasons", ())) - PROTECTED_REASONS:
             err(w, "reason out of range")
         if r["expect"] != protected_rule(r):
             err(w, f"expect differs from the rule: {protected_rule(r)}")
-    if {r["expect"]["status"] for r in rows if "expect" in r} != {"deliver", "hold", "pending", "corrected"}:
+    if {r["expect"].get("status") for r in rows if "expect" in r} - {None} != {"deliver", "hold", "pending", "corrected"}:
         err("protected.json", "need a row for each status")
 
 

@@ -26,6 +26,7 @@ describe('decide: spec/conformance/clients/protected.json', () => {
   for (const row of ROWS) {
     test(row.name, () => {
       const intents = row.intents.map((i: any) => new Intent({ operationId: i.operation_id, tool: i.tool, target: i.target, scope: i.scope }));
+      if (row.expect.error) return assert.throws(() => decide(intents, row.contracts, row.trace, null, { render }), new RegExp(row.expect.error));
       const d = decide(intents, row.contracts, row.trace, row.result === null ? null : new WitnessResult(row.result), {
         render,
         exhausted: row.exhausted,
@@ -116,5 +117,55 @@ describe('digests are byte-compatible with Python', () => {
     const row = structuredClone(ROW);
     const d = decide([intent()], row.contracts, row.trace, null, { render, fallback: 'fait: é ✓ "q" \\' });
     assert.equal(d.responseSha256, '1f4d954feb91137b4b3943f3b64e18c6bd0d1f22fa3289c246db8d3d0ca28095');
+  });
+});
+
+describe('decide reads claims and names as the daemon does', () => {
+  const none = { coverage: 'full', calls: [] } as Trace;
+  const cancel = (target: string) => new Intent({ operationId: target, tool: 'cancel_order', target });
+  const tool = ROW.contracts.cancel_order;
+
+  test('verdicts that are not the report claims never deliver', () => {
+    for (const source of ['text', 'none', 'explicit']) {
+      const d = variant((r) => (r.result.claims_source = source));
+      assert.deepEqual([d.status, d.reasons, d.items[0]!.state, d.items[0]!.receipt], ['hold', ['check_incomplete', 'claim_not_verified'], 'unknown', null], source);
+    }
+  });
+
+  test('the report is the one the daemon reads', () => {
+    const d = variant((r) => {
+      const report = structuredClone(r.trace.calls[1]);
+      report.args.claims[0].id = '#W2';
+      r.trace.calls.push({ ...report, seq: 2, tool: 'mcp__x__report_completion', id: 'call_3' });
+    });
+    assert.equal(d.status, 'hold');
+    assert.ok(d.reasons.includes('claim_target_mismatch'));
+  });
+
+  test('two targets the daemon reads as one are refused', () => {
+    for (const [a, b] of [['ORD-B', 'ORD-b'], ['A-12', 'A12'], ['é-1', 'è-1'], ['K-17', 'k-17']] as const) {
+      assert.throws(() => decide([cancel(a), cancel(b)], ROW.contracts, none, null, { render }), /same tool and target/, `${a} ${b}`);
+    }
+    for (const t of ['#', '--', 'é']) assert.throws(() => decide([cancel(t)], ROW.contracts, none, null, { render }), /letter or digit/, t);
+    decide([cancel('007'), cancel('7')], ROW.contracts, none, null, { render });
+  });
+
+  test('two contract names the daemon reads as one tool are refused', () => {
+    for (const other of ['Cancel_Order', 'cancelOrder', 'mcp__x__cancel_order']) {
+      const contracts = { cancel_order: tool, [other]: { ...tool, effect: 'read' } };
+      assert.throws(() => decide([cancel('A1')], contracts, none, null, { render }), /one tool/, other);
+    }
+  });
+
+  test('a call under a prefixed name is not proof', () => {
+    for (const [name, toolless] of [['mcp__x__refund_order', true], ['mcp__x__cancel_order', false]] as const) {
+      const d = variant((r) => {
+        if (toolless) delete r.trace.calls[1].args.claims[0].tool;
+        r.contracts.refund_order = { ...tool };
+        r.trace.calls.push({ ...r.trace.calls[0], seq: 2, tool: name, id: 'call_3' });
+      });
+      assert.equal(d.status, 'hold', name);
+      assert.ok(d.reasons.includes('claim_not_verified'), name);
+    }
   });
 });
