@@ -15,6 +15,7 @@ import pytest
 
 import withsay.client
 from withsay import AsyncClient, Client, Errata, WithsayError, WithsayUnavailable, WitnessResult
+from withsay._proto import decode
 from withsay.client import fail_open
 from withsay.testing import StubServer
 
@@ -372,3 +373,66 @@ def test_async_client_reads_the_profile_once() -> None:
             return first, second, len(stub.ops("health"))
 
     assert asyncio.run(run()) == ("strict", "strict", 1)
+
+
+def test_the_members_of_section_21_are_sent_only_when_set(stub: StubServer) -> None:
+    for op in ("receipt_get", "delivery_ack"):
+        stub.on(op, lambda _p: {})
+    stub.on("witness", WITNESS_RESULT)
+    stub.on("unlearn_scan", {"hits": []})
+    with Client(stub.endpoint) as c:
+        c.witness(text="x")
+        c.witness(text="x", evidence="receipt_required", operation="op", scope="tenant-a", timing=True)
+        c.scan_detailed(["x"])
+        c.scan_detailed(["x"], scope="tenant-a")
+        c.receipt_get(["sha256:ab"])
+        c.delivery_ack("op", "cd", "email", "delivered")
+    w, s = stub.ops("witness"), stub.ops("unlearn_scan")
+    assert w[0]["context"] == {"harness": "sdk", "tiers": [0]}
+    assert w[1]["context"] == {"harness": "sdk", "tiers": [0], "evidence": "receipt_required", "operation": "op",
+                               "scope": "tenant-a", "timing": True}  # fmt: skip
+    assert "scope" not in s[0] and s[1]["scope"] == "tenant-a"
+    assert stub.ops("receipt_get") == [{"receipts": ["sha256:ab"]}]
+    assert stub.ops("delivery_ack") == [
+        {"operation": "op", "response_sha256": "cd", "sink": "email", "outcome": "delivered"}
+    ]
+
+
+def test_the_async_client_has_the_section_21_ops(stub: StubServer) -> None:
+    stub.on("receipt_get", {"receipts": {}, "missing": ["a"]})
+    stub.on("delivery_ack", lambda _p: {"replayed": True})
+    stub.on("witness", WITNESS_RESULT)
+    stub.on("unlearn_scan", {"hits": []})
+
+    async def run() -> tuple[dict[str, Any], dict[str, Any]]:
+        async with AsyncClient(stub.endpoint) as c:
+            await c.witness(text="x", evidence="receipt_required", operation="op")
+            await c.scan_detailed(["x"], scope="t")
+            return await c.receipt_get(["a"]), await c.delivery_ack("op", "cd", "s", "failed")
+
+    got, ack = asyncio.run(run())
+    assert got["missing"] == ["a"] and ack == {"replayed": True}
+    assert stub.ops("witness")[0]["context"]["operation"] == "op" and stub.ops("unlearn_scan")[0]["scope"] == "t"
+
+
+def test_new_result_members_round_trip_and_stay_absent_when_unset(stub: StubServer) -> None:
+    verdict = {**WITNESS_RESULT["verdicts"][0], "replayed": True}  # type: ignore[index]
+    new = {**WITNESS_RESULT, "verdicts": [verdict], "recorded": False, "record_error": "read_only",
+           "timing": {"queue_ms": 0, "check_ms": 1, "record_ms": 2, "encode_ms": 0}}  # fmt: skip
+    r = WitnessResult.from_dict(new)
+    assert (r.record_error, r.verdicts[0].replayed, r.to_dict()) == ("read_only", True, new)
+    old = WitnessResult.from_dict(WITNESS_RESULT)
+    assert (old.record_error, old.timing, old.verdicts[0].replayed) == (None, None, False)
+    assert old.to_dict() == WITNESS_RESULT
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [({"retry_after_ms": 250}, 250), ({"retry_after_ms": "soon"}, None), ({}, None), (None, None), ("x", None)],
+)
+def test_retry_after_is_kept_on_the_raised_error(data: Any, expected: int | None) -> None:
+    error = {"code": "busy", "message": "m"} | ({} if data is None else {"data": data})
+    with pytest.raises(WithsayError) as e:
+        decode(json.dumps({"v": 1, "id": "1", "ok": False, "error": error}).encode(), "1")
+    assert (e.value.code, e.value.message, e.value.retry_after_ms) == ("busy", "m", expected)
+    assert WithsayUnavailable("x").retry_after_ms is None
