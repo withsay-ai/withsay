@@ -170,6 +170,37 @@ jobs:
           if [ "${{ matrix.python }}" = "3.10" ]; then skip="--ignore=tests/langchain --ignore=tests/adk"; fi
           uv run --python ${{ matrix.python }} --all-extras pytest -q $skip
 
+  # PgvectorConnector on a real PostgreSQL with pgvector, two connections (frameworks.md §20.3). The daemon is the
+  # in-language stub, so nothing is built. A skipped case fails the job: it would mean the case was not checked.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        # over TCP, which the server that initialises the database does not listen on
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      # psycopg is added for this run only: in the dev extra it would make the example lock files stale.
+      - name: Tests
+        working-directory: clients/python
+        shell: bash
+        env:
+          WITHSAY_PG_DSN: host=localhost port=5432 user=postgres password=postgres dbname=postgres
+        run: |
+          uv run --python 3.13 --with 'psycopg[binary]' --all-extras pytest -q -rs tests/pgvector/test_postgres_real.py \
+            | tee "$RUNNER_TEMP/postgres.txt"
+          if grep -q '^SKIPPED' "$RUNNER_TEMP/postgres.txt"; then exit 1; fi
+
   clients-typescript:
     name: clients-typescript (node ${{ matrix.node }})
     runs-on: ubuntu-latest
