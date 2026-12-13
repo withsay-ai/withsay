@@ -156,7 +156,7 @@ export function versionsOf(meta: Readonly<Record<string, unknown>>): [readonly s
 }
 
 /** What the daemon accepts; one version outside it would fail the whole scan, the text check with it. */
-const sendable = (versions: readonly string[]): boolean => versions.length <= 64 && versions.every((v) => v !== '' && Buffer.byteLength(v) <= 512 && !/\p{Surrogate}/u.test(v));
+const sendable = (v: string): boolean => v !== '' && Buffer.byteLength(v) <= 512 && !/\p{Surrogate}/u.test(v);
 
 /**
  * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content, or a
@@ -186,13 +186,14 @@ export async function refuse(
     }
     // Scanned even when no version can be sent: a daemon that is down must still raise under `strict`.
     if (hit === null && (all.length > 0 || versions.length > 0)) {
-      let send = false;
-      if (versions.length > 0) {
-        if (!sendable(versions)) why.push('source_version cannot be checked');
-        else if (!(send = (await client.capabilities()).has('version_guard'))) why.push('the daemon cannot check source versions');
+      let sent = versions.filter(sendable).slice(0, 64);
+      if (sent.length < versions.length) why.push('source_version not sent: the daemon takes at most 64 of 1 to 512 bytes');
+      if (sent.length > 0 && !(await client.capabilities()).has('version_guard')) {
+        why.push('the daemon cannot check source versions');
+        sent = [];
       }
       try {
-        const scan = await client.scanDetailed(all, { session, site: 'write_back', ...(send && { versions }) }); // a refused write
+        const scan = await client.scanDetailed(all, { session, site: 'write_back', versions: sent }); // a refused write
         withheld = scan.hits[0]?.id ?? scan.versionHits[0]?.id ?? null;
         generation = scan.generation;
         if (scan.truncated) why.push('the scan was cut');

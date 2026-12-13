@@ -125,7 +125,7 @@ describe('refuse with source versions', () => {
 
   test('a version the daemon would reject is not sent, so it cannot switch the text check off', async () => {
     const marker: Handler = (p) => {
-      if (p.versions) throw new WithsayError('bad_request', 'params.versions: at most 64 strings of 1 to 512 bytes');
+      if (p.versions && (p.versions.length > 64 || p.versions.some((v: string) => Buffer.byteLength(v) > 512 || /\p{Surrogate}/u.test(v)))) throw new WithsayError('bad_request', 'params.versions: at most 64 strings of 1 to 512 bytes');
       return { hits: [{ text: 0, id: 'W-0042', marker: 0, range: [0, 6] }] };
     };
     await withStub({ unlearn_scan: marker }, async (client) => {
@@ -134,7 +134,12 @@ describe('refuse with source versions', () => {
       }
     });
     await withStub({}, async (client) => {
-      await assert.rejects(refuse(client, [], null, false, 'stop', { versions: ['é'.repeat(257)] }), incomplete(/source_version cannot be checked/));
+      await assert.rejects(refuse(client, [], null, false, 'stop', { versions: ['é'.repeat(257)] }), incomplete(/source_version not sent/));
+    });
+    // The ones the daemon takes are still checked, as in the Python client.
+    await withStub({ unlearn_scan: () => hit }, async (client, stub) => {
+      await assert.rejects(refuse(client, [], null, false, 'proceed', { versions: ['é'.repeat(257), 'p@v1'] }), struck('W-0042'));
+      assert.deepEqual(scans(stub).map((p) => p.versions), [['p@v1']]);
     });
   });
 
