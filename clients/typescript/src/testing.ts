@@ -105,7 +105,7 @@ export class StubServer {
       strike: notFound,
       unstrike: notFound,
       trace: notFound,
-      unlearn_scan: () => ({ hits: script.scan.hits ?? [], ...(script.scan.truncated && { truncated: true }), ...(script.scan.warnings?.length && { warnings: script.scan.warnings }) }),
+      unlearn_scan: () => ({ hits: script.scan.hits ?? [], generation: 0, ...(script.scan.truncated && { truncated: true }), ...(script.scan.warnings?.length && { warnings: script.scan.warnings }) }),
       unlearn_plan: (p) => {
         const draft = `P-${plans.size + 1}`;
         const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');

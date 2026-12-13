@@ -234,6 +234,33 @@ describe('§21.3 hold scope and §21.1 channel support on the wire', () => {
   });
 });
 
+describe('§21.1 the hold generation', () => {
+  test('a scan reply without one refuses the write under stop, and warns once under proceed', async () => {
+    await withStub([], { unlearn_scan: () => ({ hits: [] }) }, async (client) => {
+      const memory = new FakeMemory();
+      const connector = (onIncomplete: 'stop' | 'proceed') => new Mem0Connector(memory, { filters: { user_id: 'u1' }, session: null, client, onIncomplete });
+      await assert.rejects(connector('stop').add('a note', { userId: 'u1' }), (e: Error) => e instanceof WithsayIncomplete && /generation/.test(e.message));
+      assert.equal(memory.rows.size, 0, 'refused before the write');
+      const warnings: string[] = [];
+      const on = (w: Error) => warnings.push(w.message);
+      process.on('warning', on);
+      await connector('proceed').add('one', { userId: 'u1' });
+      await connector('proceed').add('two', { userId: 'u1' });
+      await new Promise((r) => setImmediate(r));
+      process.off('warning', on);
+      assert.equal(memory.rows.size, 2);
+      assert.equal(warnings.filter((w) => /generation/.test(w)).length, 1);
+    });
+  });
+
+  test('a guard scope outside the daemon\'s bounds is refused at construction', () => {
+    for (const guardScope of ['', 'x'.repeat(129), 'é'.repeat(65)]) {
+      assert.throws(() => new Mem0Connector(new FakeMemory(), { filters: { user_id: 'u1' }, session: null, guardScope }), /guardScope/);
+    }
+    new Mem0Connector(new FakeMemory(), { filters: { user_id: 'u1' }, session: null, guardScope: 'x'.repeat(128) });
+  });
+});
+
 describe('Mem0: §21.1 states, single_writer, the same item held twice', () => {
   const seed = async (text: string, metadata: Record<string, unknown> = {}, extra: { singleWriter?: boolean; client?: Client } = {}) => {
     const memory = new FakeMemory();

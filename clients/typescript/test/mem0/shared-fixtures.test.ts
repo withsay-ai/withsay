@@ -160,7 +160,7 @@ describe('scan.json write column', () => {
         const handlers = {
           unlearn_scan: () => {
             if (row.reply.error) throw new WithsayError(row.reply.error.code, row.reply.error.message);
-            return row.reply;
+            return { generation: 0, ...row.reply }; // every daemon with the op sends one (frameworks.md §20.1)
           },
         };
         const r = await rig(mem, [], { handlers, onIncomplete: mode });

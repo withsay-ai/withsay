@@ -178,6 +178,18 @@ async function versionHeld(client: Client, versions: string[], session: string |
   }
 }
 
+const NO_GENERATION = 'the daemon reports no hold generation; the write cannot be rechecked';
+let warnedNoGeneration = false;
+
+/** A scan reply without `generation` (frameworks.md §21.1): incomplete under stop, one warning per process under proceed. */
+function noGeneration(stop: boolean, why: string[]): void {
+  if (stop) why.push(NO_GENERATION);
+  else if (!warnedNoGeneration) {
+    warnedNoGeneration = true;
+    process.emitWarning(NO_GENERATION, { code: 'WITHSAY_NO_GENERATION' });
+  }
+}
+
 /**
  * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content, or a
  * source version that an active withholding holds (`withheldId` is then set). A daemon failure fails open (one warning
@@ -222,6 +234,7 @@ export async function refuse(
         const scan = await client.scanDetailed(all, { session, site: 'write_back', versions: sent, scope }); // a refused write
         withheld = scan.hits[0]?.id ?? scan.versionHits[0]?.id ?? null;
         generation = scan.generation;
+        if (generation === undefined) noGeneration(stop, why);
         if (scan.truncated) why.push('the scan was cut');
         else if (scan.warnings.length > 0) why.push(`scan warning: ${scan.warnings[0]}`);
       } catch (e) {

@@ -118,6 +118,8 @@ export class Mem0Connector implements Connector {
     this.onIncomplete = opts.onIncomplete;
     this.support = Object.freeze({ writers: (opts.singleWriter ?? true) ? 'single-writer-assumed' : 'refused' });
     this.guardScope = opts.guardScope ?? null;
+    // Refused here: a connector that fails open would otherwise write unchecked on the daemon's `bad_request`.
+    if (this.guardScope !== null && !(this.guardScope !== '' && Buffer.byteLength(this.guardScope) <= 128)) throw new Error('withsay: guardScope must be 1 to 128 bytes');
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
