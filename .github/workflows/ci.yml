@@ -271,6 +271,10 @@ jobs:
       - name: Tests
         working-directory: clients/typescript
         run: npm test
+      # Suites marked STUB_ONLY skip while WITHSAY_BIN is set, so run their files once more without it.
+      - name: Tests that need the stub daemon
+        working-directory: clients/typescript/build
+        run: env -u WITHSAY_BIN node --test $(cd ../test && grep -rl STUB_ONLY --include='*.test.ts' . | sed 's/ts$/js/')
       - name: Conformance
         working-directory: clients/typescript
         run: npm run test:conformance
