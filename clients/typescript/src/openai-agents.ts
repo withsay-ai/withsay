@@ -13,6 +13,9 @@
  * `runProtected` is the opt-in form for actions (§20.2): the host names them as `Intent`s and shows only
  * `decision.text`; an unauthorised target is refused before the tool runs. Its limits are on the function.
  *
+ * An agent used as a tool (`asTool`) is recorded as pending and the trace as partial (frameworks.md §21.9): a claim
+ * about delegated work is UNVERIFIABLE.
+ *
  * Tool errors: the SDK replaces a throwing tool's error with a fixed sentinel string. The trace still marks that call
  * as failed, but only `tool({ errorFunction: toolError })` records the real message. A custom errorFunction must keep
  * the `ERROR:` prefix, or failed calls look successful.
@@ -126,6 +129,8 @@ interface State {
   recorder?: TraceRecorder;
   /** runProtected's own: the witness result of the current attempt. */
   run?: Run;
+  /** runVerified: the starting agent's agents used as tools. */
+  delegates?: ReadonlySet<string>;
   strict: boolean;
   withheld: WithheldMode | null | undefined;
   errataScope: 'session' | 'all';
@@ -230,16 +235,26 @@ function state(opts: Options): State {
   };
 }
 
-/** Appends one run's generated items to the recorder. */
-function record(rec: TraceRecorder, items: readonly unknown[]): void {
+/** Adds the names of the agents used as tools (`asTool` results, the only tools with `on`) by `agent` and its handoff targets. */
+function delegations(agent: any, into: Set<string>, seen = new Set<unknown>()): Set<string> {
+  if (!agent || seen.has(agent)) return into;
+  seen.add(agent);
+  for (const t of agent.tools ?? []) if ('on' in t) into.add(t.name);
+  for (const h of agent.handoffs ?? []) delegations(h.agent ?? h, into, seen);
+  return into;
+}
+
+/** Appends one run's generated items to the recorder. `delegates` are agents used as tools (frameworks.md §21.9). */
+function record(rec: TraceRecorder, items: readonly unknown[], delegates: ReadonlySet<string>): void {
   for (const raw of items) {
     const i = raw as Record<string, any>;
     if (i.type === 'function_call') {
       rec.start(i.callId, i.name, i.arguments);
+      if (delegates.has(i.name)) rec.markPartial(); // the nested agent's own calls are not in this trace
     } else if (i.type === 'function_call_result') {
       const text = typeof i.output === 'string' ? i.output : i.output?.type === 'text' ? i.output.text : undefined;
       const failed = typeof text === 'string' && (text.startsWith('ERROR:') || text === SDK_TOOL_ERROR);
-      rec.end(i.callId, failed ? { error: text } : { result: text ?? i.output });
+      rec.end(i.callId, failed ? { error: text } : { result: text ?? i.output, pending: delegates.has(i.name) });
     } else if (typeof i.type === 'string' && i.type.endsWith('_call')) {
       rec.markPartial(); // hosted, computer and shell calls are not traced
     }
@@ -248,7 +263,7 @@ function record(rec: TraceRecorder, items: readonly unknown[]): void {
 
 const PASS = { tripwireTriggered: false, outputInfo: null };
 
-async function gate(st: State, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
+async function gate(st: State, agent: unknown, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
   // One of the run's own tool calls is still running, so this is the output of an agent it runs (`asTool`), not the
   // answer: pass without using up the attempt's check (§21.9).
   const done = new Set(items.map((i: any) => (i.type === 'function_call_result' ? i.callId : undefined)));
@@ -257,7 +272,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
   const rec = (st.recorder ??= recorderFor(st.key));
   if (st.turn !== null) rec.beginRun(st.turn); // under runVerified, which ends it
-  record(rec, items);
+  record(rec, items, delegations(agent, new Set(st.delegates)));
   for (const id of st.run?.lost ?? []) rec.markAmbiguous(id);
   let raw: WitnessResult;
   let result: WitnessResult;
@@ -297,7 +312,7 @@ export function withsayGuardrail(opts: Options = {}): OutputGuardrail<any, any> 
   const own = state(opts);
   return {
     name: 'withsay',
-    execute: ({ agentOutput, details }) => gate(bound.getStore() ?? { ...own }, agentOutput, details?.output ?? []),
+    execute: ({ agent, agentOutput, details }) => gate(bound.getStore() ?? { ...own }, agent, agentOutput, details?.output ?? []),
   };
 }
 
@@ -392,6 +407,7 @@ async function verified(
   const session = opts.session ?? new sdk.MemorySession();
   const st = state({ ...opts, session: await session.getSessionId() });
   st.turn = randomUUID();
+  st.delegates = delegations(agent, new Set()); // the starting agent's: a handoff's final agent does not list them
   if (run) {
     st.run = run; // its recorder starts empty: earlier turns cannot satisfy this run, nor make its trace partial
     st.recorder = run.recorder;
