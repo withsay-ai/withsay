@@ -28,7 +28,7 @@
 // 10. `delete` then `restore` re-adds the text with `infer: false` under a new id (`restored_new_id`); the `add` options
 //     `userId` and `infer` on the platform class are (u), as no real package is imported here.
 import { Client } from './index.js';
-import { META, ONE_CORRECTION, refuse, retrievalRoute, struckMeta, struckText, undone, verify, intact, type Change, type Connector, type OnIncomplete, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
+import { META, ONE_CORRECTION, refuse, retrievalRoute, struckMeta, struckText, undone, verify, versionsOf, intact, type Change, type Connector, type OnIncomplete, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
 
 export { META, WithsayStruck, type Change, type Report } from './strike.js';
 
@@ -47,7 +47,7 @@ export interface Mem0Options {
   limit?: number;
   /** `add` rejects on a daemon failure instead of failing open. */
   strict?: boolean;
-  /** `stop`: `add` rejects with `WithsayIncomplete` when the check was cut or could not run, and writes nothing. Default `proceed`. `strict` keeps its meaning. */
+  /** `stop`: `add` rejects with `WithsayIncomplete` when the check was cut or could not run, and writes nothing. Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins. `strict` keeps its meaning. */
   onIncomplete?: OnIncomplete;
   /** The part of the channel name after `store:mem0:`. Default: the identity in `filters` (`user_id`, `agent_id`, `run_id`), else `default`. */
   name?: string;
@@ -88,7 +88,8 @@ export class Mem0Connector implements Connector {
   readonly platform: boolean;
   readonly limit: number;
   readonly strict: boolean;
-  readonly onIncomplete: OnIncomplete;
+  /** Undefined follows the daemon's `health.profile`: `stop` under `strict`, else `proceed`. */
+  readonly onIncomplete: OnIncomplete | undefined;
 
   constructor(memory: any, opts: Mem0Options) {
     const limit = opts.limit ?? 10_000;
@@ -102,7 +103,7 @@ export class Mem0Connector implements Connector {
     this.platform = opts.platform ?? typeof memory?.batchUpdate === 'function';
     this.limit = limit;
     this.strict = opts.strict ?? false;
-    this.onIncomplete = opts.onIncomplete ?? 'proceed';
+    this.onIncomplete = opts.onIncomplete;
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
@@ -251,9 +252,10 @@ export class Mem0Connector implements Connector {
     return Array.isArray(caps) && caps.includes('reasserts_all') ? {} : { notes: [ONE_CORRECTION] };
   }
 
-  /** `memory.add(messages, options)`, rejected with `WithsayStruck` when a message re-asserts an active erratum. */
+  /** `memory.add(messages, options)`, rejected with `WithsayStruck` when a message re-asserts an active erratum or repeats withheld content, or `metadata.source_version` is withheld. */
   async add(messages: unknown, options?: Record<string, unknown>): Promise<unknown> {
-    await refuse(this.client, texts(messages), this.session, this.strict, this.onIncomplete);
+    const [versions, malformedVersion] = versionsOf((options?.metadata ?? {}) as Record<string, unknown>);
+    await refuse(this.client, texts(messages), this.session, this.strict, this.onIncomplete, { versions, malformedVersion });
     return this.memory.add(messages, options);
   }
 

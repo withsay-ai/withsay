@@ -4,6 +4,15 @@ Thank you for helping. This file says how to build and test every part of the re
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 
+## Clone the workspace
+
+```sh
+git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
+cd withsay
+```
+
+After updating core, run `git submodule update --init --recursive`. For a change spanning repositories, follow the [repository guide](REPOSITORIES.md) and link the companion pull requests.
+
 ## What you need
 
 - Rust 1.95 or newer (the MSRV), with `clippy` and `rustfmt`, and `git` on your `PATH`
@@ -14,7 +23,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Re
 
 ## Safety first: tests never touch your real setup
 
-No test, example or manual run may use the network, an API key, a real model, your real `HOME`, `~/.claude`, `~/.codex`, `~/.config` or the OS keychain. The only network use is installing packages (`cargo`, `uv run`, `npm ci`) before the run. The full rules are in [`docs/design/contract.md`](docs/design/contract.md) §1.2. In short:
+No test, example or manual run may use the network, an API key, a real model, your real `HOME`, `~/.claude`, `~/.codex`, `~/.config` or the OS keychain. The only network use is installing packages (`cargo`, `uv run`, `npm ci`) before the run. The full rules are in [`docs/design/contract.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/contract.md) §1.2. In short:
 
 - Tests build their own paths in a temporary directory, or start the binary with `HOME`, `WITHSAY_HOME`, `XDG_CONFIG_HOME`, `WITHSAY_KEY_DIR`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` all pointing into it, and `WITHSAY_SYSTEM_CONFIG` pointing at a file that does not exist.
 - Fixture git repositories live in temporary directories, set `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` to an empty file, and use only path or `file://` remotes. GitHub tests use a local HTTP stub through `WITHSAY_GITHUB_API`.
@@ -100,19 +109,19 @@ npm ci && npm start    # if it has package.json
 uv run --locked main.py  # otherwise
 ```
 
-[`examples/README.md`](examples/README.md) lists each example and what it shows. A new example must keep the same rules: offline, scripted model, no API key, nothing written outside a temporary directory or its own `.venv/` and `node_modules/`, and it must be added to the `examples` matrix in CI.
+[`examples/README.md`](https://github.com/withsay-ai/withsay-examples/blob/main/README.md) lists each example and what it shows. A new example must keep the same rules: offline, scripted model, no API key, nothing written outside a temporary directory or its own `.venv/` and `node_modules/`, and it must be added to the `examples` matrix in CI.
 
 ## Documentation
 
-The user guide is an mdBook in [`docs/book`](docs/book); build it with `mdbook build docs/book`. The receipt format and its test vectors are in [`spec/`](spec/). If your change alters behaviour a user can see (a flag, an exit code, a verdict rule, output text), update the README, the book or the spec in the same pull request.
+The user guide is an mdBook in [`docs/book`](https://github.com/withsay-ai/withsay-docs/tree/main/book); build it with `mdbook build docs/book`. The receipt format and its test vectors are in [`spec/`](spec/). If your change alters behaviour a user can see (a flag, an exit code, a verdict rule, output text), update the README, the book or the spec in the same pull request or a linked companion pull request.
 
 ## Design changes
 
-Behaviour is specified before it is built. The design documents are in [`docs/design`](docs/design):
+Behaviour is specified before it is built. The design documents are in [`docs/design`](https://github.com/withsay-ai/withsay-docs/tree/main/design):
 
-- [`contract.md`](docs/design/contract.md): the interface contract between crates (types, seams, safety rules, acceptance tests)
-- [`frameworks.md`](docs/design/frameworks.md): library mode, the daemon protocol, framework adapters, OpenTelemetry and memory connectors
-- [`framework-apis/`](docs/design/framework-apis): notes on each third-party API an adapter is built against, with the version read
+- [`contract.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/contract.md): the interface contract between crates (types, seams, safety rules, acceptance tests)
+- [`frameworks.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/frameworks.md): library mode, the daemon protocol, framework adapters, OpenTelemetry and memory connectors
+- [`framework-apis/`](https://github.com/withsay-ai/withsay-docs/tree/main/design/framework-apis): notes on each third-party API an adapter is built against, with the version read
 
 For a change to a public interface, the receipt format, a verdict rule, the safety rules or a new adapter or connector:
 

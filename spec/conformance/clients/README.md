@@ -14,6 +14,8 @@ Every row is synthetic. Every new member is optional: a reply without it is a va
 | `restore.json` | Restore of a withheld memory when a person edited it during the hold | WP6, WP7, WP8 |
 | `recheck.json` | Store rows and the route items `reprobe` sends | WP6, WP7, WP8 |
 | `delivery.json` | `delivery_report` results and errors, and how a client decodes them | the delivery-report package |
+| `profile.json` | `health` replies and an `on_incomplete` argument, and the default each client derives from `health.profile` | the defaults-profile package |
+| `protected.json` | Inputs of `decide` (policy `verified-action/1`) and the status, reasons and item states it must give | the protected-delivery packages, Python and TypeScript |
 | `lint.py` | Standard library only. Checks shape, the word list, and recomputes every derived value | CI, WP0 |
 
 Run `python3 spec/conformance/clients/lint.py`; it exits 0 when the fixtures agree with this file.
@@ -84,6 +86,7 @@ Decoded from other replies, not fixtured here (the stub servers of WP4 and WP5 s
 | `plan_sha256`, `mode`, `replayed` | `unlearn_apply` result | the digest applied; `"bound"` or `"local"`; `true` when the same `operation_id` had already completed |
 | `truncated`, `warnings` | `unlearn_scan` result | see `scan.json` |
 | `approval` | `unlearn_apply` request | optional `{approver, policy_version, expires_at}`: the caller's declaration. The daemon does not authenticate it and refuses an `expires_at` in the past with `invalid_state` |
+| `profile` | `health` result | `"standard"` or `"strict"`; absent from a daemon that predates it. A client reads it once per connection |
 | `approval_declared` | `unlearn_apply` result, `unlearn_show` | the `approval` as recorded, with `recorded_as` `declared by the caller; not authenticated`; absent when none was sent |
 
 ## `strike.json`
@@ -155,3 +158,35 @@ reported before and nothing was signed again. `expect` is the same members as a 
 `not_found` for a hash that is no receipt of the ledger, `invalid_state` for a receipt that is not a sighting of that
 withholding, `bad_request` for a malformed field, and `unknown_op` from a daemon that predates the op, which is not read
 as a report.
+
+## `profile.json`
+
+An array of `{id, why, health, argument, expect}`. `health` is the daemon's `health` result, or
+`{"error": {"code", "message"}}`. `argument` is what the caller gave as `on_incomplete`: `"proceed"`, `"stop"`, or
+`null` when it gave nothing.
+
+The daemon's `profile` setting is `standard` (what it did before the setting existed) or `strict`, which turns on
+`require_plan_digest` in the daemon and, through `health.profile`, changes the default of `on_incomplete` in the
+clients. A client reads `health.profile` once per connection, and only when the caller gave no `on_incomplete`.
+
+The rule, which `lint.py` recomputes for every row: an explicit `argument` is the effective `on_incomplete`. Without
+one, the effective value is `stop` when `health.profile` is exactly `"strict"`, and `proceed` otherwise: a `health`
+result without the member, a value the client does not know, an error reply and an unreachable daemon are all read as
+`standard`. `expect.on_incomplete` is that value. `expect.write` is whether a guarded write goes ahead when the
+connector checks the text first and the daemon cut the scan (`{"hits": [], "truncated": true}`): `stopped` under `stop`
+(`WithsayIncomplete`), `allowed` under `proceed`. `strict` the client option keeps its meaning and is off in every row.
+
+No default is changed by these rows. The `standard` rows pin what the clients did before.
+
+## `protected.json`
+
+An array of `{name, intents, contracts, trace, result, exhausted, refused, expect}`; the rules are section 20.2 of
+`docs/design/frameworks.md`, which `lint.py` recomputes for every row. `intents` are `{operation_id, tool, target}`
+(no `scope`). `contracts` and `trace` are what `witness` is sent. `result` is the daemon's `witness` result with
+`context.min_evidence` `E3`, or `null` when there is none; ids, receipts and `trace_sha256` are placeholders, and a few
+rows edit the result (a cut guard scan, withheld content, a missing verdict). `refused` lists `[tool, value]` pairs the
+adapter refused before dispatch. `expect` is `{status, reasons, items}`: `reasons` sorted and unique, `items` one
+`{target, state}` per intent, in the order of `intents`. Run each row through `decide` with `render` equal to
+`"done: " + ",".join(item.intent.target for item in items)`: `text` is that for `deliver` and the default `fallback`
+for every other status. A row whose `expect` is `{error}` is refused before anything is decided: `decide` raises, and
+its message holds that text.

@@ -20,6 +20,8 @@ jobs:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -60,6 +62,8 @@ jobs:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
@@ -74,6 +78,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
@@ -84,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.95"
@@ -102,6 +110,8 @@ jobs:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
@@ -124,6 +134,23 @@ jobs:
         run: python3 spec/lineage/lint_cases.py
       - name: Client fixtures lint
         run: python3 spec/conformance/clients/lint.py
+      # The bench needs Python 3.12 (tools/pyproject.toml), whatever the runner image's python3 is.
+      - uses: actions/setup-python@v7
+        if: matrix.python == '3.13'
+        with:
+          python-version: "3.12"
+      # The bench run is the smoke profile only. The full challenge is not enforced on pull requests: its raw control
+      # gate is red by design (bench-nightly.yml records it).
+      - name: Benchmark tooling
+        if: matrix.python == '3.13'
+        run: |
+          python3 -m unittest discover -s tools/extract-eval
+          python3 -m unittest discover -s tools/live-stores
+          python3 scripts/audit/test_audit_pack.py
+          cd tools
+          python3 -m unittest discover -s tests
+          python3 -m withsay_bench run --out "$RUNNER_TEMP/bench-smoke" --enforce
+          python3 -m withsay_bench verify "$RUNNER_TEMP/bench-smoke" --enforce
       - name: Compatibility table check
         run: python3 docs/site/scripts/compat.py --check
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
@@ -146,6 +173,8 @@ jobs:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
@@ -220,6 +249,8 @@ jobs:
       - shell: bash
         run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay

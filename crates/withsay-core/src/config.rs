@@ -132,8 +132,43 @@ pub enum TestFormat {
     Libtest,
 }
 
+/// The defaults profile (owner action O14). `standard` is what the daemon and clients did before the setting
+/// existed. `strict` turns `require_plan_digest` on in the daemon and, through `health.profile`, makes the clients
+/// default `on_incomplete` to `stop`. Ordered loosest first, so a repository may only move it up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Profile {
+    Standard,
+    Strict,
+}
+
+/// The profile when nothing sets one. Owner action O14 is the decision to change this line to `Profile::Strict`;
+/// until then it stays `Standard` and the tests that pin the defaults keep passing.
+pub const DEFAULT_PROFILE: Profile = Profile::Standard;
+
+impl Default for Profile {
+    fn default() -> Profile {
+        DEFAULT_PROFILE
+    }
+}
+
+impl Profile {
+    fn is_default(&self) -> bool {
+        *self == DEFAULT_PROFILE
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Profile::Standard => "standard",
+            Profile::Strict => "strict",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
+    /// Skipped at `standard`, so a config that does not set it hashes as before.
+    #[serde(default, skip_serializing_if = "Profile::is_default")]
+    pub profile: Profile,
     pub policy: Policy,
     pub probes: Probes,
     pub trace: TraceCfg,
@@ -235,9 +270,17 @@ pub struct Privacy {
     pub redact: Vec<String>,
 }
 
+impl Config {
+    /// An apply must carry `expected_plan_sha256`: the explicit key, or the `strict` profile.
+    pub fn require_plan_digest(&self) -> bool {
+        self.policy.unlearn.require_plan_digest || self.profile == Profile::Strict
+    }
+}
+
 impl Default for Config {
     fn default() -> Config {
         Config {
+            profile: DEFAULT_PROFILE,
             policy: Policy {
                 strike: StrikePolicy::Propose,
                 block_stop_on: vec![Verdict::Contradicted],
@@ -303,7 +346,8 @@ pub enum ConfigError {
     Invalid { key: String, message: String },
 }
 
-const KEYS: [&str; 22] = [
+const KEYS: [&str; 23] = [
+    "profile",
     "policy.strike",
     "policy.block_stop_on",
     "policy.withheld",
@@ -456,6 +500,7 @@ fn de<T: DeserializeOwned>(v: toml::Value) -> Result<T, String> {
 fn set(c: &mut Config, key: &str, v: toml::Value) -> Result<bool, String> {
     let t = &mut c.probes.test;
     match key {
+        "profile" => c.profile = de(v)?,
         "policy.strike" => c.policy.strike = de(v)?,
         "policy.block_stop_on" => c.policy.block_stop_on = de(v)?,
         "policy.withheld" => c.policy.withheld = de(v)?,
@@ -502,6 +547,11 @@ fn tighten(c: &mut Config, base_command_set: bool, key: &str, v: toml::Value) ->
     }
     let (b, rt) = (&mut c.probes.test, &r.probes.test);
     let applied = match key {
+        // A repository may raise standard to strict, never lower it.
+        "profile" => {
+            c.profile = c.profile.max(r.profile);
+            c.profile == r.profile
+        }
         "policy.strike" => {
             if c.policy.strike == StrikePolicy::Auto && r.policy.strike == StrikePolicy::Propose {
                 c.policy.strike = StrikePolicy::Propose;
@@ -682,6 +732,50 @@ mod tests {
             &[("WITHSAY_POLICY_UNLEARN_REQUIRE_PLAN_DIGEST", "true")],
         );
         assert!(l.config.policy.unlearn.require_plan_digest);
+    }
+
+    #[test]
+    fn profile_layers_and_strict_requires_the_digest() {
+        let l = load("", "");
+        assert_eq!(l.config.profile, Profile::Standard);
+        assert!(!l.config.require_plan_digest());
+        assert!(
+            !serde_json::to_string(&l.config)
+                .unwrap()
+                .contains("profile"),
+            "the default leaves the config hash as it was"
+        );
+        let l = load("profile = \"strict\"\n", "");
+        assert_eq!(l.config.profile, Profile::Strict);
+        assert!(l.config.require_plan_digest());
+        assert!(!l.config.policy.unlearn.require_plan_digest);
+        // A repository raises standard to strict, never lowers strict.
+        let l = load("", "profile = \"strict\"\n");
+        assert_eq!(l.config.profile, Profile::Strict);
+        assert!(l.warnings.is_empty(), "{:?}", l.warnings);
+        let l = load("profile = \"strict\"\n", "profile = \"standard\"\n");
+        assert_eq!(l.config.profile, Profile::Strict);
+        assert_eq!(l.warnings.len(), 1, "{:?}", l.warnings);
+        let l = load("profile = \"standard\"\n", "profile = \"standard\"\n");
+        assert_eq!(l.config.profile, Profile::Standard);
+        assert!(l.warnings.is_empty());
+        // The environment is a later layer than the repository, so it may set either value.
+        let l = load_with("", "", &[("WITHSAY_PROFILE", "strict")]);
+        assert_eq!(l.config.profile, Profile::Strict);
+        let l = load_with(
+            "profile = \"strict\"\n",
+            "",
+            &[("WITHSAY_PROFILE", "standard")],
+        );
+        assert_eq!(l.config.profile, Profile::Standard);
+        assert!(!l.config.require_plan_digest());
+        // The explicit key still works at standard.
+        let l = load("[policy.unlearn]\nrequire_plan_digest = true\n", "");
+        assert_eq!(l.config.profile, Profile::Standard);
+        assert!(l.config.require_plan_digest());
+        // An unknown value is an error, not a silent standard.
+        let f = fixture("", "profile = \"loose\"\n", None);
+        assert!(Config::load(&f.paths, &Env::default(), &Flags::default()).is_err());
     }
 
     #[test]

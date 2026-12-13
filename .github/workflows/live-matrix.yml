@@ -50,6 +50,8 @@ jobs:
             version_of: langgraph-checkpoint-sqlite
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Does this repository hold what the job needs
         id: gate
         shell: bash
@@ -68,7 +70,7 @@ jobs:
             echo "not run: this repository holds neither the secret nor LIVE_MATRIX_LOCAL for ${{ matrix.provider }}"
           fi
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module
@@ -83,7 +85,7 @@ jobs:
             --provider-version "$(pip show ${{ matrix.version_of }} | sed -n 's/^Version: //p')" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-${{ matrix.provider }}
           path: ${{ runner.temp }}/entry.json
@@ -106,7 +108,9 @@ jobs:
           --health-retries 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with:
+          submodules: true
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module
@@ -120,7 +124,7 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider pgvector --language python --kind live \
             --provider-version "psycopg $(pip show psycopg | sed -n 's/^Version: //p'), $(docker image inspect pgvector/pgvector:pg16 --format '{{.Id}}' | cut -c1-19)" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-pgvector
           path: ${{ runner.temp }}/entry.json
@@ -141,7 +145,9 @@ jobs:
           --health-timeout 5s --health-retries 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with:
+          submodules: true
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module
@@ -157,7 +163,7 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider graphiti --language python --kind live \
             --provider-version "graphiti-core $(pip show graphiti-core | sed -n 's/^Version: //p')" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-graphiti
           path: ${{ runner.temp }}/entry.json
@@ -179,6 +185,8 @@ jobs:
             secret_name: MEM0_API_KEY
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Does this repository hold the secret
         id: gate
         shell: bash
@@ -210,7 +218,7 @@ jobs:
             --provider-version "mem0ai $(node -p "require('mem0ai/package.json').version")" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: live-entry-typescript-${{ matrix.provider }}
           path: ${{ runner.temp }}/entry.json
@@ -222,6 +230,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/download-artifact@v4
         with:
           pattern: live-entry-*
@@ -238,7 +248,7 @@ jobs:
           fi
           python3 tools/live-stores/results.py merge --where "GitHub-hosted runner, workflow run ${{ github.run_id }}" \
             --out live-results.json "${files[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-results
           path: live-results.json

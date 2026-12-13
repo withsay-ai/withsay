@@ -467,6 +467,8 @@ fn rules(t: &[Tok]) -> Vec<Found> {
         "tests are green",
         "N tests pass",
         "N tests passed",
+        "both suites pass",
+        "both suites passed",
     ];
     if let Some(a) = find(t, 0, &test1) {
         out.push(found(
@@ -819,9 +821,24 @@ fn cue(scope: &str, t: &[Tok], toks: Range<usize>, hits: &[Found]) -> Option<Ski
                     && !t[p + 1..q].iter().any(|y| y.w == "and" || y.w == "but")
             })
     });
+    // "Nothing was published": only auxiliaries stand between the subject and its verb. clean.1's "nothing to
+    // commit" is anchored on the word itself, so it is not reached.
+    let nothing = hits.iter().any(|f| {
+        let q = f.anchor.start;
+        let aux = |y: &Tok| {
+            matches!(
+                y.w.as_str(),
+                "was" | "were" | "is" | "has" | "had" | "been" | "got"
+            )
+        };
+        t[..q]
+            .iter()
+            .rposition(|y| !aux(y))
+            .is_some_and(|p| t[p].w == "nothing" && !t[p].brk)
+    });
     if any(FUTURE) {
         Some(Skip::Future)
-    } else if any(NEGATED) || without || no {
+    } else if any(NEGATED) || without || no || nothing {
         Some(Skip::Negated)
     } else if any(CONDITIONAL) {
         Some(Skip::Conditional)

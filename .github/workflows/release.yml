@@ -61,7 +61,7 @@ jobs:
           mkdir -p "stage/$name" out
           cp "target/$t/release/withsay" LICENSE NOTICE "stage/$name/"
           COPYFILE_DISABLE=1 tar -czf "out/$name.tar.gz" -C stage "$name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: files-binary-${{ matrix.target }}
           path: out/*.tar.gz
@@ -71,14 +71,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build wheel and sdist
         run: |
           python -m pip install build hatchling
           python -m build --outdir out clients/python
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: files-python
           path: out/*
@@ -98,7 +98,7 @@ jobs:
           npm run build
           mkdir -p ../../out
           npm pack --pack-destination ../../out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: files-typescript
           path: out/*.tgz
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
@@ -124,7 +124,7 @@ jobs:
           python3 scripts/release/write_manifest.py dist --root . --revision "$GITHUB_SHA" \
             --tag "$TAG" --where "github actions run $GITHUB_RUN_ID"
           python3 scripts/release/verify_manifest.py dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-files
           path: dist/*

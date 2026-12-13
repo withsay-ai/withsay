@@ -36,6 +36,7 @@ CAPABILITIES = (
     "errata_named",
     "uncovered_text",
     "delivery_report",
+    "version_guard",
 )
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _OP_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -70,6 +71,7 @@ class StubServer:
         self.capabilities: list[str] = list(CAPABILITIES)
         self.plan_sha256 = "a" * 64
         self.require_plan_digest = False
+        self.profile: str | None = None  # `health.profile`; None leaves the member out, as an older daemon does
         self._applied: dict[str, tuple[str, str]] = {}  # operation_id -> (draft, digest)
         self._reported: dict[str, dict[str, Any]] = {}  # sighting -> the newest delivery report
         self.token = secrets.token_hex(32) if tcp else None
@@ -316,9 +318,10 @@ class StubServer:
         return out
 
     def _health(self, _p: dict[str, Any]) -> dict[str, Any]:
-        return {"version": "0.4.0", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
-                "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1],
-                "capabilities": list(self.capabilities)}  # fmt: skip
+        out = {"version": "0.4.0", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
+               "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1],
+               "capabilities": list(self.capabilities)}  # fmt: skip
+        return out if self.profile is None else {**out, "profile": self.profile}
 
 
 def _check_approval(a: Any) -> None:

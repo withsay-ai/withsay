@@ -25,19 +25,34 @@ from withsay.testing import Daemon, find_conformance
 SESSION = "conformance"  # scenario 19's session
 I = r'"[A-Za-z_][A-Za-z0-9_]{0,62}"'  # noqa: E741
 T = rf"(?:{I}\.)?{I}"
+# what a write requires to be as it was read (frameworks.md §20.3): metadata as JSON, the vector as text
+JSONB = rf"CAST\({I} AS jsonb\) = CAST\(%s AS jsonb\)"
+UNCHANGED = (
+    rf" WHERE {I} = %s AND {I} = %s AND (?:{JSONB}|{I} IS NULL)"
+    rf"(?: AND (?:CAST\({I} AS text\) = %s|{I} IS NULL))?(?: AND {I} = %s)*"
+)
 SHAPES = {
     "scan": re.compile(
         rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T}"
         rf"(?: WHERE {I} [=>] %s(?: AND {I} [=>] %s)*)? ORDER BY {I} LIMIT %s"
     ),
     "get": re.compile(rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T} WHERE {I} = %s(?: AND {I} = %s)*"),
-    "update": re.compile(
-        rf"UPDATE {T} SET {I} = %s, {I} = %s(?:, {I} = %s)? WHERE {I} = %s AND {I} = %s(?: AND {I} = %s)*"
-    ),
-    "delete": re.compile(rf"DELETE FROM {T} WHERE {I} = %s AND {I} = %s(?: AND {I} = %s)*"),
+    "update": re.compile(rf"UPDATE {T} SET {I} = %s, {I} = %s(?:, {I} = %s)?" + UNCHANGED),
+    "delete": re.compile(rf"DELETE FROM {T}" + UNCHANGED),
     "insert": re.compile(rf"INSERT INTO {T} \({I}(?:, {I})*\) VALUES \(%s(?:, %s)*\)"),
 }
 VECTOR = "embedding"
+
+
+def jsonb(value: str | None) -> str | None:
+    """PostgreSQL's `jsonb` equality for sqlite, whose own `CAST(x AS jsonb)` is a number: key order and spacing do
+    not matter."""
+    if value is None:
+        return None
+    try:
+        return json.dumps(json.loads(value), sort_keys=True)
+    except ValueError:
+        return value
 
 
 class Jsonb:
@@ -82,12 +97,15 @@ class FakeCursor:
             raise sqlite3.IntegrityError(f'null value in column "{VECTOR}" violates not-null constraint')
         bound = [p.obj if isinstance(p, Jsonb) else p for p in params]
         bound = [json.dumps(p) if isinstance(p, dict) else p for p in bound]
+        sqlite_sql = re.sub(rf"CAST\(({I}) AS jsonb\) = CAST\(%s AS jsonb\)", r"jsonb(\1) = jsonb(?)", sql)
         try:
-            cur = pg.db.execute(sql.replace("%s", "?"), bound)
+            cur = pg.db.execute(sqlite_sql.replace("%s", "?"), bound)
         except sqlite3.Error:
             pg.poisoned = True
             raise
         self.rowcount = cur.rowcount
+        if kind in ("update", "delete"):
+            pg.rowcounts.append(cur.rowcount)
         rows = cur.fetchall()
         if kind in ("scan", "get") and pg.meta_as == "dict":  # as a jsonb reader returns it
             rows = [(r[0], r[1], None if r[2] is None else json.loads(r[2]), *r[3:]) for r in rows]
@@ -103,6 +121,8 @@ class FakePg:
 
     def __init__(self, table: str = "items", *, int_ids: bool = False, meta_as: str = "str", pk: bool = True) -> None:
         self.db = sqlite3.connect(":memory:")
+        self.db.create_function("jsonb", 1, jsonb, deterministic=True)
+        self.rowcounts: list[int] = []  # affected rows of every UPDATE and DELETE
         self.db.execute("ATTACH DATABASE ':memory:' AS app")
         self.table = table
         idtype = ("INTEGER" if int_ids else "TEXT") + (" PRIMARY KEY" if pk else "")

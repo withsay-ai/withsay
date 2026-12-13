@@ -336,3 +336,39 @@ def test_unencodable_request_is_a_withsay_error() -> None:
     with pytest.raises(WithsayError) as e:
         encode("r1", "witness", {"claims": [object()]}, None)
     assert e.value.code == "bad_request"
+
+
+def test_profile_is_read_once_per_connection_and_defaults_to_standard() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        assert c.profile() == "standard" and len(stub.ops("health")) == 1  # no member: standard
+        stub.profile = "strict"
+        assert c.profile() == "standard" and len(stub.ops("health")) == 1  # kept for the connection
+        stub.drop_connections()
+        c.health()  # the old connection is found broken and a new one opened
+        assert c.profile() == "strict"  # a new connection reads it again
+        assert c.profile() == "strict" and len(stub.ops("health")) == 3
+        stub.profile = "lenient"
+        stub.drop_connections()
+        c.health()
+        assert c.profile() == "standard"  # only the exact value `strict` is strict
+
+
+def test_an_unreachable_daemon_is_standard_and_asked_again() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.on("health", lambda _p: (_ for _ in ()).throw(WithsayError("internal", "no")))
+        assert c.profile() == "standard"
+        stub.profile = "strict"
+        stub.handlers["health"] = stub._health  # the daemon recovers
+        assert c.profile() == "strict"
+
+
+def test_async_client_reads_the_profile_once() -> None:
+    async def run() -> tuple[str, str, int]:
+        with StubServer() as stub:
+            stub.profile = "strict"
+            c = AsyncClient(stub.endpoint)
+            first, second = await c.profile(), await c.profile()
+            await c.close()
+            return first, second, len(stub.ops("health"))
+
+    assert asyncio.run(run()) == ("strict", "strict", 1)

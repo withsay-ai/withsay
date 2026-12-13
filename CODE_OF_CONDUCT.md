@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement (the project maintainer) through GitHub issues at <https://github.com/rushabh31/withsay.ai/issues>. If a report should not be public, open an issue that asks the maintainer for a private channel and leave the details out of it. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement (the project maintainer) through GitHub issues at <https://github.com/withsay-ai/withsay/issues>. If a report should not be public, open an issue that asks the maintainer for a private channel and leave the details out of it. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

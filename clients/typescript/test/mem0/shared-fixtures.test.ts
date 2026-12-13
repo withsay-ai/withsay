@@ -6,6 +6,7 @@ import { describe, test } from 'node:test';
 import { Client, WithsayError, WithsayIncomplete } from 'withsay';
 import { Mem0Connector, WithsayStruck } from 'withsay/mem0';
 import { CONFORMANCE_DIR, StubServer, type Handler } from 'withsay/testing';
+import { healthOf, PROFILE_ROWS } from '../fixtures.js';
 import { FakeMemory, FakePlatform } from './fakes.js';
 
 type Wire = Record<string, any>;
@@ -186,4 +187,27 @@ describe('scan.json write column', () => {
       await r.close();
     }
   });
+});
+
+describe('profile.json through the connector', () => {
+  for (const row of PROFILE_ROWS) {
+    test(row.id, async () => {
+      const mem = new FakeMemory();
+      const handlers = { health: healthOf(row), unlearn_scan: () => ({ hits: [], truncated: true }) };
+      const r = await rig(mem, [], { handlers, onIncomplete: row.argument ?? undefined });
+      try {
+        for (const n of [1, 2]) {
+          const add = r.conn.add('some text', { userId: 'u1' });
+          if (row.expect.write === 'allowed') await add;
+          else await assert.rejects(add, WithsayIncomplete);
+          assert.equal(mem.callsTo('add').length, row.expect.write === 'allowed' ? n : 0);
+        }
+        // An error reply is not kept, so it is asked again; any other reply is kept for the connection.
+        const asked = r.stub.requests.filter((q) => q.op === 'health').length;
+        assert.equal(asked, row.argument === null ? (row.health.error ? 2 : 1) : 0);
+      } finally {
+        await r.close();
+      }
+    });
+  }
 });

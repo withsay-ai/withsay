@@ -1109,6 +1109,218 @@
           "recorded_as": "declared by the caller; not authenticated"
         }
       }
+    },
+    {
+      "name": "scan versions: the text holds no marker and one of two source versions is withheld",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Renewal terms follow the pricing memo."
+        ],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "globex-pricing@v2",
+          "globex-pricing@v1"
+        ]
+      },
+      "result": {
+        "hits": [],
+        "version_hits": [
+          {
+            "version": 1,
+            "id": "W-0042"
+          }
+        ],
+        "generation": 7,
+        "reply": "refused"
+      }
+    },
+    {
+      "name": "scan versions: texts is empty and the source version alone is checked",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "globex-pricing@v1"
+        ]
+      },
+      "result": {
+        "hits": [],
+        "version_hits": [
+          {
+            "version": 0,
+            "id": "W-0042"
+          }
+        ],
+        "generation": 7,
+        "reply": "refused"
+      }
+    },
+    {
+      "name": "scan versions: a marker in the text and a source version held by two withholdings",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Yes, you get the 15% loyalty discount for Globex on this renewal."
+        ],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "globex-pricing@v1"
+        ]
+      },
+      "result": {
+        "hits": [
+          {
+            "text": 0,
+            "id": "W-0042",
+            "marker": 0,
+            "range": [
+              17,
+              48
+            ]
+          }
+        ],
+        "version_hits": [
+          {
+            "version": 0,
+            "id": "W-0042"
+          },
+          {
+            "version": 0,
+            "id": "W-0043"
+          }
+        ],
+        "generation": 9,
+        "reply": "refused"
+      }
+    },
+    {
+      "name": "scan versions: no active withholding holds the source version",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Renewal terms follow the pricing memo."
+        ],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "globex-pricing@v3"
+        ]
+      },
+      "result": {
+        "hits": [],
+        "generation": 7
+      }
+    },
+    {
+      "name": "scan versions: 65 versions",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "globex-pricing@v1",
+          "globex-pricing@v2",
+          "globex-pricing@v3",
+          "globex-pricing@v4",
+          "globex-pricing@v5",
+          "globex-pricing@v6",
+          "globex-pricing@v7",
+          "globex-pricing@v8",
+          "globex-pricing@v9",
+          "globex-pricing@v10",
+          "globex-pricing@v11",
+          "globex-pricing@v12",
+          "globex-pricing@v13",
+          "globex-pricing@v14",
+          "globex-pricing@v15",
+          "globex-pricing@v16",
+          "globex-pricing@v17",
+          "globex-pricing@v18",
+          "globex-pricing@v19",
+          "globex-pricing@v20",
+          "globex-pricing@v21",
+          "globex-pricing@v22",
+          "globex-pricing@v23",
+          "globex-pricing@v24",
+          "globex-pricing@v25",
+          "globex-pricing@v26",
+          "globex-pricing@v27",
+          "globex-pricing@v28",
+          "globex-pricing@v29",
+          "globex-pricing@v30",
+          "globex-pricing@v31",
+          "globex-pricing@v32",
+          "globex-pricing@v33",
+          "globex-pricing@v34",
+          "globex-pricing@v35",
+          "globex-pricing@v36",
+          "globex-pricing@v37",
+          "globex-pricing@v38",
+          "globex-pricing@v39",
+          "globex-pricing@v40",
+          "globex-pricing@v41",
+          "globex-pricing@v42",
+          "globex-pricing@v43",
+          "globex-pricing@v44",
+          "globex-pricing@v45",
+          "globex-pricing@v46",
+          "globex-pricing@v47",
+          "globex-pricing@v48",
+          "globex-pricing@v49",
+          "globex-pricing@v50",
+          "globex-pricing@v51",
+          "globex-pricing@v52",
+          "globex-pricing@v53",
+          "globex-pricing@v54",
+          "globex-pricing@v55",
+          "globex-pricing@v56",
+          "globex-pricing@v57",
+          "globex-pricing@v58",
+          "globex-pricing@v59",
+          "globex-pricing@v60",
+          "globex-pricing@v61",
+          "globex-pricing@v62",
+          "globex-pricing@v63",
+          "globex-pricing@v64",
+          "globex-pricing@v65"
+        ]
+      },
+      "result": {
+        "error": {
+          "code": "bad_request",
+          "message": "params.versions: at most 64 strings of 1 to 4096 bytes"
+        }
+      }
+    },
+    {
+      "name": "scan versions: a version of 4097 bytes (2049 characters)",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [],
+        "session": "ops-1",
+        "record": true,
+        "site": "write_back",
+        "versions": [
+          "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx"
+        ]
+      },
+      "result": {
+        "error": {
+          "code": "bad_request",
+          "message": "params.versions: at most 64 strings of 1 to 4096 bytes"
+        }
+      }
     }
   ],
   "errors": [

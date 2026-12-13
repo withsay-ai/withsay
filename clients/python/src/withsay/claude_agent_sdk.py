@@ -22,7 +22,8 @@ whose message repeats withheld content does (`None` acts as "block"; "off" also 
 the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
 reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
 
-`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a Stop whose `WitnessResult.unresolved` is not
+`on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
+argument wins): under "stop", a Stop whose `WitnessResult.unresolved` is not
 empty (the guard was cut or did not run in full) is blocked as a contradicted one is, with "the check of this answer
 was cut or unavailable: <why>; it is held until the check completes", while retries remain. After them the hook raises
 `WithsayIncomplete`; the CLI decides what a hook error does, so this adapter cannot promise the answer is held. A
@@ -46,7 +47,8 @@ except ImportError as e:  # pragma: no cover
 
 from . import __version__
 from ._proto import WithsayError, WithsayIncomplete, WitnessResult
-from ._strike import check_policy, gated, injected_text
+from ._sessions import SessionMap
+from ._strike import astop_on_incomplete, check_policy, gated, injected_text
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -60,7 +62,7 @@ TESTED_WITH = "claude-agent-sdk 0.2.191 (CLI 2.1.341)"
 CAPABILITIES = frozenset({"send_back", "errata_inject", "writeback"})
 HARNESS = "claude-agent-sdk"
 
-_last: dict[str, WitnessResult] = {}
+_last: SessionMap[WitnessResult] = SessionMap()
 
 
 def last_result(session_id: str) -> WitnessResult | None:
@@ -99,7 +101,7 @@ def withsay_hooks(
     write_args: tuple[str, ...] = ("content", "new_string"),
     withheld: str | None = None,
     withhold_context: bool = False,
-    on_incomplete: str = "proceed",
+    on_incomplete: str | None = None,
 ) -> dict[HookEvent, list[HookMatcher]]:
     """Value for `ClaudeAgentOptions(hooks=...)`. Options as in frameworks.md §7.3."""
     check_policy(withheld)
@@ -109,7 +111,7 @@ def withsay_hooks(
         raise ValueError('on_exhausted must be "allow": a Claude Agent SDK hook cannot raise into the caller')
     if errata_scope not in ("session", "all"):
         raise ValueError('errata_scope must be "session" or "all"')
-    if on_incomplete not in ("proceed", "stop"):
+    if on_incomplete not in (None, "proceed", "stop"):
         raise ValueError('on_incomplete must be "proceed" or "stop"')
     # 5 s: the default tiers include tier-1 probes (up to 1.5 s) before recording.
     h = _Hooks(client or Client(timeout=5.0), resumed, tiers, session, max_retries, strict, errata_scope,
@@ -143,13 +145,13 @@ class _Hooks:
         write_tools: tuple[str, ...],
         write_args: tuple[str, ...],
         withheld: str | None,
-        on_incomplete: str,
+        on_incomplete: str | None,
     ) -> None:
         self.withheld, self.on_incomplete = withheld, on_incomplete
         self.client, self.resumed, self.tiers, self.session = client, resumed, tiers, session
         self.max_retries, self.strict, self.errata_scope, self.tools = max_retries, strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
-        self.recorders: dict[str, TraceRecorder] = {}
+        self.recorders: SessionMap[TraceRecorder] = SessionMap()
         self.injected: dict[str, str] = {}  # last errata text injected, per session
         self.compacted: set[str] = set()  # sessions with a PreCompact since the last injection
         self.retries: dict[tuple[str, str, str | None], int] = {}
@@ -255,7 +257,8 @@ class _Hooks:
             return {}
         _last[sid] = result = gated(result, self.withheld)
         key = (sid, turn or f"#{self.prompts.get(sid, 0)}", agent)
-        why = "; ".join(result.unresolved) if self.on_incomplete == "stop" else ""
+        stop = bool(result.unresolved) and await astop_on_incomplete(self.client, self.on_incomplete)
+        why = "; ".join(result.unresolved) if stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = result.instruction or (held if why else None)
         if instruction is None:

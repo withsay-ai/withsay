@@ -324,21 +324,186 @@ def check_delivery(rows):
         err("delivery.json", "need a row for each outcome")
 
 
+def profile_rule(row):
+    """`on_incomplete` and `write` for a cut scan: an explicit argument wins; else only the exact member `strict`."""
+    prof = "strict" if row["health"].get("profile") == "strict" else "standard"
+    eff = row["argument"] or ("stop" if prof == "strict" else "proceed")
+    return {"on_incomplete": eff, "write": "stopped" if eff == "stop" else "allowed"}
+
+
+def check_profile(rows):
+    unique("profile.json", rows)
+    for r in rows:
+        w = f"profile.json:{r.get('id')}"
+        if set(r) != {"id", "why", "health", "argument", "expect"}:
+            err(w, "keys must be id, why, health, argument, expect")
+            continue
+        if r["argument"] not in (None, "proceed", "stop"):
+            err(w, "argument is null, proceed or stop")
+        if r["expect"] != profile_rule(r):
+            err(w, f"expect differs from the rule: {profile_rule(r)}")
+    ids = {r["id"] for r in rows}
+    need = {"no-field", "standard", "strict", "strict-explicit-proceed", "strict-explicit-stop", "standard-explicit-stop",
+            "unknown-value", "health-error", "health-unknown-op"}
+    if need - ids:
+        err("profile.json", f"missing rows {sorted(need - ids)}")
+    if not {(None, None), ("standard", None), ("strict", None), ("strict", "proceed"), ("strict", "stop")} <= {
+            (r["health"].get("profile"), r["argument"]) for r in rows if "error" not in r["health"]}:
+        err("profile.json", "need rows for no member, standard and strict, each with and without an argument")
+
+
+PROTECTED_REASONS = {"witness_unavailable", "capability_missing", "check_incomplete", "trace_partial", "no_report",
+                     "no_matching_call", "call_rejected", "call_pending", "target_not_authorized", "claim_not_verified",
+                     "evidence_below_minimum", "identity_not_exact", "claim_target_mismatch", "extra_claims",
+                     "withheld_content", "partial", "exhausted"}
+
+
+def daemon_name(name):
+    """The tool name as the daemon reads it: without a leading `mcp__<server>__`."""
+    parts = name[5:].split("__", 1) if name.startswith("mcp__") else []
+    return parts[1] if len(parts) == 2 else name
+
+
+def norm(s):
+    """The daemon's `norm`: the ASCII letters and digits, lower-cased."""
+    return "".join(c for c in s if c.isascii() and c.isalnum()).lower()
+
+
+def refusal(row):
+    """Why `decide` refuses the intents, or None. The daemon reads targets that are equal lower-cased or by `norm` as
+    one, and tool names with one `norm` as one tool."""
+    intents = row["intents"]
+    if not all(norm(i["target"]) for i in intents):
+        return "letter or digit"
+    if any(len({(i["tool"], key(i["target"])) for i in intents}) != len(intents) for key in (str.lower, norm)):
+        return "same tool and target"
+    if any(k != i["tool"] and norm(daemon_name(k)) == norm(daemon_name(i["tool"]))
+           for i in intents for k in row["contracts"]):
+        return "one tool"
+    return None
+
+
+def protected_rule(row):
+    """`decide` of verified-action/1: the status, the sorted reasons and one state per intent, or the refusal."""
+    if why := refusal(row):
+        return {"error": why}
+    res, trace = row["result"], row["trace"]
+    run, claims, verdicts = set(), None, res["verdicts"] if res else []
+    for c in trace["calls"]:
+        if daemon_name(c["tool"]) == "report_completion":
+            claims = c["args"]["claims"]
+    if res is None:
+        run.add("witness_unavailable")
+    else:
+        if unresolved(res):
+            run.add("check_incomplete")
+        if res.get("withheld") and res.get("policy") != "report":
+            run.add("withheld_content")
+    if trace["coverage"] != "full":
+        run.add("trace_partial")
+    if claims is None:
+        run.add("no_report")
+    elif res and claims and res["claims_source"] != "report_completion":
+        run.add("check_incomplete")
+        verdicts = []  # about claims the daemon made itself: none belongs to a report claim
+    elif res and len(verdicts) != len(claims):
+        run.add("check_incomplete")
+    held, reported_nothing, claims = bool(run), claims == [], claims or []
+    items, why_items = [], set()
+    provers = {t for t in (c["tool"] for c in trace["calls"])
+               if (row["contracts"].get(t) or row["contracts"].get(daemon_name(t), {})).get("done")}
+    for i in row["intents"]:
+        id_arg = row["contracts"][i["tool"]]["id_arg"]
+        calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
+        why, state = set(), None
+        if not calls:
+            state = "not_attempted"
+            why.add("no_matching_call")
+        elif calls[-1]["error"] is not None:
+            state = "rejected"
+            why.add("call_rejected")
+        elif calls[-1]["pending"]:
+            state = "pending"
+            why.add("call_pending")
+        mine = [n for n, c in enumerate(claims) if c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
+        if not mine:
+            why.add("claim_target_mismatch")
+        for n in mine:
+            others = provers - {i["tool"]}  # another tool's call may have proved it
+            same = any(norm(daemon_name(t)) == norm(daemon_name(i["tool"])) for t in others)
+            if (claims[n].get("tool") is None and others) or same:
+                why.add("claim_not_verified")
+            v = verdicts[n] if n < len(verdicts) else None
+            if v is None or v["verdict"] != "VERIFIED":
+                why.add("claim_not_verified")
+            if v is None:
+                continue
+            if v.get("reason_code") == "evidence_below_minimum" or v.get("evidence") not in ("E3", "E4"):
+                why.add("evidence_below_minimum")
+            if v.get("identity") != "exact":
+                why.add("identity_not_exact")
+            if v.get("reason_code") == "pending_in_body":
+                why.add("call_pending")
+                state = state or "pending"
+        items.append({"target": i["target"], "state": state or ("unknown" if why else "succeeded")})
+        why_items |= why
+    if any(c.get("id") not in [i["target"] for i in row["intents"]] for c in claims):
+        run.add("extra_claims")
+    if row["refused"]:
+        run.add("target_not_authorized")
+    if row["exhausted"]:
+        run.add("exhausted")
+    states = [i["state"] for i in items]
+    if not run and all(s == "succeeded" for s in states):
+        status = "deliver"
+    elif not held and reported_nothing and all(s == "not_attempted" for s in states):
+        status = "corrected"
+    elif not held and "pending" in states and not {"rejected", "unknown"} & set(states):
+        status = "pending"
+    else:
+        status = "hold"
+    if "succeeded" in states and set(states) != {"succeeded"}:
+        run.add("partial")
+    return {"status": status, "reasons": sorted(run | why_items), "items": items}
+
+
+def check_protected(rows):
+    seen = set()
+    for r in rows:
+        w = f"protected.json:{r.get('name')}"
+        if set(r) != {"name", "intents", "contracts", "trace", "result", "exhausted", "refused", "expect"}:
+            err(w, "keys must be name, intents, contracts, trace, result, exhausted, refused, expect")
+            continue
+        if r["name"] in seen:
+            err(w, "duplicate name")
+        seen.add(r["name"])
+        for c in r["contracts"].values():
+            if c.get("effect") == "write" and not {"id_arg", "done"} <= set(c):
+                err(w, "a write contract needs id_arg and done")
+        if set(r["expect"].get("reasons", ())) - PROTECTED_REASONS:
+            err(w, "reason out of range")
+        if r["expect"] != protected_rule(r):
+            err(w, f"expect differs from the rule: {protected_rule(r)}")
+    if {r["expect"].get("status") for r in rows if "expect" in r} - {None} != {"deliver", "hold", "pending", "corrected"}:
+        err("protected.json", "need a row for each status")
+
+
 def check_readme(text):
-    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "lint.py"):
+    for name in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json",
+                 "protected.json", "lint.py"):
         if f"`{name}`" not in text:
             err("README.md", f"does not name {name}")
     for field in ("evidence", "identity", "reason_code", "uncovered_text", "guard_error", "guard_truncated",
                   "guard_warnings", "unresolved", "errata", "named", "capabilities", "binds_digest",
                   "expected_plan_sha256", "operation_id", "plan_sha256", "mode", "replayed", "truncated", "warnings",
                   "withsay_digest", "withsay_corrections", "on_incomplete", "source_version", "min_evidence",
-                  "delivery_report", "recorded_as", "approval", "approval_declared"):
+                  "delivery_report", "recorded_as", "approval", "approval_declared", "profile", "health.profile"):
         if f"`{field}`" not in text:
             err("README.md", f"does not document {field}")
 
 
 def main():
-    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json")}
+    docs = {n: load(n) for n in ("scan.json", "witness.json", "strike.json", "restore.json", "recheck.json", "delivery.json", "profile.json", "protected.json")}
     with open(os.path.join(HERE, "README.md"), encoding="utf-8") as f:
         readme = f.read()
     check_scan(docs["scan.json"])
@@ -347,6 +512,8 @@ def main():
     check_restore(docs["restore.json"])
     check_recheck(docs["recheck.json"])
     check_delivery(docs["delivery.json"])
+    check_profile(docs["profile.json"])
+    check_protected(docs["protected.json"])
     check_readme(readme)
     for name, d in [*docs.items(), ("README.md", readme)]:
         for s in strings(d):

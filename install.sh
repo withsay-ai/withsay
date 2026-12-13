@@ -42,7 +42,7 @@ case "$version" in
   *) version="v$version" ;;
 esac
 [ -n "$prefix" ] || die "no prefix: set --prefix, or HOME"
-[ -n "$base" ] || base="https://github.com/rushabh31/withsay.ai/releases/download/$version"
+[ -n "$base" ] || base="https://github.com/withsay-ai/withsay/releases/download/$version"
 
 if [ -n "$target" ]; then
   candidates=$target

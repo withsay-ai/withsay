@@ -27,7 +27,8 @@ Limits:
    under one, and the report line says so. Graphiti stores only primitive attribute values, so the list
    `withsay_corrections` is stored as a JSON string and decoded on read (`Item.metadata` carries the list).
 8. A write waits when its check was cut or did not run in full only with `on_incomplete="stop"`
-   (`WithsayIncomplete`); the default `"proceed"` writes as before. `strict` keeps its meaning.
+   (`WithsayIncomplete`); the default `"proceed"` writes as before, unless the daemon reports `profile: strict`, which
+   makes `"stop"` the default; an explicit argument wins. `strict` keeps its meaning.
 9. Not atomic. Just before each save the edge is read again (`graphiti.edges.entity.get_by_uuids`) and skipped as
    `"changed"` if any field the save writes back differs from the scan; a write landing between that read and the
    save (`SET e = $edge_data` replaces the whole map) is still lost.
@@ -67,6 +68,7 @@ from ._strike import (
     Report,
     Undo,
     WithsayStruck,
+    astop_on_incomplete,
     check_on_incomplete,
     correction_ids,
     intact,
@@ -116,7 +118,7 @@ class GraphitiConnector:
         client: AsyncClient | None = None,
         limit: int = 10_000,
         strict: bool = False,
-        on_incomplete: OnIncomplete = "proceed",
+        on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Any] | None = None,
     ) -> None:
@@ -125,7 +127,7 @@ class GraphitiConnector:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
-        self.on_incomplete: OnIncomplete = on_incomplete
+        self.on_incomplete: OnIncomplete | None = on_incomplete
         self.graphiti = graphiti
         self.group_ids = list(group_ids)
         self.session = session
@@ -344,7 +346,7 @@ class GraphitiConnector:
     async def _refuse(self, texts: Iterable[Any]) -> None:
         """`_strike.refuse` over `AsyncClient`: an erratum first, then withheld content; a non-`str` text is skipped.
         Under `on_incomplete="stop"` a check that did not run in full and found nothing raises `WithsayIncomplete`."""
-        stop = self.on_incomplete == "stop"
+        stop = await astop_on_incomplete(self.client, self.on_incomplete)
         hit = None
         hits: tuple[Hit, ...] = ()
         unresolved: list[str] = []

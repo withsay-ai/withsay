@@ -1,0 +1,9 @@
+[submodule "docs"]
+	path = docs
+	url = https://github.com/withsay-ai/withsay-docs.git
+[submodule "examples"]
+	path = examples
+	url = https://github.com/withsay-ai/withsay-examples.git
+[submodule "tools"]
+	path = tools
+	url = https://github.com/withsay-ai/withsay-bench.git

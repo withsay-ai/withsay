@@ -894,6 +894,7 @@ impl Engine {
         let (_, signer) = self
             .initialised()
             .ok_or_else(|| internal("withsay is not initialised here (run withsay init)"))?;
+        let profile = self.config()?.config.profile.as_str(); // read before the ledger lock is taken
         let _g = lock();
         let (_, ledger) = self.ledger()?;
         Ok(json!({
@@ -906,9 +907,10 @@ impl Engine {
             "tiers": if self.is_git() { vec![0, 1] } else { vec![0] },
             "capabilities": [
                 "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
-                "errata_named", "uncovered_text", "delivery_report",
+                "errata_named", "uncovered_text", "delivery_report", "version_guard",
             ],
             "ledger_wait_ms": ledger_wait(),
+            "profile": profile,
         }))
     }
 }

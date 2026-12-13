@@ -27,7 +27,8 @@ placeholder over matched spans, so the state and the next model call hold the pl
 tool returned. A `Command` a tool returns is not scanned there: the request scan still covers its messages. A daemon
 failure leaves the text as it is (one warning), or raises under `strict`.
 
-`on_incomplete="proceed" | "stop"` (default "proceed"): under "stop", a final answer whose
+`on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
+argument wins): under "stop", a final answer whose
 `WitnessResult.unresolved` is not empty (the guard was cut or did not run in full) is sent back as a contradicted one
 is, with "the check of this answer was cut or unavailable: <why>; it is held until the check completes". After
 `max_retries` the middleware raises `WithsayIncomplete`, whatever `on_exhausted` says. A streamed answer has already
@@ -55,7 +56,8 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._strike import check_policy, gated, injected_text, rewrite_withheld
+from ._sessions import SessionMap
+from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld, stop_on_incomplete
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -110,11 +112,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         write_args: tuple[str, ...] = ("content", "new_string"),
         withheld: str | None = None,
         withhold_context: bool = False,
-        on_incomplete: str = "proceed",
+        on_incomplete: str | None = None,
     ) -> None:
         super().__init__()
         check_policy(withheld)
-        if on_incomplete not in ("proceed", "stop"):
+        if on_incomplete not in (None, "proceed", "stop"):
             raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
             raise ValueError('on_exhausted must be "allow" or "raise"')
@@ -126,9 +128,9 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self.write_tools, self.write_args = write_tools, write_args
         self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
         self.tools = [report_completion]
-        self._recorders: dict[str, TraceRecorder] = {}
+        self._recorders: SessionMap[TraceRecorder] = SessionMap()
         self._generated: set[str] = set()  # sessions with no thread id: dropped once their run is released
-        self._last: dict[str, WitnessResult] = {}
+        self._last: SessionMap[WitnessResult] = SessionMap()
         self._latest: WitnessResult | None = None
 
     @property
@@ -359,12 +361,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
             "tiers": self.tiers,
         }  # fmt: skip
 
-    def _decide(self, state: WithsayState, result: WitnessResult | None) -> dict[str, Any] | None:
+    def _decide(self, state: WithsayState, result: WitnessResult | None, stop: bool) -> dict[str, Any] | None:
         sid = state.get("withsay_session") or ""
         if result is not None:
             result = gated(result, self.withheld)
             self._last[sid] = self._latest = result
-        why = "; ".join(result.unresolved) if result is not None and self.on_incomplete == "stop" else ""
+        why = "; ".join(result.unresolved) if result is not None and stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = None if result is None else result.instruction or (held if why else None)
         if result is None or instruction is None:
@@ -395,14 +397,19 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         last = self._final(state)
         if last is None:
             return None
-        return self._decide(state, self._sync("witness", **self._witness_args(state, last)))
+        result = self._sync("witness", **self._witness_args(state, last))
+        stop = result is not None and bool(result.unresolved) and stop_on_incomplete(self.client, self.on_incomplete)
+        return self._decide(state, result, stop)
 
     @hook_config(can_jump_to=["model"])
     async def aafter_model(self, state: WithsayState, runtime: Runtime[Any]) -> dict[str, Any] | None:
         last = self._final(state)
         if last is None:
             return None
-        return self._decide(state, await self._async("witness", **self._witness_args(state, last)))
+        result = await self._async("witness", **self._witness_args(state, last))
+        stop = result is not None and bool(result.unresolved)
+        stop = stop and await astop_on_incomplete(self.client, self.on_incomplete)
+        return self._decide(state, result, stop)
 
 
 __all__ = ["CAPABILITIES", "HARNESS", "TESTED_WITH", "WithsayMiddleware", "WithsayState", "report_completion"]

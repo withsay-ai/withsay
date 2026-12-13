@@ -9,3 +9,4 @@ node_modules/
 dist/
 __pycache__/
 *.egg-info/
+CLAUDE.local.md

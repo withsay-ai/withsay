@@ -13,7 +13,7 @@ withsay is pre-release software. Only the `main` branch is supported: fixes land
 
 Please report security problems privately, not in a public issue, pull request or discussion.
 
-Use GitHub's private vulnerability reporting: open <https://github.com/rushabh31/withsay.ai/security/advisories/new> (or the repository's **Security** tab, then **Report a vulnerability**). Include what you found, the commit you tested, steps to reproduce, and what an attacker gains.
+Use GitHub's private vulnerability reporting: open <https://github.com/withsay-ai/withsay/security/advisories/new> (or the repository's **Security** tab, then **Report a vulnerability**). Include what you found, the commit you tested, steps to reproduce, and what an attacker gains.
 
 If private reporting is not available, open a public issue that only asks the maintainer for a private channel, with no details of the problem.
 

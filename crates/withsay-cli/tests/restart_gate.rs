@@ -1114,9 +1114,10 @@ fn every_generated_sequence_stays_inside_its_bounds() {
 
 // ------------------------------------------------------------------------------------------ defects the gate found
 //
-// Each is the smallest sequence that shows what the gate printed, kept as a named test and marked `#[ignore]`; this
-// package changes no product code. The first is a state a plain kill can leave (the ledger written, the vault write
-// not yet made). The second needs the vault to have been written before the ledger was durable.
+// Each is the smallest sequence that shows what the gate printed. The first is a state a plain kill can leave (the
+// ledger written, the vault write not yet made); `unlearn_restore` now finds the receipt it signed and uses it, and
+// the test runs by default. The second is kept `#[ignore]`: it needs the vault ahead of the ledger, and every op
+// writes the ledger first, so only a ledger put back from an older copy reaches it; it is not a kill.
 
 fn pinned(items: usize, file: bool, fault: Fault) -> Cfg {
     Cfg {
@@ -1130,7 +1131,6 @@ fn pinned(items: usize, file: bool, fault: Fault) -> Cfg {
 }
 
 #[test]
-#[ignore = "found by the gate: a restore whose file receipt is in the ledger but whose vault write was not made signs the file receipt again"]
 fn a_restore_cut_before_the_vault_write_does_not_sign_the_file_receipt_again() {
     let mut r = Run::new(pinned(1, true, Fault::VaultBehind));
     assert!(r.plan());
@@ -1144,7 +1144,7 @@ fn a_restore_cut_before_the_vault_write_does_not_sign_the_file_receipt_again() {
 }
 
 #[test]
-#[ignore = "found by the gate: a report whose receipts are lost from the ledger while the vault records them leaves no applied receipt"]
+#[ignore = "outside the model: the ledger was restored from an older copy while the vault kept a newer write; a kill cannot reach it, because the ledger is written before the vault"]
 fn a_report_lost_from_the_ledger_while_the_vault_has_it_still_has_an_applied_receipt() {
     let mut r = Run::new(pinned(1, false, Fault::LedgerBehind));
     assert!(r.plan());

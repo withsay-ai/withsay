@@ -17,7 +17,9 @@ Limits:
    correction and re-renders the memory with the rest while any still applies. A daemon that does not send every
    correction (`reasserts_all`) strikes under one, and the report line says so.
 8. A write waits when its check was cut or did not run in full only with `on_incomplete="stop"` (`WithsayIncomplete`);
-   the default `"proceed"` writes as before. `strict` keeps its meaning: it re-raises daemon errors.
+   the default `"proceed"` writes as before, unless the daemon reports `profile: strict`, which makes `"stop"` the
+   default; an explicit argument wins.
+   `strict` keeps its meaning: it re-raises daemon errors.
 
 Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
 `store:mem0:<id>`. `remove` writes the daemon's placeholder with `memory.update` and the metadata key
@@ -61,6 +63,7 @@ from ._strike import (
     undo_candidate,
     unsupported,
     version_of,
+    versions_of,
     why,
 )
 from .client import Client
@@ -120,14 +123,14 @@ class Mem0Connector:
         platform: bool | None = None,
         limit: int = 10_000,
         strict: bool = False,
-        on_incomplete: OnIncomplete = "proceed",
+        on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
-        self.on_incomplete: OnIncomplete = on_incomplete
+        self.on_incomplete: OnIncomplete | None = on_incomplete
         self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
         self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
@@ -192,11 +195,16 @@ class Mem0Connector:
         return Mem0Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
 
     def add(self, messages: Any, **kwargs: Any) -> Any:
-        """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum.
+        """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum or
+        repeats withheld content, or `metadata["source_version"]` is a withheld tag.
 
         A daemon failure logs one warning per process and adds anyway, unless `strict`.
         """
-        refuse(self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete)
+        versions, malformed = versions_of(kwargs.get("metadata"))
+        refuse(
+            self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete,
+            versions=versions, malformed_version=malformed,
+        )  # fmt: skip
         return self.memory.add(messages, **kwargs)
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)

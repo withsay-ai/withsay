@@ -937,6 +937,13 @@ struct ScanP {
     /// `context`, `tool_result`, `write_back` or `output`: which reply a recorded sighting got.
     #[serde(default)]
     site: Option<String>,
+    /// §20.1: source versions of the value about to be stored. Read as JSON so that any other shape gets one message.
+    #[serde(default = "no_versions")]
+    versions: Value,
+}
+
+fn no_versions() -> Value {
+    Value::Array(Vec::new())
 }
 
 #[derive(Deserialize)]
@@ -2169,11 +2176,11 @@ impl Engine {
                         ),
                     ));
                 }
-                None if env.loaded.config.policy.unlearn.require_plan_digest => {
+                None if env.loaded.config.require_plan_digest() => {
                     return Err(op_err(
                         "invalid_state",
-                        "policy.unlearn.require_plan_digest is on: apply with the plan digest \
-                         (expected_plan_sha256, or --expect-plan)",
+                        "policy.unlearn.require_plan_digest is on (set directly or by profile = \"strict\"): \
+                         apply with the plan digest (expected_plan_sha256, or --expect-plan)",
                     ));
                 }
                 _ => {}
@@ -2815,6 +2822,9 @@ impl Engine {
             prior: Vec::new(),
         };
         let mut receipts: BTreeMap<u32, String> = BTreeMap::new();
+        // A resume may follow a restore that signed and was killed before the vault write: what the ledger holds
+        // is used, not signed again.
+        tx.keep_prior(meta.mark)?;
         for (ch, group) in by_channel(&m.plan, &m.actions) {
             let mine: Vec<&Action> = group
                 .iter()
@@ -3644,6 +3654,8 @@ pub(crate) struct Guarded {
     /// declared one, a ledger whose checkpoint does not match its entries, markers past the bound.
     pub warnings: Vec<String>,
     pub error: Option<(&'static str, String)>,
+    /// §20.1: (index into the versions sent, withholding id). Only `unlearn_scan` sends versions.
+    pub version_hits: Vec<(usize, String)>,
 }
 
 impl Guarded {
@@ -3656,6 +3668,7 @@ impl Guarded {
             delivered: false,
             warnings,
             error,
+            version_hits: Vec::new(),
         }
     }
 
@@ -3685,8 +3698,26 @@ impl Guarded {
     }
 }
 
-/// Matches `texts` against the active markers of the ledger and, with `record`, signs one sighting per (withholding,
-/// session, turn). Never opens the vault. The caller must not hold the engine lock. With `after_block` the text was
+/// §20.1: (index into `versions`, withholding id) for every version that is a tag of an active withholding, by version
+/// then id (`tags` comes in id order). `off` names the withholdings whose tags another salt hashed.
+fn version_hits(
+    versions: &[&str],
+    tags: &[(String, String)],
+    off: &[String],
+    salt: &[u8; 32],
+) -> Vec<(usize, String)> {
+    let mut hits = Vec::new();
+    for (i, v) in versions.iter().enumerate() {
+        let h = wu::hs(salt, v);
+        for (id, _) in tags.iter().filter(|(id, t)| *t == h && !off.contains(id)) {
+            hits.push((i, id.clone()));
+        }
+    }
+    hits
+}
+
+/// Matches `texts` against the active markers of the ledger and `versions` against the active tags and, with `record`,
+/// signs one sighting per (withholding, session, turn). Never opens the vault. The caller must not hold the engine lock. With `after_block` the text was
 /// sent again after this guard blocked it (`stop_hook_active`): that is signed once as `delivered_after_block`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn guard(
@@ -3694,6 +3725,7 @@ pub(crate) fn guard(
     env: &withsay_core::Env,
     loaded: &Loaded,
     texts: &[&str],
+    versions: &[&str],
     src: &Source,
     site: Site,
     record: bool,
@@ -3702,7 +3734,8 @@ pub(crate) fn guard(
 ) -> Guarded {
     let _ = env;
     let policy = loaded.config.policy.withheld;
-    if policy == WithheldPolicy::Off || texts.iter().all(|t| t.is_empty()) {
+    if policy == WithheldPolicy::Off || (texts.iter().all(|t| t.is_empty()) && versions.is_empty())
+    {
         return Guarded::empty(None, Vec::new());
     }
     let Some(dir) = withsay_dir(paths) else {
@@ -3724,7 +3757,15 @@ pub(crate) fn guard(
         Ok(m) => m,
         Err(e) => return Guarded::empty(Some(("internal", e.to_string())), warnings),
     };
-    if markers.is_empty() {
+    let tags = match (!versions.is_empty())
+        .then(|| ledger.index().active_tags())
+        .transpose()
+    {
+        Ok(t) => t.unwrap_or_default(),
+        Err(e) => return Guarded::empty(Some(("internal", e.to_string())), warnings),
+    };
+    // Nothing to compare: no marker for a text, and no tag for a version.
+    if tags.is_empty() && (markers.is_empty() || texts.iter().all(|t| t.is_empty())) {
         return Guarded::empty(None, warnings);
     }
     let Some(salt) = read_salt(paths) else {
@@ -3777,8 +3818,9 @@ pub(crate) fn guard(
         delivered: false,
         warnings,
         error: None,
+        version_hits: version_hits(versions, &tags, &off, &salt),
     };
-    if g.hits.is_empty() || !record {
+    if (g.hits.is_empty() && g.version_hits.is_empty()) || !record {
         return g;
     }
     let Ok(signer) = Signer::load(&paths.key_dir) else {
@@ -3792,8 +3834,8 @@ pub(crate) fn guard(
         &mut ledger,
         &signer,
         loaded,
-        &g.hits,
-        (texts, &salt),
+        (&g.hits, &g.version_hits),
+        (texts, versions, &salt),
         src,
         site,
         (reply, g.truncated, after_block),
@@ -3810,8 +3852,8 @@ fn record_sightings(
     ledger: &mut Ledger,
     signer: &Signer,
     loaded: &Loaded,
-    hits: &[wu::Sighting],
-    (texts, salt): (&[&str], &[u8; 32]),
+    (hits, version_hits): (&[wu::Sighting], &[(usize, String)]),
+    (texts, versions, salt): (&[&str], &[&str], &[u8; 32]),
     src: &Source,
     site: Site,
     (reply, truncated, after_block): (&'static str, bool, bool),
@@ -3824,13 +3866,17 @@ fn record_sightings(
         .session
         .clone()
         .map(|s| (s, format!("{turn}{DELIVERED_KEY}")));
-    let ids: BTreeSet<&str> = hits.iter().map(|h| h.id.as_str()).collect();
+    let ids: BTreeSet<&str> = hits
+        .iter()
+        .map(|h| h.id.as_str())
+        .chain(version_hits.iter().map(|(_, id)| id.as_str()))
+        .collect();
     let started = now_rfc3339();
     let mut bodies = Vec::new();
     let (mut fresh, mut delivered) = (false, false);
     for id in ids {
-        // With no session the repeat of a sighting is told by the text it was found in: the turn, then the salted
-        // hash of the texts that hold this withholding (the receipt holds neither text nor plain hash).
+        // With no session the repeat of a sighting is told by what it was found in: the turn, then the salted
+        // hash of the texts and source versions that hold this withholding (the receipt holds neither).
         let key = key.clone().or_else(|| {
             let mut hs: Vec<String> = hits
                 .iter()
@@ -3838,6 +3884,13 @@ fn record_sightings(
                 .filter_map(|h| texts.get(h.text as usize))
                 .map(|t| wu::hs(salt, t))
                 .collect();
+            hs.extend(
+                version_hits
+                    .iter()
+                    .filter(|(_, w)| w == id)
+                    .filter_map(|(i, _)| versions.get(*i))
+                    .map(|v| wu::hs(salt, v)),
+            );
             hs.sort();
             hs.dedup();
             Some((String::new(), format!("{turn}\n{}", hs.join(","))))
@@ -3892,8 +3945,18 @@ fn record_sightings(
         }
         let who = Who::indexed(&row.id, &row.draft, &row.label, &row.scope, &row.recovery);
         let n = hits.iter().filter(|h| h.id == id).count();
+        let v = version_hits.iter().filter(|(_, w)| w == id).count();
         let mut o = base_observed(Rule::FoundInOutput);
-        set(&mut o, "occurrences", json!(n));
+        set(&mut o, "occurrences", json!(n + v));
+        // Left out when only text matched, so those receipts are the same as before versions were checked.
+        if v > 0 {
+            let matched: &[&str] = if n > 0 {
+                &["marker", "source_version"]
+            } else {
+                &["source_version"]
+            };
+            set(&mut o, "matched", json!(matched));
+        }
         set(&mut o, "reply", json!(reply));
         set(&mut o, "reply_note", json!(SIGHTING_NOTE));
         if truncated {
@@ -3964,6 +4027,7 @@ pub(crate) fn guard_hook(
         env,
         loaded,
         &[text],
+        &[],
         src,
         site,
         true,
@@ -4002,6 +4066,7 @@ impl Engine {
             &self.ctx.env,
             loaded,
             &[text],
+            &[],
             source,
             site,
             true,
@@ -4048,9 +4113,21 @@ impl Engine {
         if p.texts.len() > 4096 || p.texts.iter().map(String::len).sum::<usize>() > MAX_TEXT {
             return Err(bad("params.texts: at most 4,096 texts and 4 MiB of text"));
         }
+        let versions: Vec<String> = serde_json::from_value(p.versions)
+            .ok()
+            .filter(|v: &Vec<String>| {
+                v.len() <= 64 && v.iter().all(|s| (1..=wu::MAX_TAG_BYTES).contains(&s.len()))
+            })
+            .ok_or_else(|| bad("params.versions: at most 64 strings of 1 to 4096 bytes"))?;
         let site = Site::parse(p.site.as_deref())?;
         let loaded = self.config()?;
-        self.initialised().ok_or_else(not_init)?;
+        let (dir, _) = self.initialised().ok_or_else(not_init)?;
+        // Read before the check, so that a hold declared during it shows as a later generation on the next call.
+        let generation = Ledger::open(&dir)
+            .map_err(internal)?
+            .index()
+            .guard_generation()
+            .map_err(internal)?;
         let src = Source {
             harness: Harness::Sdk,
             session: p.session,
@@ -4059,11 +4136,13 @@ impl Engine {
             transcript_sha256: None,
         };
         let texts: Vec<&str> = p.texts.iter().map(String::as_str).collect();
+        let versions: Vec<&str> = versions.iter().map(String::as_str).collect();
         let g = guard(
             &self.paths,
             &self.ctx.env,
             &loaded,
             &texts,
+            &versions,
             &src,
             site,
             p.record,
@@ -4073,14 +4152,20 @@ impl Engine {
         if let Some((code, m)) = g.error {
             return Err(op_err(code, m));
         }
-        let mut out = json!({"hits": hits_json(&g.hits, true)});
+        let mut out = json!({"hits": hits_json(&g.hits, true), "generation": generation});
+        if !g.version_hits.is_empty() {
+            let hits = g.version_hits.iter();
+            out["version_hits"] = hits
+                .map(|(i, id)| json!({"version": i, "id": id}))
+                .collect();
+        }
         if g.truncated {
             out["truncated"] = json!(true);
         }
         if !g.warnings.is_empty() {
             out["warnings"] = json!(g.warnings);
         }
-        if !g.hits.is_empty() {
+        if !g.hits.is_empty() || !g.version_hits.is_empty() {
             out["reply"] = json!(g.reply);
         }
         Ok(out)

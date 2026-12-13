@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from tests.adk.test_withheld import finals
+from tests.profile_rows import IDS, PROFILE, health_asked, script
 from withsay import WithsayIncomplete
 from withsay.adk import WithsayPlugin
 from withsay.testing import RecordingClient, StubServer
@@ -20,7 +21,7 @@ HELD = "the check of this answer was cut or unavailable: guard scan was cut; it 
 def test_the_option_is_checked() -> None:
     with pytest.raises(ValueError, match="on_incomplete"):
         WithsayPlugin(on_incomplete="wait")
-    assert WithsayPlugin().on_incomplete == "proceed"
+    assert WithsayPlugin().on_incomplete is None  # follows the daemon's profile
 
 
 async def test_default_delivers_a_cut_check(runner: Any, stub: StubServer) -> None:
@@ -52,3 +53,14 @@ async def test_shared_witness_rows(runner: Any, stub: StubServer, row: dict[str,
         assert isinstance(out.raised, WithsayIncomplete) and out.raised.why == "; ".join(why)
     else:
         assert out.raised is None and out.final == "ok"
+
+
+@pytest.mark.parametrize("row", PROFILE, ids=IDS)
+async def test_default_follows_the_daemon_profile(runner: Any, stub: StubServer, row: dict[str, Any]) -> None:
+    kw = script(stub, row)
+    out = await runner(finals("ok"), RecordingClient(stub.endpoint), session="s1", max_retries=0, **kw)
+    if row["expect"]["write"] == "stopped":
+        assert isinstance(out.raised, WithsayIncomplete)
+    else:
+        assert out.raised is None and out.final == "ok"
+    assert health_asked(stub, row)
