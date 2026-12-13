@@ -28,6 +28,8 @@ use wu::{
     RecoveryMode, Rule, ScopeFile, State, StoreItem, Subject,
 };
 
+/// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
+pub(crate) const CAPABILITIES: &[&str] = &[];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
