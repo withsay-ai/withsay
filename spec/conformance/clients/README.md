@@ -208,7 +208,7 @@ them, the status is `hold`, and every reason that applies is listed.
 | `stale_evidence` | an entry's `trace_sha256` is not `result.trace_sha256`, or its `recorded_at` is before `started_at` |
 
 `operation` is the first 32 hex of sha256 over the intent digests, sorted and joined with no separator. `claim_sha256`
-in an entry is a placeholder: no row states how `decide` would check it. Times are RFC 3339 in UTC with whole seconds.
+in an entry is information: `decide` does not compare it, because a verdict names its receipt by hash. Times are RFC 3339 in UTC with whole seconds.
 
 A trace call with `ambiguous: true` is a write whose reply was lost: the item is `unknown` with `outcome_unknown`, and
 `call_rejected` is not added. A verdict with rule `reconciled_by_status` at `E4` settles a call that is pending or

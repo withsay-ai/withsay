@@ -50,7 +50,6 @@ one `operation_id` twice. Handoffs, agents used as tools and MCP servers are ref
 
 from __future__ import annotations
 
-import asyncio
 import copy
 import dataclasses
 import hashlib
@@ -60,6 +59,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
+from datetime import datetime, timezone
 from functools import partial
 from typing import Any
 
@@ -99,12 +99,17 @@ from .protected import (
     FALLBACK,
     MIN_EVIDENCE,
     POLICY,
+    POLICY_2,
     Decision,
     Intent,
     Item,
+    _call,
+    _held,
+    _receipts,
     check_intents,
     daemon_name,
     decide,
+    operation_of,
 )
 from .trace import TraceRecorder
 
@@ -160,6 +165,7 @@ class _State:
     gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
     min_evidence: str | None = None
     rec: TraceRecorder | None = None  # a run's own recorder, held for its whole duration
+    context: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # more `witness` members, when set
     unseen: bool = False  # calls of this session were made where no recorder saw them
 
     @property
@@ -217,13 +223,6 @@ def _check_hosted(rec: TraceRecorder, agent: Agent[Any]) -> None:
     never reach the hooks: an agent that has one cannot have a full trace."""
     if any(not isinstance(t, FunctionTool) for t in agent.tools):
         rec.mark_partial()
-
-
-async def _call(client: Client | AsyncClient, method: str, *args: Any, **kwargs: Any) -> Any:
-    fn = getattr(client, method)
-    if inspect.iscoroutinefunction(fn):
-        return await fn(*args, **kwargs)
-    return await asyncio.to_thread(fn, *args, **kwargs)
 
 
 class WithsayHooks(RunHooks[Any]):
@@ -293,7 +292,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
         result: WitnessResult = await _call(
             st.client, "witness", text=output if isinstance(output, str) else str(output),
             trace=st.recorder.snapshot(), tools=st.tools, harness=HARNESS, session=st.session, turn=st.turn,
-            tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}),
+            tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}), **st.context,
         )  # fmt: skip
     except WithsayError as e:
         fail_open(e, strict=st.strict)
@@ -445,6 +444,7 @@ async def run_verified(
     on_incomplete: str | None = None,
     min_evidence: str | None = None,
     _recorder: TraceRecorder | None = None,
+    _context: Mapping[str, Any] | None = None,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -465,6 +465,7 @@ async def run_verified(
                 min_evidence=min_evidence)  # fmt: skip
     st.turn = uuid.uuid4().hex
     st.rec = _recorder if _recorder is not None else await _session_recorder(st.session, session)
+    st.context = _context or {}
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
@@ -548,11 +549,12 @@ def _guarded_agent(
     return agent.clone(tools=tools)
 
 
-def _blocked(intents: Sequence[Intent], reason: str, fallback: str) -> Decision:
+def _blocked(intents: Sequence[Intent], reason: str, fallback: str, evidence: str) -> Decision:
     """A hold made before the model ran."""
     items = tuple(Item(i, "not_attempted", (reason,), None, None) for i in intents)
     digest = hashlib.sha256(fallback.encode()).hexdigest()
-    return Decision("hold", (reason,), fallback, items, None, None, POLICY, digest)
+    policy = POLICY if evidence == "observational" else POLICY_2
+    return Decision("hold", (reason,), fallback, items, None, None, policy, digest, evidence)
 
 
 async def run_protected(
@@ -568,9 +570,12 @@ async def run_protected(
     max_retries: int = 2,
     run_config: RunConfig | None = None,
     hooks: RunHooks[Any] | None = None,
+    evidence: str = "observational",
     **runner_kwargs: Any,
 ) -> Decision:
     """`run_verified` behind a delivery decision (§20.2): show `decision.text` and nothing else the model said.
+    `evidence="receipt_required"` (§21.2) delivers only when every verdict was recorded and signed for this run; a
+    hold with `recording_failed` is settled with `withsay.protected.reconcile_evidence`, without running again.
 
     `ValueError` for options under which the gate could not hold. An error that is not a `WithsayError` (the model,
     a tool that raises without a failure handler, `max_turns`) propagates, and nothing is to be delivered.
@@ -578,41 +583,53 @@ async def run_protected(
     contracts = {k: dict(v) if isinstance(v, Mapping) else v for k, v in contracts.items()}
     intents = tuple(intents)
     check_intents(intents, contracts)
+    if evidence not in ("observational", "receipt_required"):
+        raise ValueError('evidence must be "observational" or "receipt_required"')
     if not isinstance(input, (str, list)):  # a RunState resumes calls with the tools it was stopped with
         raise ValueError("run_protected takes a string or a list of input items")
     refused: list[tuple[str, str]] = []
     clone = _guarded_agent(agent, intents, contracts, refused)
     client = client or Client()
+    blocked = partial(_blocked, intents, fallback=fallback, evidence=evidence)
     try:
         have = (await _call(client, "health")).get("capabilities") or []
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return _blocked(intents, "witness_unavailable", fallback)
-    if missing := [c for c in _NEEDED if c not in have]:
+        return blocked("witness_unavailable")
+    needed = (*_NEEDED, "receipt_required") if evidence == "receipt_required" else _NEEDED
+    if missing := [c for c in needed if c not in have]:
         log.warning("withsay: the daemon lacks %s; the answer is held", ", ".join(missing))
-        return _blocked(intents, "capability_missing", fallback)
+        return blocked("capability_missing")
 
     recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
-    decision = partial(decide, intents, contracts, render=render, fallback=fallback, refused=refused)
     # Taken before the run writes to the session, so that its own items do not count as unrecorded history.
     shared = None if session is None else await _session_recorder(session.session_id or "default", session)
+    session = session if session is not None else SQLiteSession(uuid.uuid4().hex)
+    label = session.session_id or "default"  # what `run_verified` sends to `witness`
+    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # as the daemon writes it
+    context = {} if evidence == "observational" else {"evidence": evidence, "operation": operation_of(intents)}
+
+    async def decision(result: WitnessResult | None, **kwargs: Any) -> Decision:
+        receipts = None if evidence == "observational" else await _receipts(client, result)
+        return decide(intents, contracts, recorder.snapshot(), result, render=render, fallback=fallback,
+                      refused=refused, evidence=evidence, receipts=receipts, started_at=started_at,
+                      session=label, **kwargs)  # fmt: skip
+
     try:
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
             max_retries=max_retries, tools=contracts, strict=True, on_exhausted="raise", on_incomplete="stop",
-            min_evidence=MIN_EVIDENCE, _recorder=recorder, **runner_kwargs,
+            min_evidence=MIN_EVIDENCE, _recorder=recorder, _context=context, **runner_kwargs,
         )  # fmt: skip
     except WithsayContradicted as e:
-        return decision(recorder.snapshot(), e.result, exhausted=True)
+        return await decision(e.result, exhausted=True)
     except WithsayIncomplete as e:
         tripped = getattr(e.__cause__, "guardrail_result", None)
-        held = decision(recorder.snapshot(), tripped.output.output_info if tripped else None)
-        reasons = tuple(sorted({*held.reasons, "check_incomplete"}))
-        digest = hashlib.sha256(fallback.encode()).hexdigest()
-        return dataclasses.replace(held, status="hold", reasons=reasons, text=fallback, response_sha256=digest)
+        held = await decision(tripped.output.output_info if tripped else None)
+        return _held(held, {"check_incomplete"}, fallback)
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return decision(recorder.snapshot(), None)
+        return await decision(None)
     finally:
         if shared is not None:  # a later `run_verified` turn must know these calls were made, however this run ended
             shared._absorb(recorder)
@@ -620,7 +637,7 @@ async def run_protected(
     seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
     result = next((r for r in seen if isinstance(r, WitnessResult)), None)
     final = None if run.final_output is None else str(run.final_output)
-    return decision(recorder.snapshot(), result, candidate=final)
+    return await decision(result, candidate=final)
 
 
 __all__ = [

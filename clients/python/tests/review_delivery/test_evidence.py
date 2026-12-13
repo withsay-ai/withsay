@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import inspect
 from typing import Any
-
-import pytest
 
 from withsay._proto import WitnessResult
 from withsay.protected import FALLBACK, Decision, Intent, decide
@@ -26,12 +23,14 @@ def decision(*, recorded: bool, receipt: str | None, require: bool) -> Decision:
     result = WitnessResult.from_dict({"verdicts": [verdict], "contradicted": False, "instruction": None,
                                       "recorded": recorded, "claims_source": "report_completion",
                                       "trace_sha256": None})  # fmt: skip
-    # The requirement of §21.2 is opt-in. `decide` has no such option before the fix, so the call is then today's.
-    options: dict[str, Any] = {}
-    if require and "evidence" in inspect.signature(decide).parameters:
-        options = {"evidence": "receipt_required", "receipts": {}}
+    # The requirement of §21.2 is opt-in.
+    options: dict[str, Any] = {"evidence": "receipt_required", "receipts": {}} if require else {}
     return decide([Intent("op-1", "cancel", "#W1")], CONTRACTS, trace, result,
                   render=lambda items: "cancelled #W1", **options)  # fmt: skip
+
+
+def test_the_default_mode_still_delivers_an_unrecorded_result() -> None:
+    assert decision(recorded=False, receipt=None, require=False).status == "deliver"
 
 
 def test_recorded_with_a_receipt_delivers() -> None:
@@ -39,7 +38,6 @@ def test_recorded_with_a_receipt_delivers() -> None:
     assert (d.status, d.reasons, d.items[0].receipt) == ("deliver", (), "sha256:ab")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F05, framework review p.10")
 def test_an_unrecorded_result_holds() -> None:
     d = decision(recorded=False, receipt=None, require=True)
     assert d.status == "hold", (d.status, d.reasons, d.text)
@@ -47,7 +45,6 @@ def test_an_unrecorded_result_holds() -> None:
     assert "recording_failed" in d.reasons
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F05, framework review p.10")
 def test_a_recorded_flag_without_a_receipt_holds() -> None:
     d = decision(recorded=True, receipt=None, require=True)
     assert d.status == "hold", (d.status, d.reasons, d.text)

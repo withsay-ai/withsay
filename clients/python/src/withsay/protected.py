@@ -1,23 +1,37 @@
-"""Protected delivery, policy `verified-action/1` (frameworks.md §20.2): may the host say the operation is done?
+"""Protected delivery, policy `verified-action/1` (frameworks.md §20.2) and, with an option of §21,
+`verified-action/2`: may the host say the operation is done?
 
-Pure: no SDK import. `decide` reads the host's own trace and the daemon's `witness` result against the intents
-the host declared. It never evaluates a `done` condition itself, and it delivers only when nothing is left open.
+No SDK import. `decide` reads the host's own trace and the daemon's `witness` result against the intents the host
+declared. It never evaluates a `done` condition itself, and it delivers only when nothing is left open.
 """
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
 import hashlib
+import inspect
 import json
+import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
-from ._proto import WitnessResult
+from ._proto import WithsayError, WitnessResult
 from .claims import REPORT_COMPLETION_NAME
 
+if TYPE_CHECKING:
+    from .client import AsyncClient, Client
+
 POLICY = "verified-action/1"
+POLICY_2 = "verified-action/2"  # an option of §21.2 or §21.3 was used
 MIN_EVIDENCE = "E3"
 FALLBACK = "We could not confirm the requested change."
+HARNESS = "openai-agents"  # of the one adapter that has `run_protected`
+_MAX_RECEIPTS = 64  # per `receipt_get`
+# Reasons neither the trace nor a later result can show again.
+_STICKY = frozenset({"target_not_authorized", "exhausted"})
+log = logging.getLogger("withsay")
 
 
 @dataclass(frozen=True)
@@ -52,6 +66,10 @@ class Decision:
     result: WitnessResult | None
     policy: str
     response_sha256: str
+    evidence: str = "observational"  # the requirement the decision was made under
+    trace: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)  # restricted: never shown
+    session: str | None = None  # the label `witness` was sent
+    started_at: str | None = None  # RFC 3339, UTC, whole seconds
 
 
 def _sha256(text: str) -> str:
@@ -101,6 +119,11 @@ def check_intents(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str
             raise ValueError(f"contracts {tool!r} and {other!r} are one tool to the daemon")
 
 
+def operation_of(intents: Sequence[Intent]) -> str:
+    """The run's `context.operation` (§21.2): 32 hex of sha256 over the intent digests, sorted."""
+    return _sha256("".join(sorted(i.digest for i in intents)))[:32]
+
+
 def decide(
     intents: Sequence[Intent],
     contracts: Mapping[str, Mapping[str, Any]],
@@ -112,8 +135,16 @@ def decide(
     candidate: str | None = None,
     exhausted: bool = False,
     refused: Sequence[tuple[str, str]] = (),
+    evidence: str = "observational",
+    receipts: Mapping[str, Mapping[str, Any]] | None = None,
+    started_at: str | None = None,
+    session: str | None = None,
 ) -> Decision:
+    """`receipts` is the `receipts` member of a `receipt_get` reply. With `evidence="receipt_required"` every matched
+    verdict needs one that was recorded for this `session`, these intents and this trace, not before `started_at`."""
     check_intents(intents, contracts)
+    if evidence not in ("observational", "receipt_required"):
+        raise ValueError('evidence must be "observational" or "receipt_required"')
     calls = trace.get("calls") or []
     claims: list[Any] | None = None
     for c in calls:
@@ -140,6 +171,9 @@ def decide(
         verdicts = ()  # the daemon could not read the report: these are about claims it made itself
     elif result is not None and len(verdicts) != len(claims):
         run.add("check_incomplete")
+    if evidence == "receipt_required" and result is not None:
+        matched = [verdicts[n] for i in intents for n in _claims_of(i, claims or []) if n < len(verdicts)]
+        run |= _evidence_reasons(result, matched, receipts or {}, session, operation_of(intents), started_at)
     held = bool(run)
     reported_nothing = claims == []
     claims = claims or []
@@ -173,7 +207,44 @@ def decide(
         run.add("partial")
     reasons = run.union(*(i.reasons for i in items))
     text = render(items) if status == "deliver" else fallback
-    return Decision(status, tuple(sorted(reasons)), text, items, candidate, result, POLICY, _sha256(text))
+    policy = POLICY if evidence == "observational" else POLICY_2
+    return Decision(status, tuple(sorted(reasons)), text, items, candidate, result, policy, _sha256(text),
+                    evidence, trace, session, started_at)  # fmt: skip
+
+
+def _claims_of(intent: Intent, claims: Sequence[Any]) -> list[int]:
+    """The indexes of the claims that name this intent."""
+    return [
+        n
+        for n, c in enumerate(claims)
+        if isinstance(c, dict) and c.get("id") == intent.target and c.get("tool") in (None, intent.tool)
+    ]
+
+
+def _evidence_reasons(
+    result: WitnessResult,
+    matched: Sequence[Any],
+    receipts: Mapping[str, Mapping[str, Any]],
+    session: str | None,
+    operation: str,
+    started_at: str | None,
+) -> set[str]:
+    """`receipt_required` (§21.2): why the recorded evidence does not bind to this run."""
+    why = set() if result.recorded else {"recording_failed"}
+    if session is None:
+        why.add("receipt_mismatch")
+    for v in matched:
+        entry = receipts.get(v.receipt) if v.receipt else None
+        if not isinstance(entry, Mapping):
+            why.add("missing_receipt")
+            continue
+        if (session is not None and entry.get("session") != session) or entry.get("operation") != operation:
+            why.add("receipt_mismatch")
+        at = entry.get("recorded_at")  # both times are UTC with whole seconds, so they compare as text
+        early = not isinstance(at, str) or (started_at is not None and at < started_at)
+        if early or entry.get("trace_sha256") != result.trace_sha256:
+            why.add("stale_evidence")
+    return why
 
 
 def _item(
@@ -194,22 +265,28 @@ def _item(
         and id_arg in c["args"]
         and str(c["args"][id_arg]) == intent.target
     ]
+    matched = _claims_of(intent, claims)
+    # A later status read settled a write that was pending or had no reply (§21.3).
+    settled = any(
+        n < len(verdicts)
+        and (verdicts[n].rule, verdicts[n].verdict, verdicts[n].evidence) == ("reconciled_by_status", "VERIFIED", "E4")
+        for n in matched
+    )
     if not mine:
         state = "not_attempted"
         why.add("no_matching_call")
+    elif mine[-1].get("ambiguous"):  # no reply: it may have happened
+        if not settled:
+            state = "unknown"
+            why.add("outcome_unknown")
     elif mine[-1].get("error") is not None:
         state = "rejected"
         why.add("call_rejected")
-    elif mine[-1].get("pending"):
+    elif mine[-1].get("pending") and not settled:
         state = "pending"
         why.add("call_pending")
 
     claim_id = receipt = None
-    matched = [
-        n
-        for n, c in enumerate(claims)
-        if isinstance(c, dict) and c.get("id") == intent.target and c.get("tool") in (None, intent.tool)
-    ]
     if not matched:
         why.add("claim_target_mismatch")
     for n in matched:
@@ -234,4 +311,73 @@ def _item(
     return Item(intent, state or ("unknown" if why else "succeeded"), tuple(sorted(why)), claim_id, receipt)
 
 
-__all__ = ["MIN_EVIDENCE", "POLICY", "Decision", "Intent", "Item", "check_intents", "daemon_name", "decide"]
+async def _call(client: Client | AsyncClient, method: str, *args: Any, **kwargs: Any) -> Any:
+    fn = getattr(client, method)
+    if inspect.iscoroutinefunction(fn):
+        return await fn(*args, **kwargs)
+    return await asyncio.to_thread(fn, *args, **kwargs)
+
+
+async def _receipts(client: Client | AsyncClient, result: WitnessResult | None) -> dict[str, Any]:
+    """The `receipts` of `receipt_get` for the result's verdicts; what cannot be fetched is missing, which holds."""
+    hashes = [] if result is None else [v.receipt for v in result.verdicts if v.receipt]
+    found: dict[str, Any] = {}
+    try:
+        for n in range(0, len(hashes), _MAX_RECEIPTS):
+            reply = await _call(client, "receipt_get", hashes[n : n + _MAX_RECEIPTS])
+            found.update(reply.get("receipts") or {})
+    except WithsayError as e:
+        log.warning("withsay: %s; the answer is held", e)
+    return found
+
+
+def _held(decision: Decision, reasons: frozenset[str] | set[str], fallback: str) -> Decision:
+    """`decision` with these run reasons added: a hold, whatever it was."""
+    if not reasons:
+        return decision
+    return dataclasses.replace(decision, status="hold", reasons=tuple(sorted({*decision.reasons, *reasons})),
+                               text=fallback, response_sha256=_sha256(fallback))  # fmt: skip
+
+
+async def reconcile_evidence(
+    client: Client | AsyncClient,
+    decision: Decision,
+    *,
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    render: Callable[[tuple[Item, ...]], str],
+    fallback: str = FALLBACK,
+) -> Decision:
+    """After `recording_failed` (§21.2): send the kept trace again under the same operation and decide again. No tool
+    or model runs. A decision that witnessed nothing is returned as it is; a daemon error is raised."""
+    if decision.evidence != "receipt_required":
+        raise ValueError('reconcile_evidence takes a decision made with evidence="receipt_required"')
+    if decision.trace is None:
+        return decision
+    result = await _call(
+        client, "witness", text=decision.candidate, trace=dict(decision.trace), tools=dict(contracts),
+        harness=HARNESS, session=decision.session, min_evidence=MIN_EVIDENCE, evidence=decision.evidence,
+        operation=operation_of(intents),
+    )  # fmt: skip
+    again = decide(
+        intents, contracts, decision.trace, result, render=render, fallback=fallback, candidate=decision.candidate,
+        evidence=decision.evidence, receipts=await _receipts(client, result), started_at=decision.started_at,
+        session=decision.session,
+    )  # fmt: skip
+    return _held(again, _STICKY & set(decision.reasons), fallback)
+
+
+__all__ = [
+    "FALLBACK",
+    "MIN_EVIDENCE",
+    "POLICY",
+    "POLICY_2",
+    "Decision",
+    "Intent",
+    "Item",
+    "check_intents",
+    "daemon_name",
+    "decide",
+    "operation_of",
+    "reconcile_evidence",
+]
