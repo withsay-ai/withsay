@@ -1,12 +1,13 @@
 // withsayMiddleware inside real createAgent / createDeepAgent graphs with a scripted model, against the stub. No network.
 import assert from 'node:assert/strict';
-import { after, describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { Command, MemorySaver } from '@langchain/langgraph';
 import { createDeepAgent } from 'deepagents';
 import { AIMessage, createAgent, HumanMessage, SystemMessage, ToolMessage, tool } from 'langchain';
 import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayError, WithsayIncomplete, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletion, TESTED_WITH, withsayMiddleware, type Options } from 'withsay/langchain';
-import { StubServer, type Handler } from 'withsay/testing';
+import { Daemon, StubServer, type Handler } from 'withsay/testing';
+import * as U from 'withsay/unlearn';
 import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
 import { calls, ScriptedModel, seenText } from './scripted.js';
 
@@ -344,6 +345,15 @@ test('a Deep Agents task call is recorded as pending and its trace as partial', 
   await s.done();
 });
 
+test('another tool named task is an ordinary call', STUB_ONLY, async () => {
+  const s = await setup({ witness: () => VERIFIED });
+  const own = tool(async () => 'ran', { name: 'task', description: 'Run a task.', schema: { type: 'object', properties: {}, required: [] } });
+  await createAgent({ model: new ScriptedModel([calls(['task', {}]), new AIMessage('done')]), tools: [own], middleware: [s.middleware] }).invoke(go, CFG);
+  const { trace } = s.ops('witness')[0];
+  assert.deepEqual([trace.coverage, trace.calls.map((c: any) => c.pending)], ['full', [false]]);
+  await s.done();
+});
+
 test('scope keeps two tenants with one thread id apart', STUB_ONLY, async () => {
   const s = await setup({ witness: () => CONTRADICTED }, { scope: 'tenant-a', maxRetries: 0 });
   await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [s.middleware] }).invoke(go, { ...CFG, configurable: { thread_id: 'scoped' } });
@@ -352,4 +362,52 @@ test('scope keeps two tenants with one thread id apart', STUB_ONLY, async () => 
   assert.equal(s.ops('witness')[0].context.session, 'scoped'); // the daemon is sent the label as it is
   assert.throws(() => withsayMiddleware({ scope: 'a\x1fb' }), /scope/);
   await s.done();
+});
+
+// §21.9 and §21.10 end to end: the daemon's own verdicts and a real hold.
+describe('against a real daemon', { skip: !process.env.WITHSAY_BIN && 'needs WITHSAY_BIN' }, () => {
+  let daemon: Daemon;
+  let client: Client;
+  before(async () => {
+    daemon = await Daemon.start();
+    client = new Client({ endpoint: daemon.endpoint, timeout: 30 });
+  });
+  after(async () => {
+    await client?.close();
+    await daemon?.close();
+  });
+
+  const claim = (extra: object) => ({ claims: [{ verb: 'refunded', object: 'order', id: 'A-19', ...extra }] });
+  const delegate = calls(['task', { description: 'refund order A-19', subagent_type: 'general-purpose' }]);
+  /** The verdicts on the lead's answer after these replies. */
+  async function verdicts(thread: string, replies: AIMessage[]) {
+    const middleware = withsayMiddleware({ client, maxRetries: 0, tools: { refund_order: 'write' } });
+    const agent = createDeepAgent({ model: new ScriptedModel(replies), tools: [refundOrder], middleware: [middleware] as any });
+    await agent.invoke(go, { ...CFG, configurable: { thread_id: thread } });
+    return lastResult(thread)!.verdicts.map((v) => [v.verdict, v.rule]);
+  }
+
+  test('a delegated claim is UNVERIFIABLE, whether or not it names the tool of the sub-agent', async () => {
+    for (const [thread, extra] of [['bare', {}], ['named', { tool: 'refund_order' }]] as const) {
+      const replies = [delegate, new AIMessage('the refund failed'), calls(['report_completion', claim(extra)]), new AIMessage('I refunded order A-19.')];
+      assert.deepEqual(await verdicts(thread, replies), [['UNVERIFIABLE', 'incomplete']], thread);
+    }
+  });
+
+  test("the lead's own call still verifies beside a task", async () => {
+    const replies = [calls(['refund_order', { order_id: 'A-19' }]), delegate, new AIMessage('done'), calls(['report_completion', claim({ tool: 'refund_order' })]), new AIMessage('I refunded order A-19.')];
+    assert.deepEqual((await verdicts('own', replies)).map(([v]) => v), ['VERIFIED']);
+  });
+
+  test("a write tool given text that holds an active hold's marker is refused; \"off\" writes it", async () => {
+    const marker = '15% loyalty discount for Globex';
+    const plan = await U.plan(client, { id: 'held', text: `We give a ${marker}.`, markers: [marker] }, { recovery: false });
+    await U.apply(client, plan, []);
+    for (const [withheld, written] of [[undefined, false], ['off', true]] as const) {
+      const model = new ScriptedModel([calls(['write_file', { file_path: '/n.md', content: `Note: ${marker}.` }]), new AIMessage('done')]);
+      const res: any = await createDeepAgent({ model, tools: [], middleware: [withsayMiddleware({ client, withheld, maxRetries: 0 })] as any }).invoke(go, CFG);
+      assert.equal(Object.keys(res.files ?? {}).includes('/n.md'), written, String(withheld));
+      if (!written) assert.match(String(res.messages.find((m: unknown) => ToolMessage.isInstance(m))?.content), /operator withheld \(W-\d+\)/);
+    }
+  });
 });

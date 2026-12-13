@@ -169,7 +169,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       const rec = recorder(state);
       rec.start(callId, name, args);
       // Deep Agents' `task`: its result says the sub-agent returned, not that the claimed effect happened (§21.9).
-      const delegated = name === 'task';
+      const delegated = name === 'task' && 'subagent_type' in (args ?? {});
       if (delegated) rec.markPartial(); // the sub-agent's calls are not in this trace
       const a = (args ?? {}) as Record<string, unknown>;
       const text = writeArgs.map((k) => a[k]).find((v): v is string => typeof v === 'string' && v !== '');
@@ -186,7 +186,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       } catch (e) {
         const interrupted = (e as any)?.is_bubble_up === true || request.runtime?.signal?.aborted === true;
         // An interrupt or abort leaves the outcome unknown: pending, not failed.
-        rec.end(callId, interrupted ? { pending: true } : { error: e instanceof Error ? e.message : String(e), pending: delegated });
+        rec.end(callId, interrupted ? { pending: true } : { error: e instanceof Error ? e.message : String(e) });
         // Any wrapToolCall makes the ToolNode treat a plain tool error as fatal; keep its no-middleware default
         // (an error ToolMessage) so attaching withsay changes nothing. Interrupts, aborts, input errors and
         // other middleware's errors go on to the ToolNode as before.
@@ -201,7 +201,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       const msg = lc.ToolMessage.isInstance(out) ? out : msgs.find((m) => lc.ToolMessage.isInstance(m) && m.tool_call_id === callId);
       if (lc.ToolMessage.isInstance(msg)) {
         // `status` is undefined on success in JS.
-        if (msg.status === 'error') rec.end(callId, { error: msg.text, pending: delegated });
+        if (msg.status === 'error') rec.end(callId, { error: msg.text });
         else rec.end(callId, { result: msg.content, pending: delegated });
       } else rec.end(callId, { result: { command: pairs.map((p) => (Array.isArray(p) ? p[0] : null)) }, pending: true }); // e.g. a parent-graph Command: unknown here, never "nothing"
       return out as ToolMessageT;
