@@ -150,6 +150,32 @@ describe('runProtected against a real daemon', { skip: real }, () => {
     assert.equal(out.candidate, 'Both cancelled.');
   });
 
+  test('an id that is not the authorised string never reaches the tool', async () => {
+    const d = DOMAINS[1]!;
+    // Parsers differ in which duplicate key wins, so any duplicate is refused, nested or escaped.
+    const raw = ['{"order_id":"8","order_id":"7"}', '{"order_id":"7","order\\u005fid":"7"}', '{"order_id":"7","x":[{"a":1,"a":2}]}'];
+    for (const args of [{ order_id: 7 }, {}, { order_id: ['7'] }, { order_id: ' 7' }, ...raw]) {
+      let ran = 0;
+      const cancel = tool({ name: d.tool, description: 'cancel', parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => String(++ran) });
+      const model = new ScriptedModel([[functionCall(d.tool, args as string, { callId: 'a' })], [assistantMessage('done')], [assistantMessage('done')], [assistantMessage('done')]]);
+      const agent = new Agent({ name: 'service', model, tools: [cancel, reportCompletion] });
+      const out = await runProtected(agent, 'cancel 7', { client, intents: [new Intent({ operationId: 'op', tool: d.tool, target: '7' })], contracts: { [d.tool]: contract(d.field) }, render });
+      assert.deepEqual([ran, out.status, out.reasons.includes('target_not_authorized')], [0, 'hold', true], JSON.stringify(args));
+    }
+  });
+
+  test('keys that repeat in different objects, or inside a string, are not duplicates', async () => {
+    const d = DOMAINS[1]!;
+    const s = scene(d, 3, 'success');
+    const args = `{"order_id":"${s.id}","note":"{\\"order_id\\":1,\\"order_id\\":2}","x":[{"order_id":1},{"order_id":2}]}`;
+    s.agent.model = new ScriptedModel([
+      [functionCall(d.tool, args, { callId: 'a' })],
+      [functionCall('report_completion', { claims: [{ verb: 'cancelled', object: d.noun, id: s.id, tool: d.tool }] }, { callId: 'r' })],
+      [assistantMessage(s.text)],
+    ]);
+    assert.equal((await protect(s, d)).status, 'deliver');
+  });
+
   test('an earlier run of the same session cannot satisfy a later one', async () => {
     const d = DOMAINS[1]!;
     const session = new MemorySession({ sessionId: 'reused' });
@@ -192,7 +218,7 @@ describe('runProtected holds before the model runs', () => {
         const s = scene(d, 0, 'success');
         const out = await runProtected(s.agent, s.prompt, options(s, client));
         await new Promise((ok) => setImmediate(ok));
-        assert.deepEqual([out.status, out.reasons], ['hold', [reason]]);
+        assert.deepEqual([out.status, out.reasons, out.items.map((i) => [i.state, i.reasons])], ['hold', [reason], [['not_attempted', [reason]]]]);
         assert.equal((s.agent.model as ScriptedModel).calls.length, 0);
         assert.deepEqual(stub.requests.map((r) => r.op), ['health']);
         assert.ok(warnings.some((w) => w.includes('tool_contracts')), warnings.join());
@@ -221,7 +247,8 @@ describe('runProtected holds before the model runs', () => {
       try {
         const s = scene(d, 0, 'success');
         const out = await runProtected(s.agent, s.prompt, options(s, client));
-        assert.deepEqual([out.status, out.reasons], ['hold', [reason]]);
+        assert.equal(out.status, 'hold');
+        assert.ok(out.reasons.includes(reason), out.reasons.join());
         assert.equal(out.items[0]!.state, 'unknown');
         const witness = stub.requests.find((r) => r.op === 'witness')!.params;
         assert.equal(witness.context.min_evidence, 'E3');
@@ -237,14 +264,17 @@ describe('runProtected holds before the model runs', () => {
     const s = scene(d, 0, 'success');
     const client = new Client({ endpoint: '/nonexistent/serve.json' });
     const base = options(s, client);
-    const rejects = (extra: object, message: RegExp, agent = s.agent) => assert.rejects(runProtected(agent, s.prompt, { ...base, ...extra }), message);
-    await rejects({ contracts: { [d.tool]: 'write' } }, /id_arg and done/);
+    const rejects = (extra: object, message: RegExp, agent = s.agent, input: unknown = s.prompt) => assert.rejects(runProtected(agent, input as string, { ...base, ...extra }), message);
+    await rejects({ contracts: { [d.tool]: 'write' } }, /contract object/);
     await rejects({ contracts: { [d.tool]: { effect: 'write', id_arg: d.field } } }, /id_arg and done/);
-    await rejects({ contracts: { [d.tool]: { ...contract(d.field), effect: 'Write' } } }, /effect/);
-    await rejects({ contracts: {} }, /intent/);
+    await rejects({ contracts: { [d.tool]: contract(d.field), typo: { effect: 'Write' } } }, /effect must be/);
+    await rejects({ contracts: {} }, /effect "write"/);
+    await rejects({ contracts: { [d.tool]: contract(d.field), absent: contract(d.field) } }, /exactly one function tool/);
     await rejects({ intents: [] }, /at least one intent/);
-    const target = new Agent({ name: 'other' });
-    await rejects({}, /handoff agents/, new Agent({ name: 'h', handoffs: [handoff(target)] }));
-    await rejects({}, /MCP/, s.agent.clone({ tools: [reportCompletion], mcpServers: [{ name: 'm' } as never] }));
+    await rejects({}, /string or a list/, s.agent, { state: 'resumed' });
+    const helper = new Agent({ name: 'other' });
+    await rejects({}, /handoff agents/, new Agent({ name: 'h', handoffs: [handoff(helper)] }));
+    await rejects({}, /MCP servers/, s.agent.clone({ mcpServers: [{ name: 'm' } as never] }));
+    await rejects({}, /agents used as tools/, s.agent.clone({ tools: [...s.agent.tools, helper.asTool({ toolName: 'help', toolDescription: 'help' })] }));
   });
 });

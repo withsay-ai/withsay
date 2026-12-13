@@ -131,7 +131,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       if (!recorders.has(sid)) {
         const r = new TraceRecorder();
         // History this recorder never saw.
-        if (recorders.evicted || state.messages.some((m: unknown) => lc.AIMessage.isInstance(m) || lc.ToolMessage.isInstance(m))) r.markPartial();
+        if (recorders.dropped(sid) || state.messages.some((m: unknown) => lc.AIMessage.isInstance(m) || lc.ToolMessage.isInstance(m))) r.markPartial();
         recorders.set(sid, r);
       }
       return { _withsay_retries: 0, _withsay_session: sid, _withsay_turn: crypto.randomUUID() };

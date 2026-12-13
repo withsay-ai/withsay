@@ -45,8 +45,9 @@ import {
   WithsayError,
   WithsayIncomplete,
   WitnessResult,
+  type WitnessParams,
 } from './index.js';
-import { decide, MIN_EVIDENCE, type Contracts, type Decision, type DecisionReason, type Intent, type Item } from './protected.js';
+import { checkIntents, decide, MIN_EVIDENCE, type Contracts, type Decision, type DecisionReason, type Intent, type Item } from './protected.js';
 import { Sessions } from './sessions.js';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 
@@ -74,7 +75,7 @@ export interface Options {
    */
   onIncomplete?: 'proceed' | 'stop';
   errataScope?: 'session' | 'all';
-  tools?: Contracts;
+  tools?: WitnessParams['tools'];
   /** Verdicts below this evidence level are not `VERIFIED` (see `WitnessParams.minEvidence`). */
   minEvidence?: 'E1' | 'E2' | 'E3' | 'E4';
   /** Outside runVerified: the session has history from before withsay was attached (the trace is partial). */
@@ -89,7 +90,7 @@ interface State {
   client: Client;
   session: string;
   tiers: readonly number[];
-  tools: Contracts | undefined;
+  tools: WitnessParams['tools'];
   minEvidence: Options['minEvidence'];
   /** Held for the whole run of runVerified; unset outside it, where each check looks its session up. */
   recorder?: TraceRecorder;
@@ -118,12 +119,12 @@ const recorders = new Sessions<TraceRecorder>(); // per session label, accumulat
 const results = new Sessions<WitnessResult>();
 const held = new WeakSet<WitnessResult>(); // results made from an incomplete check, not a contradiction
 
-/** `inRun`: runVerified checks the session's history itself. Elsewhere, after an eviction, calls may be missing. */
+/** `inRun`: runVerified checks the session's history itself. Elsewhere, an evicted label's calls may be missing. */
 const recorderFor = (session: string, inRun = false): TraceRecorder => {
   let r = recorders.get(session);
   if (!r) {
     r = new TraceRecorder();
-    if (!inRun && recorders.evicted) r.markPartial();
+    if (!inRun && recorders.dropped(session)) r.markPartial();
     recorders.set(session, r);
   }
   return r;
@@ -370,7 +371,7 @@ export async function runVerified(
 export interface ProtectedOptions {
   /** The actions the host authorised: one item each in the decision. */
   intents: readonly Intent[];
-  /** Tool contracts by tool name. A `write` one needs `id_arg` and `done`, and so does every intent's tool. */
+  /** Tool contracts by tool name. A `write` one needs `id_arg` and `done`; every intent's tool needs a `write` one. */
   contracts: Contracts;
   /** The delivered text, from the items. Only called when every item succeeded. */
   render: (items: readonly Item[]) => string;
@@ -385,87 +386,109 @@ export interface ProtectedOptions {
 
 const REFUSED = 'ERROR: withsay: this target is not authorised for the operation'; // `ERROR:` marks the call failed
 
-/** `agent` with every contracted write tool refusing a target no intent names, before the tool runs. */
-function guarded(agent: Agent<any, any>, opts: ProtectedOptions, refused: [string, string][]): Agent<any, any> {
-  const { intents, contracts } = opts;
-  const writes = new Map<string, string>(); // tool name → id_arg
-  for (const [name, c] of Object.entries(contracts)) {
-    const effect = typeof c === 'string' ? c : c?.effect;
-    if (effect !== 'read' && effect !== 'write' && effect !== 'unknown') throw new Error(`withsay: contract of ${name}: effect must be "read", "write" or "unknown"`);
-    if (effect !== 'write') continue;
-    if (typeof c !== 'object' || !c.id_arg || !c.done) throw new Error(`withsay: contract of ${name}: a write contract needs id_arg and done`);
-    writes.set(name, c.id_arg);
+/** Whether an object of this valid JSON names a key twice: parsers differ in which one wins. */
+function duplicateKeys(json: string): boolean {
+  const open: Set<string>[] = [];
+  for (const [token, str, colon] of json.matchAll(/("[^"\\]*(?:\\.[^"\\]*)*")(\s*:)?|[{}]/g)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '}') open.pop();
+    else if (colon !== undefined) {
+      const key = JSON.parse(str!) as string;
+      if (open.at(-1)!.has(key)) return true;
+      open.at(-1)!.add(key);
+    }
   }
-  if (intents.length === 0) throw new Error('withsay: runProtected needs at least one intent');
-  for (const { tool } of intents) {
-    const c = Object.hasOwn(contracts, tool) ? contracts[tool] : undefined;
-    if (typeof c !== 'object' || !c.id_arg || !c.done) throw new Error(`withsay: intent tool ${tool} needs a contract with id_arg and done`);
+  return false;
+}
+
+/** `tool` that runs only when `idArg` is a string naming one of `targets`. */
+function guard(tool: FunctionTool<any, any, any>, idArg: string, targets: ReadonlySet<string>, refused: [string, string][]): FunctionTool<any, any, any> {
+  const invoke: typeof tool.invoke = async (runContext, input, details) => {
+    let value: unknown;
+    try {
+      const args = JSON.parse(input);
+      if (args !== null && typeof args === 'object' && !Array.isArray(args) && Object.hasOwn(args, idArg) && !duplicateKeys(input)) value = args[idArg];
+    } catch {
+      value = undefined;
+    }
+    if (typeof value === 'string' && targets.has(value)) return tool.invoke(runContext, input, details);
+    refused.push([tool.name, typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null')]);
+    return REFUSED;
+  };
+  return { ...tool, invoke };
+}
+
+/** A clone of `agent` whose write tools are guarded; throws when a tool could get past the guard. */
+function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contracts: Contracts, refused: [string, string][]): Agent<any, any> {
+  for (const [name, c] of Object.entries(contracts)) {
+    if (!['read', 'write', 'unknown'].includes(c.effect)) throw new Error(`withsay: contract of ${name}: effect must be "read", "write" or "unknown"`); // a typo would leave a write unguarded
   }
   if (agent.handoffs.length > 0) throw new Error('withsay: runProtected does not cover handoff agents yet');
-  const local = new Set(agent.tools.filter((t) => t.type === 'function').map((t) => t.name));
-  const remote = [...writes.keys()].filter((n) => !local.has(n));
-  if (agent.mcpServers.length > 0 && remote.length > 0) throw new Error(`withsay: runProtected cannot guard an MCP tool: ${remote.join(', ')}`);
-
-  const tools = agent.tools.map((t) => {
-    const idArg = t.type === 'function' ? writes.get(t.name) : undefined;
-    if (idArg === undefined) return t;
-    const original = t as FunctionTool<any, any, any>;
-    const targets = new Set(intents.filter((i) => i.tool === t.name).map((i) => i.target));
-    const invoke: typeof original.invoke = async (runContext, input, details) => {
-      let value: unknown;
-      try {
-        const args = JSON.parse(input);
-        if (args !== null && typeof args === 'object' && !Array.isArray(args) && Object.hasOwn(args, idArg)) value = args[idArg];
-      } catch {
-        value = undefined;
-      }
-      if (typeof value === 'string' && targets.has(value)) return original.invoke(runContext, input, details);
-      refused.push([original.name, JSON.stringify(value) ?? 'undefined']);
-      return REFUSED;
-    };
-    return { ...original, invoke };
-  });
+  if (agent.mcpServers.length > 0) throw new Error('withsay: runProtected does not cover MCP servers yet: their tools cannot be guarded');
+  if (agent.tools.some((t) => 'on' in t)) throw new Error('withsay: runProtected does not cover agents used as tools yet'); // only `asTool` results have `on`
+  const tools = [...agent.tools];
+  for (const [name, c] of Object.entries(contracts)) {
+    if (c.effect !== 'write') continue;
+    const found = tools.flatMap((t, n) => (t.name === name ? [n] : []));
+    const tool = tools[found[0] ?? -1];
+    if (found.length !== 1 || tool?.type !== 'function') throw new Error(`withsay: write contract ${name} must name exactly one function tool of the agent`);
+    tools[found[0]!] = guard(tool as FunctionTool<any, any, any>, c.id_arg!, new Set(intents.filter((i) => i.tool === name).map((i) => i.target)), refused);
+  }
   return agent.clone({ tools });
 }
 
 /**
  * Runs `agent` and decides what the host may show (frameworks.md §20.2): `decision.text` is `render(items)` only when
  * every intent's action is confirmed, else `fallback`. Never show the model's own text (`decision.candidate`).
- * The check is strict: an unreachable or older daemon holds, and the model is not run. Not covered: write tools
- * without a contract, hosted tools, handoffs, streaming and durable idempotency; an action done in an earlier run must
- * be done again or confirmed by the host.
+ * The check is strict: an unreachable or older daemon holds, and the model is not run. Handoffs, MCP servers and agents
+ * used as tools are refused. Not covered: write tools without a contract (treated as reads), hosted tools, streaming
+ * and durable idempotency; an action done in an earlier run must be done again or confirmed by the host.
  */
 export async function runProtected(agent: Agent<any, any>, input: string | AgentInputItem[], opts: ProtectedOptions): Promise<Decision> {
+  // Copies: a caller that changes them mid-run changes nothing.
+  const intents = [...opts.intents];
+  const contracts = structuredClone(opts.contracts);
+  const { render, fallback, session, maxRetries, runner, context, maxTurns } = opts;
+  checkIntents(intents, contracts);
+  if (typeof input !== 'string' && !Array.isArray(input)) throw new Error('withsay: runProtected takes a string or a list of input items'); // a RunState resumes calls with the tools it was stopped with
   const refused: [string, string][] = [];
-  const safe = guarded(agent, opts, refused);
+  const safe = guardedAgent(agent, intents, contracts, refused);
   const run: Run = { recorder: new TraceRecorder(), last: null };
   const judge = (result: WitnessResult | null, extra: { candidate?: string | null; exhausted?: boolean } = {}): Decision =>
-    decide(opts.intents, opts.contracts, run.recorder.snapshot(), result, { render: opts.render, fallback: opts.fallback, refused, ...extra });
-  const hold = (reason: DecisionReason): Decision => Object.freeze({ ...judge(null), reasons: Object.freeze([reason]) });
+    decide(intents, contracts, run.recorder.snapshot(), result, { render, fallback, refused, ...extra });
+  /** A hold made before the model ran. */
+  const blocked = (reason: DecisionReason): Decision => {
+    const d = judge(null);
+    const items = d.items.map((i): Item => Object.freeze({ ...i, state: 'not_attempted', reasons: Object.freeze([reason]) }));
+    return Object.freeze({ ...d, reasons: Object.freeze([reason]), items: Object.freeze(items) });
+  };
 
   const client = opts.client ?? new Client();
   let capabilities: unknown;
   try {
     capabilities = (await client.health()).capabilities;
   } catch (e) {
-    if (e instanceof WithsayError) return hold('witness_unavailable');
+    if (e instanceof WithsayError) return blocked('witness_unavailable');
     throw e;
   }
   const missing = ['tool_contracts', 'min_evidence', 'evidence_levels'].filter((c) => !(Array.isArray(capabilities) && capabilities.includes(c)));
   if (missing.length > 0) {
     process.emitWarning(`the daemon lacks ${missing.join(', ')}; the run is held`, { code: 'WITHSAY_CAPABILITY_MISSING' });
-    return hold('capability_missing');
+    return blocked('capability_missing');
   }
 
   try {
-    const { session, maxRetries, runner, context, maxTurns } = opts;
-    const out = await verified(safe, input, { client, session, maxRetries, runner, context, maxTurns, tools: opts.contracts, strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
+    const out = await verified(safe, input, { client, session, maxRetries, runner, context, maxTurns, tools: contracts, strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
     const final = out.interruptions?.length ? undefined : out.finalOutput;
     return judge(run.last, { candidate: final === undefined || final === null ? null : typeof final === 'string' ? final : JSON.stringify(final) });
   } catch (e) {
     if (e instanceof WithsayContradicted) return judge(e.result, { exhausted: true });
-    if (e instanceof WithsayIncomplete) return hold('check_incomplete');
-    if (e instanceof WithsayError) return hold('witness_unavailable');
+    if (e instanceof WithsayIncomplete) {
+      // The held attempt's result, only if unresolved: either way `decide` holds it.
+      const held = judge(run.last?.unresolved.length ? run.last : null);
+      return Object.freeze({ ...held, reasons: Object.freeze([...new Set<DecisionReason>([...held.reasons, 'check_incomplete'])].sort()) });
+    }
+    if (e instanceof WithsayError) return judge(null);
     throw e;
   }
 }

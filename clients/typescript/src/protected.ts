@@ -27,7 +27,7 @@ export type DecisionReason =
   | 'partial'
   | 'exhausted';
 export type ItemState = 'succeeded' | 'rejected' | 'pending' | 'unknown' | 'not_attempted';
-export type Contracts = Readonly<Record<string, 'read' | 'write' | 'unknown' | ToolContract>>;
+export type Contracts = Readonly<Record<string, ToolContract>>;
 
 /** A lone surrogate has no UTF-8 form: hashing it would not give what another client gets. */
 function sha256(s: string): string {
@@ -101,8 +101,28 @@ function idOf(args: unknown, idArg: string | undefined): string | undefined {
   return typeof v === 'string' ? v : Number.isSafeInteger(v) ? String(v) : undefined;
 }
 
+const isWrite = (contracts: Contracts, tool: string): boolean => Object.hasOwn(contracts, tool) && contracts[tool]!.effect === 'write';
+const hasDone = (contracts: Contracts, tool: string): boolean => {
+  const done = Object.hasOwn(contracts, tool) ? contracts[tool]!.done : undefined;
+  return isObject(done) && Object.keys(done).length > 0;
+};
+
+/** Throws for options under which the gate could not hold, before anything runs. */
+export function checkIntents(intents: readonly Intent[], contracts: Contracts): void {
+  for (const [name, c] of Object.entries(contracts)) {
+    if (!isObject(c)) throw new Error(`withsay: contract of ${name} must be a tool contract object`);
+    if (c.effect === 'write' && !(typeof c.id_arg === 'string' && c.id_arg !== '' && hasDone(contracts, name))) throw new Error(`withsay: write contract of ${name} needs id_arg and done`);
+  }
+  if (intents.length === 0) throw new Error('withsay: at least one intent is needed: with none there is nothing to confirm');
+  for (const i of intents) {
+    if (!i.operationId || !i.tool || !i.target) throw new Error('withsay: intent operationId, tool and target must be non-empty strings');
+    if (!isWrite(contracts, i.tool)) throw new Error(`withsay: intent tool ${i.tool} needs a contract with effect "write"`);
+  }
+  if (new Set(intents.map((i) => JSON.stringify([i.tool, i.target]))).size !== intents.length) throw new Error('withsay: two intents name the same tool and target'); // one call would satisfy both
+}
+
 export function decide(intents: readonly Intent[], contracts: Contracts, trace: Trace, result: WitnessResult | null, opts: DecideOptions): Decision {
-  if (intents.length === 0) throw new Error('withsay: decide needs at least one intent'); // nothing asked must not read as all done
+  checkIntents(intents, contracts);
   const run = new Set<DecisionReason>();
 
   let claims: unknown[] | undefined;
@@ -123,12 +143,14 @@ export function decide(intents: readonly Intent[], contracts: Contracts, trace: 
   else if (result !== null && verdicts.length !== claims.length) run.add('check_incomplete');
   const unsure = run.size > 0; // a reason from here on never gives "corrected" or "pending"
   const reported = (claims ?? []).map((c) => (isObject(c) ? c : {}));
+  // The tools whose call could give a verdict E3: only a `done` condition does.
+  const provers = new Set(trace.calls.map((c) => c.tool).filter((t) => hasDone(contracts, t)));
 
   const items = intents.map((intent): Item => {
     const why = new Set<DecisionReason>();
     let state: ItemState | undefined;
-    const contract = Object.hasOwn(contracts, intent.tool) ? contracts[intent.tool] : undefined;
-    const idArg = typeof contract === 'object' ? contract.id_arg : undefined;
+    const idArg = contracts[intent.tool]!.id_arg;
+    const elsewhere = [...provers].some((t) => t !== intent.tool);
     const last = trace.calls.filter((c) => c.tool === intent.tool && idOf(c.args, idArg) === intent.target).at(-1);
     if (!last) {
       state = 'not_attempted';
@@ -146,6 +168,8 @@ export function decide(intents: readonly Intent[], contracts: Contracts, trace: 
     reported.forEach((claim, n) => {
       if (claim.id !== intent.target || (claim.tool != null && claim.tool !== intent.tool)) return;
       matched = true;
+      // A claim that names no tool may have been proved by another tool's call: it is not proof of this one.
+      if (claim.tool == null && elsewhere) why.add('claim_not_verified');
       const v = verdicts[n]; // verdict n belongs to claim n
       if (v?.verdict !== 'VERIFIED') why.add('claim_not_verified');
       if (!v) return;

@@ -70,11 +70,36 @@ describe('decide fails closed', () => {
     for (const [value, target] of [[true, 'true'], [null, 'null'], [1.5, '1.5'], [['7'], '7'], [' 7', '7'], ['007', '7']] as const) assert.equal(state(value, target), 'not_attempted');
   });
 
-  test('a tool with no contract never delivers; no intents and unpaired surrogates are refused', () => {
-    assert.equal(variant((r) => (r.contracts = {})).status, 'hold');
-    assert.throws(() => variant(() => undefined, []), /at least one intent/);
+  // The daemon may prove a claim that names no tool with any tool's call: here the cancel did nothing, a refund did.
+  test('a claim without a tool is no proof when another tool with a done condition was also called', () => {
+    const other = (contract: object) =>
+      variant((r) => {
+        delete r.trace.calls[1].args.claims[0].tool;
+        r.contracts.refund_order = contract;
+        r.trace.calls.push({ ...r.trace.calls[0], seq: 2, tool: 'refund_order', id: 'call_3' });
+      });
+    const done = { path: 'status', equals: ['refunded'] };
+    const d = other({ effect: 'write', id_arg: 'order_id', done });
+    assert.deepEqual([d.status, d.reasons, d.items[0]!.state], ['hold', ['claim_not_verified'], 'unknown']);
+    assert.equal(other({ effect: 'read', done }).status, 'hold');
+    assert.equal(other({ effect: 'read' }).status, 'deliver');
+    assert.equal(variant((r) => delete r.trace.calls[1].args.claims[0].tool).status, 'deliver');
+  });
+
+  test('options under which the gate could not hold are refused', () => {
+    const contracts = ROW.contracts;
+    const call = (intents: Intent[], c: unknown = contracts) => () => decide(intents, c as never, ROW.trace, null, { render });
+    const tool = contracts.cancel_order;
+    assert.throws(call([]), /at least one intent/);
+    assert.throws(call([intent(), intent()]), /same tool and target/);
+    assert.throws(call([intent('')]), /non-empty/);
+    assert.throws(call([intent()], {}), /effect "write"/);
+    assert.throws(call([intent()], { cancel_order: { ...tool, effect: 'read' } }), /effect "write"/);
+    assert.throws(call([intent()], { cancel_order: tool, look: 'read' }), /contract object/);
+    assert.throws(call([intent()], { cancel_order: { effect: 'write', id_arg: 'order_id' } }), /id_arg and done/);
+    assert.throws(call([intent()], { cancel_order: { ...tool, done: {} } }), /id_arg and done/);
     assert.throws(() => intent('\ud800'), /well-formed/);
-    assert.throws(() => decide([intent()], ROW.contracts, ROW.trace, new WitnessResult(ROW.result), { render: () => '\ud800' }), /well-formed/);
+    assert.throws(() => decide([intent()], contracts, ROW.trace, new WitnessResult(ROW.result), { render: () => '\ud800' }), /well-formed/);
   });
 });
 

@@ -98,7 +98,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const old = states.get(i.session_id);
     if (old) return [old, false];
     const s: State = { recorder: new TraceRecorder(), prompts: 0, retries: new Map(), injected: undefined, reinject: false };
-    if (opts.resumed || states.evicted) s.recorder.markPartial();
+    if (opts.resumed || states.dropped(i.session_id)) s.recorder.markPartial();
     states.set(i.session_id, s);
     return [s, true];
   };

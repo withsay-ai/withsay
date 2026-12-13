@@ -80,6 +80,9 @@ test('openai-agents: 100,000 session labels keep 1,024; a reused evicted label i
   assert.equal(lastResult('first'), undefined);
   await run('first');
   assert.equal(client.sent!.coverage, 'partial');
+  // Only a label that may have been evicted: a session nobody has seen is still whole, so its claims can be contradicted.
+  await run('brand-new');
+  assert.equal(client.sent!.coverage, 'full');
   closeSession('first');
   assert.equal(lastResult('first'), undefined);
   assert.ok(lastResult('s99999'));
@@ -99,9 +102,12 @@ test('claude-agent-sdk: a session whose recorder was dropped comes back partial'
   for (let i = 0; i < 1024; i++) await read(`s${i}`);
   await fire('Stop', 'first');
   assert.equal(client.sent!.coverage, 'partial');
+  await read('brand-new');
+  await fire('Stop', 'brand-new');
+  assert.equal(client.sent!.coverage, 'full');
 });
 
-test('langchain: after an eviction a new thread recorder starts partial', async () => {
+test('langchain: an evicted thread comes back partial, a new one full', async () => {
   const client = new Fake();
   const mw = withsayMiddleware({ client, onIncomplete: 'proceed' }) as any;
   const fresh = { messages: [new HumanMessage('go')] };
@@ -115,6 +121,9 @@ test('langchain: after an eviction a new thread recorder starts partial', async 
   await check('first');
   assert.equal(client.sent!.coverage, 'partial');
   assert.ok(langchainResult('first'));
+  start('brand-new');
+  await check('brand-new');
+  assert.equal(client.sent!.coverage, 'full');
 });
 
 test('openai-agents: a first run that stops before the check leaves the next one partial', async () => {
