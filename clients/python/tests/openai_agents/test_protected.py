@@ -629,6 +629,27 @@ async def test_a_protected_run_that_holds_leaves_its_refused_call_to_the_session
     assert rec is not None and [c["tool"] for c in rec.snapshot()["calls"]].count("cancel_order") == 1 and ran == []
 
 
+@pytest.mark.parametrize("name", ["report_completion", "mcp__x__report_completion"])
+async def test_a_protected_runs_report_is_not_the_next_turns(client: RecordingClient, name: str) -> None:
+    ran: list[str] = []
+    tool = shop({}, ran)
+    session = SQLiteSession(f"held-{name}")
+    a, _ = agent_of([[assistant_message("Hello.")]], tool)
+    await run_verified(a, "hi", session=session, client=client, run_config=OFFLINE)
+    claim = [function_call(name, {"claims": [said("A100")]}, call_id="r1")]  # nothing was cancelled
+    a, _ = agent_of([claim, [assistant_message("Cancelled.")]], tool)
+    a = a.clone(tools=[tool, dataclasses.replace(report_completion, name=name)])
+    intents = [Intent("a", "cancel_order", "A100")]
+    d = await run_protected(a, "cancel", session=session, client=client, contracts=SHOP, render=render,
+                            intents=intents, run_config=OFFLINE, max_retries=0)  # fmt: skip
+    assert d.status == "hold", d
+    turn = [[assistant_message("You are welcome.")], calls(("cancel_order", {"order_id": "A100"}))]
+    a, model = agent_of([*turn, [assistant_message("Done now.")]], tool)
+    out = await run_verified(a, "never mind", session=session, client=client, tools=SHOP, run_config=OFFLINE,
+                             max_retries=1)  # fmt: skip
+    assert (out.final_output, len(model.calls), ran) == ("You are welcome.", 1, [])
+
+
 async def test_a_protected_run_on_a_session_with_unrecorded_history_leaves_it_partial(client: RecordingClient) -> None:
     result = await after_protected(client, "mix-old", [], "delivers", history=True)
     rec = oa._recorders.get("mix-old")

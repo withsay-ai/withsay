@@ -8,6 +8,9 @@ import math
 import threading
 from typing import Any
 
+from .claims import REPORT_COMPLETION_NAME
+from .protected import daemon_name
+
 MAX_STR = 4096
 MAX_CALLS = 5000
 # Leaves room under the 8 MiB request line for the final text and claims.
@@ -58,9 +61,14 @@ class TraceRecorder:
         return key
 
     def _absorb(self, other: TraceRecorder) -> None:
-        """Append `other`'s calls after this recorder's, in their order, and take on its partial state."""
+        """Append `other`'s calls after this recorder's, in their order, and take on its partial state. Its reports
+        stay out: the user never saw them, and a later turn without a report would be checked against them."""
         with other._lock:
-            calls = [(other._sizes[key][0], dict(call)) for key, call in other._calls.items()]
+            calls = [
+                (other._sizes[key][0], dict(call))
+                for key, call in other._calls.items()
+                if daemon_name(call["tool"]) != REPORT_COMPLETION_NAME  # as `decide` finds the report
+            ]
             partial = other._partial
         with self._lock:
             for call_id, call in calls:

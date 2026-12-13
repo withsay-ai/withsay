@@ -1,5 +1,8 @@
 // Normalised tool trace (frameworks.md §4.1) and the recorder every adapter feeds.
 
+import { REPORT_COMPLETION_NAME } from './claims.js';
+import { daemonName } from './protected.js';
+
 export type Coverage = 'full' | 'path' | 'partial';
 export type Effect = 'read' | 'write';
 
@@ -103,9 +106,13 @@ export class TraceRecorder {
     return key;
   }
 
-  /** Appends `other`'s calls after this recorder's, in their order, and takes on its partial state. */
+  /**
+   * Appends `other`'s calls after this recorder's, in their order, and takes on its partial state. Its reports stay
+   * out: the user never saw them, and a later turn without a report would be checked against them.
+   */
   absorb(other: TraceRecorder): void {
     for (const [key, call] of other.#calls) {
+      if (daemonName(call.tool) === REPORT_COMPLETION_NAME) continue; // as `decide` finds the report
       const callId = other.#held.get(key)![0];
       const id = this.#newKey(callId);
       const copy: Call = { ...call, seq: this.#seq++, id };

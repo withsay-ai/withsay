@@ -368,6 +368,22 @@ describe('runProtected reads claims, names and the session as the daemon does', 
     }
   });
 
+  test('a protected run\'s report is not the next turn\'s', async () => {
+    for (const name of ['report_completion', 'mcp__x__report_completion']) {
+      const ran: string[] = [];
+      const session = new MemorySession({ sessionId: `held-${name}` });
+      await runVerified(agentOf([[assistantMessage('Hello.')]], shop({}, ran)).agent, 'hi', { session, client });
+      const claim = [functionCall(name, { claims: [said('A100')] }, { callId: 'r1' })]; // nothing was cancelled
+      const first = agentOf([claim, [assistantMessage('Cancelled.')]], shop({}, ran)).agent;
+      const held = first.clone({ tools: [shop({}, ran), { ...reportCompletion, name }] });
+      const d = await runProtected(held, 'cancel', { session, client, contracts: SHOP, render, intents: [intent('A100')], maxRetries: 0 });
+      assert.equal(d.status, 'hold', d.reasons.join());
+      const next = agentOf([[assistantMessage('You are welcome.')], [cancelCall('A100', 'c9')], [assistantMessage('Done now.')]], shop({}, ran));
+      const out = await runVerified(next.agent, 'never mind', { session, client, tools: SHOP, maxRetries: 1 });
+      assert.deepEqual([out.finalOutput, next.model.calls.length, ran], ['You are welcome.', 1, []], name);
+    }
+  });
+
   test('a protected run that holds leaves its refused call to the session', async () => {
     const ran: string[] = [];
     const result = await afterProtected('mix-holds', ran, 'holds');
