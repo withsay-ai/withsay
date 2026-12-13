@@ -267,7 +267,7 @@ export class Mem0Connector implements Connector {
       const errata = await this.client.reassertsAll(it.text, this.session);
       if (errata.length === 0) continue;
       const after = struckText(it.text, errata);
-      const skipped = apply ? await this.#update(it.id, after, struckMeta(it.meta, it.text, errata)) : null;
+      const skipped = apply ? await this.#update(it.id, after, struckMeta(it.meta, it.text, errata)) : this.support.writers === 'refused' ? NOT_SAFE : null;
       changes.push({ id: it.id, erratumId: errata[0]!.erratumId, receipt: errata[0]!.receipt, before: it.text, after, applied: apply && skipped === null, skipped });
     }
     return { changes, scanned, complete, ...reportConflicts('strike', changes), ...(await this.#notes(changes.length > 0)) };

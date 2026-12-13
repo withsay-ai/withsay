@@ -404,6 +404,7 @@ async def test_without_a_single_writer_strike_and_undo_write_nothing(
 ) -> None:
     hit = graphiti.seed(HIT)
     refusing = connector(graphiti, aclient, single_writer=False)
+    assert only(await refusing.strike()).skipped == core.NO_PRECONDITION  # a dry run says what a real run would do
     c = only(await refusing.strike(apply=True))
     assert (c.applied, c.skipped) == (False, core.NO_PRECONDITION)
     assert graphiti.driver.props[hit.uuid]["fact"] == HIT

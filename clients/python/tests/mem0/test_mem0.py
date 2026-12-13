@@ -303,6 +303,7 @@ def test_without_a_single_writer_strike_and_undo_write_nothing(
 ) -> None:
     mem.seed(HIT)
     refusing = connector(mem, client, single_writer=False)
+    assert only(refusing.strike()).skipped == NO_PRECONDITION  # a dry run says what a real run would do
     c = only(refusing.strike(apply=True))
     assert (c.applied, c.skipped) == (False, NO_PRECONDITION)
     assert mem.calls_to("update") == []

@@ -89,7 +89,7 @@ class Mem0Change:
     before: str
     after: str
     applied: bool
-    skipped: str | None  # why the memory was left as it was; None when applied or in a dry run
+    skipped: str | None  # why it was, or in a dry run would be, left as it was
     note: str | None = None  # a limit of the daemon that applies to this line
 
 
@@ -184,7 +184,9 @@ class Mem0Connector:
                 continue
             e = found[0]
             after = struck_text(it.text, found)
-            skipped = self._update(it.id, after, struck_meta(it.meta, it.text, found)) if apply else None
+            skipped = None if self.single_writer else NO_PRECONDITION  # a dry run names the refusal too
+            if apply:
+                skipped = self._update(it.id, after, struck_meta(it.meta, it.text, found))
             applied = apply and skipped is None
             changes.append(Mem0Change(it.id, e.erratum_id, e.receipt, it.text, after, applied, skipped))
         return self._noted(changes, scanned, complete)

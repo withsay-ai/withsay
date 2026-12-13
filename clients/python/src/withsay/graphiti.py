@@ -178,7 +178,9 @@ class GraphitiConnector:
                 continue
             e = found[0]
             after = struck_text(text, found)
-            skipped = await self._try_write(edge, after, struck_meta(meta, text, found)) if apply else None
+            skipped = None if self.single_writer else NO_PRECONDITION  # a dry run names the refusal too
+            if apply:
+                skipped = await self._try_write(edge, after, struck_meta(meta, text, found))
             changes.append(Change(str(edge.uuid), e.erratum_id, e.receipt, text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = await self._one() if changes else None
