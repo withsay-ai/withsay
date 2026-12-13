@@ -545,6 +545,12 @@ fn the_cli_says_what_stays_withheld_and_what_from_vault_does_not_check() {
     let (code, out, _) = run(&["unlearn", "restore", &a]);
     assert_eq!(code, 3, "{out}");
     assert!(out.contains(&format!("0 still_withheld (by {b})")), "{out}");
+    // The lineage draws the rule by name and does not read it as something put back.
+    let (_, drawn, _) = run(&["unlearn", "lineage", &a, "--format", "json", "--out", "-"]);
+    let doc: Value = serde_json::from_str(&drawn).unwrap();
+    assert!(drawn.contains("still withheld by another hold"), "{drawn}");
+    let statement = doc["statement"].as_str().unwrap();
+    assert!(statement.starts_with("released:"), "{statement}");
     let (_, out, err) = run(&["unlearn", "restore", &a, "--from-vault", "--yes"]);
     assert!(
         err.contains("coverage by other holds is not checked"),
