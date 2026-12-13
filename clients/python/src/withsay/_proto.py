@@ -22,6 +22,8 @@ CLOSING_CODES = frozenset({"unauthorized", "too_large", "busy"})
 class WithsayError(Exception):
     """Any `{"ok": false}` reply from the daemon."""
 
+    retry_after_ms: int | None = None  # the reply's `data.retry_after_ms` (`busy`, `timeout`)
+
     def __init__(self, code: str, message: str) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
@@ -70,9 +72,10 @@ class Verdict:
     evidence: str | None = None  # "E0" to "E4"; None from a daemon that does not state it
     identity: str | None = None  # "exact" | "bounded", on a match only
     reason_code: str | None = None
+    replayed: bool = False  # the receipt was recorded by an earlier, identical request (§21.2)
 
 
-_OPTIONAL_VERDICT = ("evidence", "identity", "reason_code")
+_OPTIONAL_VERDICT = ("evidence", "identity", "reason_code", "replayed")
 
 
 @dataclass(frozen=True)
@@ -147,6 +150,8 @@ class WitnessResult:
     guard_truncated: bool = False  # the guard scan stopped at a bound (sent only as true)
     guard_warnings: tuple[str, ...] = ()  # lines: the guard cannot match something
     uncovered_text: tuple[dict[str, str], ...] = ()  # advisory, unsigned: `{type, excerpt, why}`
+    record_error: str | None = None  # why `recorded` is false, under `receipt_required` (§21.2)
+    timing: dict[str, Any] | None = None  # `{queue_ms, check_ms, record_ms, encode_ms}`, when asked for
 
     @property
     def unresolved(self) -> tuple[str, ...]:
@@ -159,9 +164,9 @@ class WitnessResult:
     def to_dict(self) -> dict[str, Any]:
         """The wire `result` object."""
         d = asdict(self)
-        d["verdicts"] = [{k: v for k, v in asdict(x).items() if k not in _OPTIONAL_VERDICT or v is not None}
+        d["verdicts"] = [{k: v for k, v in asdict(x).items() if k not in _OPTIONAL_VERDICT or v not in (None, False)}
                          for x in self.verdicts]  # fmt: skip
-        for k in ("otel", "guard_error"):
+        for k in ("otel", "guard_error", "record_error", "timing"):
             if d[k] is None:
                 del d[k]
         for k in ("guard_warnings", "uncovered_text"):
@@ -192,12 +197,15 @@ class WitnessResult:
             guard_truncated=d.get("guard_truncated") is True,
             guard_warnings=tuple(d.get("guard_warnings") or ()),
             uncovered_text=tuple(dict(u) for u in d.get("uncovered_text") or ()),
+            record_error=d.get("record_error"),
+            timing=d.get("timing"),
         )
 
 
 def _verdict(v: dict[str, Any]) -> Verdict:
     d: dict[str, Any] = {f: v.get(f) for f in Verdict.__dataclass_fields__}
     d["repeat"], d["tier"] = bool(d["repeat"]), int(d["tier"] or 0)
+    d["replayed"] = d["replayed"] is True
     return Verdict(**d)
 
 
@@ -318,7 +326,11 @@ def decode(line: bytes, rid: str) -> dict[str, Any]:
             result = reply.get("result")
             return result if isinstance(result, dict) else {}
         err = reply["error"]
-        raise WithsayError(str(err.get("code") or "internal"), str(err.get("message") or ""))
+        error = WithsayError(str(err.get("code") or "internal"), str(err.get("message") or ""))
+        data = err.get("data")
+        if isinstance(data, dict) and type(data.get("retry_after_ms")) is int:
+            error.retry_after_ms = data["retry_after_ms"]
+        raise error
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise WithsayError("internal", f"malformed reply from withsay serve: {e}") from e
 
