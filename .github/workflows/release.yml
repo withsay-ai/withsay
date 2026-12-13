@@ -35,7 +35,7 @@ jobs:
           - { os: ubuntu-latest, target: x86_64-unknown-linux, musl: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux, musl: true }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Build and pack
         shell: bash
@@ -70,7 +70,7 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -87,7 +87,7 @@ jobs:
   typescript:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -108,7 +108,7 @@ jobs:
     needs: [binaries, python, typescript]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -182,7 +182,7 @@ jobs:
     if: ${{ vars.PUBLISH_CRATES == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       # Publishing needs every workspace dependency to carry a version as well as a path. If the manifests do not,
       # cargo refuses here and nothing is uploaded.
