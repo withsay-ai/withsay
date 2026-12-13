@@ -426,8 +426,8 @@ fn mutated_bundles_are_refused() {
         let mut rng = Rng::new(seed ^ round << 8 ^ 0xE);
         let (how, bytes) = mutate(fx.keys[0].as_bytes(), &mut rng);
         let k = String::from_utf8_lossy(&bytes).replace('\0', "");
-        if k.len() > 100_000 {
-            continue; // beyond the operating system's argument limit
+        if k.len() > 30_000 {
+            continue; // beyond the smallest argument limit (Windows: 32767 characters per command line)
         }
         sh.tick.fetch_add(1, Ordering::Relaxed);
         let r = run(&env, fx, "README.txt", None, std::slice::from_ref(&k));
