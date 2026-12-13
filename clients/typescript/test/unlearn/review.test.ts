@@ -358,27 +358,37 @@ describe('the framework review ops against a real daemon', () => {
     });
   }
 
-  test('§21.2: two holds on one item, both release orders end with the original', async (t) => {
-    if (!(await client.capabilities()).has('restore_coverage')) return t.skip('the daemon lacks restore_coverage');
-    const memory = new FakeMemory();
-    await memory.add(FACT, { userId: 'u2', infer: false });
-    const c = new Mem0Connector(memory, { filters: { user_id: 'u2' }, session: null, client });
-    const text = () => [...memory.rows.values()][0]!.memory;
-    const marker = ['15% loyalty discount for Globex'];
-    const one = await U.apply(client, await U.plan(client, { id: 'hold-one', text: FACT, markers: marker }, { connectors: [c], recovery: true }), [c]);
-    const placeholder = text();
-    const two = await U.plan(client, { id: 'hold-two', text: FACT, markers: marker, tags: [] }, { connectors: [c], recovery: true, also: [] });
-    const second = two.acted.length ? await U.apply(client, two, [c]) : null;
-    assert.equal(text(), placeholder);
-    if (second === null) return t.skip('the second plan found nothing to act on');
-    const first = await U.restore(client, one.id, { connectors: [c] });
-    assert.equal(first.stillWithheld.length, 1);
-    assert.equal(text(), placeholder);
-    await U.restore(client, second.id, { releaseOnly: true });
-    const again = await U.restore(client, one.id, { connectors: [c] });
-    assert.equal(again.status, 'restored');
-    assert.equal(text(), FACT);
-  });
+  for (const order of ['first hold first', 'second hold first'] as const) {
+    test(`§21.2: two holds on one item, releasing the ${order}, end with the original`, async (t) => {
+      if (!(await client.capabilities()).has('restore_coverage')) return t.skip('the daemon lacks restore_coverage');
+      const user = order.replaceAll(' ', '-');
+      const memory = new FakeMemory();
+      const fact = `${FACT} (${user})`;
+      const marker = [`loyalty discount for Globex ${user}`];
+      await memory.add(`${fact} ${marker[0]}`, { userId: user, infer: false });
+      const original = [...memory.rows.values()][0]!.memory;
+      const c = new Mem0Connector(memory, { filters: { user_id: user }, session: null, client });
+      const text = () => [...memory.rows.values()][0]!.memory;
+      // Both planned before either is applied: a plan made after the first hold finds only its placeholder.
+      const planned = [];
+      for (const id of [`${user}-one`, `${user}-two`]) planned.push(await U.plan(client, { id, text: original, markers: marker }, { connectors: [c], recovery: true }));
+      const one = await U.apply(client, planned[0]!, [c]);
+      const placeholder = text();
+      const second = await U.apply(client, planned[1]!, [c]);
+      assert.equal(text(), placeholder);
+      // The daemon skips it: the item no longer reads as it did at the plan. Its markers still guard the text.
+      assert.deepEqual([second.status, second.lookedAt.map((a) => a.state)], ['partly_applied', ['skipped']]);
+      if (order === 'first hold first') {
+        const first = await U.restore(client, one.id, { connectors: [c] });
+        assert.equal(first.stillWithheld.length, 1);
+        assert.equal(text(), placeholder);
+      }
+      await U.restore(client, second.id, { releaseOnly: true });
+      const again = await U.restore(client, one.id, { connectors: [c] });
+      assert.equal(again.status, 'restored');
+      assert.equal(text(), original);
+    });
+  }
 
   test('§21.3: a scoped hold does not match another scope', async (t) => {
     if (!(await client.capabilities()).has('hold_scope')) return t.skip('the daemon lacks hold_scope');
