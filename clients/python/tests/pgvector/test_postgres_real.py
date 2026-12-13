@@ -233,15 +233,45 @@ def test_a_restore_of_a_deleted_row_never_overwrites_an_id_inserted_meanwhile(db
     assert state(c.restore(pending(c, "r1", "delete"), originals["r1"])) == ("not_restored", "the id exists again")
 
 
-@pytest.mark.parametrize("act", ["placeholder", "delete"])
-def test_null_metadata(db: Db, act: str) -> None:
-    db.create()
+def stored_kind(db: Db, rid: str) -> tuple[bool, str | None]:
+    """`(SQL NULL, the metadata as text)`: a JSON null is `(False, "null")`."""
+    sql = f"SELECT cmetadata IS NULL, cmetadata::text FROM {db.table} WHERE id = %s"
+    return tuple(db.other.execute(sql, (rid,)).fetchone())
+
+
+KINDS = {"sql_null": None, "json_null": "null", "empty": "{}"}
+
+
+# A JSON null row is reported as `metadata` by a placeholder remove (below), so it has no placeholder round trip.
+CASES = [(k, a) for k in KINDS for a in ("placeholder", "delete") if (k, a) != ("json_null", "placeholder")]
+
+
+@pytest.mark.parametrize(("kind", "act"), CASES)
+@pytest.mark.parametrize("meta_type", ["jsonb", "json"])
+def test_each_kind_of_empty_metadata_comes_back_as_it_was(db: Db, meta_type: str, kind: str, act: str) -> None:
+    db.create(meta_type)
     db.seed("r1", meta=None)
+    db.other.execute(f"UPDATE {db.table} SET cmetadata = %s", (KINDS[kind],))
+    before = stored_kind(db, "r1")
+    assert before == (kind == "sql_null", KINDS[kind])
     c = db.connector()
     originals = located(c)
     assert state(c.remove(pending(c, "r1", act))) == ("applied", None)
     assert c.restore(pending(c, "r1", act), originals["r1"]).state == "restored"
-    assert db.row("r1") == (FACT, {})  # SQL NULL comes back as an empty object
+    assert (db.row("r1") or ("",))[0] == FACT and stored_kind(db, "r1") == before
+    # Already back: a restore that was not reported is `restored` without a write (§21.1).
+    assert c.restore(pending(c, "r1", act), originals["r1"]).state == "restored"
+
+
+def test_a_key_added_during_the_hold_keeps_the_metadata_an_object(db: Db) -> None:
+    db.create()
+    db.seed("r1", meta=None)
+    c = db.connector()
+    originals = located(c)
+    assert c.remove(pending(c, "r1", "placeholder")).state == "applied"
+    db.set_meta("r1", {"withsay_withheld": "W-0042#1", "note": "added by a person"})
+    assert c.restore(pending(c, "r1", "placeholder"), originals["r1"]).state == "restored"
+    assert db.row("r1") == (FACT, {"note": "added by a person"})
 
 
 @pytest.mark.parametrize(("before", "after"), [(None, NEW_META), ({}, None)], ids=["null-to-object", "object-to-null"])
@@ -311,23 +341,17 @@ def test_strike_skips_a_row_edited_between_the_scan_and_the_write(db: Db, stub: 
 # A JSON `null` metadata value (not SQL NULL): psycopg decodes it to None, which the connector reads as SQL NULL.
 
 
-@pytest.mark.parametrize("act", ["placeholder", "delete"])
 @pytest.mark.parametrize("meta_type", ["jsonb", "json"])
-def test_a_row_with_json_null_metadata_is_never_overwritten(db: Db, meta_type: str, act: str) -> None:
+def test_a_row_with_json_null_metadata_is_never_overwritten(db: Db, meta_type: str) -> None:
     db.create(meta_type)
     db.seed("r1", meta=None)
     db.other.execute(f"UPDATE {db.table} SET cmetadata = 'null'")
     c = db.connector()
     c.locate()
-    assert c.remove(pending(c, "r1", act)).state == "skipped"
+    assert c.remove(pending(c, "r1", "placeholder")).state == "skipped"
     assert db.row("r1") == (FACT, None)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding (P11): a JSON null is not an object, so the row should be reported `metadata`; with a real driver "
-    "it reads as SQL NULL and every write says `changed`",
-)
 @pytest.mark.parametrize("meta_type", ["jsonb", "json"])
 def test_a_row_with_json_null_metadata_is_reported_as_such(db: Db, stub: StubServer, meta_type: str) -> None:
     stub.add_erratum(FACT)

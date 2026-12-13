@@ -77,8 +77,8 @@ def test_dry_run_changes_nothing(pg: FakePg, client: Client, erratum: Erratum) -
     assert (c.id, c.erratum_id, c.receipt) == ("r2", erratum.erratum_id, erratum.receipt)
     assert (c.before, c.after, c.applied, c.skipped) == (HIT, marked(HIT, erratum), False, None)
     assert (report.scanned, report.complete) == (5, True)
-    assert pg.statements == [('SELECT "id", "document", "cmetadata" FROM "items" WHERE "collection_id" = %s '
-                              'ORDER BY "id" LIMIT %s', ["c1", 500])]  # fmt: skip
+    assert pg.statements == [('SELECT "id", "document", "cmetadata", "cmetadata" IS NULL FROM "items" '
+                              'WHERE "collection_id" = %s ORDER BY "id" LIMIT %s', ["c1", 500])]  # fmt: skip
     assert (pg.commits, pg.rollbacks) == (1, 0)
     assert [pg.row(f"r{i}") for i in range(5)] == before
 
@@ -218,7 +218,8 @@ def test_where_restricts_scan_and_write(client: Client, erratum: Erratum) -> Non
     # where=None is the whole table, the caller's explicit choice.
     pg.statements.clear()
     assert sorted(c.id for c in connector(pg, client, where=None).strike().changes) == ["b", "c"]
-    assert pg.statements[0] == ('SELECT "id", "document", "cmetadata" FROM "items" ORDER BY "id" LIMIT %s', [500])
+    scan = 'SELECT "id", "document", "cmetadata", "cmetadata" IS NULL FROM "items" ORDER BY "id" LIMIT %s'
+    assert pg.statements[0] == (scan, [500])
 
     # A row moved out of scope between scan and write is "changed".
     def move() -> None:
@@ -254,15 +255,15 @@ def test_metadata_forms(client: Client, erratum: Erratum, meta_as: str) -> None:
     pg.seed("b", HIT, None)
     pg.seed("c", HIT, [1, 2])  # JSON, not an object
     pg.seed("d", HIT, "not json" if meta_as == "str" else "7")
-    pg.seed("e", HIT, "null")  # JSON null: not an object as a str; a jsonb reader returns it as None, like SQL NULL
+    pg.seed("e", HIT, "null")  # JSON null: not an object, and told apart from SQL NULL
     report = connector(pg, client).strike(apply=True)
     by_id = {c.id: c for c in report.changes}
     assert (by_id["a"].applied, by_id["b"].applied) == (True, True)
     assert pg.row("a")["meta"] == flags(erratum, HIT, k="v") and pg.row("b")["meta"] == flags(erratum, HIT)
-    for rid in "cde" if meta_as == "str" else "cd":
+    for rid in "cde":
         assert (by_id[rid].applied, by_id[rid].skipped, by_id[rid].after) == (False, "metadata", marked(HIT, erratum))
         assert pg.row(rid)["text"] == HIT
-    assert kinds(pg).count("UPDATE") == (2 if meta_as == "str" else 3)
+    assert kinds(pg).count("UPDATE") == 2
 
 
 def test_failing_update_is_rolled_back_and_the_rest_committed(pg: FakePg, client: Client, erratum: Erratum) -> None:
@@ -328,7 +329,7 @@ def test_identifier_length_bound(client: Client) -> None:
     pg = FakePg(table=ok)
     pg.seed("r1", "Lives in Lisbon.")
     assert connector(pg, client, table=ok).strike().scanned == 1
-    assert pg.statements[0][0].startswith(f'SELECT "id", "document", "cmetadata" FROM "{ok}"')
+    assert pg.statements[0][0].startswith(f'SELECT "id", "document", "cmetadata", "cmetadata" IS NULL FROM "{ok}"')
 
 
 def test_sql_text_in_a_claim_is_data(pg: FakePg, client: Client, erratum: Erratum) -> None:
