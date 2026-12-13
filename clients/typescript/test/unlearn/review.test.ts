@@ -165,6 +165,27 @@ describe('§21.1 unknown outcomes', () => {
   });
 });
 
+// §21.4: applying under fewer members than the caller gave would bind less than was asked.
+describe('§21.4 approval binding', () => {
+  const base = { approver: 'kim', policy_version: '1', expires_at: '2099-01-01T00:00:00Z' };
+  const bound = { ...base, plan_sha256: 'ab'.repeat(32), scope: 'tenant-a', action_class: 'reversible', reviewer: 'lee' } as const;
+
+  test('the members are sent only to a daemon that can bind them', async () => {
+    const reply = () => applyReply({ actions: [], pending: [] });
+    await withStub(['approval_binding'], { unlearn_apply: reply }, async (client, stub) => {
+      await U.apply(client, 'P-1', [], { approval: bound });
+      assert.deepEqual(ops(stub, 'unlearn_apply')[0]!.approval, bound);
+    });
+    await withStub([], { unlearn_apply: reply }, async (client, stub) => {
+      await assert.rejects(U.apply(client, 'P-1', [], { approval: bound }), { code: 'unsupported' });
+      await assert.rejects(U.apply(client, 'P-1', [], { approval: { ...base, reviewer: 'lee' } }), { code: 'unsupported' });
+      assert.equal(ops(stub, 'unlearn_apply').length, 0);
+      await U.apply(client, 'P-1', [], { approval: base });
+      assert.equal(ops(stub, 'unlearn_apply').length, 1);
+    });
+  });
+});
+
 describe('§21.2 overlapping holds', () => {
   test('a covered action is listed, not offered; now_eligible and the report\'s reasons come through', async () => {
     const restore = { id: 'W-0042', status: 'partly_restored', actions: [{ n: 1, state: 'still_withheld', by: ['W-0043'] }, { n: 2, state: 'applied' }], pending: [pending(2, 'a', { original: { text: 'x' } })], now_eligible: [{ id: 'W-0001', n: [1] }] };

@@ -581,6 +581,7 @@ function outcome(raw: Wire, why: string, verb: 'remove' | 'restore', whys: unkno
 }
 
 const UNBOUND = 'this daemon does not bind an apply to a plan digest';
+const APPROVAL = ['approver', 'policy_version', 'expires_at']; // what every daemon takes; the rest needs `approval_binding`
 
 export interface ApplyOptions {
   /** Reuse the same id to retry: the daemon does nothing twice for it. Generated for a bound apply when absent. */
@@ -591,8 +592,20 @@ export interface ApplyOptions {
    * `{ approver, policy_version, expires_at }` (an RFC 3339 time with an offset). A declaration by the caller: the daemon
    * does not authenticate it, records it as declared by the caller, and refuses an `expires_at` in the past
    * (`invalid_state`, nothing applied). It is not an authorisation.
+   *
+   * It may also name `plan_sha256`, `scope` (the subject's), `action_class` and `reviewer` (unlearn.md §21.4), declared
+   * too. A daemon with `approval_binding` refuses one that does not fit the plan or the host's approval policy; for a
+   * daemon without it nothing is sent and `apply` rejects `unsupported`.
    */
-  approval?: { approver: string; policy_version: string; expires_at: string };
+  approval?: {
+    approver: string;
+    policy_version: string;
+    expires_at: string;
+    plan_sha256?: string;
+    scope?: string;
+    action_class?: 'reversible' | 'irreversible';
+    reviewer?: string;
+  };
   /** Resume an apply that did not finish (§21.1). One call per `operationId` at a time. */
   resume?: boolean;
 }
@@ -609,6 +622,10 @@ export async function apply(client: Client, plan: Plan | string, connectors: rea
     // An older daemon ignores the digest and applies, so this is checked before anything is sent.
     if (!plan.bindsDigest) throw new WithsayError('unsupported', UNBOUND);
     digest = plan.planSha256;
+  }
+  // Sending only the three would apply under an approval that binds less than the caller gave.
+  if (opts.approval !== undefined && Object.keys(opts.approval).some((k) => !APPROVAL.includes(k)) && !(await client.capabilities()).has('approval_binding')) {
+    throw new WithsayError('unsupported', 'this daemon cannot bind an approval');
   }
   const draft = typeof plan === 'string' ? plan : plan.draft;
   // A Plan names the caller's items; a bare draft id does not, and every located item goes to the daemon to compare.
