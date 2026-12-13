@@ -246,6 +246,23 @@ impl Drop for Writer<'_> {
 }
 
 impl Writer<'_> {
+    /// The receipts whose observation names `operation` (frameworks.md §21.2), oldest first: index, hash and body.
+    // shortcut: decodes the whole log; give the index an `operation` column when that costs too much.
+    pub fn of_operation(
+        &self,
+        operation: &str,
+    ) -> Result<Vec<(u64, String, Predicate)>, LedgerError> {
+        let log = std::fs::read(entries_path(&self.ledger.dir)).map_err(io)?;
+        Ok(log
+            .split(|b| *b == b'\n')
+            .filter_map(|line| {
+                let p = open_unverified(line)?.predicate;
+                let named = p.probe.as_ref()?.observed.get("operation")?;
+                (named == operation).then(|| (p.ledger.index, receipt_hash(line), p))
+            })
+            .collect())
+    }
+
     /// fsyncs the log if anything was appended since the last sync.
     pub fn sync(&mut self) -> Result<(), LedgerError> {
         if self.unsynced {

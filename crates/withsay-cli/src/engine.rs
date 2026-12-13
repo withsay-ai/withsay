@@ -12,9 +12,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 use withsay_core::{
-    Claim, ClaimEvent, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags, Harness, Loaded,
-    Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, Source, StrikePolicy, Verdict,
-    decide, exit, reason, redact_excerpt, sha256_hex,
+    Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags,
+    Harness, Loaded, Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, ReceiptBody,
+    Source, StrikePolicy, Verdict, decide, exit, new_id, now_rfc3339, reason, redact_excerpt,
+    sha256_hex,
 };
 use withsay_extract::Extracted;
 use withsay_ledger::{ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, display_id};
@@ -147,6 +148,21 @@ struct ReceiptGetParams {
 }
 
 #[derive(Deserialize)]
+struct DeliveryAckParams {
+    operation: String,
+    response_sha256: String,
+    sink: String,
+    outcome: String,
+}
+
+/// §21.2: 1 to 64 of `A-Za-z0-9._-`.
+fn operation_ok(o: &str) -> bool {
+    (1..=64).contains(&o.len())
+        && o.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+#[derive(Deserialize)]
 struct ClaimParam {
     claim_id: String,
 }
@@ -265,6 +281,7 @@ impl Engine {
             "unstrike" => self.unstrike(p),
             "trace" => self.trace(p),
             "receipt_get" => self.receipt_get(p),
+            "delivery_ack" => self.delivery_ack(p),
             "health" => self.health(),
             "revocation_check" => self.revocation_check(p),
             "unlearn_plan" => self.unlearn_plan(p),
@@ -317,10 +334,7 @@ impl Engine {
             }
         };
         let operation = cx.operation.filter(|_| required);
-        let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
-        if let Some(o) = &operation
-            && !((1..=64).contains(&o.len()) && o.bytes().all(allowed))
-        {
+        if operation.as_deref().is_some_and(|o| !operation_ok(o)) {
             return Err(bad("params.context.operation: 1 to 64 of A-Za-z0-9._-"));
         }
         let sources = p.sources.unwrap_or_default();
@@ -762,6 +776,96 @@ impl Engine {
         Ok(json!({"receipts": receipts, "missing": missing}))
     }
 
+    /// §21.3: signs what a host reports about the delivery of one `receipt_required` operation.
+    fn delivery_ack(&self, p: &Value) -> Result<Value, OpError> {
+        let p: DeliveryAckParams = params(p)?;
+        if !operation_ok(&p.operation) {
+            return Err(bad("params.operation: 1 to 64 of A-Za-z0-9._-"));
+        }
+        let hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+        if p.response_sha256.len() != 64 || !p.response_sha256.bytes().all(hex) {
+            return Err(bad("params.response_sha256: 64 lowercase hex digits"));
+        }
+        if p.sink.is_empty() || p.sink.chars().count() > 128 {
+            return Err(bad("params.sink: 1 to 128 characters"));
+        }
+        if !["delivered", "failed", "mismatch"].contains(&p.outcome.as_str()) {
+            return Err(bad("params.outcome: delivered, failed or mismatch"));
+        }
+        let loaded = self.config()?;
+        let (_, signer) = self
+            .initialised()
+            .ok_or_else(|| internal("withsay is not initialised here (run withsay init)"))?;
+        let _g = lock();
+        let (_, mut ledger) = self.ledger()?;
+        let mut wr = ledger
+            .writer(&signer, Duration::from_secs(1))
+            .map_err(internal)?;
+        // What makes two acknowledgements the same one.
+        let key = json!([p.operation, p.sink, p.response_sha256, p.outcome]);
+        let key = sha256_hex(key.to_string().as_bytes());
+        let reply = |index: u64, receipt: &str| json!({"receipt": receipt, "index": index, "display": display_id(index)});
+        let signed = wr.of_operation(&p.operation).map_err(internal)?;
+        let same = signed.iter().find(|(_, _, s)| {
+            s.probe
+                .as_ref()
+                .is_some_and(|x| x.observed["rule"] == "delivery_acked")
+                && s.claim.as_ref().is_some_and(|c| c.text_sha256 == key)
+        });
+        if let Some((index, receipt, _)) = same {
+            let mut r = reply(*index, receipt);
+            r["replayed"] = json!(true);
+            return Ok(r);
+        }
+        // As a delivery report does, the receipt takes the probe kind of the one it speaks about.
+        let (earliest, kind) = signed
+            .iter()
+            .find_map(|(_, _, s)| Some((s.claim.as_ref()?, s.probe.as_ref()?.kind.clone())))
+            .ok_or_else(|| {
+                op_err(
+                    "invalid_state",
+                    "no receipt was recorded for this operation",
+                )
+            })?;
+        let privacy = &loaded.config.privacy;
+        let sink = redact_excerpt(&p.sink, privacy);
+        let claim = Claim {
+            id: new_id(),
+            claim_type: earliest.claim_type,
+            text_sha256: key,
+            excerpt: redact_excerpt(&format!("delivery {} to {}", p.outcome, p.sink), privacy),
+            hedged: false,
+            object: ClaimObject::default(),
+            source: earliest.source.clone(),
+            extracted_by: format!("delivery@{}", withsay_core::VERSION),
+            state: step(
+                step(ClaimState::Unwitnessed, ClaimEvent::ProbeStarted),
+                pipeline::event_for(Verdict::Unverifiable),
+            ),
+        };
+        let probe = ProbeRecord {
+            kind,
+            version: format!("withsay {}", withsay_core::VERSION),
+            inputs: json!({"operation": p.operation}),
+            observed: json!({
+                "rule": "delivery_acked", "operation": p.operation, "response_sha256": p.response_sha256,
+                "sink": sink, "outcome": p.outcome, "reported": "by the host; not observed",
+            }),
+            started: now_rfc3339(),
+            duration_ms: 0,
+        };
+        let a = wr
+            .append(&ReceiptBody::Verdict {
+                claim,
+                probe: Some(probe),
+                verdict: Verdict::Unverifiable,
+                reason: "delivery reported by the host; not observed".into(),
+            })
+            .map_err(internal)?;
+        wr.checkpoint(&loaded.config_sha256).map_err(internal)?;
+        Ok(reply(a.index, &a.receipt))
+    }
+
     // ------------------------------------------------------------ errata, reasserts
 
     /// Active errata, newest first; with a session, only those whose claim came from it.
@@ -983,6 +1087,8 @@ impl Engine {
             "delivery_report",
             "version_guard",
             "receipt_required",
+            "status_contract",
+            "delivery_ack",
         ];
         capabilities.extend_from_slice(crate::unlearn::CAPABILITIES);
         Ok(json!({

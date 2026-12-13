@@ -301,6 +301,8 @@ fn verdicts_carry_evidence_and_health_lists_capabilities() {
         "delivery_report",
         "version_guard",
         "receipt_required",
+        "status_contract",
+        "delivery_ack",
     ];
     assert_eq!(caps.as_array().unwrap()[..own.len()], own.map(|c| json!(c)));
     // A bad tools value still names the offending word.

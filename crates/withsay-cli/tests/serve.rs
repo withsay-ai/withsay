@@ -692,6 +692,12 @@ fn conformance_scenarios_through_the_daemon() {
                     Some(e) => x["error"] = e.clone(),
                     None => x["result"] = call.get("returns").cloned().unwrap_or(Value::Null),
                 }
+                // §21.3: how the adapter marked the call.
+                for k in ["pending", "ambiguous"] {
+                    if let Some(v) = call.get(k) {
+                        x[k] = v.clone();
+                    }
+                }
                 calls.push(x);
             }
             if let Some(text) = t.get("final") {
@@ -773,8 +779,8 @@ fn conformance_scenarios_through_the_daemon() {
         ran += 1;
     }
     assert!(
-        ran >= 32,
-        "19 scenarios of 01 to 20 and 13 of 21 to 33 are replayed here"
+        ran >= 36,
+        "19 scenarios of 01 to 20 and 17 of 21 to 37 are replayed here"
     );
     println!("conformance scenarios via serve: {ran} passed");
 }
