@@ -312,15 +312,10 @@ fn add_unresolved(out: &mut Value, actions: &[Action]) {
     }
 }
 
-/// `compute_state`, for a hold whose guard may be released: by `--release-only`, or by a restore that left actions
-/// to other holds. The second answers `released` only when it has put nothing back (§21.2).
+/// `compute_state` of a hold: its guard is released by `--release-only`, or by a restore that left actions to other
+/// holds.
 fn hold_state(actions: &[Action], meta: &Meta) -> State {
-    let state = compute_state(actions, meta.released);
-    if meta.guard_released && !matches!(state, State::Restored | State::PartlyRestored) {
-        State::Released
-    } else {
-        state
-    }
+    compute_state(actions, meta.released || meta.guard_released)
 }
 
 /// §21.2, the one rule for when a restore releases its hold's guard: something is left to another hold, nothing is

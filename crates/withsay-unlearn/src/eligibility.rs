@@ -22,13 +22,15 @@ pub fn restorable(s: &ActionState) -> bool {
     matches!(s, ActionState::Applied | ActionState::NotRestored(_))
 }
 
-/// §1 and §3.3: computed from the actions, never stored.
+/// §1 and §3.3: computed from the actions, never stored. A released guard answers `released` only while nothing
+/// was put back (§21.2).
 pub fn compute_state(actions: &[Action], released: bool) -> State {
-    if released {
-        return State::Released;
-    }
     if actions.is_empty() {
-        return State::NoActions;
+        return if released {
+            State::Released
+        } else {
+            State::NoActions
+        };
     }
     // A restore whose outcome is unknown is a restore under way.
     let under_way = |s: &ActionState| {
@@ -48,7 +50,9 @@ pub fn compute_state(actions: &[Action], released: bool) -> State {
             State::Restored
         };
     }
-    if actions
+    if released {
+        State::Released
+    } else if actions
         .iter()
         .all(|a| matches!(a.state, ActionState::Applied))
     {

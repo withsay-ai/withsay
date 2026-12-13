@@ -133,8 +133,7 @@ def test_dry_run_and_release_only(store: Any, client: Client) -> None:
 
     # A plain restore works after release_only, for the hold that was released and for the one it uncovered.
     one = restore(client, held["k2"], [c])
-    # The daemon keeps the status `released` for a hold ended with release_only, though the text is put back.
-    assert (one.status, [a["state"] for a in one.acted]) == ("released", ["restored"])
+    assert (one.status, [a["state"] for a in one.acted]) == ("restored", ["restored"])
     again = restore(client, held["k1"], [c])
     assert (again.status, again.still_withheld) == ("restored", ())
     assert (_text(store, "k1"), _text(store, "k2")) == (FACT, FACT)
