@@ -44,12 +44,14 @@ Protected delivery (frameworks.md §20.2): `run_protected` is the opt-in form th
 model's answer. The host declares `Intent`s and write contracts (`effect`, `id_arg`, `done`); a write tool with a
 contract is not run for any other target, and `decision.text` is `render(items)` only when this run's own trace and
 the daemon's E3 verdicts prove every intent, else `fallback`. Not covered: a write tool with no contract (treated as
-a read), hosted tools, streaming, an action done in an earlier run, a tool result over 4,096 characters, and running
-one `operation_id` twice. Handoffs, agents used as tools and MCP servers are refused: their tools cannot be guarded.
+a read), hosted tools, streaming, an action done in an earlier run, a tool result over 4,096 characters, and, without
+an `operations` store (§21.3), running one `operation_id` twice. Handoffs, agents used as tools and MCP servers are
+refused: their tools cannot be guarded.
 """
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import dataclasses
 import hashlib
@@ -80,6 +82,9 @@ try:
     )
     from agents.memory import Session
     from agents.run_config import CallModelData, ModelInputData
+
+    # Internal to the tested openai-agents: the only way to see the exception a tool's failure handler turns to text.
+    from agents.tool import resolve_function_tool_failure_error_function, set_function_tool_failure_error_function
 except ImportError as e:  # pragma: no cover
     raise ImportError(
         "withsay.openai_agents needs the openai-agents extra: pip install 'withsay[openai-agents]'"
@@ -103,9 +108,14 @@ from .protected import (
     Decision,
     Intent,
     Item,
+    OperationStore,
     _call,
+    _daemon_contracts,
+    _dump,
     _held,
+    _load,
     _receipts,
+    _uses_options,
     check_intents,
     daemon_name,
     decide,
@@ -494,6 +504,7 @@ async def run_verified(
 
 _NEEDED = ("tool_contracts", "min_evidence", "evidence_levels")
 _REFUSAL = "ERROR: withsay: this target is not authorised for the operation"
+_REFUSAL_PARAMS = "ERROR: withsay: these arguments are not the approved ones for the operation"
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -503,18 +514,79 @@ def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def _guard(tool: FunctionTool, id_arg: str, targets: set[str], refused: list[tuple[str, str]]) -> FunctionTool:
-    """`tool` that runs only when `id_arg` is a string naming one of `targets`."""
+def _same_json(a: Any, b: Any) -> bool:
+    """JSON equality: numbers as parsed, and a boolean is not a number."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, dict) or isinstance(b, Mapping):
+        return (isinstance(a, dict) and isinstance(b, Mapping) and a.keys() == b.keys()
+                and all(_same_json(v, b[k]) for k, v in a.items()))  # fmt: skip
+    if isinstance(a, list) or isinstance(b, (list, tuple)):
+        return (isinstance(a, list) and isinstance(b, (list, tuple)) and len(a) == len(b)
+                and all(map(_same_json, a, b)))  # fmt: skip
+    return bool(a == b)
+
+
+def _is_timeout(err: BaseException) -> bool:
+    """`TimeoutError`, or a library's own (`ReadTimeout`, `TimeoutException`, ...)."""
+    return any("Timeout" in c.__name__ for c in type(err).__mro__)
+
+
+def _noting_timeouts(tool: FunctionTool, note: Callable[[str], None]) -> Callable[[Any, str], Awaitable[Any]]:
+    """`tool.on_invoke_tool` that reports the call id of a call that got no reply, however it ended: the tool raised
+    a timeout, its failure handler turned that into text, or the SDK's own `timeout` cancelled it."""
+    handler = resolve_function_tool_failure_error_function(tool)
+    if handler is not None:
+
+        def noting(ctx: Any, err: Exception) -> Any:
+            if _is_timeout(err):
+                note(ctx.tool_call_id)
+            return handler(ctx, err)
+
+        tool = set_function_tool_failure_error_function(dataclasses.replace(tool), noting)
+
+    async def invoke(ctx: Any, raw: str) -> Any:
+        try:
+            return await tool.on_invoke_tool(ctx, raw)
+        except BaseException as e:
+            if isinstance(e, asyncio.CancelledError) or _is_timeout(e):
+                note(ctx.tool_call_id)
+            raise
+
+    return invoke
+
+
+def _guard(
+    tool: FunctionTool,
+    id_arg: str,
+    idempotency_arg: str | None,
+    targets: Mapping[str, Intent],
+    refused: list[tuple[str, str]],
+    mismatched: list[str],
+    note: Callable[[str], None] | None,
+) -> FunctionTool:
+    """`tool` that runs only when `id_arg` is a string naming one of `targets` and, where its intent has `params`,
+    the other arguments are those. `idempotency_arg` is set to the intent's operation id."""
+    call = tool.on_invoke_tool if note is None else _noting_timeouts(tool, note)
 
     async def guarded(ctx: Any, raw: str) -> Any:
         try:
-            value = json.loads(raw, object_pairs_hook=_unique)[id_arg]
+            args = json.loads(raw, object_pairs_hook=_unique)
+            value = args[id_arg]
         except (ValueError, TypeError, KeyError, RecursionError):
             value = None
-        if not (isinstance(value, str) and value in targets):
+        intent = targets.get(value) if isinstance(value, str) else None
+        if intent is None:
             refused.append((tool.name, value if isinstance(value, str) else json.dumps(value)))
             return _REFUSAL
-        return await tool.on_invoke_tool(ctx, raw)
+        if intent.params is not None:
+            given = {k: v for k, v in args.items() if k not in (id_arg, idempotency_arg)}
+            if not _same_json(given, intent.params):
+                mismatched.append(tool.name)
+                return _REFUSAL_PARAMS
+        if idempotency_arg is not None:
+            raw = json.dumps({**args, idempotency_arg: intent.operation_id})
+        return await call(ctx, raw)
 
     return dataclasses.replace(tool, on_invoke_tool=guarded)
 
@@ -524,6 +596,8 @@ def _guarded_agent(
     intents: Sequence[Intent],
     contracts: Mapping[str, Mapping[str, Any]],
     refused: list[tuple[str, str]],
+    mismatched: list[str],
+    note: Callable[[str], None] | None,
 ) -> Agent[Any]:
     """A clone of `agent` whose write tools are guarded; `ValueError` when a tool could get past the guard."""
     if agent.handoffs:
@@ -544,17 +618,90 @@ def _guarded_agent(
             raise ValueError(f"write contract {name!r} must name exactly one FunctionTool of the agent")
         tool = tools[found[0]]
         assert isinstance(tool, FunctionTool)
-        targets = {i.target for i in intents if i.tool == name}
-        tools[found[0]] = _guard(tool, contract["id_arg"], targets, refused)
+        targets = {i.target: i for i in intents if i.tool == name}
+        tools[found[0]] = _guard(tool, contract["id_arg"], contract.get("idempotency_arg"), targets, refused,
+                                 mismatched, note)  # fmt: skip
     return agent.clone(tools=tools)
 
 
-def _blocked(intents: Sequence[Intent], reason: str, fallback: str, evidence: str) -> Decision:
+def _blocked(intents: Sequence[Intent], reason: str, fallback: str, evidence: str, policy: str) -> Decision:
     """A hold made before the model ran."""
     items = tuple(Item(i, "not_attempted", (reason,), None, None) for i in intents)
     digest = hashlib.sha256(fallback.encode()).hexdigest()
-    policy = POLICY if evidence == "observational" else POLICY_2
     return Decision("hold", (reason,), fallback, items, None, None, policy, digest, evidence)
+
+
+def _check_options(
+    agent: Agent[Any],
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    evidence: str,
+    classify: str,
+    operations: OperationStore | None,
+    assurance: str,
+) -> None:
+    """`ValueError` for the options of §21.2 and §21.3, before anything runs."""
+    if evidence not in ("observational", "receipt_required"):
+        raise ValueError('evidence must be "observational" or "receipt_required"')
+    if classify not in ("declared", "all"):
+        raise ValueError('classify must be "declared" or "all"')
+    if assurance not in ("standard", "high"):
+        raise ValueError('assurance must be "standard" or "high"')
+    if assurance == "high":
+        missing = [name for name, ok in (
+            ('classify="all"', classify == "all"),
+            ('evidence="receipt_required"', evidence == "receipt_required"),
+            ("operations", operations is not None),
+            ("params on every intent", all(i.params is not None for i in intents)),
+        ) if not ok]  # fmt: skip
+        if missing:
+            raise ValueError(f'assurance="high" needs {", ".join(missing)}')
+    if classify == "all" and (undeclared := [
+        t.name for t in agent.tools
+        if t.name != REPORT_COMPLETION_NAME and contracts.get(t.name, {}).get("effect") not in ("read", "write")
+    ]):  # fmt: skip
+        raise ValueError(f'classify="all" needs effect "read" or "write" for every tool; not: {", ".join(undeclared)}')
+    if operations is not None and len({i.operation_id for i in intents}) != len(intents):
+        raise ValueError("with an operation store every intent needs its own operation_id")
+
+
+def _final(decision: Decision) -> bool:
+    """Whether the run of these operations is over: nothing in it may still happen."""
+    open_item = any(i.state in ("pending", "unknown") for i in decision.items)
+    return decision.status in ("deliver", "corrected") or (decision.status == "hold" and not open_item)
+
+
+def _finish(operations: OperationStore, intents: Sequence[Intent], decision: Decision) -> None:
+    if not _final(decision):
+        return
+    text = _dump(decision)
+    for i in intents:
+        try:
+            operations.finish(i.operation_id, i.digest, text)
+        except Exception as e:  # the decision stands; the operation stays in flight, so it does not run again
+            log.warning("withsay: could not record operation %r as done: %s", i.operation_id, e)
+
+
+def _begin(
+    operations: OperationStore, intents: Sequence[Intent], blocked: Callable[[str], Decision]
+) -> Decision | None:
+    """None when every operation is new and the run may start; else the decision to return without running."""
+    states = [(i, operations.begin(i.operation_id, i.digest)) for i in intents]
+    found = {state for _, state in states}
+    if found == {"new"}:
+        return None
+    if found == {"done"}:
+        stored = {operations.get(i.operation_id) for i in intents}
+        if len(stored) == 1 and (text := stored.pop()) is not None:
+            decision = _load(text)
+            if sorted(i.intent.digest for i in decision.items) == sorted(i.digest for i in intents):
+                return decision
+    if "in_flight" in found and "conflict" not in found:
+        return dataclasses.replace(blocked("operation_in_flight"), status="pending")
+    # Also a mix of done and new: the run would repeat what is done.
+    held = blocked("operation_conflict")
+    _finish(operations, [i for i, state in states if state == "new"], held)
+    return held
 
 
 async def run_protected(
@@ -571,11 +718,19 @@ async def run_protected(
     run_config: RunConfig | None = None,
     hooks: RunHooks[Any] | None = None,
     evidence: str = "observational",
+    classify: str = "declared",
+    operations: OperationStore | None = None,
+    assurance: str = "standard",
     **runner_kwargs: Any,
 ) -> Decision:
     """`run_verified` behind a delivery decision (§20.2): show `decision.text` and nothing else the model said.
     `evidence="receipt_required"` (§21.2) delivers only when every verdict was recorded and signed for this run; a
     hold with `recording_failed` is settled with `withsay.protected.reconcile_evidence`, without running again.
+
+    The options of §21.3, each off by default: an intent's `params` and a contract's `idempotency_arg` bind the
+    write's arguments; `classify="all"` wants every tool declared "read" or "write"; `operations` runs an operation id
+    once (a finished one returns its stored decision, `replayed=True`); a contract's `status` lets
+    `resolve_pending` settle a pending or lost write; `assurance="high"` requires all of the first four.
 
     `ValueError` for options under which the gate could not hold. An error that is not a `WithsayError` (the model,
     a tool that raises without a failure handler, `max_turns`) propagates, and nothing is to be delivered.
@@ -583,14 +738,21 @@ async def run_protected(
     contracts = {k: dict(v) if isinstance(v, Mapping) else v for k, v in contracts.items()}
     intents = tuple(intents)
     check_intents(intents, contracts)
-    if evidence not in ("observational", "receipt_required"):
-        raise ValueError('evidence must be "observational" or "receipt_required"')
+    _check_options(agent, intents, contracts, evidence, classify, operations, assurance)
     if not isinstance(input, (str, list)):  # a RunState resumes calls with the tools it was stopped with
         raise ValueError("run_protected takes a string or a list of input items")
+    if bad := [k for k in _SERVER_MANAGED if runner_kwargs.get(k)]:  # `run_verified`'s, before an operation begins
+        raise ValueError(f"run_verified needs a local Session; {bad[0]} keeps rejected answers server-side")
+    check_policy(runner_kwargs.get("withheld"))
+    opted = (evidence != "observational" or classify == "all" or operations is not None or assurance == "high"
+             or _uses_options(intents, contracts))  # fmt: skip
+    policy = POLICY_2 if opted else POLICY
     refused: list[tuple[str, str]] = []
-    clone = _guarded_agent(agent, intents, contracts, refused)
+    mismatched: list[str] = []
+    recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
+    clone = _guarded_agent(agent, intents, contracts, refused, mismatched, recorder.mark_ambiguous if opted else None)
     client = client or Client()
-    blocked = partial(_blocked, intents, fallback=fallback, evidence=evidence)
+    blocked = partial(_blocked, intents, fallback=fallback, evidence=evidence, policy=policy)
     try:
         have = (await _call(client, "health")).get("capabilities") or []
     except WithsayError as e:
@@ -601,35 +763,46 @@ async def run_protected(
         log.warning("withsay: the daemon lacks %s; the answer is held", ", ".join(missing))
         return blocked("capability_missing")
 
-    recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
     # Taken before the run writes to the session, so that its own items do not count as unrecorded history.
     shared = None if session is None else await _session_recorder(session.session_id or "default", session)
     session = session if session is not None else SQLiteSession(uuid.uuid4().hex)
     label = session.session_id or "default"  # what `run_verified` sends to `witness`
     started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # as the daemon writes it
     context = {} if evidence == "observational" else {"evidence": evidence, "operation": operation_of(intents)}
+    tools = _daemon_contracts(contracts, have)
+    if operations is not None and (stored := _begin(operations, intents, blocked)) is not None:
+        return stored
 
     async def decision(result: WitnessResult | None, **kwargs: Any) -> Decision:
         receipts = None if evidence == "observational" else await _receipts(client, result)
-        return decide(intents, contracts, recorder.snapshot(), result, render=render, fallback=fallback,
+        made = decide(intents, contracts, recorder.snapshot(), result, render=render, fallback=fallback,
                       refused=refused, evidence=evidence, receipts=receipts, started_at=started_at,
                       session=label, **kwargs)  # fmt: skip
+        made = _held(dataclasses.replace(made, policy=policy), {"params_not_authorized"} if mismatched else set(),
+                     fallback)  # fmt: skip
+        return made
+
+    async def settled(result: WitnessResult | None, *, unresolved: bool = False, **kwargs: Any) -> Decision:
+        made = await decision(result, **kwargs)
+        made = _held(made, {"check_incomplete"} if unresolved else set(), fallback)
+        if operations is not None:
+            _finish(operations, intents, made)
+        return made
 
     try:
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
-            max_retries=max_retries, tools=contracts, strict=True, on_exhausted="raise", on_incomplete="stop",
+            max_retries=max_retries, tools=tools, strict=True, on_exhausted="raise", on_incomplete="stop",
             min_evidence=MIN_EVIDENCE, _recorder=recorder, _context=context, **runner_kwargs,
         )  # fmt: skip
     except WithsayContradicted as e:
-        return await decision(e.result, exhausted=True)
+        return await settled(e.result, exhausted=True)
     except WithsayIncomplete as e:
         tripped = getattr(e.__cause__, "guardrail_result", None)
-        held = await decision(tripped.output.output_info if tripped else None)
-        return _held(held, {"check_incomplete"}, fallback)
+        return await settled(tripped.output.output_info if tripped else None, unresolved=True)
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return await decision(None)
+        return await settled(None)
     finally:
         if shared is not None:  # a later `run_verified` turn must know these calls were made, however this run ended
             shared._absorb(recorder)
@@ -637,7 +810,7 @@ async def run_protected(
     seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
     result = next((r for r in seen if isinstance(r, WitnessResult)), None)
     final = None if run.final_output is None else str(run.final_output)
-    return await decision(result, candidate=final)
+    return await settled(result, candidate=final)
 
 
 __all__ = [

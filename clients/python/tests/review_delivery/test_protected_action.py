@@ -1,12 +1,10 @@
 """F06 (framework review p.11, frameworks.md §21.3): the whole action through `run_protected`, scripted model and
-real daemon. Options of §21.3 are passed only where they exist, so before the fix each call is today's."""
+real daemon, with the options of §21.3 (`params`, `operations`)."""
 
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import hashlib
-import inspect
 import json
 from typing import Any
 
@@ -14,9 +12,8 @@ import pytest
 from agents import Agent, RunConfig, RunHooks, function_tool
 from agents.testing import ScriptedModel, assistant_message, function_call
 
-from withsay import protected
 from withsay.openai_agents import report_completion, run_protected, tool_error
-from withsay.protected import FALLBACK, Decision, Intent
+from withsay.protected import FALLBACK, Decision, Intent, MemoryOperations
 from withsay.testing import RecordingClient
 
 CONTRACT: dict[str, Any] = {"effect": "write", "id_arg": "order_id", "done": {"path": "status", "equals": ["refunded"]}}
@@ -56,21 +53,14 @@ async def run(
     world: World, amount: int | None, client: Any, *, approved: int = 20, contract: dict[str, Any] = CONTRACT,
     operations: Any = None, **kwargs: Any,
 ) -> Decision:  # fmt: skip
-    params: dict[str, Any] = {}
-    if "params" in {f.name for f in dataclasses.fields(Intent)}:
-        params = {"params": {"amount": approved}}
-    if operations is not None and "operations" in inspect.signature(run_protected).parameters:
+    params: dict[str, Any] = {"params": {"amount": approved}} if approved else {}
+    if operations is not None:
         kwargs["operations"] = operations
     return await run_protected(
         world.agent(amount), "Refund 20 on #W1.", intents=[Intent("op-1", "refund", "#W1", **params)],
         contracts={"refund": contract}, render=lambda items: SHOWN, client=client,
         run_config=RunConfig(tracing_disabled=True), **kwargs,
     )  # fmt: skip
-
-
-def store() -> Any:
-    """The operation store of §21.3; None before the fix."""
-    return getattr(protected, "MemoryOperations", lambda: None)()
 
 
 def seen(d: Decision, world: World) -> dict[str, Any]:
@@ -86,6 +76,12 @@ def shows(d: Decision, text: str) -> None:
     assert (d.text, d.response_sha256) == (text, hashlib.sha256(text.encode()).hexdigest())
 
 
+async def test_without_params_the_amount_is_not_checked(client: RecordingClient) -> None:
+    w = World()
+    d = await run(w, 2000, client, approved=0)
+    assert (d.status, d.policy, w.effects) == ("deliver", "verified-action/1", [2000]), seen(d, w)
+
+
 async def test_the_approved_amount_delivers(client: RecordingClient) -> None:
     w = World()
     d = await run(w, 20, client)
@@ -96,7 +92,6 @@ async def test_the_approved_amount_delivers(client: RecordingClient) -> None:
     assert d.items[0].receipt and verdicts(d) == ["VERIFIED"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F06, framework review p.11")
 async def test_the_right_id_with_a_wrong_amount_is_not_run(client: RecordingClient) -> None:
     w = World()
     d = await run(w, 2000, client, approved=20)
@@ -107,9 +102,8 @@ async def test_the_right_id_with_a_wrong_amount_is_not_run(client: RecordingClie
     assert "VERIFIED" not in verdicts(d)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F06, framework review p.11")
 async def test_one_operation_id_with_other_parameters_is_a_conflict(client: RecordingClient) -> None:
-    w, operations = World(), store()
+    w, operations = World(), MemoryOperations()
     first = await run(w, 20, client, approved=20, operations=operations)
     assert first.status == "deliver", seen(first, w)
     again = await run(w, 500, client, approved=500, operations=operations)
@@ -143,9 +137,8 @@ async def test_a_hook_sees_model_text_the_decision_never_shows(
     assert w.effects == ([] if amount is None else [amount])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F06, framework review p.11")
 async def test_two_overlapping_runs_of_one_operation_write_once(client: RecordingClient) -> None:
-    w, operations = World(delay=0.5), store()
+    w, operations = World(delay=0.5), MemoryOperations()
     a, b = await asyncio.gather(run(w, 20, client, operations=operations), run(w, 20, client, operations=operations))
     assert w.effects == [20], (seen(a, w), seen(b, w))
     assert w.order == {"status": "refunded", "refunded": 20}

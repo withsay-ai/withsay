@@ -41,7 +41,8 @@ def test_shared_rows(row: dict[str, Any]) -> None:
     assert [{"target": i.intent.target, "state": i.state} for i in d.items] == expect["items"]
     assert d.text == (render(d.items) if d.status == "deliver" else FALLBACK)
     assert d.response_sha256 == hashlib.sha256(d.text.encode()).hexdigest()
-    assert d.policy == (POLICY_2 if "evidence" in row else POLICY) and d.result is res
+    opted = "evidence" in row or any("status" in c for c in row["contracts"].values())  # an option of §21
+    assert d.policy == (POLICY_2 if opted else POLICY) and d.result is res
     assert d.trace is row["trace"] and d.session == row.get("session")
 
 

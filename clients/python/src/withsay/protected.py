@@ -13,9 +13,13 @@ import hashlib
 import inspect
 import json
 import logging
-from collections.abc import Callable, Mapping, Sequence
+import os
+import threading
+import uuid
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from ._proto import WithsayError, WitnessResult
 from .claims import REPORT_COMPLETION_NAME
@@ -30,7 +34,7 @@ FALLBACK = "We could not confirm the requested change."
 HARNESS = "openai-agents"  # of the one adapter that has `run_protected`
 _MAX_RECEIPTS = 64  # per `receipt_get`
 # Reasons neither the trace nor a later result can show again.
-_STICKY = frozenset({"target_not_authorized", "exhausted"})
+_STICKY = frozenset({"target_not_authorized", "params_not_authorized", "exhausted"})
 log = logging.getLogger("withsay")
 
 
@@ -40,10 +44,14 @@ class Intent:
     tool: str  # the one tool allowed to perform it
     target: str  # canonical id; compared byte for byte
     scope: str | None = None  # recorded in the digest only
+    # The approved arguments other than `id_arg` and `idempotency_arg` (§21.3): a call with others is not run.
+    params: Mapping[str, Any] | None = field(default=None, hash=False)
 
     @property
     def digest(self) -> str:
         parts = [self.operation_id, self.tool, self.target, self.scope]
+        if self.params is not None:
+            parts.append(json.dumps(dict(self.params), sort_keys=True, separators=(",", ":"), ensure_ascii=False))
         return _sha256(json.dumps(parts, separators=(",", ":"), ensure_ascii=False))
 
 
@@ -70,6 +78,129 @@ class Decision:
     trace: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)  # restricted: never shown
     session: str | None = None  # the label `witness` was sent
     started_at: str | None = None  # RFC 3339, UTC, whole seconds
+    replayed: bool = False  # the stored decision of an operation already done: nothing ran
+
+
+class OperationStore(Protocol):
+    """Which operations have run (§21.3). `begin` must be atomic: two callers never both get "new"."""
+
+    def begin(self, operation_id: str, digest: str) -> Literal["new", "done", "in_flight", "conflict"]: ...
+    def finish(self, operation_id: str, digest: str, decision_json: str) -> None: ...
+    def get(self, operation_id: str) -> str | None: ...
+
+
+def _known(digest: str, stored: str, decision: str | None) -> Literal["done", "in_flight", "conflict"]:
+    if digest != stored:
+        return "conflict"
+    return "in_flight" if decision is None else "done"
+
+
+class MemoryOperations:
+    """An `OperationStore` in one process, thread-safe; it forgets on restart."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._ops: dict[str, tuple[str, str | None]] = {}
+
+    def begin(self, operation_id: str, digest: str) -> Literal["new", "done", "in_flight", "conflict"]:
+        with self._lock:
+            entry = self._ops.get(operation_id)
+            if entry is None:
+                self._ops[operation_id] = digest, None
+                return "new"
+            return _known(digest, *entry)
+
+    def finish(self, operation_id: str, digest: str, decision_json: str) -> None:
+        with self._lock:
+            if self._ops.get(operation_id, (digest, None))[0] != digest:
+                raise ValueError(f"operation {operation_id!r} was begun with another digest")
+            self._ops[operation_id] = digest, decision_json
+
+    def get(self, operation_id: str) -> str | None:
+        with self._lock:
+            return self._ops.get(operation_id, ("", None))[1]
+
+
+class FileOperations:
+    """An `OperationStore` with one file per operation, created with `O_EXCL` and synced, so it holds across processes
+    and restarts. The files hold decisions: keep the directory private. A file that cannot be read is "in_flight"."""
+
+    def __init__(self, directory: str | os.PathLike[str]) -> None:
+        self._dir = Path(directory)
+        self._dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def _path(self, operation_id: str) -> Path:
+        return self._dir / f"{hashlib.sha256(operation_id.encode('utf-8', 'surrogatepass')).hexdigest()}.json"
+
+    @staticmethod
+    def _read(path: Path) -> tuple[str, str | None] | None:
+        try:
+            entry = json.loads(path.read_text("utf-8"))
+            return entry["digest"], entry["decision"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _write(self, path: Path, digest: str, decision_json: str | None) -> None:
+        """Create `path`, which must not exist, and sync it."""
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            json.dump({"digest": digest, "decision": decision_json}, f)
+            f.flush()
+            os.fsync(f.fileno())
+
+    def _sync(self) -> None:
+        if os.name != "nt":  # a directory cannot be opened there
+            fd = os.open(self._dir, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
+    def begin(self, operation_id: str, digest: str) -> Literal["new", "done", "in_flight", "conflict"]:
+        path = self._path(operation_id)
+        try:
+            self._write(path, digest, None)
+        except FileExistsError:
+            entry = self._read(path)
+            return "in_flight" if entry is None else _known(digest, *entry)
+        self._sync()
+        return "new"
+
+    def finish(self, operation_id: str, digest: str, decision_json: str) -> None:
+        path = self._path(operation_id)
+        entry = self._read(path)
+        if entry is not None and entry[0] != digest:
+            raise ValueError(f"operation {operation_id!r} was begun with another digest")
+        new = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        self._write(new, digest, decision_json)
+        os.replace(new, path)
+        self._sync()
+
+    def get(self, operation_id: str) -> str | None:
+        entry = self._read(self._path(operation_id))
+        return None if entry is None else entry[1]
+
+
+def _dump(decision: Decision) -> str:
+    """A decision as the operation store keeps it. The trace is kept only where `reconcile_evidence` can use it."""
+    doc = {f.name: getattr(decision, f.name) for f in dataclasses.fields(decision) if f.name != "replayed"}
+    doc["items"] = [
+        {**vars(i), "intent": {**vars(i.intent), "params": None if i.intent.params is None else dict(i.intent.params)}}
+        for i in decision.items
+    ]
+    doc["result"] = None if decision.result is None else decision.result.to_dict()
+    if decision.evidence == "observational":
+        doc["trace"] = None
+    return json.dumps(doc)
+
+
+def _load(text: str) -> Decision:
+    doc = json.loads(text)
+    doc["items"] = tuple(
+        Item(Intent(**i["intent"]), i["state"], tuple(i["reasons"]), i["claim_id"], i["receipt"]) for i in doc["items"]
+    )
+    doc["reasons"] = tuple(doc["reasons"])
+    doc["result"] = None if doc["result"] is None else WitnessResult.from_dict(doc["result"])
+    return Decision(**doc, replayed=True)
 
 
 def _sha256(text: str) -> str:
@@ -101,6 +232,16 @@ def check_intents(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str
             id_arg = contract.get("id_arg")
             if not (isinstance(id_arg, str) and id_arg and contract.get("done")):
                 raise ValueError(f"write contract of {name!r} needs id_arg and done")
+            key = contract.get("idempotency_arg")
+            if key is not None and not (isinstance(key, str) and key and key != id_arg):
+                raise ValueError(f"idempotency_arg of {name!r} must name an argument other than id_arg")
+            status = contract.get("status")
+            if status is not None and not (
+                isinstance(status, Mapping)
+                and all(isinstance(status.get(k), str) and status[k] for k in ("tool", "id_arg"))
+                and status.get("done")
+            ):
+                raise ValueError(f"status of {name!r} needs tool, id_arg and done")
     if not intents:
         raise ValueError("at least one intent is needed: with none there is nothing to confirm")
     for i in intents:
@@ -110,6 +251,13 @@ def check_intents(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str
             raise ValueError(f"intent tool {i.tool!r} needs a contract with effect 'write'")
         if not _norm(i.target):
             raise ValueError(f"intent target needs an ASCII letter or digit: the daemon compares nothing else: {i!r}")
+        if i.params is not None:
+            try:
+                if not isinstance(i.params, Mapping):
+                    raise TypeError("not a mapping")
+                json.dumps(dict(i.params), sort_keys=True, allow_nan=False)
+            except (TypeError, ValueError) as e:
+                raise ValueError(f"intent params must be a JSON object: {e}") from e
     # The daemon reads two targets as one when they are equal lower-cased or by `norm`: one call would satisfy both.
     for key in (str.lower, _norm):
         if len({(i.tool, key(i.target)) for i in intents}) != len(intents):
@@ -207,9 +355,25 @@ def decide(
         run.add("partial")
     reasons = run.union(*(i.reasons for i in items))
     text = render(items) if status == "deliver" else fallback
-    policy = POLICY if evidence == "observational" else POLICY_2
+    opted = evidence != "observational" or _uses_options(intents, contracts)
+    policy = POLICY_2 if opted else POLICY
     return Decision(status, tuple(sorted(reasons)), text, items, candidate, result, policy, _sha256(text),
                     evidence, trace, session, started_at)  # fmt: skip
+
+
+def _uses_options(intents: Sequence[Intent], contracts: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Whether an intent or a contract uses an option of §21.3."""
+    return any(i.params is not None for i in intents) or any(
+        k in c for c in contracts.values() for k in ("status", "idempotency_arg")
+    )
+
+
+def _daemon_contracts(
+    contracts: Mapping[str, Mapping[str, Any]], capabilities: Sequence[str] | frozenset[str]
+) -> dict[str, dict[str, Any]]:
+    """The contracts as the daemon is sent them: without the SDK's own key, and `status` only where it is read."""
+    drop = {"idempotency_arg"} | (set() if "status_contract" in capabilities else {"status"})
+    return {name: {k: v for k, v in c.items() if k not in drop} for name, c in contracts.items()}
 
 
 def _claims_of(intent: Intent, claims: Sequence[Any]) -> list[int]:
@@ -331,6 +495,24 @@ async def _receipts(client: Client | AsyncClient, result: WitnessResult | None) 
     return found
 
 
+async def _witness(
+    client: Client | AsyncClient,
+    decision: Decision,
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    trace: Mapping[str, Any],
+) -> WitnessResult:
+    """Ask again about a decision's run: the same answer, session and, under `receipt_required`, operation."""
+    recorded = decision.evidence == "receipt_required"
+    context = {"evidence": decision.evidence, "operation": operation_of(intents)} if recorded else {}
+    result: WitnessResult = await _call(
+        client, "witness", text=decision.candidate, trace=dict(trace),
+        tools=_daemon_contracts(contracts, await _call(client, "capabilities")), harness=HARNESS,
+        session=decision.session, min_evidence=MIN_EVIDENCE, **context,
+    )  # fmt: skip
+    return result
+
+
 def _held(decision: Decision, reasons: frozenset[str] | set[str], fallback: str) -> Decision:
     """`decision` with these run reasons added: a hold, whatever it was."""
     if not reasons:
@@ -354,11 +536,7 @@ async def reconcile_evidence(
         raise ValueError('reconcile_evidence takes a decision made with evidence="receipt_required"')
     if decision.trace is None:
         return decision
-    result = await _call(
-        client, "witness", text=decision.candidate, trace=dict(decision.trace), tools=dict(contracts),
-        harness=HARNESS, session=decision.session, min_evidence=MIN_EVIDENCE, evidence=decision.evidence,
-        operation=operation_of(intents),
-    )  # fmt: skip
+    result = await _witness(client, decision, intents, contracts, decision.trace)
     again = decide(
         intents, contracts, decision.trace, result, render=render, fallback=fallback, candidate=decision.candidate,
         evidence=decision.evidence, receipts=await _receipts(client, result), started_at=decision.started_at,
@@ -367,17 +545,114 @@ async def reconcile_evidence(
     return _held(again, _STICKY & set(decision.reasons), fallback)
 
 
+def _observed(n: int, status: Mapping[str, Any], intent: Intent, answer: str, seq: int) -> dict[str, Any]:
+    """A status read as a trace call."""
+    from .trace import clean  # trace.py imports `daemon_name` from here
+
+    result, cut = clean(answer)
+    return {"seq": seq, "tool": status["tool"], "args": {status["id_arg"]: intent.target}, "result": result,
+            "error": None, "effect": None, "pending": False, "truncated": cut, "agent": None,
+            "id": f"withsay-observe-{n}"}  # fmt: skip
+
+
+async def resolve_pending(
+    client: Client | AsyncClient,
+    decision: Decision,
+    *,
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    render: Callable[[tuple[Item, ...]], str],
+    observe: Callable[[Intent], Awaitable[str]],
+    deadline_s: float,
+    interval_s: float = 1.0,
+    fallback: str = FALLBACK,
+) -> Decision:
+    """Settle `pending` and `unknown` items by reading (§21.3): `observe(intent)` returns what the contract's
+    `status.tool` would say about the target. It must only read; no tool or model runs here. The answer is asked of
+    the daemon again until it delivers (E4) or `deadline_s` passes, then it is `pending` with `deadline_exceeded`. A
+    decision that a status cannot change (nothing open, or a refusal) is returned as it is. The operation store is
+    not updated: its operation stays in flight."""
+    check_intents(intents, contracts)
+    open_items = [i.intent for i in decision.items if i.state in ("pending", "unknown")]
+    if decision.trace is None or not open_items or _STICKY & set(decision.reasons):
+        return decision
+    if unread := [i.tool for i in open_items if not contracts[i.tool].get("status")]:
+        raise ValueError(f"resolve_pending needs a status contract for {unread[0]!r}")
+    if "status_contract" not in await _call(client, "capabilities"):
+        return _held(decision, {"capability_missing"}, fallback)
+
+    calls = list(decision.trace.get("calls") or [])
+    seq = 1 + max((c.get("seq", 0) for c in calls), default=0)
+    seen: dict[int, dict[str, Any]] = {}  # the latest read of each open item: an unchanged answer is the same trace
+    loop = asyncio.get_running_loop()
+    end = loop.time() + deadline_s
+    current = decision
+    while True:
+        for n, intent in enumerate(open_items):
+            try:
+                answer = await asyncio.wait_for(observe(intent), max(end - loop.time(), 0.001))
+            except Exception as e:  # the host's read: no answer is no information
+                log.warning("withsay: observe of %s failed: %r", intent.tool, e)
+                continue
+            seen[n] = _observed(n, contracts[intent.tool]["status"], intent, answer, seq + n)
+        if seen:
+            trace = {**decision.trace, "calls": [*calls, *(seen[n] for n in sorted(seen))]}
+            try:
+                result = await _witness(client, decision, intents, contracts, trace)
+                current = decide(
+                    intents, contracts, trace, result, render=render, fallback=fallback, candidate=decision.candidate,
+                    evidence=decision.evidence, receipts=await _receipts(client, result)
+                    if decision.evidence == "receipt_required" else None,
+                    started_at=decision.started_at, session=decision.session,
+                )  # fmt: skip
+                if current.status == "deliver":
+                    return current
+            except WithsayError as e:
+                log.warning("withsay: %s; still pending", e)
+        if loop.time() >= end:
+            break
+        await asyncio.sleep(min(interval_s, max(end - loop.time(), 0)))
+    reasons = tuple(sorted({*current.reasons, "deadline_exceeded"}))
+    return dataclasses.replace(current, status="pending", reasons=reasons, text=fallback,
+                               response_sha256=_sha256(fallback))  # fmt: skip
+
+
+async def ack_delivery(
+    client: Client | AsyncClient, decision: Decision, *, sink: str, delivered_sha256: str,
+    outcome: Literal["delivered", "failed"],
+) -> Mapping[str, Any]:  # fmt: skip
+    """Sign what happened to `decision.text` (§21.3). A `delivered_sha256` that is not the decision's is recorded as
+    `mismatch` and raised. `ValueError` for a decision made without `receipt_required`: nothing names its operation."""
+    if decision.evidence != "receipt_required":
+        raise ValueError('ack_delivery takes a decision made with evidence="receipt_required"')
+    if outcome not in ("delivered", "failed"):
+        raise ValueError('outcome must be "delivered" or "failed"')
+    mismatch = delivered_sha256 != decision.response_sha256
+    reply: Mapping[str, Any] = await _call(
+        client, "delivery_ack", operation_of([i.intent for i in decision.items]), delivered_sha256, sink,
+        "mismatch" if mismatch else outcome,
+    )  # fmt: skip
+    if mismatch:
+        raise ValueError("mismatch: the delivered text is not the decision's; it was recorded as such")
+    return reply
+
+
 __all__ = [
     "FALLBACK",
     "MIN_EVIDENCE",
     "POLICY",
     "POLICY_2",
     "Decision",
+    "FileOperations",
     "Intent",
     "Item",
+    "MemoryOperations",
+    "OperationStore",
+    "ack_delivery",
     "check_intents",
     "daemon_name",
     "decide",
     "operation_of",
     "reconcile_evidence",
+    "resolve_pending",
 ]

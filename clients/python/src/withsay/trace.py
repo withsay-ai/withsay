@@ -95,6 +95,15 @@ class TraceRecorder:
             call.update(result=result, error=error, pending=pending, truncated=call["truncated"] or cut)
             self._bound(key, call_id)
 
+    def mark_ambiguous(self, call_id: str) -> None:
+        """The latest call with `call_id` got no reply: whether it happened is not known (frameworks.md §21.3)."""
+        with self._lock:
+            if keys := self._keys.get(call_id):
+                self._calls[keys[-1]]["ambiguous"] = True
+                self._bound(keys[-1], call_id)
+            else:
+                self._partial = True
+
     def _bound(self, key: str, call_id: str) -> None:
         """With the lock held: re-measure the call at `key`, then drop calls while over either bound."""
         size = _size(self._calls[key])

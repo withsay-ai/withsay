@@ -4,13 +4,10 @@ to record; the last test does it with a real daemon whose ledger cannot be writt
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import json
 import os
 import stat
 import sys
-from collections.abc import Iterator
-from datetime import datetime, timezone
 from typing import Any
 
 import pytest
@@ -27,7 +24,6 @@ CONTRACTS: dict[str, Any] = {
 }
 INTENTS = [Intent("op-1", "cancel", "#W1")]
 SHOWN = "Cancelled #W1."
-CAPABILITIES = ["tool_contracts", "min_evidence", "evidence_levels", "receipt_required"]
 
 
 def render(items: Any) -> str:
@@ -51,39 +47,6 @@ def agent(effects: list[str], *, first: str | None = None) -> Agent[Any]:
                  model=ScriptedModel(steps))  # fmt: skip
 
 
-class Recorder:
-    """The daemon side of §21.2 in a stub: a verdict has a receipt only while `recording`."""
-
-    def __init__(self, stub: StubServer) -> None:
-        self.recording, self.entries = True, dict[str, dict[str, Any]]()
-        stub.capabilities = list(CAPABILITIES)
-        stub.on("witness", self.witness)
-        stub.on("receipt_get", self.receipt_get)
-
-    def witness(self, p: dict[str, Any]) -> dict[str, Any]:
-        trace = hashlib.sha256(json.dumps(p["trace"], sort_keys=True).encode()).hexdigest()
-        receipt = f"sha256:{trace[:8]}" if self.recording else None
-        if receipt:
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            self.entries[receipt] = {"session": p["context"].get("session"), "trace_sha256": trace,
-                                     "operation": p["context"].get("operation"), "recorded_at": now}  # fmt: skip
-        verdict = {"claim_id": "c", "type": "action.write", "excerpt": "x", "verdict": "VERIFIED", "reason": "r",
-                   "rule": "matched", "tier": 0, "probe": None, "receipt": receipt, "index": None, "display": None,
-                   "erratum_id": None, "repeat": False, "evidence": "E3", "identity": "exact"}  # fmt: skip
-        return {"verdicts": [verdict], "contradicted": False, "instruction": None, "recorded": self.recording,
-                "claims_source": "report_completion", "trace_sha256": trace}  # fmt: skip
-
-    def receipt_get(self, p: dict[str, Any]) -> dict[str, Any]:
-        found = {h: self.entries[h] for h in p["receipts"] if h in self.entries}
-        return {"receipts": found, "missing": [h for h in p["receipts"] if h not in found]}
-
-
-@pytest.fixture
-def stub() -> Iterator[StubServer]:
-    with StubServer() as s:
-        yield s
-
-
 async def protected(client: Client | AsyncClient, effects: list[str], **kwargs: Any) -> Decision:
     model = agent(effects, first=kwargs.pop("first", None))
     return await run_protected(model, "Cancel #W1.", intents=INTENTS, contracts=CONTRACTS, render=render,
@@ -94,8 +57,7 @@ async def again(client: Client | AsyncClient, d: Decision) -> Decision:
     return await reconcile_evidence(client, d, intents=INTENTS, contracts=CONTRACTS, render=render)
 
 
-async def test_a_recorded_run_delivers_with_the_run_bound_to_its_receipt(stub: StubServer) -> None:
-    Recorder(stub)
+async def test_a_recorded_run_delivers_with_the_run_bound_to_its_receipt(signing: Any, stub: StubServer) -> None:
     effects: list[str] = []
     with Client(stub.endpoint) as c:
         d = await protected(c, effects, evidence="receipt_required")
@@ -107,8 +69,7 @@ async def test_a_recorded_run_delivers_with_the_run_bound_to_its_receipt(stub: S
     assert stub.ops("receipt_get") == [{"receipts": [d.items[0].receipt]}]
 
 
-async def test_the_default_mode_asks_for_no_receipt(stub: StubServer) -> None:
-    Recorder(stub)
+async def test_the_default_mode_asks_for_no_receipt(signing: Any, stub: StubServer) -> None:
     with Client(stub.endpoint) as c:
         d = await protected(c, [])
     assert (d.status, d.evidence, d.policy) == ("deliver", "observational", "verified-action/1")
@@ -118,9 +79,9 @@ async def test_the_default_mode_asks_for_no_receipt(stub: StubServer) -> None:
 
 @pytest.mark.parametrize("kind", [Client, AsyncClient])
 async def test_an_unrecorded_result_holds_and_is_reconciled_without_a_second_write(
-    stub: StubServer, kind: type[Client] | type[AsyncClient]
+    signing: Any, stub: StubServer, kind: type[Client] | type[AsyncClient]
 ) -> None:
-    daemon = Recorder(stub)
+    daemon = signing
     daemon.recording = False
     effects: list[str] = []
     client = kind(stub.endpoint)
@@ -137,8 +98,8 @@ async def test_an_unrecorded_result_holds_and_is_reconciled_without_a_second_wri
         assert resent["context"][key] == first["context"][key], key
 
 
-async def test_a_refused_target_stays_refused_after_reconciling(stub: StubServer) -> None:
-    daemon = Recorder(stub)
+async def test_a_refused_target_stays_refused_after_reconciling(signing: Any, stub: StubServer) -> None:
+    daemon = signing
     daemon.recording = False
     effects: list[str] = []
     with Client(stub.endpoint) as c:
@@ -151,8 +112,7 @@ async def test_a_refused_target_stays_refused_after_reconciling(stub: StubServer
     assert "target_not_authorized" in second.reasons
 
 
-async def test_receipts_that_cannot_be_fetched_hold(stub: StubServer) -> None:
-    Recorder(stub)
+async def test_receipts_that_cannot_be_fetched_hold(signing: Any, stub: StubServer) -> None:
 
     def busy(_p: dict[str, Any]) -> dict[str, Any]:
         raise WithsayError("busy", "later")
@@ -163,9 +123,10 @@ async def test_receipts_that_cannot_be_fetched_hold(stub: StubServer) -> None:
     assert (d.status, d.reasons, d.text) == ("hold", ("missing_receipt",), FALLBACK)
 
 
-async def test_a_daemon_that_cannot_record_on_request_holds_before_the_model_runs(stub: StubServer) -> None:
-    Recorder(stub)
-    stub.capabilities = CAPABILITIES[:-1]
+async def test_a_daemon_that_cannot_record_on_request_holds_before_the_model_runs(
+    signing: Any, stub: StubServer
+) -> None:
+    stub.capabilities.remove("receipt_required")
     effects: list[str] = []
     with Client(stub.endpoint) as c:
         d = await protected(c, effects, evidence="receipt_required")
@@ -173,8 +134,7 @@ async def test_a_daemon_that_cannot_record_on_request_holds_before_the_model_run
     assert d.evidence == "receipt_required"
 
 
-async def test_reconciling_an_observational_decision_is_an_error(stub: StubServer) -> None:
-    Recorder(stub)
+async def test_reconciling_an_observational_decision_is_an_error(signing: Any, stub: StubServer) -> None:
     with Client(stub.endpoint) as c:
         d = await protected(c, [])
         with pytest.raises(ValueError, match="receipt_required"):
