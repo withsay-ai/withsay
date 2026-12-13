@@ -22,6 +22,7 @@ use withsay_core::{
 use withsay_ledger::{Ledger, Signer, Writer};
 use withsay_tier0::revoke;
 use withsay_unlearn as wu;
+use wu::eligibility::{compute_state, held, remaining, restorable};
 use wu::reconcile::{Outcome as Found, Text};
 use wu::vault::{Line, Step, Vault};
 use wu::{
@@ -318,61 +319,6 @@ pub(crate) fn state_name(s: State) -> &'static str {
         State::PartlyRestored => "partly_restored",
         State::Released => "released",
     }
-}
-
-/// Still holds a placeholder (or awaits a caller's report of one, or a reconciliation).
-fn held(s: &ActionState) -> bool {
-    matches!(
-        s,
-        ActionState::Applied
-            | ActionState::Intent
-            | ActionState::NotRestored(_)
-            | ActionState::Unknown { .. }
-    )
-}
-
-fn restored(s: &ActionState) -> bool {
-    matches!(s, ActionState::Restored | ActionState::RestoredNewId)
-}
-
-/// §1 and §3.3: computed from the actions, never stored.
-fn compute_state(actions: &[Action], released: bool) -> State {
-    if released {
-        return State::Released;
-    }
-    if actions.is_empty() {
-        return State::NoActions;
-    }
-    // A restore whose outcome is unknown is a restore under way.
-    let under_way = |s: &ActionState| {
-        restored(s)
-            || matches!(
-                s,
-                ActionState::Unknown {
-                    phase: Phase::Restore,
-                    ..
-                }
-            )
-    };
-    if actions.iter().any(|a| under_way(&a.state)) {
-        return if actions.iter().any(|a| held(&a.state)) {
-            State::PartlyRestored
-        } else {
-            State::Restored
-        };
-    }
-    if actions
-        .iter()
-        .all(|a| matches!(a.state, ActionState::Applied))
-    {
-        State::Applied
-    } else {
-        State::PartlyApplied
-    }
-}
-
-fn remaining(actions: &[Action]) -> u32 {
-    actions.iter().filter(|a| held(&a.state)).count() as u32
 }
 
 /// The actions nobody knows the outcome of (§21.1).
@@ -3814,9 +3760,7 @@ impl Engine {
         let todo: Vec<&Action> = m0
             .actions
             .iter()
-            .filter(|a| {
-                chosen(a) && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
-            })
+            .filter(|a| chosen(a) && restorable(&a.state))
             .collect();
         // Files a killed restore put back and never signed: their receipt is signed now, once.
         let signed = env.ledger.index().session_claims(None).map_err(internal)?;
@@ -4278,11 +4222,7 @@ impl Engine {
         let todo: Vec<u32> = m0
             .actions
             .iter()
-            .filter(|a| {
-                chosen(a)
-                    && a.actor == Actor::Daemon
-                    && matches!(a.state, ActionState::Applied | ActionState::NotRestored(_))
-            })
+            .filter(|a| chosen(a) && a.actor == Actor::Daemon && restorable(&a.state))
             .map(|a| a.n)
             .collect();
         if todo.is_empty() {

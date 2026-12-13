@@ -3,6 +3,7 @@
 //! No ledger access (as strike): the CLI records receipts from the returned values.
 
 pub mod coverage;
+pub mod eligibility;
 mod files;
 mod fold;
 pub mod guard;
