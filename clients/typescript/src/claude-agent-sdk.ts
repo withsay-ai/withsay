@@ -10,6 +10,8 @@
  * - `tool(name, description, zodRawShape, handler)` needs a zod raw shape, so zod (a peer of the SDK) is loaded here;
  *   `createSdkMcpServer({name, version, tools})` builds an in-process MCP server without starting the CLI (confirmed by test).
  * - Stop `{decision: "block", reason}` sends the agent back (shape confirmed; behaviour DOC-ONLY).
+ * - A finished `Agent`/`Task` call is recorded as pending (frameworks.md §21.9): the sub-agent's own calls reach these
+ *   hooks and are checked, its return is not.
  */
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput, McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode, writeRefusal } from './withheld.js';
@@ -147,7 +149,8 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const [s] = state(i);
     const id = i.tool_use_id ?? toolUseId;
     if (id === undefined) s.recorder.markPartial();
-    else if (i.hook_event_name === 'PostToolUse') s.recorder.end(id, { result: i.tool_response });
+    // A subagent returning is not the work done (frameworks.md §21.9); its own calls reach these hooks.
+    else if (i.hook_event_name === 'PostToolUse') s.recorder.end(id, { result: i.tool_response, pending: i.tool_name === 'Agent' || i.tool_name === 'Task' });
     else s.recorder.end(id, { error: i.error });
     const out = i.hook_event_name === 'PostToolUse' && s.reinject ? await inject(i, s, 'PostToolUse', true, false) : {};
     if (i.hook_event_name !== 'PostToolUse' || !opts.withholdContext) return out;

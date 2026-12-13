@@ -13,6 +13,9 @@
  * `runProtected` is the opt-in form for actions (§20.2): the host names them as `Intent`s and shows only
  * `decision.text`; an unauthorised target is refused before the tool runs. Its limits are on the function.
  *
+ * An agent used as a tool (`asTool`) is recorded as pending and the trace as partial (frameworks.md §21.9): a claim
+ * about delegated work is UNVERIFIABLE.
+ *
  * Tool errors: the SDK replaces a throwing tool's error with a fixed sentinel string. The trace still marks that call
  * as failed, but only `tool({ errorFunction: toolError })` records the real message. A custom errorFunction must keep
  * the `ERROR:` prefix, or failed calls look successful.
@@ -126,6 +129,8 @@ interface State {
   recorder?: TraceRecorder;
   /** runProtected's own: the witness result of the current attempt. */
   run?: Run;
+  /** runVerified: the starting agent's agents used as tools. */
+  delegates?: ReadonlySet<string>;
   strict: boolean;
   withheld: WithheldMode | null | undefined;
   errataScope: 'session' | 'all';
@@ -136,6 +141,8 @@ interface State {
   final: boolean;
   /** This attempt was already witnessed (an agent-level and the run-level guardrail may both run). */
   gated: boolean;
+  /** runVerified: ids of this attempt's own tool calls that started and have not ended. */
+  running?: Set<string>;
 }
 
 const bound = new AsyncLocalStorage<State>();
@@ -150,6 +157,8 @@ interface Run {
   lost?: ReadonlySet<string>;
   /** Extra `witness` context: `evidence` and `operation` (§21.2). */
   context?: Pick<WitnessParams, 'evidence' | 'operation'>;
+  /** True: release this result, do not send it back. */
+  stand?: (result: WitnessResult) => boolean;
 }
 
 const recorders = new Sessions<TraceRecorder>(); // per session label, accumulated across runs in this process
@@ -226,16 +235,26 @@ function state(opts: Options): State {
   };
 }
 
-/** Appends one run's generated items to the recorder. */
-function record(rec: TraceRecorder, items: readonly unknown[]): void {
+/** Adds the names of the agents used as tools (`asTool` results, the only tools with `on`) by `agent` and its handoff targets. */
+function delegations(agent: any, into: Set<string>, seen = new Set<unknown>()): Set<string> {
+  if (!agent || seen.has(agent)) return into;
+  seen.add(agent);
+  for (const t of agent.tools ?? []) if ('on' in t) into.add(t.name);
+  for (const h of agent.handoffs ?? []) delegations(h.agent ?? h, into, seen);
+  return into;
+}
+
+/** Appends one run's generated items to the recorder. `delegates` are agents used as tools (frameworks.md §21.9). */
+function record(rec: TraceRecorder, items: readonly unknown[], delegates: ReadonlySet<string>): void {
   for (const raw of items) {
     const i = raw as Record<string, any>;
     if (i.type === 'function_call') {
       rec.start(i.callId, i.name, i.arguments);
+      if (delegates.has(i.name)) rec.markPartial(); // the nested agent's own calls are not in this trace
     } else if (i.type === 'function_call_result') {
       const text = typeof i.output === 'string' ? i.output : i.output?.type === 'text' ? i.output.text : undefined;
       const failed = typeof text === 'string' && (text.startsWith('ERROR:') || text === SDK_TOOL_ERROR);
-      rec.end(i.callId, failed ? { error: text } : { result: text ?? i.output });
+      rec.end(i.callId, failed ? { error: text } : { result: text ?? i.output, pending: delegates.has(i.name) });
     } else if (typeof i.type === 'string' && i.type.endsWith('_call')) {
       rec.markPartial(); // hosted, computer and shell calls are not traced
     }
@@ -244,12 +263,16 @@ function record(rec: TraceRecorder, items: readonly unknown[]): void {
 
 const PASS = { tripwireTriggered: false, outputInfo: null };
 
-async function gate(st: State, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
+async function gate(st: State, agent: unknown, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
+  // One of the run's own tool calls is still running, so this is the output of an agent it runs (`asTool`), not the
+  // answer: pass without using up the attempt's check (§21.9).
+  const done = new Set(items.map((i: any) => (i.type === 'function_call_result' ? i.callId : undefined)));
+  if (st.running && [...st.running].some((id) => !done.has(id))) return PASS;
   if (st.gated) return PASS;
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
   const rec = (st.recorder ??= recorderFor(st.key));
   if (st.turn !== null) rec.beginRun(st.turn); // under runVerified, which ends it
-  record(rec, items);
+  record(rec, items, delegations(agent, new Set(st.delegates)));
   for (const id of st.run?.lost ?? []) rec.markAmbiguous(id);
   let raw: WitnessResult;
   let result: WitnessResult;
@@ -277,7 +300,8 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
     return PASS;
   }
   results.set(st.key, raw);
-  return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)), outputInfo: result };
+  const trip = result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)) && !st.run?.stand?.(result);
+  return { tripwireTriggered: trip, outputInfo: result };
 }
 
 /**
@@ -288,7 +312,7 @@ export function withsayGuardrail(opts: Options = {}): OutputGuardrail<any, any> 
   const own = state(opts);
   return {
     name: 'withsay',
-    execute: ({ agentOutput, details }) => gate(bound.getStore() ?? { ...own }, agentOutput, details?.output ?? []),
+    execute: ({ agent, agentOutput, details }) => gate(bound.getStore() ?? { ...own }, agent, agentOutput, details?.output ?? []),
   };
 }
 
@@ -363,6 +387,15 @@ export const reportCompletion = sdk.tool({
 
 const RUN_GUARD = withsayGuardrail(); // reads the state runVerified binds
 
+const watched = new WeakSet<Runner>();
+/** Tracks the running tool calls of the run bound to each call of `runner`; a nested agent has a Runner of its own. */
+function watch(runner: Runner): void {
+  if (watched.has(runner)) return;
+  watched.add(runner);
+  runner.on('agent_tool_start', (_context, _agent, _tool, { toolCall }: any) => void bound.getStore()?.running?.add(toolCall.callId));
+  runner.on('agent_tool_end', (_context, _agent, _tool, _output, { toolCall }: any) => void bound.getStore()?.running?.delete(toolCall.callId));
+}
+
 /** The loop of runVerified; `run` is runProtected's private recorder and result. */
 async function verified(
   agent: Agent<any, any>,
@@ -374,6 +407,7 @@ async function verified(
   const session = opts.session ?? new sdk.MemorySession();
   const st = state({ ...opts, session: await session.getSessionId() });
   st.turn = randomUUID();
+  st.delegates = delegations(agent, new Set()); // the starting agent's: a handoff's final agent does not list them
   if (run) {
     st.run = run; // its recorder starts empty: earlier turns cannot satisfy this run, nor make its trace partial
     st.recorder = run.recorder;
@@ -385,6 +419,7 @@ async function verified(
   }
   const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD], ...(opts.withholdContext ? { callModelInputFilter: withholdInput({ ...opts, session: st.session }) } : {}) });
   const start = opts.runner ? agent.clone({ outputGuardrails: [...agent.outputGuardrails, RUN_GUARD] }) : agent;
+  watch(runner);
   const runOpts: Record<string, unknown> = { session };
   if (opts.context !== undefined) runOpts.context = opts.context;
   if (opts.maxTurns !== undefined) runOpts.maxTurns = opts.maxTurns;
@@ -396,6 +431,7 @@ async function verified(
       for (let attempt = 0; ; attempt++) {
         st.final = attempt >= maxRetries;
         st.gated = false;
+        st.running = new Set();
         if (run) run.last = null;
         try {
           return await runner.run(start, input, runOpts);
@@ -621,6 +657,10 @@ async function beginOperations(operations: OperationStore, intents: readonly Int
  * a contract's `idempotency_arg` bind the write's arguments; `classify: 'all'` wants every tool declared; `operations`
  * runs an operation id once; a contract's `status` lets `resolvePending` settle a pending or lost write;
  * `assurance: 'high'` requires all of the first four.
+ *
+ * With any of these options, an answer is not sent back to the model while a write is neither proved nor known to have
+ * failed: the decision holds it instead. Without them the send-back is `runVerified`'s, and a model told that a
+ * timed-out write failed may write again.
  */
 export async function runProtected(agent: Agent<any, any>, input: string | AgentInputItem[], opts: ProtectedOptions): Promise<Decision> {
   // Copies: a caller that changes them mid-run changes nothing.
@@ -672,6 +712,9 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
   label = await used.getSessionId(); // what `witness` is sent
   startedAt = `${new Date().toISOString().slice(0, 19)}Z`; // whole seconds, as the daemon writes `recorded_at`
   if (evidence === 'receipt_required') run.context = { evidence, operation: operationOf(intents) };
+  // A write neither proved nor known to have failed: asking the model to fix its answer invites it to write again, so
+  // the result goes to `decide` as it is (§21.3).
+  if (opted) run.stand = (result) => decide(intents, contracts, run.recorder.snapshot(), result, { render: () => '', refused: guarding.refused }).items.some((i) => i.state === 'pending' || i.state === 'unknown');
   if (operations !== undefined) {
     const stored = await beginOperations(operations, intents, blocked);
     if (stored !== undefined) return stored;

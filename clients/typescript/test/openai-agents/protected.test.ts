@@ -7,6 +7,7 @@ import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/te
 import { ackDelivery, Client, Intent, MemoryOperations, reconcileEvidence, resolvePending, WithsayContradicted, WithsayError, type Item, type ToolContract, type WitnessParams } from 'withsay';
 import { lastResult, reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
 import { Daemon, StubServer } from 'withsay/testing';
+import { CONTRADICTED } from '../fixtures.js';
 
 setTracingDisabled(true);
 
@@ -607,6 +608,70 @@ describe('runProtected with the options of §21', { skip: real }, () => {
     const undeclared = new Agent({ name: 'a', model: new ScriptedModel([]), tools: [...s.agent.tools, tool({ name: 'other', description: 'x', parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => '' })] });
     await assert.rejects(run(undeclared, [intent('op-bad')], { classify: 'all' }), /not: other/);
     assert.equal(s.seen.length, 0);
+  });
+});
+
+// §21.3: a daemon without `status_contract` reads a lost write as failed and asks the model to fix its answer. A model
+// told that does the write again.
+describe('a write that may have happened is not sent back', () => {
+  const contracts: Record<string, ToolContract> = { refund_order: { effect: 'write', id_arg: 'order_id', done: { path: 'status', equals: ['refunded'] } } };
+
+  /** A run whose model does the write once more each time it is sent back; what the provider and the daemon were asked. */
+  async function protect(answer: 'lost' | 'processing', options: object, params?: Record<string, unknown>) {
+    let writes = 0;
+    const refund = tool({
+      name: 'refund_order',
+      description: 'Refund an order.',
+      parameters: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: true },
+      strict: false,
+      errorFunction: toolError,
+      execute: async () => {
+        writes++;
+        if (answer === 'lost') throw Object.assign(new Error('no reply'), { name: 'TimeoutError' });
+        return JSON.stringify({ order_id: 'A-17', status: 'processing' });
+      },
+    });
+    const steps = [0, 1, 2].flatMap((k) => [
+      [functionCall('refund_order', { order_id: 'A-17' }, { callId: `c${k}` })],
+      [functionCall('report_completion', { claims: [{ verb: 'refunded', object: 'order', id: 'A-17', tool: 'refund_order' }] }, { callId: `r${k}` })],
+      [assistantMessage('I refunded order A-17.')],
+    ]);
+    const stub = await StubServer.start({
+      script: { capabilities: ['tool_contracts', 'min_evidence', 'evidence_levels', 'receipt_required'] },
+      handlers: { witness: () => CONTRADICTED, receipt_get: () => ({ receipts: {}, missing: [] }) },
+    });
+    const client = new Client({ endpoint: stub.endpoint, timeout: 30 });
+    try {
+      const agent = new Agent({ name: 'service', model: new ScriptedModel(steps), tools: [refund, reportCompletion] });
+      const intent = new Intent({ operationId: 'op', tool: 'refund_order', target: 'A-17', params });
+      const d = await runProtected(agent, 'Refund order A-17.', { client, intents: [intent], contracts, render: () => 'done', ...options });
+      return { d, writes, asked: stub.requests.filter((r) => r.op === 'witness').length };
+    } finally {
+      await client.close();
+      await stub.close();
+    }
+  }
+
+  for (const answer of ['lost', 'processing'] as const) {
+    test(`${answer}: with any option of §21.3 the write is done once`, async () => {
+      for (const [options, params] of [[{}, {}], [{ operations: new MemoryOperations() }], [{ evidence: 'receipt_required' }]] as [object, Record<string, unknown>?][]) {
+        const { d, writes, asked } = await protect(answer, options, params);
+        assert.deepEqual([writes, asked, d.status, d.items[0]!.state], [1, 1, 'hold', 'unknown'], d.reasons.join());
+        assert.ok(!d.reasons.includes('exhausted'), d.reasons.join());
+      }
+    });
+  }
+
+  test('without an option the send-back stays as it was', async () => {
+    const { d, writes, asked } = await protect('processing', {});
+    assert.deepEqual([writes, asked], [3, 3]);
+    assert.ok(d.reasons.includes('exhausted'), d.reasons.join());
+  });
+
+  test('a write the guard refused is still sent back', async () => {
+    const { d, writes, asked } = await protect('lost', {}, { reason: 'other' });
+    assert.deepEqual([writes, asked], [0, 3]);
+    assert.ok(d.reasons.includes('params_not_authorized'), d.reasons.join());
   });
 });
 

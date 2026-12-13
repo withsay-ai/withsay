@@ -53,7 +53,7 @@ export interface Mem0Options {
   name?: string;
   /** What a plan asks of this channel: `placeholder` (default) or `delete` (this store drops the row, nothing else; restore re-adds it under a new id). */
   mode?: 'placeholder' | 'delete';
-  /** Mem0 has no atomic precondition (frameworks.md §21.1). Default true: you vouch that nothing else writes. False: `remove` and `restore` write nothing. */
+  /** Mem0 has no atomic precondition (frameworks.md §21.1). Default true: you vouch that nothing else writes. False: `remove`, `restore`, `strike` and `undo` write nothing. */
   singleWriter?: boolean;
   /** This writer's hold scope (unlearn.md §21.3), from trusted configuration. Declared by the host; not authenticated. */
   guardScope?: string | null;
@@ -61,6 +61,7 @@ export interface Mem0Options {
 
 /** Metadata key of a placeholder written by `remove`, `"W-0042#3"`. */
 export const WITHHELD_KEY = 'withsay_withheld';
+const RESTORED_KEY = 'withsay_restored'; // on a re-added memory: the withholding and action it puts back
 const PLACEHOLDER = /^\[withheld (W-\d{4,}) #(\d+)\]$/;
 const IDENTITY = ['user_id', 'agent_id', 'run_id'] as const;
 const NOT_SAFE = 'this store offers no atomic precondition; use a controlled writer';
@@ -117,6 +118,8 @@ export class Mem0Connector implements Connector {
     this.onIncomplete = opts.onIncomplete;
     this.support = Object.freeze({ writers: (opts.singleWriter ?? true) ? 'single-writer-assumed' : 'refused' });
     this.guardScope = opts.guardScope ?? null;
+    // Refused here: a connector that fails open would otherwise write unchecked on the daemon's `bad_request`.
+    if (this.guardScope !== null && !(this.guardScope !== '' && Buffer.byteLength(this.guardScope) <= 128)) throw new Error('withsay: guardScope must be 1 to 128 bytes');
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
@@ -179,7 +182,7 @@ export class Mem0Connector implements Connector {
   async restore(action: Pending, original: Original): Promise<Outcome> {
     if (this.support.writers === 'refused') return { state: 'not_restored', why: NOT_SAFE };
     const meta = original.metadata ?? {};
-    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(action.locator, original, meta);
+    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(action, original, meta);
     let now: Item | undefined;
     try {
       now = (await this.#scan()).items.find((it) => it.id === action.locator);
@@ -187,6 +190,7 @@ export class Mem0Connector implements Connector {
       return { state: 'not_restored', why: message(e) };
     }
     if (now === undefined) return { state: 'not_restored', why: 'the item is not in the store' };
+    if (now.text === original.text) return { state: 'restored', readback: now.text }; // an earlier call wrote and was not reported
     const key = now.meta[WITHHELD_KEY];
     const m = typeof key === 'string' ? /^(W-\d{4,})#(\d+)$/.exec(key) : null;
     const placeholder = m ? `[withheld ${m[1]} #${m[2]}]` : null;
@@ -215,7 +219,7 @@ export class Mem0Connector implements Connector {
     return notes.length ? { state: 'restored', readback: after.text, why: `text restored; ${notes.join('; ')}` } : { state: 'restored', readback: after.text };
   }
 
-  /** The item as it is now, for `reconcile`. `null` when the scope was cut (absence is not shown) or this process re-added it under a new id. */
+  /** The item as it is now, for `reconcile`. `null` when the scope was cut (absence is not shown) or it was re-added with no mark. */
   async read(action: Pending): Promise<Read | null> {
     if (this.#readded.has(action.locator)) return null;
     const { items, complete } = await this.#scan();
@@ -230,16 +234,24 @@ export class Mem0Connector implements Connector {
   }
 
   /** `delete` mode's restore: a re-add that infers nothing; Mem0 assigns a new id. */
-  async #readd(locator: string, original: Original, meta: Record<string, unknown>): Promise<Outcome> {
+  async #readd(action: Pending, original: Original, meta: Record<string, unknown>): Promise<Outcome> {
+    const locator = action.locator;
+    const m = PLACEHOLDER.exec(action.placeholder ?? '');
+    const tag = m ? `${m[1]}#${m[2]}` : null;
     let before: Set<string>;
     try {
-      before = new Set((await this.#scan()).items.map((it) => it.id));
+      const { items } = await this.#scan();
+      if (items.some((it) => it.id === locator)) return { state: 'not_restored', why: 'the id exists again' };
+      // An earlier restore may have added it and not been reported.
+      const added = tag === null ? undefined : items.find((it) => it.meta[RESTORED_KEY] === tag && it.text === original.text);
+      if (added !== undefined) return { state: 'restored_new_id', readback: added.text, newId: added.id };
+      before = new Set(items.map((it) => it.id));
     } catch (e) {
       return { state: 'not_restored', why: message(e) };
     }
     const ids = Object.fromEntries(IDENTITY.filter((k) => this.filters[k] !== undefined).map((k) => [CAMEL[k], this.filters[k]]));
-    this.#readded.add(locator);
-    await this.memory.add([{ role: 'user', content: original.text }], { ...ids, infer: false, metadata: meta });
+    if (tag === null) this.#readded.add(locator); // no mark to find it by: `read` must not show the old id as absent
+    await this.memory.add([{ role: 'user', content: original.text }], { ...ids, infer: false, metadata: tag === null ? meta : { ...meta, [RESTORED_KEY]: tag } });
     const added = (await this.#scan()).items.find((it) => !before.has(it.id) && it.text === original.text);
     if (added === undefined) return { state: 'unknown', why: 'the re-added text was not found in the store' };
     return { state: 'restored_new_id', readback: added.text, newId: added.id };
@@ -331,6 +343,7 @@ export class Mem0Connector implements Connector {
 
   /** `memory.update(id, { text, metadata })`; the thrown value's message (≤ 200 chars) when it fails. */
   async #update(id: string, text: string, metadata: Record<string, unknown>): Promise<string | null> {
+    if (this.support.writers === 'refused') return NOT_SAFE; // strike and undo rewrite a memory too (§21.1)
     try {
       await this.memory.update(id, { text, metadata });
       return null;

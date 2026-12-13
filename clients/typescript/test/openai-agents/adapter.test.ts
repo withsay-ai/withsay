@@ -85,6 +85,57 @@ test('trace: call order, hidden and real tool errors, gate inputs', async () => 
   }
 });
 
+test('an agent used as a tool is pending and the trace partial; a failed one stays an error (§21.9)', async () => {
+  for (const fails of [false, true]) {
+    const s = await stub();
+    try {
+      const sub = new Agent({ name: 'billing', model: new ScriptedModel(fails ? [] : [[assistantMessage('I refunded order A-19.')]]) });
+      const { agent: lead } = agent([[functionCall('billing', { input: 'refund A-19' }, { callId: 'c1' })], [assistantMessage('Done.')]], { tools: [sub.asTool({ toolName: 'billing', toolDescription: 'Billing.' })] });
+      await runVerified(lead, 'go', { session: session(), client: new RecordingClient({ endpoint: s.endpoint }) });
+      const [w] = ops(s, 'witness');
+      assert.equal(w.trace.coverage, 'partial');
+      assert.deepEqual(w.trace.calls.map((c: any) => [c.tool, c.pending, c.error === null]), [['billing', !fails, !fails]]);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test('delegation is seen behind a handoff, and by withsayGuardrail() without runVerified (§21.9)', async () => {
+  const s = await stub();
+  try {
+    const billing = () => new Agent({ name: 'billing', model: new ScriptedModel([[assistantMessage('I refunded order A-19.')]]) }).asTool({ toolName: 'billing', toolDescription: 'Billing.' });
+    const call = functionCall('billing', { input: 'refund A-19' }, { callId: 'c1' });
+    const worker = new Agent({ name: 'worker', model: new ScriptedModel([[assistantMessage('Done.')]]) });
+    const lead = new Agent({ name: 'lead', model: new ScriptedModel([[call], [functionCall('transfer_to_worker', {}, { callId: 'h1' })]]), tools: [billing()], handoffs: [worker] });
+    await runVerified(lead, 'go', { client: new RecordingClient({ endpoint: s.endpoint }) });
+    const own = new Agent({ name: 'own', model: new ScriptedModel([[call], [assistantMessage('Done.')]]), tools: [billing()], outputGuardrails: [withsayGuardrail({ client: new RecordingClient({ endpoint: s.endpoint }), session: 'deleg-own' })] });
+    await new Runner().run(own, 'go');
+    const seen = ops(s, 'witness').map((w) => [w.trace.coverage, w.trace.calls.map((c: any) => [c.tool, c.pending])]);
+    // The handoff itself is an ordinary call in the SDK's items.
+    assert.deepEqual(seen, [['partial', [['billing', true], ['transfer_to_worker', false]]], ['partial', [['billing', true]]]]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('the output of an agent used as a tool never takes the check from the final answer (§21.9)', async () => {
+  // Without its own guardrail the nested run inherits none; with one, it used to take the run's only check.
+  for (const [own, callerRunner] of [[false, false], [true, false], [true, true]]) {
+    const s = await stub([CONTRADICTED, VERIFIED]);
+    try {
+      const client = new RecordingClient({ endpoint: s.endpoint });
+      const sub = new Agent({ name: 'billing', model: new ScriptedModel([[assistantMessage('sub done')]]), outputGuardrails: own ? [withsayGuardrail({ client })] : [] });
+      const { agent: lead } = agent([[functionCall('billing', { input: 'refund' }, { callId: 'c1' })], [assistantMessage('I refunded order A-17.')], [assistantMessage('Not refunded.')]], { tools: [sub.asTool({ toolName: 'billing', toolDescription: 'Billing.' })] });
+      const r = await runVerified(lead, 'go', { session: session(), client, ...(callerRunner && { runner: new Runner() }) });
+      assert.equal(r.finalOutput, 'Not refunded.', `own=${own} callerRunner=${callerRunner}`);
+      assert.deepEqual(ops(s, 'witness').map((w) => w.text), ['I refunded order A-17.', 'Not refunded.']);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test('send-back: instruction as the next user message on the same session, rejected answer dropped', async () => {
   const s = await stub([CONTRADICTED, VERIFIED]);
   try {

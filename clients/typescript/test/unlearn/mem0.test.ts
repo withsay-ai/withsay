@@ -120,10 +120,11 @@ describe('Mem0Connector as a withholding connector', () => {
         assert.equal(o.state, 'restored');
         assert.equal(o.readback, FACT);
         assert.equal(text(memory, ids[0]!), FACT);
-        // the second restore finds the original, not the placeholder
+        // the second restore finds the original already there: restored, nothing written (§21.1)
+        const updates = memory.callsTo('update').length;
         const again = await c.restore({ n: 1, channel: c.channel, locator: ids[0]!, act: 'placeholder' }, { text: FACT, metadata: { source: 'memo' } });
-        assert.equal(again.state, 'not_restored');
-        assert.equal(again.why, 'changed since it was withheld');
+        assert.deepEqual(again, { state: 'restored', readback: FACT });
+        assert.equal(memory.callsTo('update').length, updates);
       });
 
       test('restore refuses an item that changed after apply', async () => {

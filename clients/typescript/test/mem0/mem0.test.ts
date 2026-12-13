@@ -96,6 +96,26 @@ test('dry run changes nothing and lists the one match', async (t) => {
   assert.deepEqual(await mem.getAll({ filters: USER, topK: 100 }), before);
 });
 
+test('singleWriter false: strike and undo skip as remove and restore do; add stays (§21.1)', async (t) => {
+  const { client } = await setup(t);
+  const why = 'this store offers no atomic precondition; use a controlled writer';
+  const mem = new FakeMemory();
+  mem.seed(HIT);
+  mem.calls.length = 0;
+  const refused = connector(mem, client, { singleWriter: false });
+  const report = await refused.strike({ apply: true });
+  assert.deepEqual([report.conflicts, report.replan], [undefined, undefined], 'a refusal is not "plan again"');
+  const struck = only(report);
+  assert.deepEqual([struck.applied, struck.skipped], [false, why]);
+  await connector(mem, client).strike({ apply: true });
+  mem.calls.length = 0;
+  const undone = only(await refused.undo(struck.erratumId));
+  assert.deepEqual([undone.applied, undone.skipped], [false, why]);
+  assert.deepEqual(mem.callsTo('update'), []);
+  await refused.add('Prefers email over phone.', { userId: 'u1' });
+  assert.equal(mem.rows.size, 2);
+});
+
 test('apply writes exactly the marker and metadata; a second strike makes no update', async (t) => {
   const { client, erratum } = await setup(t);
   const mem = new FakeMemory();

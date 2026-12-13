@@ -4,9 +4,9 @@ import { after, describe, test } from 'node:test';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type HookInput, type HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayError, WithsayUnavailable } from 'withsay';
+import { Client, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayError, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletionServer, withsayHooks, type Options } from 'withsay/claude-agent-sdk';
-import { RecordingClient, StubServer, type Handler } from 'withsay/testing';
+import { Daemon, RecordingClient, StubServer, type Handler } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
 
 type Hooks = Partial<Record<HookEvent, HookCallbackMatcher[]>>;
@@ -49,7 +49,25 @@ async function setup(handlers: Record<string, Handler> = {}, opts: Options = {})
   return { stub, client, hooks, ops, done: async () => (await client.close(), await stub.close()) };
 }
 
+const DELEGATE = { subagent_type: 'general-purpose', description: 'refund', prompt: 'refund order A-19' };
+
 describe('withsayHooks', STUB_ONLY, () => {
+  for (const name of ['Agent', 'Task']) {
+    test(`a ${name} call is pending and the subagent's calls are kept (§21.9)`, async () => {
+      const t = await setup();
+      const s = session();
+      await fire(t.hooks, s.pre('t', name, DELEGATE));
+      await fire(t.hooks, { ...s.pre('w', 'refund_order', { order_id: 'A-19' }), agent_id: 'sub' });
+      await fire(t.hooks, { ...s.fail('w', 'refund_order', 'payment API 503'), agent_id: 'sub' });
+      await fire(t.hooks, s.post('t', name, DELEGATE, 'I refunded it.'));
+      await fire(t.hooks, s.stop());
+      const [w] = t.ops('witness');
+      assert.equal(w.trace.coverage, 'full');
+      assert.deepEqual(w.trace.calls.map((c: any) => [c.tool, c.pending]), [[name, true], ['refund_order', false]]);
+      await t.done();
+    });
+  }
+
   test('registers only SDK events, with the §8.2 matchers', () => {
     const hooks = withsayHooks({ client: new RecordingClient({ endpoint: '/nonexistent' }) });
     for (const k of Object.keys(hooks)) assert.ok((HOOK_EVENTS as readonly string[]).includes(k), k);
@@ -326,4 +344,31 @@ describe('write tools and withheld content (§21.10)', STUB_ONLY, () => {
     assert.throws(() => withsayHooks({ scope: '' }), /scope/);
     await t.done();
   });
+});
+
+const real = !process.env.WITHSAY_BIN && 'needs WITHSAY_BIN';
+
+describe('a delegated claim that names no tool (§21.9), real daemon', { skip: real }, () => {
+  for (const [worked, verdict] of [[false, 'UNVERIFIABLE'], [true, 'VERIFIED']] as const) {
+    test(`the subagent's call ${worked ? 'worked' : 'failed'}: ${verdict}`, async () => {
+      const daemon = await Daemon.start();
+      const client = new Client({ endpoint: daemon.endpoint, timeout: 30 });
+      try {
+        const hooks = withsayHooks({ client, tools: { refund_order: 'write' } });
+        const s = session();
+        const claim = { claims: [{ verb: 'refunded', object: 'order', id: 'A-19' }] };
+        await fire(hooks, s.pre('t', 'Agent', DELEGATE));
+        await fire(hooks, { ...s.pre('w', 'refund_order', { order_id: 'A-19' }), agent_id: 'sub' });
+        await fire(hooks, { ...(worked ? s.post('w', 'refund_order', {}, { ok: true }) : s.fail('w', 'refund_order', 'payment API 503')), agent_id: 'sub' });
+        await fire(hooks, s.post('t', 'Agent', DELEGATE, 'I refunded it.'));
+        await fire(hooks, s.pre('r', 'mcp__withsay__report_completion', claim));
+        await fire(hooks, s.post('r', 'mcp__withsay__report_completion', claim, 'recorded'));
+        await fire(hooks, s.stop('I refunded order A-19.'));
+        assert.deepEqual(lastResult(s.id)?.verdicts.map((v) => v.verdict), [verdict]);
+      } finally {
+        await client.close();
+        await daemon.close();
+      }
+    });
+  }
 });
