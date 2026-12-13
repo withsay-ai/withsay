@@ -221,7 +221,7 @@ def test_connector_that_raises_is_reported_and_the_others_still_are(
         ap = U.apply(c, "P-1", [a, b])
     (rep,) = stub.ops("unlearn_report")
     assert [(r["n"], r["state"], r["readback"]) for r in rep["results"]] == [
-        (1, "failed", None),
+        (1, "unknown", None),  # the call may have reached the store (§21.1)
         (2, "applied", "[withheld W-1 #2]"),
     ]
     why = rep["results"][0]["why"]
@@ -580,12 +580,13 @@ def test_a_bound_apply_sends_the_digest_and_an_operation_id(stub: StubServer, ex
     assert mem0.rows["m1"][0] == "[withheld W-0043 #1]"  # the connector acted after the echo was checked
 
 
-def test_the_given_operation_id_is_sent_and_a_replay_calls_no_connector(
+def test_the_given_operation_id_is_sent_and_an_older_daemons_replay_calls_no_connector(
     stub: StubServer, exchange: Ex, story: Story
 ) -> None:
     pl, mem0 = _bound_plan(stub, exchange, story)
     _, _, again = _w5(exchange)
     stub.on("unlearn_apply", again["result"])
+    stub.capabilities.remove("unlearn_reconcile")  # with it a replay settles what is pending: tests/recovery
     with Client(stub.endpoint) as c:
         ap = U.apply(c, pl, [mem0], operation_id="renewal-2026-12-12-a")
     assert stub.ops("unlearn_apply")[0]["operation_id"] == "renewal-2026-12-12-a"

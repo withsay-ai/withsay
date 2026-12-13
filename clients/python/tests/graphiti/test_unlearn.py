@@ -103,7 +103,7 @@ async def test_a_failing_save_is_reported(graphiti: FakeGraphiti) -> None:
     await c.locate()
     graphiti.driver.fail.add(edge.uuid)
     out = await c.remove(pending(edge.uuid))
-    assert out.state == "failed" and "locked" in (out.why or "")
+    assert out.state == "unknown" and "locked" in (out.why or "")  # the save may have landed (§21.1)
     assert graphiti.driver.props[edge.uuid]["fact"] == FACT
 
 

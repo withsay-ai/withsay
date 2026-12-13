@@ -99,13 +99,13 @@ def test_remove_is_compare_and_set(mem: FakeMemory) -> None:
     assert out.state == "skipped" and "last locate" in (out.why or "")
 
 
-def test_remove_reports_an_immutable_memory_as_failed(plat: FakePlatform) -> None:
+def test_remove_reports_an_immutable_memory_as_unknown(plat: FakePlatform) -> None:
     mid = plat.seed(FACT)
     plat.immutable.add(mid)
     c = conn(plat, platform=True)
     c.locate()
     out = c.remove(pending(mid))
-    assert out.state == "failed" and "Immutable" in (out.why or "")
+    assert out.state == "unknown" and "Immutable" in (out.why or "")  # a raising update may have landed (§21.1)
     assert plat.rows[mid]["memory"] == FACT
 
 
@@ -165,7 +165,8 @@ def test_delete_then_restore_reports_a_new_id(fake: str, request: pytest.Fixture
     out = c.restore(pending(mid, "delete"), Original(FACT, {"source": "chat"}))
     assert out.state == "restored_new_id" and out.new_id and out.new_id != mid
     assert out.readback == FACT
-    assert store.rows[out.new_id]["memory"] == FACT and store.rows[out.new_id]["metadata"] == {"source": "chat"}
+    assert store.rows[out.new_id]["memory"] == FACT
+    assert store.rows[out.new_id]["metadata"] == {"source": "chat", "withsay_restored": "W-0042#1"}  # a retry finds it
     assert store.rows[out.new_id]["user_id"] == "u1"
     # the re-insert is not a guarded write, so it is not refused for holding the withheld text
     assert store.calls_to("add")[-1][1]["infer"] is False

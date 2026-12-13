@@ -37,6 +37,7 @@ CAPABILITIES = (
     "uncovered_text",
     "delivery_report",
     "version_guard",
+    "unlearn_reconcile",
 )
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _OP_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -59,7 +60,8 @@ class StubServer:
     `approval_declared`, and one that has expired is `invalid_state`). `delivery_report` checks its request as the
     daemon does and answers `replayed` for the same sighting and outcome; it holds no ledger, so it cannot say
     `not_found` for a sighting (script that with `on`). `unlearn_scan` finds nothing; script
-    `truncated` and `warnings` with `on("unlearn_scan", {"hits": [], "truncated": True})`.
+    `truncated` and `warnings` with `on("unlearn_scan", {"hits": [], "truncated": True})`. `unlearn_reconcile` answers
+    that nothing is left unresolved; script it to classify, and drop its name from `capabilities` for an older daemon.
     """
 
     def __init__(self, *, tcp: bool = False, max_connections: int = 64, idle_timeout: float = 60.0) -> None:
@@ -80,7 +82,8 @@ class StubServer:
         self.handlers: dict[str, Handler] = {
             "witness": self._witness, "errata": self._errata, "reasserts": self._reasserts,
             "strike": _not_found, "unstrike": _not_found, "trace": _not_found, "health": self._health,
-            "unlearn_scan": lambda _p: {"hits": []}, "delivery_report": self._delivery_report,
+            "unlearn_scan": lambda _p: {"hits": [], "generation": 0}, "delivery_report": self._delivery_report,
+            "unlearn_reconcile": self._reconcile,
         }  # fmt: skip
         self.connections = 0  # accepted so far
         self._conns: set[socket.socket] = set()
@@ -297,6 +300,11 @@ class StubServer:
         if approval is not None:
             out["approval_declared"] = {**approval, "recorded_as": "declared by the caller; not authenticated"}
         return out | {"replayed": True} if replayed else out
+
+    def _reconcile(self, p: dict[str, Any]) -> dict[str, Any]:
+        if "unlearn_reconcile" not in self.capabilities:
+            raise WithsayError("unknown_op", "unlearn_reconcile")
+        return {"id": p.get("id"), "status": "applied", "actions": [], "pending": [], "unresolved": [], "receipts": 0}
 
     def _delivery_report(self, p: dict[str, Any]) -> dict[str, Any]:
         sighting, outcome = p.get("sighting"), p.get("outcome")

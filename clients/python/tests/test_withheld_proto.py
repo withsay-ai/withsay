@@ -130,6 +130,7 @@ def test_scan_detailed_speaks_the_versioned_wire_exchange(ex: dict[str, Any]) ->
 
 def test_versions_is_left_out_of_the_request_when_empty_and_an_older_reply_has_no_generation() -> None:
     with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.on("unlearn_scan", {"hits": []})  # a reply without `generation`
         result = c.scan_detailed(["a"], versions=[])
         assert (result.version_hits, result.generation) == ((), None)
         assert stub.ops("unlearn_scan") == [{"texts": ["a"], "session": None, "record": True}]

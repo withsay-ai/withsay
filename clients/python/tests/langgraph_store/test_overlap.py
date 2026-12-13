@@ -213,7 +213,7 @@ def test_required_but_absent_strike_and_undo_report_each_item(barrier: BarrierSt
     assert barrier.inner.data[KEY].value == struck and barrier.direct == []
 
 
-def test_a_conditional_write_that_raises_is_a_failure(barrier: BarrierStore, client: Client) -> None:
+def test_a_conditional_write_that_raises_is_unknown(barrier: BarrierStore, client: Client) -> None:
     def broken(*_args: Any) -> bool:
         raise RuntimeError("store is read-only")
 
@@ -222,7 +222,7 @@ def test_a_conditional_write_that_raises_is_a_failure(barrier: BarrierStore, cli
     )
     c.locate()
     out = c.remove(pending("placeholder"))
-    assert (out.state, out.why) == ("failed", "store is read-only")
+    assert (out.state, out.why) == ("unknown", "store is read-only")  # it may have landed (§21.1)
 
 
 def test_support_says_what_the_store_can_do(barrier: BarrierStore, client: Client) -> None:
@@ -230,7 +230,8 @@ def test_support_says_what_the_store_can_do(barrier: BarrierStore, client: Clien
             "retrieval_coverage"}  # fmt: skip
     plain, conditional = conn(barrier, client, cas=False), conn(barrier, client)
     for c in (plain, conditional):
-        assert set(c.SUPPORT) == keys
-        assert set(c.SUPPORT.values()) <= {"enforced", "fixture-only", "unsupported"}
+        assert set(c.SUPPORT) == keys | {"writers"}
+        assert {c.SUPPORT[k] for k in keys} <= {"enforced", "fixture-only", "unsupported"}
+    assert (plain.SUPPORT["writers"], conditional.SUPPORT["writers"]) == ("single-writer-assumed", "conditional")
     assert plain.SUPPORT["conditional_mutation"] == "unsupported"  # the documented window of limit 7
     assert conditional.SUPPORT["conditional_mutation"] == "enforced"
