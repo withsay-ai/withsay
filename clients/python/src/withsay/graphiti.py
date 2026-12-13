@@ -115,8 +115,8 @@ class GraphitiConnector:
     and `search` the caller's own retrieval (`query -> edges`, sync or async, each with `uuid` and `fact`).
 
     `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
-    store offers no atomic precondition. With False, `remove` is `skipped` and `restore` `not_restored`, and
-    `SUPPORT["writers"]` is `"refused"` (frameworks.md §21.1).
+    store offers no atomic precondition. With False, `strike`, `undo` and `remove` are `skipped` and `restore`
+    `not_restored`, and `SUPPORT["writers"]` is `"refused"`; `add` is unchanged (frameworks.md §21.1).
 
     `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
     authenticated. Take it from trusted configuration, never from user input.
@@ -386,6 +386,8 @@ class GraphitiConnector:
 
     async def _try_write(self, edge: Any, text: str, meta: dict[str, Any]) -> str | None:
         """`_write` for `strike` and `undo`, which report a failed save as `skipped`."""
+        if not self.single_writer:
+            return NO_PRECONDITION
         try:
             return await self._write(edge, text, meta)
         except Exception as e:

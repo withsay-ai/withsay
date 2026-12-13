@@ -39,7 +39,8 @@ index) -> bool`, supplied by the caller for a store that can do it atomically ag
 write of `strike`, `undo`, `remove` and `restore`. `expected` is the item object `search` or `get` returned (compare
 its revision, for example `updated_at`, not its value), or None for "the key must be absent"; `value` None deletes.
 False writes nothing and is reported as a conflict (`"changed"` for `strike` and `undo`). `require_conditional=True`
-without it makes all four refuse to write. A writer that goes around `compare_and_set` is not excluded.
+without it makes all four refuse to write, and `SUPPORT["writers"]` `"refused"`. A writer that goes around
+`compare_and_set` is not excluded.
 `LangGraphStoreConnector.enforced(store, compare_and_set=…)` is the strict form for a shared store (§21.1). `SUPPORT` on
 the instance says what this connector can do; `"fixture-only"` was proven against fakes, not a live store.
 
@@ -186,6 +187,7 @@ class LangGraphStoreConnector:
         self.strict = strict
         self._cas = compare_and_set
         self._refuse_writes = require_conditional and compare_and_set is None
+        writers = "single-writer-assumed" if compare_and_set is None else "conditional"
         self.SUPPORT: Mapping[str, str] = {
             "discovery": "fixture-only",
             "conditional_mutation": "unsupported" if compare_and_set is None else "enforced",
@@ -193,7 +195,7 @@ class LangGraphStoreConnector:
             "version_propagation": "fixture-only",
             "write_interception": "fixture-only",  # this connector's `put` only
             "retrieval_coverage": "unsupported",  # `reprobe` never sets `complete`
-            "writers": "single-writer-assumed" if compare_and_set is None else "conditional",
+            "writers": "refused" if self._refuse_writes else writers,
         }
         self._path = text_key.split(".")
         self.channel = "store:" + (name or "langgraph:" + ".".join(self.namespace))[:100]

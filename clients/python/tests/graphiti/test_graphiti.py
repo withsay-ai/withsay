@@ -397,3 +397,18 @@ async def test_corrections_are_stored_as_json_and_read_as_a_list(
 def test_import_does_not_load_graphiti_core() -> None:
     code = "import sys, withsay.graphiti\nassert not [m for m in sys.modules if m.startswith('graphiti')], 'graphiti'\n"
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+async def test_without_a_single_writer_strike_and_undo_write_nothing(
+    graphiti: FakeGraphiti, aclient: AsyncClient, erratum: Erratum
+) -> None:
+    hit = graphiti.seed(HIT)
+    refusing = connector(graphiti, aclient, single_writer=False)
+    c = only(await refusing.strike(apply=True))
+    assert (c.applied, c.skipped) == (False, core.NO_PRECONDITION)
+    assert graphiti.driver.props[hit.uuid]["fact"] == HIT
+    await connector(graphiti, aclient).strike(apply=True)
+    struck = copy.deepcopy(graphiti.driver.props[hit.uuid])
+    u = only(await refusing.undo(erratum.erratum_id))
+    assert (u.applied, u.skipped) == (False, core.NO_PRECONDITION)
+    assert graphiti.driver.props[hit.uuid] == struck

@@ -514,6 +514,10 @@ fn a_plain_restore_works_after_a_release() {
     let r = restore(&mut c, &a);
     assert_eq!(states(&r), s(&[(0, "restored")]));
     assert_eq!(fx.note("a/a.md"), note);
+    assert_eq!(r["status"], "restored", "something was put back: {r}");
+    let shown = c.ok("unlearn_show", json!({"id": a}));
+    assert_eq!(shown["state"], "restored", "{shown}");
+    assert_eq!(fx.count("released"), 1, "no second `released`");
 }
 
 #[test]

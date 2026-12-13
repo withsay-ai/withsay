@@ -235,3 +235,9 @@ def test_support_says_what_the_store_can_do(barrier: BarrierStore, client: Clien
     assert (plain.SUPPORT["writers"], conditional.SUPPORT["writers"]) == ("single-writer-assumed", "conditional")
     assert plain.SUPPORT["conditional_mutation"] == "unsupported"  # the documented window of limit 7
     assert conditional.SUPPORT["conditional_mutation"] == "enforced"
+
+
+def test_required_but_absent_says_writers_are_refused(barrier: BarrierStore, client: Client) -> None:
+    assert conn(barrier, client, cas=False, require_conditional=True).SUPPORT["writers"] == "refused"
+    assert conn(barrier, client, cas=False).SUPPORT["writers"] == "single-writer-assumed"
+    assert conn(barrier, client, require_conditional=True).SUPPORT["writers"] == "conditional"
