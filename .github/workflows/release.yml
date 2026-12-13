@@ -10,13 +10,24 @@ name: Release
 #   publish-npm     needs the repository variable PUBLISH_NPM = true and the secret NPM_TOKEN
 # The release page itself is created by the `release` job from the tag.
 #
-# Signing and publishing also wait for the `gate` job, which needs a release decision about the very files this run
-# built. The first run of a tag has none, so `gate` fails and those jobs are skipped. Then:
-#   1. download the `candidate` artifact (candidate.json) of the run;
-#   2. run withsay-bench against that commit, then `python3 -m support decide --candidate candidate.json ...`;
+# Signing and publishing also wait for the `gate` job, which needs a release decision about this run's candidate: its
+# commits, file digests and build time. The first run of a tag has none, so `gate` fails and those jobs are skipped.
+# Then:
+#   1. download the `candidate` (candidate.json) and `release-files` artifacts of the run;
+#   2. check out that commit with its submodules and no uncommitted change. In tools/, after `uv sync --frozen`:
+#        .venv/bin/python -m withsay_bench fetch
+#        .venv/bin/python -m withsay_bench run --profile full --out runs/community
+#      extract this host's release archive from `release-files`, then
+#        .venv/bin/python -m support run --bin <extracted withsay> --out runs/support
+#        .venv/bin/python -m support decide --bench-run runs/community --support-run runs/support \
+#          --candidate <candidate.json> --artifact <archive> --out <release-decision.json>
+#      with both JSON files outside the checkout;
 #   3. put the text of release-decision.json in the repository variable RELEASE_DECISION (it is not a secret);
 #   4. "Re-run failed jobs". The files are not built again; "Re-run all jobs" builds new ones and needs a new decision.
-# The variable is as trustworthy as the people who can set it: the decision carries no signature.
+# Only the support run is bound to the archive binary, by digest. The protocol-2 run is bound by core and bench commit
+# ids: it is "built from the candidate commit by the frozen runner; not the archive binary".
+# The gate is a consistency check, not an authorization: anyone who can set repository variables can pass it.
+# The decision carries no signature.
 
 on:
   push:
