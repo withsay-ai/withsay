@@ -16,6 +16,8 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
 - Deep Agents does not give user middleware to sub-agents (the general-purpose one, or declarative ones) unless the
   spec is `mode: "fork"` or lists it in its own `middleware`; sub-agent work shows up only as the `task` call.
   A forked sub-agent shares the parent's session and is gated like the parent.
+- So a `task` call is recorded as pending and its trace is sent as partial (frameworks.md §21.9): a claim about
+  delegated work is UNVERIFIABLE. To check it, give the sub-agent its own middleware.
 - Deep Agents' summarisation runs in `wrap_model_call` outside this middleware: errata are appended after it.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
@@ -83,6 +85,11 @@ report_completion: BaseTool = StructuredTool.from_function(
     args_schema=REPORT_COMPLETION_SCHEMA,
 )
 """Only acknowledges: the gate reads this call's arguments from the trace."""
+
+
+def _delegated(call: Any) -> bool:
+    """Deep Agents' `task`: its result says the sub-agent returned, not that the claimed effect happened."""
+    return call["name"] == "task" and "subagent_type" in (call.get("args") or {})
 
 
 class WithsayState(AgentState[Any]):
@@ -278,6 +285,8 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         rec = self._recorder(request.state)
         rec.start(call_id, call["name"], call.get("args"))
         args = call.get("args") or {}
+        if _delegated(call):
+            rec.mark_partial()  # the sub-agent's own calls are not in this trace (§21.9)
         text = next((args[k] for k in self.write_args if isinstance(args.get(k), str)), None)
         return rec, call_id, text if call["name"] in self.write_tools and text else None
 
@@ -297,7 +306,9 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         return self._slots([out]) if self.withhold_context and isinstance(out, ToolMessage) else []
 
     @staticmethod
-    def _end(rec: TraceRecorder, call_id: str, out: ToolMessage | Command[Any]) -> ToolMessage | Command[Any]:
+    def _end(
+        rec: TraceRecorder, call_id: str, out: ToolMessage | Command[Any], pending: bool = False
+    ) -> ToolMessage | Command[Any]:
         if isinstance(out, Command):
             # Deep Agents' task/write_file answer through a ToolMessage inside the update: record that.
             update = out.update
@@ -308,10 +319,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
             if msg is None:  # e.g. a parent-graph Command: what it did is unknown here, never "nothing"
                 rec.end(call_id, result={"command": [p[0] for p in pairs if isinstance(p, tuple)]}, pending=True)
                 return out
-            WithsayMiddleware._end(rec, call_id, msg)
+            WithsayMiddleware._end(rec, call_id, msg, pending)
             return out
         failed = out.status == "error"
-        rec.end(call_id, result=None if failed else out.content, error=out.text if failed else None)
+        rec.end(call_id, result=None if failed else out.content, error=out.text if failed else None,
+                pending=pending and not failed)  # fmt: skip
         return out
 
     def wrap_tool_call(
@@ -329,7 +341,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        out = self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out, _delegated(request.tool_call))
         if slots := self._tool_slots(out):
             hits = self._sync("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
                               site="tool_result")  # fmt: skip
@@ -351,7 +363,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        out = self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out, _delegated(request.tool_call))
         if slots := self._tool_slots(out):
             hits = await self._async("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
                                      site="tool_result")  # fmt: skip
