@@ -11,6 +11,8 @@ const MAX_SUBJECT_TEXT: usize = 4 << 20;
 const MAX_MARKERS: usize = 16;
 const MARKER_CHARS: std::ops::RangeInclusive<usize> = 12..=512;
 const MAX_NAME: usize = 100;
+/// Bytes of one tag, and of one `unlearn_scan` version: a declared tag can always be checked (§20.1).
+pub const MAX_TAG_BYTES: usize = 4096;
 
 /// `SHA-256(salt || 0x00 || s)`, lower-case hex. `s` is already folded where §3.1 says so.
 pub fn hs(salt: &[u8; 32], s: &str) -> String {
@@ -50,6 +52,9 @@ pub fn validate(subject: &Subject) -> Result<(), String> {
     }
     if !(1..=MAX_MARKERS).contains(&subject.markers.len()) {
         return Err("a subject needs 1 to 16 markers".into());
+    }
+    if subject.tags.iter().any(|t| t.len() > MAX_TAG_BYTES) {
+        return Err(format!("a tag is at most {MAX_TAG_BYTES} bytes"));
     }
     let text = subject.text.as_deref().map(fold);
     for (i, m) in subject.markers.iter().enumerate() {

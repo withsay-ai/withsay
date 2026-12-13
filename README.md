@@ -24,6 +24,18 @@ An open claim ledger. Verdicts come from probes and fixed rules, never from a mo
 
 ---
 
+Compare an agent's completion claim with the tool evidence your application records. Inspect the receipt and decide whether to release the answer.
+
+| Verdict | What it means | With `run_protected` |
+| --- | --- | --- |
+| `VERIFIED` | The evidence named in the receipt matched the claim. | Delivered, as text your code renders, only when every intended operation has one, at evidence level E3 or higher, with an exact id match. |
+| `CONTRADICTED` | The evidence shows otherwise. | Not delivered. The agent is asked to correct itself, and the answer is held if it does not. |
+| `UNVERIFIABLE` | Nothing that was checked settles the claim. | Not delivered: held with a reason, or reported as pending. |
+
+`run_protected` (`runProtected` in TypeScript) is an opt-in call in the OpenAI Agents SDK adapters. `run_verified` is unchanged: it sends a contradicted answer back to the agent, but lets an unverifiable one through.
+
+**What stays your application's job:** saying which operation on which record is authorised; declaring what a completed result looks like for each write tool, since an undeclared tool is treated as a read; showing only the text the decision returns; and making a retried action safe to repeat. `run_protected` does not cover hosted tools, handoffs or streaming.
+
 ## What it does
 
 AI agents end their work with a report: "I refunded your order", "pushed to main", "all tests pass". Usually the report is right. Sometimes the agent is mistaken or over-confident, and nobody notices until a customer or a teammate does. Withsay.ai compares each claim with evidence the agent did not write, such as the agent's own tool calls, git, the file system or a re-run of the tests, and records the verdict.

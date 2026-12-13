@@ -1,7 +1,7 @@
 """The paired cases of `test_shared_fixtures.py` against LangGraph's own `InMemoryStore`, not the strict fake.
 
-Opt-in: skipped unless `langgraph` is importable (`pip install langgraph`; it is not a dependency of this package, so
-this module has not run in the client environment). The stub daemon is in process; no network.
+Skipped unless `langgraph` is importable. It comes with the `langchain` extra (Python 3.11 or newer), so
+`uv run --all-extras pytest` runs this module there. The stub daemon is in process; no network.
 """
 
 from __future__ import annotations

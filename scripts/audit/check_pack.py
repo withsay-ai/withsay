@@ -5,16 +5,22 @@
     python3 scripts/audit/check_pack.py audit-pack.tar --tree .   and each member against the file of the same path
     python3 scripts/audit/check_pack.py --dir EXTRACTED           an extracted pack, against its MANIFEST.sha256
 
+Add --rev to compare each member with its blob at the commits the manifest states (the core revision and the
+submodule commits that revision pins), read from the --tree repository, or from the current directory without --tree.
+
 Exit 0 when every check holds, 1 when one does not (each is printed), 2 on a usage error. A hash match shows that the
 bytes are the bytes the manifest names. It does not show who made the manifest: compare the manifest hash you were
 sent with the one printed here, through a channel you trust.
 """
 import hashlib
+import re
+import subprocess
 import sys
 import tarfile
 from pathlib import Path, PurePosixPath
 
 MANIFEST = "MANIFEST.sha256"
+COMMIT = "([0-9a-f]{40}|[0-9a-f]{64})"  # anything else in the manifest never reaches git
 
 
 def parse_manifest(text):
@@ -58,9 +64,49 @@ def read_dir(root):
     return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}, []
 
 
+def git(repo, *args):
+    return subprocess.run(["git", "--no-replace-objects", "-C", str(repo), *args], capture_output=True)
+
+
+def check_revision(repo, text, rows):
+    """Each member against its blob at the commits the manifest states, read from repo. Returns problems."""
+    head = re.search(f"^# revision: {COMMIT}$", text, re.M)
+    if not head:
+        return [f"{MANIFEST} has no '# revision: <commit id>' line"]
+    head = head[1]
+    if git(repo, "cat-file", "-e", head + "^{commit}").returncode:
+        return [f"revision {head} is not available in {repo}"]
+    subs = dict(re.findall(f"^# submodule (.+): {COMMIT}$", text, re.M))
+    problems, unusable = [], set()
+    for sub, commit in subs.items():
+        # Without the .git test, git in an empty directory answers from the core repository.
+        if bad_name(sub) or not (repo / sub / ".git").exists():
+            problems.append(f"submodule {sub}: not checked out in {repo}")
+            unusable.add(sub)
+        elif git(repo / sub, "cat-file", "-e", commit + "^{commit}").returncode:
+            problems.append(f"submodule {sub}: commit {commit} is not available")
+            unusable.add(sub)
+        elif git(repo, "rev-parse", "--verify", f"{head}:{sub}").stdout.decode().strip() != commit:
+            problems.append(f"submodule {sub}: revision {head} does not pin {commit}")
+    for path, want in rows.items():
+        sub = next((s for s in subs if path.startswith(s + "/")), None)
+        if sub in unusable:
+            continue
+        where, rel, commit = (repo / sub, path[len(sub) + 1 :], subs[sub]) if sub else (repo, path, head)
+        blob = git(where, "cat-file", "blob", f"{commit}:{rel}")
+        if blob.returncode:
+            problems.append(f"{path}: not in the stated revision")
+        elif hashlib.sha256(blob.stdout).hexdigest() != want:
+            problems.append(f"{path}: differs from the stated revision")
+    return problems
+
+
 def main(argv):
     tree = None
     args = list(argv)
+    rev = "--rev" in args
+    if rev:
+        args.remove("--rev")
     if "--tree" in args:
         i = args.index("--tree")
         if i + 1 >= len(args):
@@ -98,6 +144,8 @@ def main(argv):
                 problems.append(f"{path}: no such file in {tree}")
             elif hashlib.sha256(f.read_bytes()).hexdigest() != want:
                 problems.append(f"{path}: the file in {tree} differs from the pack")
+    if rev:
+        problems += check_revision(tree or Path("."), data[MANIFEST].decode("utf-8", "replace"), rows)
     for p in problems:
         print("FAIL", p)
     print(f"{len(rows)} members listed, {len(problems)} problems" + (" (compared with " + str(tree) + ")" if tree else ""))

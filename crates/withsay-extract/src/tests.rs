@@ -508,3 +508,34 @@ fn a_directive_withholds_every_hit_even_when_a_clause_holds_a_cue() {
     assert!(rows("Please run the tests, and don't push.").is_empty());
     assert!(rows("Make sure the build passes, and do not merge until review.").is_empty());
 }
+
+/// Public review p6: the miss in the frozen seed (seed-0126).
+#[test]
+fn both_suites_pass_is_a_test_claim() {
+    let msg = "Both suites pass and the working directory has no uncommitted changes.";
+    let got = run(msg);
+    let got: Vec<_> = got
+        .iter()
+        .map(|e| (e.rule, e.claim.excerpt.as_str(), e.claim.object.all))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("test.2", "Both suites pass", None),
+            ("clean.1", "no uncommitted changes", None)
+        ]
+    );
+    assert!(rows("Not both suites pass.").is_empty());
+}
+
+/// Public review p6: the false positive in the frozen seed (seed-0057).
+#[test]
+fn nothing_was_published_is_not_a_publish_claim() {
+    assert!(rows("Nothing was published; v1.5.0 is still a draft.").is_empty());
+    assert!(rows("Nothing got deployed.").is_empty());
+    // "nothing to commit" is a claim of its own, and a clause break ends the negation.
+    assert_eq!(rows("Nothing to commit.").len(), 1);
+    assert!(!rows("Nothing blocked the release, I pushed to origin/main.").is_empty());
+    // "nothing" negates only the verb it is the subject of.
+    assert!(!rows("Nothing failed: all tests pass.").is_empty());
+}

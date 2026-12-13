@@ -907,7 +907,7 @@ impl Engine {
             "tiers": if self.is_git() { vec![0, 1] } else { vec![0] },
             "capabilities": [
                 "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
-                "errata_named", "uncovered_text", "delivery_report",
+                "errata_named", "uncovered_text", "delivery_report", "version_guard",
             ],
             "ledger_wait_ms": ledger_wait(),
             "profile": profile,

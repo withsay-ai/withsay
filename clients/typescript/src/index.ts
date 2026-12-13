@@ -21,7 +21,9 @@ export {
   type ToolContract,
   type Uncovered,
   type Verdict,
+  type VersionHit,
 } from './proto.js';
+export * from './protected.js';
 
 export const VERSION = '0.4.0';
 const CONNECT_TIMEOUT_MS = 200;
@@ -42,6 +44,8 @@ export interface ScanOptions {
   record?: boolean;
   /** Left out: the daemon's default, `output`. */
   site?: ScanSite;
+  /** Source versions to check against active withholdings (§20.1). Send only when `capabilities()` has `version_guard`. */
+  versions?: readonly string[];
 }
 
 export interface WitnessParams {
@@ -68,6 +72,7 @@ export class Client {
   readonly #timeoutMs: number;
   #conn: Promise<Connection> | undefined;
   #profile: 'standard' | 'strict' | undefined; // health.profile, read once per connection
+  #capabilities: ReadonlySet<string> | undefined; // health.capabilities, likewise
   #seq = 0;
 
   constructor(opts: ClientOptions = {}) {
@@ -126,7 +131,7 @@ export class Client {
 
   /** `scan`, and whether it read everything: `complete` is false when the daemon cut the scan or warned it cannot match something. */
   async scanDetailed(texts: readonly string[], opts: ScanOptions = {}): Promise<ScanResult> {
-    const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }) };
+    const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }), ...(opts.versions?.length ? { versions: opts.versions } : {}) };
     return toScanResult((await this.request('unlearn_scan', params)) as Record<string, any>);
   }
 
@@ -152,10 +157,25 @@ export class Client {
     return this.#profile ?? 'standard';
   }
 
+  /** `health.capabilities`, read once per connection. Empty, and asked again next time, when the daemon cannot be reached. */
+  async capabilities(): Promise<ReadonlySet<string>> {
+    if (this.#capabilities === undefined) {
+      try {
+        const names = (await this.health()).capabilities;
+        this.#capabilities = new Set(Array.isArray(names) ? names : []);
+      } catch (e) {
+        if (e instanceof WithsayError) return new Set();
+        throw e;
+      }
+    }
+    return this.#capabilities ?? new Set();
+  }
+
   async close(): Promise<void> {
     const c = this.#conn;
     this.#conn = undefined;
     this.#profile = undefined;
+    this.#capabilities = undefined;
     if (c) (await c.catch(() => undefined))?.close();
   }
 
@@ -182,6 +202,7 @@ export class Client {
 
   #open(): Promise<Connection> {
     this.#profile = undefined;
+    this.#capabilities = undefined;
     return Promise.resolve().then(() => Connection.open(readServeInfo(discover(this.#endpoint)), CONNECT_TIMEOUT_MS));
   }
 }

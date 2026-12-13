@@ -47,6 +47,7 @@ except ImportError as e:  # pragma: no cover
 
 from . import __version__
 from ._proto import WithsayError, WithsayIncomplete, WitnessResult
+from ._sessions import SessionMap
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -61,7 +62,7 @@ TESTED_WITH = "claude-agent-sdk 0.2.191 (CLI 2.1.341)"
 CAPABILITIES = frozenset({"send_back", "errata_inject", "writeback"})
 HARNESS = "claude-agent-sdk"
 
-_last: dict[str, WitnessResult] = {}
+_last: SessionMap[WitnessResult] = SessionMap()
 
 
 def last_result(session_id: str) -> WitnessResult | None:
@@ -150,7 +151,7 @@ class _Hooks:
         self.client, self.resumed, self.tiers, self.session = client, resumed, tiers, session
         self.max_retries, self.strict, self.errata_scope, self.tools = max_retries, strict, errata_scope, tools
         self.write_tools, self.write_args = write_tools, write_args
-        self.recorders: dict[str, TraceRecorder] = {}
+        self.recorders: SessionMap[TraceRecorder] = SessionMap()
         self.injected: dict[str, str] = {}  # last errata text injected, per session
         self.compacted: set[str] = set()  # sessions with a PreCompact since the last injection
         self.retries: dict[tuple[str, str, str | None], int] = {}

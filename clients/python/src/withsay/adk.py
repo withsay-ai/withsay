@@ -83,6 +83,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.adk needs the adk extra (Python >= 3.11): pip install 'withsay[adk]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
+from ._sessions import SessionMap
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -100,7 +101,7 @@ SEND_BACK_TOOL = "withsay_check"
 STATE_CONTRADICTED = "withsay_contradicted"
 STATE_INSTRUCTION = "withsay_instruction"
 
-_last: dict[str, WitnessResult] = {}
+_last: SessionMap[WitnessResult] = SessionMap()
 
 
 def last_result(session_id: str) -> WitnessResult | None:
@@ -197,7 +198,7 @@ class WithsayPlugin(BasePlugin):
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.tools = strict, errata_scope, tools
         self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
-        self.recorders: dict[str, TraceRecorder] = {}
+        self.recorders: SessionMap[TraceRecorder] = SessionMap()
         self.retries: dict[tuple[str, str, str], int] = {}
         self._done: set[str] = set()  # call ids whose outcome is recorded (refused or raised)
         self._pending: dict[str, str] = {}  # synthetic call id -> instruction

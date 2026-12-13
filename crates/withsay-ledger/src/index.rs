@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS withheld_marker (
   id TEXT NOT NULL, marker INTEGER NOT NULL, words INTEGER NOT NULL, chars INTEGER NOT NULL, h TEXT NOT NULL,
   PRIMARY KEY (id, marker)
 );
+CREATE TABLE IF NOT EXISTS withheld_tag (id TEXT NOT NULL, h TEXT NOT NULL, PRIMARY KEY (id, h));
 CREATE TABLE IF NOT EXISTS leaf (idx INTEGER PRIMARY KEY, hash BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta VALUES ('schema', '1');
@@ -363,6 +364,19 @@ fn withholding_rows(
                             ),
                         )?;
                     }
+                    let tags = probe.inputs.pointer("/withholding/tags");
+                    for h in tags
+                        .and_then(|t| t.as_array())
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|h| h.as_str())
+                    {
+                        c.execute(
+                            "INSERT OR IGNORE INTO withheld_tag VALUES (?1, ?2)",
+                            (id, h),
+                        )?;
+                    }
+                    set_guard_generation(c, idx)?;
                 }
                 "found_in_output" => {
                     c.execute(
@@ -372,12 +386,14 @@ fn withholding_rows(
                 }
                 "released" => {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
+                    set_guard_generation(c, idx)?;
                 }
                 "restored_identical" | "restored_span" | "restored_reported"
                 | "restored_new_id" | "not_restored"
                     if probe.observed.get("remaining").and_then(|v| v.as_u64()) == Some(0) =>
                 {
                     c.execute("UPDATE withholding SET active = 0 WHERE id = ?1", [id])?;
+                    set_guard_generation(c, idx)?;
                 }
                 _ => {}
             }
@@ -451,6 +467,11 @@ fn get_meta(c: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
         .optional()
 }
 
+/// §20.1: the ledger index, plus one, of the newest receipt that changed which withholdings are active.
+fn set_guard_generation(c: &Connection, idx: u64) -> rusqlite::Result<()> {
+    set_meta(c, "guard_generation", &(idx + 1).to_string())
+}
+
 fn size_of(c: &Connection) -> rusqlite::Result<u64> {
     c.query_row("SELECT COALESCE(MAX(idx) + 1, 0) FROM leaf", [], |r| {
         r.get(0)
@@ -470,6 +491,16 @@ impl Index {
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(2))?;
         conn.execute_batch(SCHEMA)?;
+        // Schema 2 adds `withheld_tag`, derived from receipts an older index has already read: forget the log
+        // position, so that the next `sync` rebuilds. One transaction: the number never moves without the other.
+        if get_meta(&conn, "schema")?.as_deref() != Some("2") {
+            conn.execute_batch(
+                "BEGIN IMMEDIATE;
+                 DELETE FROM meta WHERE key = 'log_bytes';
+                 UPDATE meta SET value = '2' WHERE key = 'schema';
+                 COMMIT;",
+            )?;
+        }
         Ok(Index { conn })
     }
 
@@ -525,7 +556,7 @@ impl Index {
                     // occurrence rows reference claim ids that are re-inserted below (FKs are on in bundled SQLite).
                     "PRAGMA defer_foreign_keys = ON;
                      DELETE FROM claim; DELETE FROM receipt; DELETE FROM erratum; DELETE FROM leaf;
-                     DELETE FROM withholding; DELETE FROM withheld_marker;
+                     DELETE FROM withholding; DELETE FROM withheld_marker; DELETE FROM withheld_tag;
                      DELETE FROM meta WHERE key <> 'schema';",
                 )?;
                 0
@@ -886,6 +917,25 @@ impl Index {
             )?
             .query_map([], marker_row)?
             .collect::<Result<_, _>>()?)
+    }
+
+    /// `(id, salted tag hash)` of every active withholding, in that order (§20.1).
+    pub fn active_tags(&self) -> Result<Vec<(String, String)>, LedgerError> {
+        Ok(self
+            .conn
+            .prepare(
+                "SELECT t.id, t.h FROM withheld_tag t
+                 JOIN withholding w ON w.id = t.id WHERE w.active = 1 ORDER BY t.id, t.h",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?)
+    }
+
+    /// (Ledger index + 1) of the newest receipt that changed the active set; 0 when there is none (§20.1).
+    pub fn guard_generation(&self) -> Result<u64, LedgerError> {
+        Ok(get_meta(&self.conn, "guard_generation")?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0))
     }
 
     /// The salt check value each active withholding was declared with (`None`: declared before it existed), in id

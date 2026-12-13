@@ -134,11 +134,23 @@ jobs:
         run: python3 spec/lineage/lint_cases.py
       - name: Client fixtures lint
         run: python3 spec/conformance/clients/lint.py
+      # The bench needs Python 3.12 (tools/pyproject.toml), whatever the runner image's python3 is.
+      - uses: actions/setup-python@v5
+        if: matrix.python == '3.13'
+        with:
+          python-version: "3.12"
+      # The bench run is the smoke profile only. The full challenge is not enforced on pull requests: its raw control
+      # gate is red by design (bench-nightly.yml records it).
       - name: Benchmark tooling
         if: matrix.python == '3.13'
         run: |
           python3 -m unittest discover -s tools/extract-eval
           python3 -m unittest discover -s tools/live-stores
+          python3 scripts/audit/test_audit_pack.py
+          cd tools
+          python3 -m unittest discover -s tests
+          python3 -m withsay_bench run --out "$RUNNER_TEMP/bench-smoke" --enforce
+          python3 -m withsay_bench verify "$RUNNER_TEMP/bench-smoke" --enforce
       - name: Compatibility table check
         run: python3 docs/site/scripts/compat.py --check
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.

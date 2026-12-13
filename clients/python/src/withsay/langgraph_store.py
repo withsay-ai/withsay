@@ -6,6 +6,11 @@ Duck-typed over any `langgraph.store.base.BaseStore` through its sync methods (t
 is (`text_key`: a top-level key, or a dotted path through nested dicts); the four `withsay_*` flags are written at
 the top level of the value. An item matches when the daemon's `reasserts` finds an active erratum in its text.
 
+Versions (frameworks.md §20.1): `put` also sends the value's top-level `source_version`, so a write tagged with a
+withheld source is refused even when its text holds no marker. The match is by tag, across every namespace. A hold
+declared between the check and the write is not refused: under `on_incomplete="stop"` `put` checks again after the write
+and raises, naming the item that was written; under `"proceed"` it is not seen.
+
 Limits:
 0. While an item is struck, its value carries the original claim under `withsay_original` (F39 d): render
    `text_key` to the model, not the whole value, and give an indexed store an explicit field list so the flags
@@ -26,7 +31,16 @@ Limits:
    at a time (§14.5 limits 3, 5, 6, 7). A daemon that does not send every correction strikes under one, and the
    report line says so.
 7. Each write first re-reads the item with `store.get` and skips it as `"changed"` if it is gone or its value
-   differs from the scan. `get` then `put` is not atomic: a write landing between the two is still overwritten.
+   differs from the scan. `get` then `put` is not atomic: a write landing between the two is still overwritten,
+   unless `compare_and_set` is given.
+
+Conditional writes (frameworks.md §20.3): `BaseStore` has none. `compare_and_set(namespace, key, expected, value,
+index) -> bool`, supplied by the caller for a store that can do it atomically against every writer, carries every
+write of `strike`, `undo`, `remove` and `restore`. `expected` is the item object `search` or `get` returned (compare
+its revision, for example `updated_at`, not its value), or None for "the key must be absent"; `value` None deletes.
+False writes nothing and is reported as a conflict (`"changed"` for `strike` and `undo`). `require_conditional=True`
+without it makes all four refuse to write. A writer that goes around `compare_and_set` is not excluded. `SUPPORT` on
+the instance says what this connector can do; `"fixture-only"` was proven against fakes, not a live store.
 
 Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` make the connector a channel
 `store:langgraph:<namespace>`. An item's locator is its namespace labels (`%` and `/` escaped) joined by `.`, then
@@ -35,9 +49,9 @@ Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` mak
 current value with the original text back at `text_key` and `withsay_withheld` dropped, so a key a person edited
 during the hold is kept and the outcome names it, and a deleted item comes back under the same key as it was.
 Not reached: a store a graph writes through directly, the store's own history or backups, and
-the vector of an indexed item the store did not re-embed (`index=False` keeps the earlier one). Compare-and-set is
-`get` then `put`, not atomic (limit 7). `reprobe` runs `search=` (default `store.search(namespace, query=...)`) and
-never sets `complete`.
+the vector of an indexed item the store did not re-embed (`index=False` keeps the earlier one). Without
+`compare_and_set`, the compare-and-set is `get` then `put`, not atomic (limit 7). `reprobe` runs `search=` (default
+`store.search(namespace, query=...)`) and never sets `complete`.
 """
 
 from __future__ import annotations
@@ -47,6 +61,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ._proto import WithsayError, WithsayIncomplete
 from ._strike import (
     META_ERRATUM,
     META_ORIGINAL,
@@ -67,12 +82,14 @@ from ._strike import (
     refuse,
     restore_meta,
     route_version,
+    stop_on_incomplete,
     struck_meta,
     struck_text,
     tag_of,
     undo_candidate,
     unsupported,
     version_of,
+    versions_of,
     why,
 )
 from .client import Client
@@ -81,6 +98,9 @@ from .unlearn import Item, Original, Outcome, Pending, Scan
 
 TESTED_WITH = "langgraph-checkpoint 4.3.2"
 PAGE_SIZE = 100  # search page size; the store's default (10) is never relied on
+CompareAndSet = Callable[[tuple[str, ...], str, Any, dict[str, Any] | None, Any], bool]
+_NO_CONDITIONAL = "this store offers no conditional write"
+_CONFLICT = "conflict: changed since it was read"
 
 
 def _loc(namespace: tuple[str, ...], key: str) -> str:
@@ -99,6 +119,7 @@ class _Item:
     key: str
     value: dict[str, Any]
     text: str
+    raw: Any = None  # the store's own item, what `compare_and_set` compares against
 
     @property
     def id(self) -> str:
@@ -135,6 +156,8 @@ class LangGraphStoreConnector:
         on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
+        compare_and_set: CompareAndSet | None = None,
+        require_conditional: bool = False,
     ) -> None:
         if not namespace:
             raise ValueError("namespace must be a non-empty prefix")
@@ -150,6 +173,16 @@ class LangGraphStoreConnector:
         self.index = index
         self.limit = limit
         self.strict = strict
+        self._cas = compare_and_set
+        self._refuse_writes = require_conditional and compare_and_set is None
+        self.SUPPORT: Mapping[str, str] = {
+            "discovery": "fixture-only",
+            "conditional_mutation": "unsupported" if compare_and_set is None else "enforced",
+            "recovery_fidelity": "fixture-only",
+            "version_propagation": "fixture-only",
+            "write_interception": "fixture-only",  # this connector's `put` only
+            "retrieval_coverage": "unsupported",  # `reprobe` never sets `complete`
+        }
         self._path = text_key.split(".")
         self.channel = "store:" + (name or "langgraph:" + ".".join(self.namespace))[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
@@ -209,14 +242,37 @@ class LangGraphStoreConnector:
 
     def put(self, namespace: tuple[str, ...], key: str, value: Any, *args: Any, **kwargs: Any) -> None:
         """`store.put(namespace, key, value, *args, **kwargs)`, refused with `WithsayStruck` when the text at
-        `text_key` re-asserts an erratum. The connector's `namespace` and `index` do not apply here.
+        `text_key` re-asserts an erratum or repeats withheld content, or the value's `source_version` is a withheld
+        tag. The connector's `namespace` and `index` do not apply here.
 
-        A daemon failure logs one warning per process and writes anyway, unless `strict`.
+        A daemon failure logs one warning per process and writes anyway, unless `strict`. Under
+        `on_incomplete="stop"` the value is checked again after the write; if a withholding became active in between,
+        `WithsayIncomplete` names the item, which stays written. Under `"proceed"` that window is not seen.
         """
         text = self._text(value)
         texts = [text] if text is not None else []
-        refuse(self.client, texts, self.session, strict=self.strict, on_incomplete=self.on_incomplete)
+        versions, malformed = versions_of(value)
+        stop = stop_on_incomplete(self.client, self.on_incomplete)
+        generation = refuse(
+            self.client, texts, self.session, strict=self.strict, on_incomplete="stop" if stop else "proceed",
+            versions=versions, malformed_version=malformed,
+        )  # fmt: skip
         self.store.put(namespace, key, value, *args, **kwargs)
+        if stop and generation is not None:
+            self._recheck(".".join(namespace) + "/" + key, texts, versions, generation)
+
+    def _recheck(self, item: str, texts: list[str], versions: Sequence[str], generation: int) -> None:
+        """Raise `WithsayIncomplete` if the active set moved during the write and now refuses it (§20.1)."""
+        try:
+            now = self.client.scan_detailed(
+                texts, session=self.session, record=False, site="write_back", versions=versions
+            )
+        except WithsayError as e:
+            raise WithsayIncomplete(f"the write could not be rechecked; {item} was written and needs review") from e
+        if now.generation != generation and (now.hits or now.version_hits or not now.complete):
+            raise WithsayIncomplete(
+                f"a withholding became active during this write; {item} was written and needs review"
+            )
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)
 
@@ -232,10 +288,13 @@ class LangGraphStoreConnector:
         )
 
     def remove(self, action: Pending) -> Outcome:
-        """Placeholder (`put`) or delete, only if `get` still returns the value `locate` read; the outcome carries
-        the text read back after the write."""
+        """Placeholder (`put`) or delete, only if `get` still returns the value `locate` read and, with
+        `compare_and_set`, the item is still the revision it read; the outcome carries the text read back after the
+        write."""
         if (refused := unsupported(self.can, action)) is not None:
             return refused
+        if self._refuse_writes:
+            return Outcome("skipped", why=_NO_CONDITIONAL)
         seen = self._located.get(action.locator)
         if seen is None:
             return Outcome("skipped", why="the item was not in the last locate")
@@ -244,12 +303,14 @@ class LangGraphStoreConnector:
             if now is None or now.value != seen.value:
                 return Outcome("skipped", why="changed")
             if action.act == "delete":
-                self.store.delete(seen.namespace, seen.key)
+                if not self._write(seen.namespace, seen.key, seen.raw, None):
+                    return Outcome("skipped", why=_CONFLICT)
                 if self.store.get(seen.namespace, seen.key) is not None:
                     return Outcome("failed", why="the item is still there after delete")
                 return Outcome("applied")
             value = {**self._with_text(seen.value, str(action.placeholder)), META_WITHHELD: tag_of(action.placeholder)}
-            self.store.put(seen.namespace, seen.key, value, self.index)
+            if not self._write(seen.namespace, seen.key, seen.raw, value):
+                return Outcome("skipped", why=_CONFLICT)
             back = self.store.get(seen.namespace, seen.key)
         except Exception as e:
             return Outcome("failed", why=why(e))
@@ -258,6 +319,8 @@ class LangGraphStoreConnector:
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put the exact earlier value back, only if the item still holds the placeholder (a deleted item is
         `put` again under the same key)."""
+        if self._refuse_writes:
+            return Outcome("not_restored", why=_NO_CONDITIONAL)
         try:
             ns, key = _unloc(action.locator)
             now = self.store.get(ns, key)
@@ -274,7 +337,8 @@ class LangGraphStoreConnector:
                 value, kept = self._with_text(dict(original.metadata), original.text), None
             else:  # `remove` changed only the text and the flag: any other difference is an edit made during the hold
                 value, kept = restore_meta(self._with_text(now.value, original.text), original.metadata)
-            self.store.put(ns, key, value, self.index)
+            if not self._write(ns, key, now, value):  # `now` is None for a deleted item: the key must be absent
+                return Outcome("not_restored", why=_CONFLICT)
             back = self.store.get(ns, key)
         except Exception as e:
             return Outcome("failed", why=why(e))
@@ -309,7 +373,7 @@ class LangGraphStoreConnector:
         for item in raw:
             text = self._text(item.value)
             if text is not None:
-                items.append(_Item(tuple(item.namespace), str(item.key), item.value, text))
+                items.append(_Item(tuple(item.namespace), str(item.key), item.value, text, item))
         return items, len(raw), complete
 
     def _text(self, value: Any) -> str | None:
@@ -330,18 +394,32 @@ class LangGraphStoreConnector:
         return out
 
     def _put(self, it: _Item, text: str, flags: dict[str, Any]) -> str | None:
-        """`store.put` of a copy of the value with `text` at `text_key` and `flags` at the top level, with the
-        connector's `index` and never `ttl`, only if `store.get` still returns the value scanned (else `"changed"`);
-        the error message (≤ 200 chars) if building, reading or writing raises."""
+        """Write a copy of the value with `text` at `text_key` and `flags` at the top level, with the connector's
+        `index` and never `ttl`, only if `store.get` still returns the value scanned and the conditional write, when
+        there is one, applies (else `"changed"`); the error message (≤ 200 chars) if building, reading or writing
+        raises."""
+        if self._refuse_writes:
+            return _NO_CONDITIONAL
         try:
             value = {**self._with_text(it.value, text), **flags}
             now = self.store.get(it.namespace, it.key)
             if now is None or now.value != it.value:
                 return "changed"
-            self.store.put(it.namespace, it.key, value, self.index)
+            if not self._write(it.namespace, it.key, it.raw, value):
+                return "changed"
         except Exception as e:
             return (str(e) or type(e).__name__)[:200]
         return None
+
+    def _write(self, namespace: tuple[str, ...], key: str, expected: Any, value: dict[str, Any] | None) -> bool:
+        """Put `value`, or delete for None, through `compare_and_set` when there is one; False: not applied."""
+        if self._cas is not None:
+            return self._cas(namespace, key, expected, value, self.index)
+        if value is None:
+            self.store.delete(namespace, key)
+        else:
+            self.store.put(namespace, key, value, self.index)
+        return True
 
 
 __all__ = [

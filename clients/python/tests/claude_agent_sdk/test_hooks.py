@@ -14,6 +14,7 @@ from claude_agent_sdk.types import HookContext, HookEvent, HookInput, _hooks_to_
 
 import withsay.client
 from withsay import REPORT_COMPLETION_SCHEMA, AsyncClient, Client, WithsayUnavailable
+from withsay._sessions import SessionMap
 from withsay.claude_agent_sdk import (
     CAPABILITIES,
     TESTED_WITH,
@@ -238,3 +239,10 @@ async def test_retries_reset_per_prompt_without_prompt_id(stub: StubServer) -> N
     assert await h("Stop", last_assistant_message="done") == {}
     await h("UserPromptSubmit", prompt="and B-9")
     assert (await h("Stop", last_assistant_message="done"))["decision"] == "block"
+
+
+def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
+    hooks: Any = withsay_hooks(client=Client("/nonexistent"))["Stop"][0].hooks[0].__self__  # type: ignore[attr-defined]
+    hooks.recorders = SessionMap(maxsize=1)
+    got = [hooks._recorder(s).snapshot()["coverage"] for s in ("old", "other", "brand-new", "old")]
+    assert got == ["full", "full", "full", "partial"]

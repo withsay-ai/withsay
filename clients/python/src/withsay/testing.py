@@ -36,6 +36,7 @@ CAPABILITIES = (
     "errata_named",
     "uncovered_text",
     "delivery_report",
+    "version_guard",
 )
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _OP_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
