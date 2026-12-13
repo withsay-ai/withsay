@@ -43,11 +43,6 @@ CREATE TABLE IF NOT EXISTS strike (
   id INTEGER PRIMARY KEY, erratum_id TEXT NOT NULL, occurrence_id INTEGER NOT NULL REFERENCES occurrence(id),
   state TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(erratum_id, occurrence_id)
 );
-CREATE TABLE IF NOT EXISTS withholding (
-  id TEXT PRIMARY KEY, draft TEXT NOT NULL, label TEXT NOT NULL, scope TEXT NOT NULL, recovery TEXT NOT NULL,
-  declared_idx INTEGER NOT NULL, declared_at TEXT NOT NULL, active INTEGER NOT NULL,
-  sightings INTEGER NOT NULL DEFAULT 0, last_verify TEXT, last_verify_at TEXT
-);
 CREATE TABLE IF NOT EXISTS withheld_marker (
   id TEXT NOT NULL, marker INTEGER NOT NULL, words INTEGER NOT NULL, chars INTEGER NOT NULL, h TEXT NOT NULL,
   PRIMARY KEY (id, marker)
@@ -56,6 +51,15 @@ CREATE TABLE IF NOT EXISTS withheld_tag (id TEXT NOT NULL, h TEXT NOT NULL, PRIM
 CREATE TABLE IF NOT EXISTS leaf (idx INTEGER PRIMARY KEY, hash BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta VALUES ('schema', '1');
+";
+
+/// Apart from `SCHEMA` so that an older table can be dropped and made again in one transaction.
+const WITHHOLDING: &str = "
+CREATE TABLE IF NOT EXISTS withholding (
+  id TEXT PRIMARY KEY, draft TEXT NOT NULL, label TEXT NOT NULL, scope TEXT NOT NULL, recovery TEXT NOT NULL,
+  declared_idx INTEGER NOT NULL, declared_at TEXT NOT NULL, active INTEGER NOT NULL,
+  sightings INTEGER NOT NULL DEFAULT 0, last_verify TEXT, last_verify_at TEXT, scope_h TEXT
+);
 ";
 
 /// Fallback `created_at` for the very first receipt when it has no probe: the append time is
@@ -333,8 +337,9 @@ fn withholding_rows(
             match rule {
                 "declared" => {
                     c.execute(
-                        "INSERT OR IGNORE INTO withholding (id, draft, label, scope, recovery, declared_idx, declared_at, active)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)",
+                        "INSERT OR IGNORE INTO withholding
+                         (id, draft, label, scope, recovery, declared_idx, declared_at, active, scope_h)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)",
                         (
                             id,
                             s("/withholding/draft"),
@@ -343,6 +348,10 @@ fn withholding_rows(
                             s("/withholding/recovery"),
                             idx,
                             created,
+                            probe
+                                .inputs
+                                .pointer("/withholding/scope_h")
+                                .and_then(|v| v.as_str()),
                         ),
                     )?;
                     let markers = probe.inputs.pointer("/withholding/markers");
@@ -493,18 +502,24 @@ pub(crate) struct Head {
 
 impl Index {
     pub(crate) fn open(path: &Path) -> Result<Index, LedgerError> {
-        let conn = Connection::open(path)?;
+        let mut conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(2))?;
         conn.execute_batch(SCHEMA)?;
-        // Schema 2 adds `withheld_tag`, derived from receipts an older index has already read: forget the log
-        // position, so that the next `sync` rebuilds. One transaction: the number never moves without the other.
-        if get_meta(&conn, "schema")?.as_deref() != Some("2") {
-            conn.execute_batch(
-                "BEGIN IMMEDIATE;
-                 DELETE FROM meta WHERE key = 'log_bytes';
-                 UPDATE meta SET value = '2' WHERE key = 'schema';
-                 COMMIT;",
-            )?;
+        conn.execute_batch(WITHHOLDING)?;
+        // Schema 2 added `withheld_tag`, schema 3 adds `withholding.scope_h`, both derived from receipts an older
+        // index has already read: drop that table and forget the log position, so that the next `sync` rebuilds. One
+        // transaction, and asked again inside it: the number never moves without the rest.
+        if get_meta(&conn, "schema")?.as_deref() != Some("3") {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            if get_meta(&tx, "schema")?.as_deref() != Some("3") {
+                tx.execute_batch("DROP TABLE withholding")?;
+                tx.execute_batch(WITHHOLDING)?;
+                tx.execute_batch(
+                    "DELETE FROM meta WHERE key = 'log_bytes';
+                     UPDATE meta SET value = '3' WHERE key = 'schema';",
+                )?;
+            }
+            tx.commit()?;
         }
         Ok(Index { conn })
     }
@@ -936,6 +951,16 @@ impl Index {
             .collect::<Result<_, _>>()?)
     }
 
+    /// `(id, salted scope hash)` of every withholding declared with a `guard_scope` (unlearn design §21.3), active or
+    /// not.
+    pub fn scope_hashes(&self) -> Result<Vec<(String, String)>, LedgerError> {
+        Ok(self
+            .conn
+            .prepare("SELECT id, scope_h FROM withholding WHERE scope_h IS NOT NULL ORDER BY id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?)
+    }
+
     /// (Ledger index + 1) of the newest receipt that changed the active set; 0 when there is none (§20.1).
     pub fn guard_generation(&self) -> Result<u64, LedgerError> {
         Ok(get_meta(&self.conn, "guard_generation")?
@@ -1059,6 +1084,58 @@ mod withholding_tests {
             serde_json::json!({"rule": rule, "unobserved": []}),
             started,
         )
+    }
+
+    /// §21.3: a schema-2 index has no `scope_h` column; opening it drops the table and rebuilds it from the log.
+    #[test]
+    fn a_schema_2_index_is_rebuilt_with_the_scope_of_each_hold() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join(".withsay");
+        Ledger::init(&dir).unwrap();
+        let signer = Signer::from_seed([7; 32]);
+        let mut l = Ledger::open(&dir).unwrap();
+        {
+            let mut wr = l.writer(&signer, Duration::from_millis(200)).unwrap();
+            for (id, scope) in [("W-0000", Some("5c0e")), ("W-0001", None)] {
+                let mut inputs = serde_json::json!({"withholding": {"id": id, "draft": "P-1",
+                    "subject": {"id": "lbl"}, "scope": "s", "recovery": "vault"}});
+                if let Some(h) = scope {
+                    inputs["withholding"]["scope_h"] = h.into();
+                }
+                wr.append(&receipt(
+                    "subject.withholding",
+                    inputs,
+                    serde_json::json!({"rule": "declared"}),
+                    "2026-12-13T00:00:00Z",
+                ))
+                .unwrap();
+            }
+        }
+        let want = [("W-0000".to_string(), "5c0e".to_string())];
+        assert_eq!(l.index().scope_hashes().unwrap(), want);
+        drop(l);
+        // The table and the schema number as schema 2 wrote them.
+        rusqlite::Connection::open(dir.join("index.sqlite"))
+            .unwrap()
+            .execute_batch(
+                "DROP TABLE withholding;
+                 CREATE TABLE withholding (
+                   id TEXT PRIMARY KEY, draft TEXT NOT NULL, label TEXT NOT NULL, scope TEXT NOT NULL,
+                   recovery TEXT NOT NULL, declared_idx INTEGER NOT NULL, declared_at TEXT NOT NULL,
+                   active INTEGER NOT NULL, sightings INTEGER NOT NULL DEFAULT 0, last_verify TEXT,
+                   last_verify_at TEXT
+                 );
+                 UPDATE meta SET value = '2' WHERE key = 'schema';",
+            )
+            .unwrap();
+        let mut l = Ledger::open(&dir).unwrap();
+        let check = |l: &Ledger| {
+            assert_eq!(l.index().scope_hashes().unwrap(), want);
+            assert_eq!(l.index().withholdings().unwrap().len(), 2);
+        };
+        check(&l);
+        l.rebuild_index().unwrap();
+        check(&l);
     }
 
     #[test]

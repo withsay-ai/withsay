@@ -132,5 +132,5 @@ fn an_older_index_with_an_active_hold_is_backfilled_on_open() {
             r.get(0)
         })
         .unwrap();
-    assert_eq!(schema, "2");
+    assert_eq!(schema, "3");
 }

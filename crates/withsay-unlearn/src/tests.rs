@@ -16,6 +16,7 @@ const W: &str = "W-0042";
 
 fn subject(text: &str, markers: &[&str]) -> Subject {
     Subject {
+        guard_scope: None,
         id: "subject-1".into(),
         text: Some(text.into()),
         sha256: None,

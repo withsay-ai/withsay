@@ -132,6 +132,8 @@ pub(crate) struct Context {
     pub(crate) session: Option<String>,
     pub(crate) turn: Option<String>,
     pub(crate) agent_id: Option<String>,
+    /// unlearn.md §21.3: the scope the output guard matches under.
+    scope: Option<String>,
     tiers: Option<Vec<u8>>,
     /// "E1" to "E4": a VERIFIED below this level is not a confirmation.
     min_evidence: Option<String>,
@@ -287,6 +289,13 @@ impl Engine {
             return Err(bad("params: one of claims, text, trace is required"));
         }
         let cx = p.context.unwrap_or_default();
+        if cx
+            .scope
+            .as_deref()
+            .is_some_and(|s| !(1..=128).contains(&s.len()))
+        {
+            return Err(bad("params.context.scope: 1 to 128 bytes"));
+        }
         let harness = match cx.harness.as_deref() {
             None => Harness::Sdk,
             Some(h) => h
@@ -639,7 +648,7 @@ impl Engine {
             });
         }
         if let Some(text) = p.text.as_deref().or(p.guard_text.as_deref()) {
-            self.witness_guard(&loaded, &source, text, &mut result);
+            self.witness_guard(&loaded, &source, text, cx.scope.as_deref(), &mut result);
         }
         let span = Span {
             start,

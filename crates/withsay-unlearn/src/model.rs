@@ -136,6 +136,9 @@ pub struct Subject {
     pub purpose: Option<String>,
     #[serde(default)]
     pub derived: Vec<String>,
+    /// §21.3: the scope of the hold, declared by the host. Only its salted hash is ever kept, so it is never written.
+    #[serde(default, skip_serializing)]
+    pub guard_scope: Option<String>,
 }
 
 /// `h = SHA-256(salt || 0x00 || folded marker)`, lower-case hex; `words` and `chars` count the folded marker.

@@ -30,11 +30,17 @@ use wu::{
 };
 
 /// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
-pub(crate) const CAPABILITIES: &[&str] =
-    &["unlearn_reconcile", "restore_coverage", "channel_support"];
+pub(crate) const CAPABILITIES: &[&str] = &[
+    "unlearn_reconcile",
+    "restore_coverage",
+    "channel_support",
+    "hold_scope",
+];
 const MAX_TEXT: usize = 4 << 20;
 const MAX_CHANNELS: usize = 8;
 const MAX_ITEMS: usize = 2000;
+/// §21.3: what every surface says about a scope.
+const SCOPE_NOTE: &str = "scope declared by the host; not authenticated";
 const SIGHTING_NOTE: &str = "whether the harness honoured the reply is not recorded";
 /// A plan with more occurrences than this carries a warning (a short or common marker).
 const MANY_OCCURRENCES: usize = 200;
@@ -411,10 +417,24 @@ fn releasable(actions: &[Action], meta: &Meta) -> bool {
         })
 }
 
-/// Markers and tags of holds, as coverage takes them.
+/// §21.3, over the salted hashes: a hold with no scope meets everyone, and whoever names none meets every hold.
+fn in_scope(hold: Option<&String>, asked: Option<&String>) -> bool {
+    hold.zip(asked).is_none_or(|(h, a)| h == a)
+}
+
+fn scope_hashes(index: &withsay_ledger::Index) -> Result<BTreeMap<String, String>, OpError> {
+    Ok(index
+        .scope_hashes()
+        .map_err(internal)?
+        .into_iter()
+        .collect())
+}
+
+/// Markers and tags of holds, as coverage takes them, and the scope hash of each hold that has one.
 struct Holds {
     markers: Vec<wu::ActiveMarker>,
     tags: Vec<(String, String)>,
+    scopes: BTreeMap<String, String>,
 }
 
 impl Holds {
@@ -436,6 +456,7 @@ impl Holds {
                 .filter_map(|m| active_marker(&m.id, m.marker, m.words, &m.h))
                 .collect(),
             tags,
+            scopes: scope_hashes(index)?,
         })
     }
 
@@ -448,14 +469,16 @@ impl Holds {
                 metadata.get("source_version").and_then(Value::as_str),
             ),
         };
+        let mine = self.scopes.get(own);
+        let other = |id: &str| id != own && in_scope(self.scopes.get(id), mine);
         let markers: Vec<wu::ActiveMarker> = self
             .markers
             .iter()
-            .filter(|m| m.id != own)
+            .filter(|m| other(&m.id))
             .cloned()
             .collect();
         let tags: Vec<(String, String)> =
-            self.tags.iter().filter(|t| t.0 != own).cloned().collect();
+            self.tags.iter().filter(|t| other(&t.0)).cloned().collect();
         wu::coverage::covered_by(&text, version, &markers, &tags, salt)
     }
 
@@ -504,6 +527,7 @@ fn now_eligible(
         tags: load_meta(&env.vault, ended)
             .map(|m| m.tags.into_iter().map(|t| (ended.into(), t)).collect())
             .unwrap_or_default(),
+        scopes: scope_hashes(index)?,
     };
     let after = Holds::active(index, salt)?;
     let mut ids: Vec<String> = index
@@ -707,6 +731,9 @@ struct Meta {
     /// A restore released the guard of this hold while actions stayed withheld: not signed twice.
     #[serde(default)]
     guard_released: bool,
+    /// §21.3: the salted hash of the hold's `guard_scope`, never the string.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scope_h: Option<String>,
     /// frameworks.md §21.1: what each connector channel said it can do, as planned. Shown, never signed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     support: Vec<ChannelSupport>,
@@ -766,6 +793,8 @@ struct Who {
     approval: Option<Value>,
     /// Who declared an outcome, on the receipts of that declaration only.
     declared_by: Option<Value>,
+    /// §21.3: on the declaration only.
+    scope_h: Option<String>,
 }
 
 impl Who {
@@ -820,6 +849,7 @@ impl Who {
             recovery: recovery_word(plan.recovery),
             approval: m.approval.clone(),
             declared_by: None,
+            scope_h: m.scope_h.clone(),
         }
     }
 
@@ -844,6 +874,7 @@ impl Who {
             shield: None,
             approval: None,
             declared_by: None,
+            scope_h: None,
         }
     }
 }
@@ -974,8 +1005,12 @@ fn body(who: &Who, r: Rcpt, privacy: &Privacy, started: &str) -> ReceiptBody {
         "tags": who.tags, "scope": who.name(privacy, &who.scope),
         "purpose": who.purpose.as_deref().map(|p| who.name(privacy, p)), "recovery": who.recovery,
     });
+    // The declaration, the one receipt that carries markers.
     if let Some(m) = &r.markers {
         w["markers"] = json!(m);
+        if let Some(h) = &who.scope_h {
+            w["scope_h"] = json!(h);
+        }
     }
     let mut inputs = json!({
         "withholding": w,
@@ -1262,6 +1297,9 @@ struct ScanP {
     turn: Option<String>,
     #[serde(default = "yes")]
     record: bool,
+    /// §21.3: the scope this text is written or read under.
+    #[serde(default)]
+    scope: Option<String>,
     /// `context`, `tool_result`, `write_back` or `output`: which reply a recorded sighting got.
     #[serde(default)]
     site: Option<String>,
@@ -1357,6 +1395,16 @@ fn rel_to(root: &Path, p: &str) -> String {
         .strip_prefix(root)
         .map(|r| r.display().to_string())
         .unwrap_or_else(|_| p.to_string())
+}
+
+fn scope_ok(s: &str) -> bool {
+    (1..=128).contains(&s.len())
+}
+
+fn scope_warning(meta: &Meta) -> Option<String> {
+    meta.scope_h
+        .is_some()
+        .then(|| format!("guard scope: {SCOPE_NOTE}"))
 }
 
 /// `channels[].support` of a plan, only for the channels that declared it.
@@ -1567,6 +1615,9 @@ impl Engine {
             return Err(bad(format!(
                 "params.channels: more than {MAX_CHANNELS} channels"
             )));
+        }
+        if subject.guard_scope.as_deref().is_some_and(|s| !scope_ok(s)) {
+            return Err(bad("params.subject.guard_scope: 1 to 128 bytes"));
         }
         wu::validate(&subject).map_err(|m| bad(format!("params.subject: {m}")))?;
         // A subject with its text and the text's own hash is a document (R1's join key stays plain).
@@ -2103,13 +2154,17 @@ impl Engine {
         let mut plan = wu::plan(&subject, &files, &stores, &extra, &opts, &salt);
         if p.extend.is_none() {
             // Two subjects with the same text but another label, scope or purpose are two drafts.
-            let who = format!(
+            let mut who = format!(
                 "{}\n{}\n{}\n{}",
                 plan.draft,
                 subject.id,
                 subject.scope,
                 subject.purpose.as_deref().unwrap_or("")
             );
+            // Only when set, so that the id of a root-wide draft does not move.
+            if let Some(s) = &subject.guard_scope {
+                who = format!("{who}\n{s}");
+            }
             plan.draft = format!("P-{}", &sha256_hex(who.as_bytes())[..8]);
             reseal(&mut plan);
         }
@@ -2121,6 +2176,7 @@ impl Engine {
             tags: subject.tags.iter().map(|t| wu::hs(&salt, t)).collect(),
             bytes: subject.text.as_deref().map_or(0, str::len),
             salt_check: Some(wu::guard::salt_check(&salt)),
+            scope_h: subject.guard_scope.as_deref().map(|s| wu::hs(&salt, s)),
             ..Meta::default()
         };
         (meta.kind, meta.subject_sha) = match (&subject.text, &subject.sha256) {
@@ -2132,7 +2188,10 @@ impl Engine {
         }
         meta.delete = delete;
         if let Some((old, old_meta)) = draft_in {
-            if old.markers != plan.markers || old.subject_hs != plan.subject_hs {
+            if old.markers != plan.markers
+                || old.subject_hs != plan.subject_hs
+                || old_meta.scope_h != meta.scope_h
+            {
                 return Err(bad("params.subject: is not the subject of the draft"));
             }
             plan = merge_plans(old, plan);
@@ -2160,7 +2219,9 @@ impl Engine {
             .map_err(vmap)?;
         save_meta(&env.vault, &plan.draft, &meta)?;
         let mut out = plan_json(&plan, &truncated_all);
-        out["warnings"] = json!(plan_warnings(&plan, &folded));
+        let mut warnings = plan_warnings(&plan, &folded);
+        warnings.extend(scope_warning(&meta));
+        out["warnings"] = json!(warnings);
         add_support(&mut out, &meta);
         Ok(out)
     }
@@ -4261,6 +4322,9 @@ impl Engine {
             let mut v = plan_json(&plan, meta.as_ref().map_or(&[][..], |m| &m.truncated));
             if let Some(m) = &meta {
                 add_support(&mut v, m);
+                if let Some(w) = scope_warning(m) {
+                    v["warnings"] = json!([w]);
+                }
             }
             v["label"] = json!(meta.map(|m| m.label));
             return Ok(v);
@@ -4340,6 +4404,9 @@ impl Engine {
         add_unresolved(&mut v, &m.actions);
         if let Some(a) = &meta.approval {
             v["approval_declared"] = a.clone();
+        }
+        if meta.scope_h.is_some() {
+            v["guard_scope_note"] = json!(SCOPE_NOTE);
         }
         Ok(v)
     }
@@ -4800,6 +4867,7 @@ pub(crate) fn guard(
     record: bool,
     wait: Duration,
     after_block: bool,
+    scope: Option<&str>,
 ) -> Guarded {
     let _ = env;
     let policy = loaded.config.policy.withheld;
@@ -4841,7 +4909,7 @@ pub(crate) fn guard(
         return Guarded::empty(Some(("invalid_state", salt_missing().message)), warnings);
     };
     // Markers hashed with another salt cannot match: left out, and named.
-    let off: Vec<String> = salt_checks(ledger.index())
+    let mut off: Vec<String> = salt_checks(ledger.index())
         .into_iter()
         .filter(|(_, c)| salt_state(Some(&salt), c.as_deref()) == "mismatch")
         .map(|(id, _)| id)
@@ -4851,6 +4919,18 @@ pub(crate) fn guard(
             "salt mismatch: the salt file is not the one {} was declared with, so the guard cannot match it (restore --release-only stops it)",
             off.join(", ")
         ));
+    }
+    // §21.3: the holds of another scope are not asked. A scan with no scope asks every one.
+    if let Some(s) = scope {
+        let asked = wu::hs(&salt, s);
+        match ledger.index().scope_hashes() {
+            Ok(all) => off.extend(
+                all.into_iter()
+                    .filter(|(_, h)| !in_scope(Some(h), Some(&asked)))
+                    .map(|(id, _)| id),
+            ),
+            Err(e) => return Guarded::empty(Some(("internal", e.to_string())), warnings),
+        }
     }
     let active: Vec<wu::ActiveMarker> = markers
         .iter()
@@ -5102,6 +5182,7 @@ pub(crate) fn guard_hook(
         true,
         HOOK_WAIT,
         after_block,
+        None,
     )
 }
 
@@ -5124,6 +5205,7 @@ impl Engine {
         loaded: &Loaded,
         source: &Source,
         text: &str,
+        scope: Option<&str>,
         result: &mut Value,
     ) {
         // An MCP client's name is not a sub-agent: only the harnesses that name one label it so.
@@ -5141,6 +5223,7 @@ impl Engine {
             true,
             WRITER_WAIT,
             false,
+            scope,
         );
         if !g.hits.is_empty() {
             let policy = loaded.config.policy.withheld;
@@ -5188,6 +5271,9 @@ impl Engine {
                 v.len() <= 64 && v.iter().all(|s| (1..=wu::MAX_TAG_BYTES).contains(&s.len()))
             })
             .ok_or_else(|| bad("params.versions: at most 64 strings of 1 to 4096 bytes"))?;
+        if p.scope.as_deref().is_some_and(|s| !scope_ok(s)) {
+            return Err(bad("params.scope: 1 to 128 bytes"));
+        }
         let site = Site::parse(p.site.as_deref())?;
         let loaded = self.config()?;
         let (dir, _) = self.initialised().ok_or_else(not_init)?;
@@ -5217,6 +5303,7 @@ impl Engine {
             p.record,
             WRITER_WAIT,
             false,
+            p.scope.as_deref(),
         );
         if let Some((code, m)) = g.error {
             return Err(op_err(code, m));
@@ -6384,6 +6471,9 @@ fn show_cmd(ctx: &Ctx, engine: &Engine, v: &View, a: ShowA) -> Out {
             Some("local") => text += "  local mode: applied without a plan digest\n",
             Some(_) => text += &format!("  bound to plan {}\n", short(s_of(&res["plan_sha256"]))),
             None => {}
+        }
+        if let Some(n) = res["guard_scope_note"].as_str() {
+            text += &format!("  guard scope: {n}\n");
         }
         if let Some(a) = res.get("approval_declared").filter(|a| a.is_object()) {
             text += &format!(
