@@ -1,5 +1,6 @@
 """Client for the `withsay serve` daemon. Importing this package imports no agent framework."""
 
+from . import sessions as sessions
 from ._proto import (
     Errata,
     Erratum,

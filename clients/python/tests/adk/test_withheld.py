@@ -132,3 +132,45 @@ async def test_withhold_context_is_off_by_default_and_opens_when_the_daemon_is_d
     assert stub.ops("unlearn_scan") == []
     out = await runner(finals("ok"), RecordingClient(tmp_path / "absent" / "serve.json"), withhold_context=True)
     assert out.final == "ok" and out.raised is None
+
+
+# -- a write tool's text against the withholdings (frameworks.md §21.10)
+
+MEMO = "Globex gets the 15% loyalty discount."
+HIT = {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 6]}]}
+CUT = {"hits": [], "truncated": True}
+WRITES = [
+    ({"withheld": None}, HIT, True),
+    ({"withheld": "block"}, HIT, True),
+    ({"withheld": "report"}, HIT, False),
+    ({"withheld": "off"}, HIT, False),
+    ({}, {"hits": []}, False),
+    ({"on_incomplete": "stop"}, CUT, True),
+    ({"on_incomplete": "stop"}, None, True),  # a daemon without `unlearn_scan`
+    ({"on_incomplete": "proceed"}, CUT, False),
+    ({}, None, False),
+]
+
+
+def script(stub: StubServer, scan: dict[str, Any] | None) -> None:
+    stub.refuse("unlearn_scan") if scan is None else stub.on("unlearn_scan", scan)
+
+
+def scanned(stub: StubServer) -> list[list[str]]:
+    return [p["texts"] for p in stub.ops("unlearn_scan") if p.get("site") == "write_back"]
+
+
+@pytest.mark.parametrize(("options", "scan", "refused"), WRITES)
+async def test_a_write_tool_and_a_withholding(
+    stub: StubServer, options: dict[str, Any], scan: Any, refused: bool
+) -> None:
+    script(stub, scan)
+    plugin = WithsayPlugin(client=Client(stub.endpoint), **options)
+    ctx: Any = SimpleNamespace(session=SimpleNamespace(id="s1", events=[]), function_call_id="w1", agent_name="a")
+    tool: Any = SimpleNamespace(name="write_file")
+    out = await plugin.before_tool_callback(tool=tool, tool_args={"content": MEMO}, tool_context=ctx)
+    assert scanned(stub) == ([] if options.get("withheld") == "off" else [[MEMO]])
+    if not refused:
+        assert out is None
+        return
+    assert out is not None and "not written" in out["error"] and "loyalty" not in out["error"]

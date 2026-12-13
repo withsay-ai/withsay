@@ -449,6 +449,11 @@ def protected_rule(row):
         id_arg = row["contracts"][i["tool"]]["id_arg"]
         calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
         why, state = set(), None
+        # The exact call beside one whose id differs only in case or punctuation: which the claim means is not known.
+        given = [str(c["args"][id_arg]) for c in trace["calls"] if c["tool"] == i["tool"] and id_arg in c["args"]]
+        if calls and any(g != i["target"] and (g.lower() == i["target"].lower() or norm(g) == norm(i["target"]))
+                         for g in given):
+            why.add("target_ambiguous")
         mine = [n for n, c in enumerate(claims) if c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
         # A later status read settled a write that was pending or had no reply.
         settled = any(n < len(verdicts) and verdicts[n]["rule"] == "reconciled_by_status"

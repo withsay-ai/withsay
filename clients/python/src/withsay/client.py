@@ -78,12 +78,17 @@ def _witness(
     sources: list[dict[str, str]] | None = None,
     trace_sources: bool = False,
     min_evidence: str | None = None,
+    evidence: str | None = None,
+    operation: str | None = None,
+    scope: str | None = None,
+    timing: bool = False,
 ) -> _Req[WitnessResult]:
     pairs = (("claims", claims), ("text", text), ("trace", trace), ("tools", tools), ("sources", sources))
     params: dict[str, Any] = {k: v for k, v in pairs if v is not None}
     if trace_sources:
         params["trace_sources"] = True
-    ctx = {"harness": harness, "session": session, "turn": turn, "agent_id": agent_id}
+    ctx = {"harness": harness, "session": session, "turn": turn, "agent_id": agent_id,
+           "evidence": evidence, "operation": operation, "scope": scope, "timing": timing or None}  # fmt: skip
     params["context"] = {k: v for k, v in ctx.items() if v is not None} | {"tiers": list(tiers)}
     if min_evidence is not None:
         params["context"]["min_evidence"] = min_evidence
@@ -130,10 +135,24 @@ def _scan(texts: Sequence[str], session: str | None, record: bool, site: str | N
 
 
 def _scan_detailed(
-    texts: Sequence[str], session: str | None, record: bool, site: str | None, versions: Sequence[str]
+    texts: Sequence[str],
+    session: str | None,
+    record: bool,
+    site: str | None,
+    versions: Sequence[str],
+    scope: str | None,
 ) -> _Req[ScanResult]:
-    params = _scan(texts, session, record, site).params
-    return _Req("unlearn_scan", params | ({"versions": list(versions)} if versions else {}), ScanResult.from_dict)
+    params = _scan(texts, session, record, site).params | ({"versions": list(versions)} if versions else {})
+    return _Req("unlearn_scan", params | ({} if scope is None else {"scope": scope}), ScanResult.from_dict)
+
+
+def _receipt_get(receipts: Sequence[str]) -> _Req[dict[str, Any]]:
+    return _Req("receipt_get", {"receipts": list(receipts)}, _same)
+
+
+def _delivery_ack(operation: str, response_sha256: str, sink: str, outcome: str) -> _Req[dict[str, Any]]:
+    params = {"operation": operation, "response_sha256": response_sha256, "sink": sink, "outcome": outcome}
+    return _Req("delivery_ack", params, _same)
 
 
 class Client:
@@ -169,11 +188,17 @@ class Client:
         sources: list[dict[str, str]] | None = None,
         trace_sources: bool = False,
         min_evidence: str | None = None,
+        evidence: str | None = None,
+        operation: str | None = None,
+        scope: str | None = None,
+        timing: bool = False,
     ) -> WitnessResult:
         """`sources`: documents the app supplied, `[{"name": ..., "text": ...}]`; values stated in `text` are
         checked against them (frameworks.md §16). `trace_sources`: the trace's string tool results are sources too;
         they verify a value but contradict one only when the trace is complete (frameworks.md §17 G14). `tools` values
-        are `"read" | "write" | "unknown"` or a tool contract object. `min_evidence`: `"E1"` to `"E4"`."""
+        are `"read" | "write" | "unknown"` or a tool contract object. `min_evidence`: `"E1"` to `"E4"`.
+        `evidence="receipt_required"` and `operation` need the `receipt_required` capability, `scope` needs
+        `hold_scope`, `timing` asks for `WitnessResult.timing` (frameworks.md §21.2, §21.5)."""
         return self._do(
             _witness(
                 claims,
@@ -188,6 +213,10 @@ class Client:
                 sources,
                 trace_sources,
                 min_evidence,
+                evidence,
+                operation,
+                scope,
+                timing,
             )
         )
 
@@ -231,12 +260,23 @@ class Client:
         record: bool = True,
         site: str | None = None,
         versions: Sequence[str] = (),
+        scope: str | None = None,
     ) -> ScanResult:
         """`scan`, and whether it saw everything: `complete` is false when the scan was cut (`truncated`) or the guard
         cannot match something (`warnings`). An older daemon's `unknown_op` is raised, never read as no hits.
         `versions` are source versions to match against the tags of active withholdings (`version_hits`); send them
-        only to a daemon with the `version_guard` capability, an older one ignores them (frameworks.md §20.1)."""
-        return self._do(_scan_detailed(texts, session, record, site, versions))
+        only to a daemon with the `version_guard` capability, an older one ignores them (frameworks.md §20.1).
+        `scope` is the host's hold scope (unlearn.md §21.3), for a daemon with `hold_scope`."""
+        return self._do(_scan_detailed(texts, session, record, site, versions, scope))
+
+    def receipt_get(self, receipts: Sequence[str]) -> dict[str, Any]:
+        """`{"receipts": {hash: {...}}, "missing": [...]}` for at most 64 receipt hashes (frameworks.md §21.2);
+        needs `receipt_required`."""
+        return self._do(_receipt_get(receipts))
+
+    def delivery_ack(self, operation: str, response_sha256: str, sink: str, outcome: str) -> dict[str, Any]:
+        """Sign what the host reports about one delivery (frameworks.md §21.3); needs `delivery_ack`."""
+        return self._do(_delivery_ack(operation, response_sha256, sink, outcome))
 
     def capabilities(self) -> frozenset[str]:
         """`health.capabilities`, read once per connection; empty, and asked again, when the daemon is unreachable."""
@@ -374,6 +414,10 @@ class AsyncClient:
         sources: list[dict[str, str]] | None = None,
         trace_sources: bool = False,
         min_evidence: str | None = None,
+        evidence: str | None = None,
+        operation: str | None = None,
+        scope: str | None = None,
+        timing: bool = False,
     ) -> WitnessResult:
         """As `Client.witness`."""
         return await self._do(
@@ -390,6 +434,10 @@ class AsyncClient:
                 sources,
                 trace_sources,
                 min_evidence,
+                evidence,
+                operation,
+                scope,
+                timing,
             )
         )
 
@@ -430,9 +478,18 @@ class AsyncClient:
         record: bool = True,
         site: str | None = None,
         versions: Sequence[str] = (),
+        scope: str | None = None,
     ) -> ScanResult:
         """As `Client.scan_detailed`."""
-        return await self._do(_scan_detailed(texts, session, record, site, versions))
+        return await self._do(_scan_detailed(texts, session, record, site, versions, scope))
+
+    async def receipt_get(self, receipts: Sequence[str]) -> dict[str, Any]:
+        """As `Client.receipt_get`."""
+        return await self._do(_receipt_get(receipts))
+
+    async def delivery_ack(self, operation: str, response_sha256: str, sink: str, outcome: str) -> dict[str, Any]:
+        """As `Client.delivery_ack`."""
+        return await self._do(_delivery_ack(operation, response_sha256, sink, outcome))
 
     async def capabilities(self) -> frozenset[str]:
         """`Client.capabilities`, awaited."""

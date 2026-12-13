@@ -25,6 +25,10 @@ Checked against openai-agents 0.27.0 (offline, `agents.testing.ScriptedModel`):
   `UserError` on Responses models, so `run_verified` refuses them up front.
 Unsupported (untested): streaming (`Runner.run_streamed`) and structured `output_type` agents.
 
+An agent used as a tool (`Agent.as_tool`) is recorded as pending and the trace as partial (frameworks.md §21.9). Give it
+its own `run_config=`: with none it inherits the run's, so `run_verified`'s guardrail checks the nested agent's answer
+and not the final one.
+
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that `with_errata` appends).
 `withhold_context=True` is an option of `run_verified` only: it chains a `RunConfig.call_model_input_filter` after
@@ -44,8 +48,9 @@ Protected delivery (frameworks.md §20.2): `run_protected` is the opt-in form th
 model's answer. The host declares `Intent`s and write contracts (`effect`, `id_arg`, `done`); a write tool with a
 contract is not run for any other target, and `decision.text` is `render(items)` only when this run's own trace and
 the daemon's E3 verdicts prove every intent, else `fallback`. Not covered: a write tool with no contract (treated as
-a read), hosted tools, streaming, an action done in an earlier run, a tool result over 4,096 characters, and running
-one `operation_id` twice. Handoffs, agents used as tools and MCP servers are refused: their tools cannot be guarded.
+a read), hosted tools, streaming, an action done in an earlier run, a tool result over 4,096 characters, and, without
+an `operations` store (§21.3), running one `operation_id` twice. Handoffs, agents used as tools and MCP servers are
+refused: their tools cannot be guarded.
 """
 
 from __future__ import annotations
@@ -60,6 +65,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
+from datetime import datetime, timezone
 from functools import partial
 from typing import Any
 
@@ -80,13 +86,16 @@ try:
     )
     from agents.memory import Session
     from agents.run_config import CallModelData, ModelInputData
+
+    # Internal to the tested openai-agents: the only way to see the exception a tool's failure handler turns to text.
+    from agents.tool import resolve_function_tool_failure_error_function, set_function_tool_failure_error_function
 except ImportError as e:  # pragma: no cover
     raise ImportError(
         "withsay.openai_agents needs the openai-agents extra: pip install 'withsay[openai-agents]'"
     ) from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -99,12 +108,22 @@ from .protected import (
     FALLBACK,
     MIN_EVIDENCE,
     POLICY,
+    POLICY_2,
     Decision,
     Intent,
     Item,
+    OperationStore,
+    _call,
+    _daemon_contracts,
+    _dump,
+    _held,
+    _load,
+    _receipts,
+    _uses_options,
     check_intents,
     daemon_name,
     decide,
+    operation_of,
 )
 from .trace import TraceRecorder
 
@@ -121,15 +140,15 @@ _last: SessionMap[WitnessResult] = SessionMap()
 log = logging.getLogger("withsay")
 
 
-def last_result(session: str) -> WitnessResult | None:
+def last_result(session: str, scope: str | None = None) -> WitnessResult | None:
     """The most recent gate result for a session label (the SDK `session.session_id` under `run_verified`)."""
-    return _last.get(session)
+    return _last.get(session_key(scope, session))
 
 
-def close_session(session: str) -> None:
+def close_session(session: str, scope: str | None = None) -> None:
     """Forget the trace and the last result of one session label."""
-    _recorders.pop(session, None)
-    _last.pop(session, None)
+    _recorders.pop(session_key(scope, session), None)
+    _last.pop(session_key(scope, session), None)
 
 
 def clear_sessions() -> None:
@@ -160,13 +179,20 @@ class _State:
     gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
     min_evidence: str | None = None
     rec: TraceRecorder | None = None  # a run's own recorder, held for its whole duration
+    context: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # more `witness` members, when set
     unseen: bool = False  # calls of this session were made where no recorder saw them
+    scope: str | None = None  # the application's partition of session labels (§21.4)
+    stand: Callable[[WitnessResult], bool] | None = None  # true: release this result, do not send it back
+
+    @property
+    def key(self) -> str:
+        return session_key(self.scope, self.session)
 
     @property
     def recorder(self) -> TraceRecorder:
         if self.rec is not None:
             return self.rec
-        rec = _recorders.setdefault(self.session, TraceRecorder())
+        rec = _recorders.setdefault(self.key, TraceRecorder())
         if self.unseen:
             rec.mark_partial()
         return rec
@@ -191,6 +217,7 @@ def _state(
     context_ok: bool = False,
     on_incomplete: str | None = None,
     min_evidence: str | None = None,
+    scope: str | None = None,
 ) -> _State:
     """Validated §7.3 options. `max_retries` only matters to run_verified; `resumed` and `session` to unbound use."""
     check_policy(withheld)
@@ -205,7 +232,8 @@ def _state(
     if min_evidence not in (None, "E1", "E2", "E3", "E4"):
         raise ValueError('min_evidence must be "E1", "E2", "E3", "E4" or None')
     st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted,
-                withheld, withhold_context, on_incomplete, min_evidence=min_evidence)  # fmt: skip
+                withheld, withhold_context, on_incomplete, min_evidence=min_evidence, scope=scope)  # fmt: skip
+    session_key(scope, "")  # a scope that cannot partition is refused here, not at the first call
     if resumed or session is None:  # earlier calls unseen, or every unlabelled conversation pooled in one trace
         st.unseen = True
         st.recorder.mark_partial()
@@ -219,11 +247,9 @@ def _check_hosted(rec: TraceRecorder, agent: Agent[Any]) -> None:
         rec.mark_partial()
 
 
-async def _call(client: Client | AsyncClient, method: str, *args: Any, **kwargs: Any) -> Any:
-    fn = getattr(client, method)
-    if inspect.iscoroutinefunction(fn):
-        return await fn(*args, **kwargs)
-    return await asyncio.to_thread(fn, *args, **kwargs)
+def _delegates(tool: Tool) -> bool:
+    """`Agent.as_tool`: its result says the nested agent returned, not that the claimed effect happened."""
+    return bool(getattr(tool, "_is_agent_tool", False))
 
 
 class WithsayHooks(RunHooks[Any]):
@@ -242,6 +268,8 @@ class WithsayHooks(RunHooks[Any]):
             self._rec().mark_partial()
         else:
             self._rec().start(call_id, tool.name, getattr(context, "tool_arguments", None) or "{}")
+            if _delegates(tool):  # the nested run's calls are not in this trace (§21.9)
+                self._rec().mark_partial()
         if self.inner:
             await self.inner.on_tool_start(context, agent, tool)
 
@@ -251,7 +279,7 @@ class WithsayHooks(RunHooks[Any]):
             if isinstance(result, str) and (result.startswith("ERROR:") or result == SDK_TOOL_ERROR):
                 self._rec().end(call_id, error=result)
             else:
-                self._rec().end(call_id, result=result)
+                self._rec().end(call_id, result=result, pending=_delegates(tool))
         if self.inner:
             await self.inner.on_tool_end(context, agent, tool, result)
 
@@ -267,10 +295,16 @@ class WithsayHooks(RunHooks[Any]):
 
     async def on_agent_start(self, context: Any, agent: Agent[Any]) -> None:
         _check_hosted(self._rec(), agent)
+        if _current.get() is None:  # `run_verified` marks its own runs
+            # shortcut: a run that raises never ends its mark: the label is evicted last, and closing it leaves its
+            # next trace partial until it is closed again (§21.4).
+            self._rec()._begin_run(id(context.usage))
         if self.inner:
             await self.inner.on_agent_start(context, agent)
 
     async def on_agent_end(self, context: Any, agent: Agent[Any], output: Any) -> None:
+        if _current.get() is None:
+            self._rec()._end_run(id(context.usage))
         if self.inner:  # Python fires this before the output guardrails: it does not mean "accepted"
             await self.inner.on_agent_end(context, agent, output)
 
@@ -293,12 +327,12 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
         result: WitnessResult = await _call(
             st.client, "witness", text=output if isinstance(output, str) else str(output),
             trace=st.recorder.snapshot(), tools=st.tools, harness=HARNESS, session=st.session, turn=st.turn,
-            tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}),
+            tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}), **st.context,
         )  # fmt: skip
     except WithsayError as e:
         fail_open(e, strict=st.strict)
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
-    _last[st.session] = result = gated(result, st.withheld)
+    _last[st.key] = result = gated(result, st.withheld)
     if why := await _why(st.client, result, st.on_incomplete):
         if result.instruction is None:
             result = dataclasses.replace(
@@ -306,8 +340,9 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
                 instruction=f"the check of this answer was cut or unavailable: {why}; "
                 "it is held until the check completes",
             )
-        _last[st.session] = result
+        _last[st.key] = result
     trip = result.instruction is not None and (not st.final or st.on_exhausted == "raise" or bool(why))
+    trip = trip and not (st.stand is not None and st.stand(result))
     return GuardrailFunctionOutput(output_info=result, tripwire_triggered=trip)
 
 
@@ -410,19 +445,19 @@ report_completion = FunctionTool(
 _RUN_GUARD = withsay_guardrail()  # run-level instance used by run_verified; it always reads the bound state
 
 
-async def _session_recorder(label: str, session: Session) -> TraceRecorder:
-    """The recorder `label` accumulates across runs, made on first use: partial when the session already has history
+async def _session_recorder(key: str, session: Session) -> TraceRecorder:
+    """The recorder `key` accumulates across runs, made on first use: partial when the session already has history
     from before it, or an earlier recorder of the label was evicted."""
-    rec = _recorders.get(label)
-    if rec is None:
-        rec = TraceRecorder()
-        _recorders[label] = rec  # partial already if this label's recorder was evicted
-        try:
-            if await session.get_items(limit=1):
-                rec.mark_partial()  # history from before withsay was attached
-        except BaseException:
-            rec.mark_partial()  # nothing says there is none
-            raise
+    rec = _recorders.get(key)
+    if rec is not None:
+        return rec
+    history = True  # a read that fails does not say there is none
+    try:
+        history = bool(await session.get_items(limit=1))
+    finally:  # stored only now: a run that finds it must find the answer in it
+        rec = _recorders.setdefault(key, TraceRecorder())
+        if history:
+            rec.mark_partial()
     return rec
 
 
@@ -444,7 +479,10 @@ async def run_verified(
     withhold_context: bool = False,
     on_incomplete: str | None = None,
     min_evidence: str | None = None,
+    scope: str | None = None,
     _recorder: TraceRecorder | None = None,
+    _context: Mapping[str, Any] | None = None,
+    _stand: Callable[[WitnessResult], bool] | None = None,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -453,7 +491,8 @@ async def run_verified(
     `session_id` is the withsay session. Remaining keyword arguments go to `Runner.run`. On exhaustion the
     last answer is released (`on_exhausted="allow"`, the erratum stays active) or `WithsayContradicted` is
     raised (`"raise"`); an answer held by `on_incomplete="stop"` raises `WithsayIncomplete`
-    instead. The last result is `last_result(session.session_id)`.
+    instead. The last result is `last_result(session.session_id)`. `scope` partitions session labels inside this
+    process (§21.4); pass it to `last_result` and `close_session` too.
     """
     if bad := [k for k in _SERVER_MANAGED if runner_kwargs.get(k)]:
         raise ValueError(f"run_verified needs a local Session; {bad[0]} keeps rejected answers server-side")
@@ -462,15 +501,17 @@ async def run_verified(
     st = _state(client=client, session=session.session_id, tiers=tiers, tools=tools, strict=strict,
                 errata_scope=errata_scope, on_exhausted=on_exhausted, withheld=withheld,
                 withhold_context=withhold_context, context_ok=True, on_incomplete=on_incomplete,
-                min_evidence=min_evidence)  # fmt: skip
+                min_evidence=min_evidence, scope=scope)  # fmt: skip
     st.turn = uuid.uuid4().hex
-    st.rec = _recorder if _recorder is not None else await _session_recorder(st.session, session)
+    st.rec = _recorder if _recorder is not None else await _session_recorder(st.key, session)
+    st.context, st.stand = _context or {}, _stand
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
         cfg = dataclasses.replace(cfg, call_model_input_filter=_context_filter(st, cfg.call_model_input_filter))
     run_hooks = hooks if isinstance(hooks, WithsayHooks) else WithsayHooks(hooks)
-    token = _current.set(st)
+    token, run = _current.set(st), object()
+    st.rec._begin_run(run)
     try:
         for attempt in range(max_retries + 1):
             st.final, st.gated = attempt == max_retries, False
@@ -487,12 +528,14 @@ async def run_verified(
                     raise WithsayContradicted(result) from e
                 input = result.instruction  # the session already holds this attempt's tool calls
     finally:
+        st.rec._end_run(run)
         _current.reset(token)
     raise AssertionError("unreachable")  # pragma: no cover
 
 
 _NEEDED = ("tool_contracts", "min_evidence", "evidence_levels")
 _REFUSAL = "ERROR: withsay: this target is not authorised for the operation"
+_REFUSAL_PARAMS = "ERROR: withsay: these arguments are not the approved ones for the operation"
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -502,18 +545,79 @@ def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def _guard(tool: FunctionTool, id_arg: str, targets: set[str], refused: list[tuple[str, str]]) -> FunctionTool:
-    """`tool` that runs only when `id_arg` is a string naming one of `targets`."""
+def _same_json(a: Any, b: Any) -> bool:
+    """JSON equality: numbers as parsed, and a boolean is not a number."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, dict) or isinstance(b, Mapping):
+        return (isinstance(a, dict) and isinstance(b, Mapping) and a.keys() == b.keys()
+                and all(_same_json(v, b[k]) for k, v in a.items()))  # fmt: skip
+    if isinstance(a, list) or isinstance(b, (list, tuple)):
+        return (isinstance(a, list) and isinstance(b, (list, tuple)) and len(a) == len(b)
+                and all(map(_same_json, a, b)))  # fmt: skip
+    return bool(a == b)
+
+
+def _is_timeout(err: BaseException) -> bool:
+    """`TimeoutError`, or a library's own (`ReadTimeout`, `TimeoutException`, ...)."""
+    return any("Timeout" in c.__name__ for c in type(err).__mro__)
+
+
+def _noting_timeouts(tool: FunctionTool, note: Callable[[str], None]) -> Callable[[Any, str], Awaitable[Any]]:
+    """`tool.on_invoke_tool` that reports the call id of a call that got no reply, however it ended: the tool raised
+    a timeout, its failure handler turned that into text, or the SDK's own `timeout` cancelled it."""
+    handler = resolve_function_tool_failure_error_function(tool)
+    if handler is not None:
+
+        def noting(ctx: Any, err: Exception) -> Any:
+            if _is_timeout(err):
+                note(ctx.tool_call_id)
+            return handler(ctx, err)
+
+        tool = set_function_tool_failure_error_function(dataclasses.replace(tool), noting)
+
+    async def invoke(ctx: Any, raw: str) -> Any:
+        try:
+            return await tool.on_invoke_tool(ctx, raw)
+        except BaseException as e:
+            if isinstance(e, asyncio.CancelledError) or _is_timeout(e):
+                note(ctx.tool_call_id)
+            raise
+
+    return invoke
+
+
+def _guard(
+    tool: FunctionTool,
+    id_arg: str,
+    idempotency_arg: str | None,
+    targets: Mapping[str, Intent],
+    refused: list[tuple[str, str]],
+    mismatched: list[str],
+    note: Callable[[str], None] | None,
+) -> FunctionTool:
+    """`tool` that runs only when `id_arg` is a string naming one of `targets` and, where its intent has `params`,
+    the other arguments are those. `idempotency_arg` is set to the intent's operation id."""
+    call = tool.on_invoke_tool if note is None else _noting_timeouts(tool, note)
 
     async def guarded(ctx: Any, raw: str) -> Any:
         try:
-            value = json.loads(raw, object_pairs_hook=_unique)[id_arg]
+            args = json.loads(raw, object_pairs_hook=_unique)
+            value = args[id_arg]
         except (ValueError, TypeError, KeyError, RecursionError):
             value = None
-        if not (isinstance(value, str) and value in targets):
+        intent = targets.get(value) if isinstance(value, str) else None
+        if intent is None:
             refused.append((tool.name, value if isinstance(value, str) else json.dumps(value)))
             return _REFUSAL
-        return await tool.on_invoke_tool(ctx, raw)
+        if intent.params is not None:
+            given = {k: v for k, v in args.items() if k not in (id_arg, idempotency_arg)}
+            if not _same_json(given, intent.params):
+                mismatched.append(tool.name)
+                return _REFUSAL_PARAMS
+        if idempotency_arg is not None:
+            raw = json.dumps({**args, idempotency_arg: intent.operation_id})
+        return await call(ctx, raw)
 
     return dataclasses.replace(tool, on_invoke_tool=guarded)
 
@@ -523,6 +627,8 @@ def _guarded_agent(
     intents: Sequence[Intent],
     contracts: Mapping[str, Mapping[str, Any]],
     refused: list[tuple[str, str]],
+    mismatched: list[str],
+    note: Callable[[str], None] | None,
 ) -> Agent[Any]:
     """A clone of `agent` whose write tools are guarded; `ValueError` when a tool could get past the guard."""
     if agent.handoffs:
@@ -543,16 +649,90 @@ def _guarded_agent(
             raise ValueError(f"write contract {name!r} must name exactly one FunctionTool of the agent")
         tool = tools[found[0]]
         assert isinstance(tool, FunctionTool)
-        targets = {i.target for i in intents if i.tool == name}
-        tools[found[0]] = _guard(tool, contract["id_arg"], targets, refused)
+        targets = {i.target: i for i in intents if i.tool == name}
+        tools[found[0]] = _guard(tool, contract["id_arg"], contract.get("idempotency_arg"), targets, refused,
+                                 mismatched, note)  # fmt: skip
     return agent.clone(tools=tools)
 
 
-def _blocked(intents: Sequence[Intent], reason: str, fallback: str) -> Decision:
+def _blocked(intents: Sequence[Intent], reason: str, fallback: str, evidence: str, policy: str) -> Decision:
     """A hold made before the model ran."""
     items = tuple(Item(i, "not_attempted", (reason,), None, None) for i in intents)
     digest = hashlib.sha256(fallback.encode()).hexdigest()
-    return Decision("hold", (reason,), fallback, items, None, None, POLICY, digest)
+    return Decision("hold", (reason,), fallback, items, None, None, policy, digest, evidence)
+
+
+def _check_options(
+    agent: Agent[Any],
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    evidence: str,
+    classify: str,
+    operations: OperationStore | None,
+    assurance: str,
+) -> None:
+    """`ValueError` for the options of §21.2 and §21.3, before anything runs."""
+    if evidence not in ("observational", "receipt_required"):
+        raise ValueError('evidence must be "observational" or "receipt_required"')
+    if classify not in ("declared", "all"):
+        raise ValueError('classify must be "declared" or "all"')
+    if assurance not in ("standard", "high"):
+        raise ValueError('assurance must be "standard" or "high"')
+    if assurance == "high":
+        missing = [name for name, ok in (
+            ('classify="all"', classify == "all"),
+            ('evidence="receipt_required"', evidence == "receipt_required"),
+            ("operations", operations is not None),
+            ("params on every intent", all(i.params is not None for i in intents)),
+        ) if not ok]  # fmt: skip
+        if missing:
+            raise ValueError(f'assurance="high" needs {", ".join(missing)}')
+    if classify == "all" and (undeclared := [
+        t.name for t in agent.tools
+        if t.name != REPORT_COMPLETION_NAME and contracts.get(t.name, {}).get("effect") not in ("read", "write")
+    ]):  # fmt: skip
+        raise ValueError(f'classify="all" needs effect "read" or "write" for every tool; not: {", ".join(undeclared)}')
+    if operations is not None and len({i.operation_id for i in intents}) != len(intents):
+        raise ValueError("with an operation store every intent needs its own operation_id")
+
+
+def _final(decision: Decision) -> bool:
+    """Whether the run of these operations is over: nothing in it may still happen."""
+    open_item = any(i.state in ("pending", "unknown") for i in decision.items)
+    return decision.status in ("deliver", "corrected") or (decision.status == "hold" and not open_item)
+
+
+def _finish(operations: OperationStore, intents: Sequence[Intent], decision: Decision) -> None:
+    if not _final(decision):
+        return
+    text = _dump(decision)
+    for i in intents:
+        try:
+            operations.finish(i.operation_id, i.digest, text)
+        except Exception as e:  # the decision stands; the operation stays in flight, so it does not run again
+            log.warning("withsay: could not record operation %r as done: %s", i.operation_id, e)
+
+
+def _begin(
+    operations: OperationStore, intents: Sequence[Intent], blocked: Callable[[str], Decision]
+) -> Decision | None:
+    """None when every operation is new and the run may start; else the decision to return without running."""
+    states = [(i, operations.begin(i.operation_id, i.digest)) for i in intents]
+    found = {state for _, state in states}
+    if found == {"new"}:
+        return None
+    if found == {"done"}:
+        stored = {operations.get(i.operation_id) for i in intents}
+        if len(stored) == 1 and (text := stored.pop()) is not None:
+            decision = _load(text)
+            if sorted(i.intent.digest for i in decision.items) == sorted(i.digest for i in intents):
+                return decision
+    if "in_flight" in found and "conflict" not in found:
+        return dataclasses.replace(blocked("operation_in_flight"), status="pending")
+    # Also a mix of done and new: the run would repeat what is done.
+    held = blocked("operation_conflict")
+    _finish(operations, [i for i, state in states if state == "new"], held)
+    return held
 
 
 async def run_protected(
@@ -568,9 +748,25 @@ async def run_protected(
     max_retries: int = 2,
     run_config: RunConfig | None = None,
     hooks: RunHooks[Any] | None = None,
+    evidence: str = "observational",
+    classify: str = "declared",
+    operations: OperationStore | None = None,
+    assurance: str = "standard",
+    scope: str | None = None,
     **runner_kwargs: Any,
 ) -> Decision:
     """`run_verified` behind a delivery decision (§20.2): show `decision.text` and nothing else the model said.
+    `evidence="receipt_required"` (§21.2) delivers only when every verdict was recorded and signed for this run; a
+    hold with `recording_failed` is settled with `withsay.protected.reconcile_evidence`, without running again.
+
+    The options of §21.3, each off by default: an intent's `params` and a contract's `idempotency_arg` bind the
+    write's arguments; `classify="all"` wants every tool declared "read" or "write"; `operations` runs an operation id
+    once (a finished one returns its stored decision, `replayed=True`); a contract's `status` lets
+    `resolve_pending` settle a pending or lost write; `assurance="high"` requires all of the first four.
+
+    With any of these options, an answer is not sent back to the model while a write is neither proved nor known to
+    have failed: the decision holds it instead. Without them the send-back is `run_verified`'s, and a model told that
+    a timed-out write failed may write again.
 
     `ValueError` for options under which the gate could not hold. An error that is not a `WithsayError` (the model,
     a tool that raises without a failure handler, `max_turns`) propagates, and nothing is to be delivered.
@@ -578,49 +774,92 @@ async def run_protected(
     contracts = {k: dict(v) if isinstance(v, Mapping) else v for k, v in contracts.items()}
     intents = tuple(intents)
     check_intents(intents, contracts)
+    _check_options(agent, intents, contracts, evidence, classify, operations, assurance)
     if not isinstance(input, (str, list)):  # a RunState resumes calls with the tools it was stopped with
         raise ValueError("run_protected takes a string or a list of input items")
+    if bad := [k for k in _SERVER_MANAGED if runner_kwargs.get(k)]:  # `run_verified`'s, before an operation begins
+        raise ValueError(f"run_verified needs a local Session; {bad[0]} keeps rejected answers server-side")
+    check_policy(runner_kwargs.get("withheld"))
+    session_key(scope, "")
+    opted = (evidence != "observational" or classify == "all" or operations is not None or assurance == "high"
+             or _uses_options(intents, contracts))  # fmt: skip
+    policy = POLICY_2 if opted else POLICY
     refused: list[tuple[str, str]] = []
-    clone = _guarded_agent(agent, intents, contracts, refused)
+    mismatched: list[str] = []
+    recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
+    clone = _guarded_agent(agent, intents, contracts, refused, mismatched, recorder.mark_ambiguous if opted else None)
     client = client or Client()
+    blocked = partial(_blocked, intents, fallback=fallback, evidence=evidence, policy=policy)
     try:
         have = (await _call(client, "health")).get("capabilities") or []
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return _blocked(intents, "witness_unavailable", fallback)
-    if missing := [c for c in _NEEDED if c not in have]:
+        return dataclasses.replace(blocked("witness_unavailable"), retry_after_ms=e.retry_after_ms)
+    needed = (*_NEEDED, "receipt_required") if evidence == "receipt_required" else _NEEDED
+    if missing := [c for c in needed if c not in have]:
         log.warning("withsay: the daemon lacks %s; the answer is held", ", ".join(missing))
-        return _blocked(intents, "capability_missing", fallback)
+        return blocked("capability_missing")
 
-    recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
-    decision = partial(decide, intents, contracts, render=render, fallback=fallback, refused=refused)
     # Taken before the run writes to the session, so that its own items do not count as unrecorded history.
-    shared = None if session is None else await _session_recorder(session.session_id or "default", session)
+    key = session_key(scope, "default" if session is None else session.session_id or "default")
+    shared = None if session is None else await _session_recorder(key, session)
+    session = session if session is not None else SQLiteSession(uuid.uuid4().hex)
+    label = session.session_id or "default"  # what `run_verified` sends to `witness`
+    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # as the daemon writes it
+    context = {} if evidence == "observational" else {"evidence": evidence, "operation": operation_of(intents)}
+    tools = _daemon_contracts(contracts, have)
+    if operations is not None and (stored := _begin(operations, intents, blocked)) is not None:
+        return stored
+
+    def may_have_written(result: WitnessResult) -> bool:
+        """Whether a write is neither proved nor known to have failed: asking the model to fix its answer then invites
+        it to write again, so the result goes to `decide` as it is (§21.3)."""
+        made = decide(intents, contracts, recorder.snapshot(), result, render=lambda _: "", refused=refused)
+        return any(i.state in ("pending", "unknown") for i in made.items)
+
+    async def decision(result: WitnessResult | None, **kwargs: Any) -> Decision:
+        receipts = None if evidence == "observational" else await _receipts(client, result)
+        made = decide(intents, contracts, recorder.snapshot(), result, render=render, fallback=fallback,
+                      refused=refused, evidence=evidence, receipts=receipts, started_at=started_at,
+                      session=label, **kwargs)  # fmt: skip
+        made = _held(dataclasses.replace(made, policy=policy), {"params_not_authorized"} if mismatched else set(),
+                     fallback)  # fmt: skip
+        return made
+
+    async def settled(result: WitnessResult | None, *, unresolved: bool = False, **kwargs: Any) -> Decision:
+        made = await decision(result, **kwargs)
+        made = _held(made, {"check_incomplete"} if unresolved else set(), fallback)
+        if operations is not None:
+            _finish(operations, intents, made)
+        return made
+
+    running = object()
+    if shared is not None:
+        shared._begin_run(running)
     try:
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
-            max_retries=max_retries, tools=contracts, strict=True, on_exhausted="raise", on_incomplete="stop",
-            min_evidence=MIN_EVIDENCE, _recorder=recorder, **runner_kwargs,
+            max_retries=max_retries, tools=tools, strict=True, on_exhausted="raise", on_incomplete="stop",
+            min_evidence=MIN_EVIDENCE, scope=scope, _recorder=recorder, _context=context,
+            _stand=may_have_written if opted else None, **runner_kwargs,
         )  # fmt: skip
     except WithsayContradicted as e:
-        return decision(recorder.snapshot(), e.result, exhausted=True)
+        return await settled(e.result, exhausted=True)
     except WithsayIncomplete as e:
         tripped = getattr(e.__cause__, "guardrail_result", None)
-        held = decision(recorder.snapshot(), tripped.output.output_info if tripped else None)
-        reasons = tuple(sorted({*held.reasons, "check_incomplete"}))
-        digest = hashlib.sha256(fallback.encode()).hexdigest()
-        return dataclasses.replace(held, status="hold", reasons=reasons, text=fallback, response_sha256=digest)
+        return await settled(tripped.output.output_info if tripped else None, unresolved=True)
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return decision(recorder.snapshot(), None)
+        return dataclasses.replace(await settled(None), retry_after_ms=e.retry_after_ms)
     finally:
         if shared is not None:  # a later `run_verified` turn must know these calls were made, however this run ended
             shared._absorb(recorder)
+            shared._end_run(running)
     # The gate's result of this run only; none when the run stopped before the guardrail (a tool awaiting approval).
     seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
     result = next((r for r in seen if isinstance(r, WitnessResult)), None)
     final = None if run.final_output is None else str(run.final_output)
-    return decision(recorder.snapshot(), result, candidate=final)
+    return await settled(result, candidate=final)
 
 
 __all__ = [
