@@ -384,8 +384,8 @@ def _like_the_daemon(reply: dict[str, Any]) -> Callable[[dict[str, Any]], dict[s
 
     def handler(p: dict[str, Any]) -> dict[str, Any]:
         versions = p.get("versions", [])
-        if len(versions) > 64 or any(not 1 <= len(v.encode()) <= 512 for v in versions):
-            raise WithsayError("bad_request", "params.versions: at most 64 strings of 1 to 512 bytes")
+        if len(versions) > 64 or any(not 1 <= len(v.encode()) <= 4096 for v in versions):
+            raise WithsayError("bad_request", "params.versions: at most 64 strings of 1 to 4096 bytes")
         return reply
 
     return handler
@@ -394,12 +394,12 @@ def _like_the_daemon(reply: dict[str, Any]) -> Callable[[dict[str, Any]], dict[s
 @pytest.mark.parametrize(
     ("versions", "sent"),
     [
-        (("é" * 257,), None),  # 514 bytes
+        (("é" * 2049,), None),  # 4098 bytes
         (("",), None),
-        (("é" * 257, "doc@v1"), ["doc@v1"]),
+        (("é" * 2049, "doc@v1"), ["doc@v1"]),
         (tuple(f"doc@v{i}" for i in range(65)), [f"doc@v{i}" for i in range(64)]),
     ],
-    ids=["513-bytes", "empty", "one-of-two", "65-versions"],
+    ids=["4098-bytes", "empty", "one-of-two", "65-versions"],
 )
 def test_a_version_the_daemon_would_reject_does_not_cost_the_text_check(
     versions: tuple[str, ...], sent: list[str] | None

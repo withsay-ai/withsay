@@ -14,6 +14,7 @@ from withsay.unlearn import Subject, apply, plan, restore
 
 if TYPE_CHECKING:
     from tests.langgraph_store.conftest import FakeStore
+    from withsay._strike import OnIncomplete
 
 NS = ("memories", "u1")
 FACT = "Per the memo we apply the 15% loyalty discount for Globex to this renewal."
@@ -57,3 +58,28 @@ def test_a_write_tagged_with_a_withheld_version_is_refused(store: FakeStore, cli
     assert restore(client, applied.id, [c]).status == "restored"
     c.put(NS, "k3", tagged)
     assert store.value(NS, "k3") == tagged
+
+
+@pytest.mark.parametrize("on_incomplete", ["proceed", "stop"])
+@pytest.mark.parametrize(
+    ("tag", "text"),
+    [
+        ("https://wiki.example/doc?q=" + "a" * 600, "Renewal terms follow the pricing memo."),  # 627 bytes
+        ("globex-pricing@v1", "x " * 2_300_000),  # over the 4 MiB one scan takes
+        ("globex-pricing@v1", "x " * 4_500_000),  # over the 8 MiB one request takes
+    ],
+    ids=["long-tag", "text-over-4MiB", "text-over-8MiB"],
+)
+def test_a_withheld_version_is_refused_whatever_its_size_or_the_text(
+    store: FakeStore, client: Client, tag: str, text: str, on_incomplete: OnIncomplete
+) -> None:
+    c = LangGraphStoreConnector(store, namespace=NS, text_key="data.text", session=None, client=client,
+                                on_incomplete=on_incomplete)  # fmt: skip
+    subject = Subject(id="globex-pricing", text=FACT, markers=[MARKER], tags=[tag])
+    applied = apply(client, plan(client, subject, [c]), [c])
+    try:
+        with pytest.raises(WithsayStruck) as refused:
+            c.put(NS, "k3", {"data": {"text": text}, "source_version": tag})
+        assert refused.value.withheld_id == applied.id and (NS, "k3") not in store.data
+    finally:
+        restore(client, applied.id, [c], release_only=True)

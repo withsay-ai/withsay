@@ -156,14 +156,25 @@ export function versionsOf(meta: Readonly<Record<string, unknown>>): [readonly s
 }
 
 /** What the daemon accepts; one version outside it would fail the whole scan, the text check with it. */
-const sendable = (v: string): boolean => v !== '' && Buffer.byteLength(v) <= 512 && !/\p{Surrogate}/u.test(v);
+const sendable = (v: string): boolean => v !== '' && Buffer.byteLength(v) <= 4096 && !/\p{Surrogate}/u.test(v);
+
+/** The withholding that holds one of `versions`, asked without the text; null when none does or none can say. */
+async function versionHeld(client: Client, versions: string[], session: string | null): Promise<string | null> {
+  try {
+    if (!(await client.capabilities()).has('version_guard')) return null;
+    return (await client.scanDetailed([], { session, site: 'write_back', versions })).versionHits[0]?.id ?? null;
+  } catch (e) {
+    if (e instanceof WithsayError) return null;
+    throw e;
+  }
+}
 
 /**
  * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content, or a
  * source version that an active withholding holds (`withheldId` is then set). A daemon failure fails open (one warning
  * per process) unless `strict`; a daemon that does not know `unlearn_scan` has nothing withheld, so the scan is skipped.
- * Under `onIncomplete: 'stop'` (and not `strict`) a daemon failure, `unknown_op`, a cut scan, a scan warning or a version
- * that could not be checked rejects with `WithsayIncomplete` instead. Resolves to the guard's generation, if known.
+ * Under `onIncomplete: 'stop'` an `unknown_op`, a cut scan, a scan warning or a version that could not be checked
+ * rejects with `WithsayIncomplete`, and so does a daemon failure unless `strict`, which rejects with the failure itself. Resolves to the guard's generation, if known.
  */
 export async function refuse(
   client: Client,
@@ -173,21 +184,21 @@ export async function refuse(
   onIncomplete?: OnIncomplete,
   opts: { versions?: readonly string[]; malformedVersion?: boolean } = {},
 ): Promise<number | undefined> {
-  const stop = !strict && (await stopOnIncomplete(client, onIncomplete));
+  const stop = await stopOnIncomplete(client, onIncomplete);
   const all = [...texts]; // read once: callers pass generators
   const versions = opts.versions ?? [];
   let hit: Erratum | null = null;
   let withheld: string | null = null;
   let generation: number | undefined;
   const why: string[] = opts.malformedVersion ? ['source_version is not a string'] : [];
+  let sent = versions.filter(sendable).slice(0, 64);
+  if (sent.length < versions.length) why.push('source_version not sent: the daemon takes at most 64 of 1 to 4096 bytes');
   try {
     for (const text of all) {
       if ((hit = await client.reasserts(text, session)) !== null) break;
     }
     // Scanned even when no version can be sent: a daemon that is down must still raise under `strict`.
     if (hit === null && (all.length > 0 || versions.length > 0)) {
-      let sent = versions.filter(sendable).slice(0, 64);
-      if (sent.length < versions.length) why.push('source_version not sent: the daemon takes at most 64 of 1 to 512 bytes');
       if (sent.length > 0 && !(await client.capabilities()).has('version_guard')) {
         why.push('the daemon cannot check source versions');
         sent = [];
@@ -204,8 +215,15 @@ export async function refuse(
       }
     }
   } catch (e) {
-    if (stop && e instanceof WithsayError) throw new WithsayIncomplete(`daemon error: ${e.message}`);
-    failOpen(e, strict);
+    // A text too large for one scan (4 MiB) or one request (8 MiB) refuses the whole check: still ask about the
+    // versions alone. The text stays unchecked, so this error then stands.
+    if (hit === null && all.length > 0 && sent.length > 0 && e instanceof WithsayError && (e.code === 'bad_request' || e.code === 'too_large')) {
+      withheld = await versionHeld(client, sent, session);
+    }
+    if (withheld === null) {
+      if (stop && !strict && e instanceof WithsayError) throw new WithsayIncomplete(`daemon error: ${e.message}`);
+      failOpen(e, strict);
+    }
   }
   if (hit !== null) throw new WithsayStruck(hit);
   if (withheld !== null) throw forWithheld(withheld);

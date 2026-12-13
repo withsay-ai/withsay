@@ -125,22 +125,39 @@ describe('refuse with source versions', () => {
 
   test('a version the daemon would reject is not sent, so it cannot switch the text check off', async () => {
     const marker: Handler = (p) => {
-      if (p.versions && (p.versions.length > 64 || p.versions.some((v: string) => Buffer.byteLength(v) > 512 || /\p{Surrogate}/u.test(v)))) throw new WithsayError('bad_request', 'params.versions: at most 64 strings of 1 to 512 bytes');
+      if (p.versions && (p.versions.length > 64 || p.versions.some((v: string) => Buffer.byteLength(v) > 4096 || /\p{Surrogate}/u.test(v)))) throw new WithsayError('bad_request', 'params.versions: at most 64 strings of 1 to 4096 bytes');
       return { hits: [{ text: 0, id: 'W-0042', marker: 0, range: [0, 6] }] };
     };
     await withStub({ unlearn_scan: marker }, async (client) => {
-      for (const versions of [['é'.repeat(257)], ['\ud800'], Array<string>(65).fill('p')]) {
+      for (const versions of [['é'.repeat(2049)], ['\ud800'], Array<string>(65).fill('p')]) {
         await assert.rejects(refuse(client, ['secret'], null, false, 'proceed', { versions }), struck('W-0042'));
       }
     });
     await withStub({}, async (client) => {
-      await assert.rejects(refuse(client, [], null, false, 'stop', { versions: ['é'.repeat(257)] }), incomplete(/source_version not sent/));
+      await assert.rejects(refuse(client, [], null, false, 'stop', { versions: ['é'.repeat(2049)] }), incomplete(/source_version not sent/));
     });
     // The ones the daemon takes are still checked, as in the Python client.
     await withStub({ unlearn_scan: () => hit }, async (client, stub) => {
-      await assert.rejects(refuse(client, [], null, false, 'proceed', { versions: ['é'.repeat(257), 'p@v1'] }), struck('W-0042'));
+      await assert.rejects(refuse(client, [], null, false, 'proceed', { versions: ['é'.repeat(2049), 'p@v1'] }), struck('W-0042'));
       assert.deepEqual(scans(stub).map((p) => p.versions), [['p@v1']]);
     });
+  });
+
+  test('strict with stop holds what could not be checked', async () => {
+    await withStub(
+      {},
+      async (client) => {
+        await assert.rejects(refuse(client, ['a'], null, true, 'stop', { versions: ['p@v1'] }), incomplete(/cannot check source versions/));
+      },
+      ['reasserts_all'],
+    );
+    await withStub({}, async (client) => {
+      await assert.rejects(refuse(client, ['a'], null, true, 'stop', { malformedVersion: true }), incomplete(/not a string/));
+      await assert.rejects(refuse(client, ['a'], null, true, 'stop', { versions: ['é'.repeat(2049)] }), incomplete(/source_version not sent/));
+    });
+    // A daemon failure under strict is still the daemon's own error.
+    const down = new Client({ endpoint: '/nonexistent/serve.json' });
+    await assert.rejects(refuse(down, ['a'], null, true, 'stop', { versions: ['p@v1'] }), WithsayUnavailable);
   });
 
   test('daemon down: strict raises, stop holds, the default admits, also for a version with no text', async () => {
@@ -179,6 +196,14 @@ describe('the version guard against a real daemon', () => {
       await U.apply(client, await U.plan(client, { id: 'globex-pricing', text: `The ${marker} applies.`, markers: [marker], tags: ['globex-pricing@v1'] }));
       await assert.rejects(refuse(client, [], null, false, 'stop', { versions: ['globex-pricing@v1'] }), WithsayStruck);
       await refuse(client, ['unrelated'], null, false, 'stop', { versions: ['globex-pricing@v2'] });
+      // Whatever the tag's length, and also for a text too large for one scan (4 MiB) or one request (8 MiB).
+      const long = 'https://wiki.example/doc?q=' + 'a'.repeat(600);
+      await U.apply(client, await U.plan(client, { id: 'long-tag', text: `The ${marker} applies.`, markers: [marker], tags: [long] }));
+      for (const mode of ['proceed', 'stop'] as const) {
+        for (const [versions, text] of [[[long], 'clean'], [['globex-pricing@v1'], 'x '.repeat(2_300_000)], [['globex-pricing@v1'], 'x '.repeat(4_500_000)]] as const) {
+          await assert.rejects(refuse(client, [text], null, false, mode, { versions }), WithsayStruck, `${mode} ${text.length}`);
+        }
+      }
     } finally {
       await client.close();
       await daemon.close();

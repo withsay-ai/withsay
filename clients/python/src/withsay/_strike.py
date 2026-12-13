@@ -8,6 +8,7 @@ these, so the marker is the same byte for byte in every store and in both client
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import dataclasses
 import hashlib
 import inspect
@@ -31,8 +32,8 @@ META_CORRECTIONS = "withsay_corrections"  # [{"erratum_id", "receipt"}] in id or
 OnIncomplete = Literal["proceed", "stop"]
 LEGACY_NOTE = "correction line not checked: this daemon cannot return a withdrawn correction"
 ONE_NOTE = "this daemon returns one correction per item"
-# `unlearn_scan` takes at most 64 versions of 1 to 512 bytes; anything else fails the whole request, text check and all
-MAX_VERSIONS, MAX_VERSION_BYTES = 64, 512
+# `unlearn_scan` takes at most 64 versions of 1 to 4096 bytes; anything else fails the whole request, text check and all
+MAX_VERSIONS, MAX_VERSION_BYTES = 64, 4096
 
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
@@ -317,9 +318,14 @@ def refuse(
                 generation = scan.generation
                 unresolved += ["guard scan was cut"] * scan.truncated + [f"guard warning: {w}" for w in scan.warnings]
     except WithsayError as e:
-        if stop:
-            raise WithsayIncomplete(f"check did not run: {why(e)}") from e
-        fail_open(e, strict=strict)
+        # A text too large for one scan (4 MiB) or one request (8 MiB) refuses the whole check: still ask about the
+        # versions alone. The text stays unchecked, so this error then stands.
+        if hit is None and texts and sent and e.code in ("bad_request", "too_large"):
+            withheld = _version_held(client, sent, session)
+        if withheld is None:
+            if stop:
+                raise WithsayIncomplete(f"check did not run: {why(e)}") from e
+            fail_open(e, strict=strict)
     if hit is not None:
         raise WithsayStruck(hit)
     if withheld is not None:
@@ -327,6 +333,15 @@ def refuse(
     if stop and unresolved:
         raise WithsayIncomplete("; ".join(unresolved))
     return generation
+
+
+def _version_held(client: Client, versions: Sequence[str], session: str | None) -> str | None:
+    """The withholding that holds one of `versions`, asked without the text; None when none does or none can say."""
+    with contextlib.suppress(WithsayError):
+        if "version_guard" in client.capabilities():
+            hits = client.scan_detailed([], session=session, site="write_back", versions=versions).version_hits
+            return hits[0].id if hits else None
+    return None
 
 
 def versions_of(meta: Any) -> tuple[tuple[str, ...], bool]:
