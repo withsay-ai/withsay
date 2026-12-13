@@ -83,6 +83,12 @@ test('openai-agents: 100,000 session labels keep 1,024; a reused evicted label i
   // Only a label that may have been evicted: a session nobody has seen is still whole, so its claims can be contradicted.
   await run('brand-new');
   assert.equal(client.sent!.coverage, 'full');
+  // The same holds under runVerified, whatever the session's own history says.
+  for (const [sessionId, coverage] of [['s1', 'partial'], ['another-new', 'full']] as const) {
+    const agent = new Agent({ name: 'a', model: new ScriptedModel([[assistantMessage('ok')]]) });
+    await runVerified(agent, 'go', { client, onIncomplete: 'proceed', session: new MemorySession({ sessionId }) });
+    assert.equal(client.sent!.coverage, coverage, sessionId);
+  }
   closeSession('first');
   assert.equal(lastResult('first'), undefined);
   assert.ok(lastResult('s99999'));

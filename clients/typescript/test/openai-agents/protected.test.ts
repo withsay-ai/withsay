@@ -2,9 +2,9 @@
 // daemon with a scripted model, then the holds that need no daemon.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { Agent, handoff, MemorySession, setTracingDisabled, tool } from '@openai/agents';
+import { Agent, handoff, MemorySession, setTracingDisabled, tool, webSearchTool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
-import { Client, Intent, WithsayContradicted, type Item } from 'withsay';
+import { Client, Intent, WithsayContradicted, type Item, type WitnessParams } from 'withsay';
 import { reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
 import { Daemon, StubServer } from 'withsay/testing';
 
@@ -174,6 +174,86 @@ describe('runProtected against a real daemon', { skip: real }, () => {
       [assistantMessage(s.text)],
     ]);
     assert.equal((await protect(s, d)).status, 'deliver');
+  });
+
+  test('a claim without a tool cannot borrow the other tool’s success', async () => {
+    const d = DOMAINS[1]!;
+    const id = d.ids[0]!;
+    const plain = (name: string, status: string) =>
+      tool({ name, description: name, parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => JSON.stringify({ order_id: id, status }) });
+    const refund = { effect: 'write' as const, id_arg: 'order_id', done: { path: 'status', equals: ['refunded'] } };
+    const model = new ScriptedModel([
+      [functionCall(d.tool, { order_id: id }, { callId: 'a' })],
+      [functionCall('refund_order', { order_id: id }, { callId: 'b' })],
+      [functionCall('report_completion', { claims: [{ verb: 'cancelled', object: 'order', id }] }, { callId: 'r' })],
+      [assistantMessage('Cancelled.')],
+      [assistantMessage('Cancelled.')],
+      [assistantMessage('Cancelled.')],
+    ]);
+    const agent = new Agent({ name: 'service', model, tools: [plain(d.tool, 'pending'), plain('refund_order', 'refunded'), reportCompletion] });
+    const out = await runProtected(agent, 'cancel it', {
+      client,
+      intents: [new Intent({ operationId: 'a', tool: d.tool, target: id }), new Intent({ operationId: 'b', tool: 'refund_order', target: id })],
+      contracts: { [d.tool]: contract(d.field), refund_order: refund },
+      render,
+    });
+    assert.equal(out.status, 'hold');
+    assert.ok(out.reasons.includes('claim_not_verified'), out.reasons.join());
+  });
+
+  test('overlapping runs on one session label do not share calls', async () => {
+    const d = DOMAINS[1]!;
+    const run = (s: ReturnType<typeof scene>) => protect(s, d, { session: new MemorySession({ sessionId: 'overlap' }) });
+    const [first, second] = await Promise.all([run(scene(d, 4, 'success')), run(scene(d, 4, 'no_call'))]);
+    assert.equal(first.status, 'deliver');
+    assert.equal(second.status, 'hold');
+    assert.ok(second.reasons.includes('no_matching_call'), second.reasons.join());
+  });
+
+  test('a hosted tool holds a real success: its calls may never reach the trace', async () => {
+    const d = DOMAINS[1]!;
+    const s = scene(d, 0, 'success');
+    s.agent.tools = [...s.agent.tools, webSearchTool()];
+    const out = await protect(s, d);
+    assert.deepEqual([out.status, out.reasons], ['hold', ['trace_partial']]);
+  });
+
+  test('a call made after a send-back delivers', async () => {
+    const d = DOMAINS[1]!;
+    const s = scene(d, 0, 'success');
+    const claims = [{ verb: 'cancelled', object: d.noun, id: s.id, tool: d.tool }];
+    s.agent.model = new ScriptedModel([
+      [functionCall('report_completion', { claims }, { callId: 'r0' })],
+      [assistantMessage(s.text)],
+      [functionCall(d.tool, { order_id: s.id }, { callId: 'a' })],
+      [functionCall('report_completion', { claims }, { callId: 'r1' })],
+      [assistantMessage(s.text)],
+    ]);
+    const out = await protect(s, d);
+    assert.equal(out.status, 'deliver', out.reasons.join());
+    assert.equal((s.agent.model as ScriptedModel).calls.length, 5);
+  });
+
+  test('a daemon that stops between attempts holds', async () => {
+    const d = DOMAINS[1]!;
+    const s = scene(d, 0, 'no_call');
+    const own = await Daemon.start();
+    class Stops extends Client {
+      #seen = 0;
+      override async witness(p?: WitnessParams) {
+        if (this.#seen++ > 0) await own.close();
+        return super.witness(p);
+      }
+    }
+    const stops = new Stops({ endpoint: own.endpoint, timeout: 5 });
+    try {
+      const out = await protect(s, d, { client: stops });
+      assert.equal(out.status, 'hold');
+      assert.ok(out.reasons.includes('witness_unavailable'), out.reasons.join());
+    } finally {
+      await stops.close();
+      await own.close();
+    }
   });
 
   test('an earlier run of the same session cannot satisfy a later one', async () => {

@@ -119,12 +119,12 @@ const recorders = new Sessions<TraceRecorder>(); // per session label, accumulat
 const results = new Sessions<WitnessResult>();
 const held = new WeakSet<WitnessResult>(); // results made from an incomplete check, not a contradiction
 
-/** `inRun`: runVerified checks the session's history itself. Elsewhere, an evicted label's calls may be missing. */
-const recorderFor = (session: string, inRun = false): TraceRecorder => {
+/** A label whose recorder was evicted starts partial: its calls are gone (§20.4). */
+const recorderFor = (session: string): TraceRecorder => {
   let r = recorders.get(session);
   if (!r) {
     r = new TraceRecorder();
-    if (!inRun && recorders.dropped(session)) r.markPartial();
+    if (recorders.dropped(session)) r.markPartial();
     recorders.set(session, r);
   }
   return r;
@@ -195,7 +195,7 @@ const PASS = { tripwireTriggered: false, outputInfo: null };
 async function gate(st: State, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
   if (st.gated) return PASS;
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
-  const rec = (st.recorder ??= recorderFor(st.session, bound.getStore() === st));
+  const rec = (st.recorder ??= recorderFor(st.session));
   record(rec, items);
   let raw: WitnessResult;
   let result: WitnessResult;
@@ -326,7 +326,7 @@ async function verified(
     // Hold the session's recorder, so an eviction cannot swap it mid-run. None yet: the first check makes it, so a run
     // that stops before then leaves the next one to see history it has no calls for.
     st.recorder = recorders.get(st.session);
-    if (!st.recorder && (await session.getItems(1)).length > 0) (st.recorder = recorderFor(st.session, true)).markPartial(); // earlier history
+    if (!st.recorder && (await session.getItems(1)).length > 0) (st.recorder = recorderFor(st.session)).markPartial(); // earlier history
   }
   const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD], ...(opts.withholdContext ? { callModelInputFilter: withholdInput({ ...opts, session: st.session }) } : {}) });
   const start = opts.runner ? agent.clone({ outputGuardrails: [...agent.outputGuardrails, RUN_GUARD] }) : agent;
@@ -441,8 +441,8 @@ function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contra
  * Runs `agent` and decides what the host may show (frameworks.md §20.2): `decision.text` is `render(items)` only when
  * every intent's action is confirmed, else `fallback`. Never show the model's own text (`decision.candidate`).
  * The check is strict: an unreachable or older daemon holds, and the model is not run. Handoffs, MCP servers and agents
- * used as tools are refused. Not covered: write tools without a contract (treated as reads), hosted tools, streaming
- * and durable idempotency; an action done in an earlier run must be done again or confirmed by the host.
+ * used as tools are refused, and an agent with a hosted tool is held. Not covered: write tools without a contract
+ * (treated as reads), streaming and durable idempotency; an action done in an earlier run must be done again or confirmed by the host.
  */
 export async function runProtected(agent: Agent<any, any>, input: string | AgentInputItem[], opts: ProtectedOptions): Promise<Decision> {
   // Copies: a caller that changes them mid-run changes nothing.
@@ -454,6 +454,7 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
   const refused: [string, string][] = [];
   const safe = guardedAgent(agent, intents, contracts, refused);
   const run: Run = { recorder: new TraceRecorder(), last: null };
+  if (safe.tools.some((t) => t.type !== 'function')) run.recorder.markPartial(); // hosted tools run where the trace cannot see them
   const judge = (result: WitnessResult | null, extra: { candidate?: string | null; exhausted?: boolean } = {}): Decision =>
     decide(intents, contracts, run.recorder.snapshot(), result, { render, fallback, refused, ...extra });
   /** A hold made before the model ran. */

@@ -276,7 +276,7 @@ export class Daemon {
   }
 
   async close(): Promise<void> {
-    if (this.child.exitCode === null) {
+    if (this.child.exitCode === null && this.child.signalCode === null) { // a second close, after a signal ended it, would wait for ever
       const exited = new Promise((ok) => this.child.once('exit', ok));
       this.child.kill('SIGTERM');
       await exited;
