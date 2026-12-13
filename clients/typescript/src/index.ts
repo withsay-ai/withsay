@@ -46,6 +46,8 @@ export interface ScanOptions {
   site?: ScanSite;
   /** Source versions to check against active withholdings (§20.1). Send only when `capabilities()` has `version_guard`. */
   versions?: readonly string[];
+  /** The writer's hold scope (§21.3). Send only when `capabilities()` has `hold_scope`. */
+  scope?: string | null;
 }
 
 export interface WitnessParams {
@@ -131,7 +133,7 @@ export class Client {
 
   /** `scan`, and whether it read everything: `complete` is false when the daemon cut the scan or warned it cannot match something. */
   async scanDetailed(texts: readonly string[], opts: ScanOptions = {}): Promise<ScanResult> {
-    const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }), ...(opts.versions?.length ? { versions: opts.versions } : {}) };
+    const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }), ...(opts.versions?.length ? { versions: opts.versions } : {}), ...(opts.scope != null && { scope: opts.scope }) };
     return toScanResult((await this.request('unlearn_scan', params)) as Record<string, any>);
   }
 
