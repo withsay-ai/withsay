@@ -4,7 +4,7 @@ import { after, describe, test } from 'node:test';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type HookInput, type HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayUnavailable } from 'withsay';
+import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayError, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletionServer, withsayHooks, type Options } from 'withsay/claude-agent-sdk';
 import { RecordingClient, StubServer, type Handler } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
@@ -283,5 +283,47 @@ describe('reportCompletionServer', () => {
     assert.deepEqual(r.content, [{ type: 'text', text: 'recorded 2 claims; they are checked against the tool trace when you finish.' }]);
     const bad = await mcp.callTool({ name: 'report_completion', arguments: { claims: [{ verb: 'refunded' }] } });
     assert.equal(bad.isError, true);
+  });
+});
+
+describe('write tools and withheld content (§21.10)', STUB_ONLY, () => {
+  const NOTICE = 'This text repeats content the operator withheld (W-0001); it was not written.';
+  const hit: Handler = () => ({ hits: [{ text: 0, id: 'W-0001', marker: 0, range: [0, 6] }] });
+  async function write(scan: Handler, opts: Options = {}) {
+    const t = await setup({ unlearn_scan: scan }, opts);
+    const s = session();
+    const out = await fire(t.hooks, s.pre('w1', 'Write', { file_path: 'M.md', content: 'secret plan' }));
+    const scans = t.ops('unlearn_scan').map((p) => [p.texts, p.site, p.session === s.id]);
+    await t.done();
+    return { out, scans };
+  }
+  const deny = (why: string) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } });
+
+  test('withheld content is denied with the notice; "report" lets it through; "off" sends no scan', async () => {
+    assert.deepEqual(await write(hit), { out: deny(NOTICE), scans: [[['secret plan'], 'write_back', true]] });
+    assert.deepEqual((await write(hit, { withheld: 'block' })).out, deny(NOTICE));
+    const report = await write(hit, { withheld: 'report' });
+    assert.deepEqual([report.out, report.scans.length], [{}, 1]);
+    assert.deepEqual(await write(hit, { withheld: 'off' }), { out: {}, scans: [] });
+  });
+
+  test('a cut scan or a daemon without the op follows onIncomplete', async () => {
+    const unknown: Handler = () => {
+      throw new WithsayError('unknown_op', 'unknown op unlearn_scan');
+    };
+    for (const scan of [() => ({ hits: [], truncated: true }), unknown]) {
+      assert.deepEqual((await write(scan)).out, {});
+      assert.match(JSON.stringify((await write(scan, { onIncomplete: 'stop' })).out), /"deny".*it was not written/);
+    }
+  });
+
+  test('scope keys lastResult', async () => {
+    const t = await setup({ witness: () => CONTRADICTED }, { scope: 'tenant-a', maxRetries: 0 });
+    const s = session();
+    await fire(t.hooks, s.stop());
+    assert.ok(lastResult(s.id, 'tenant-a'));
+    assert.equal(lastResult(s.id), undefined);
+    assert.throws(() => withsayHooks({ scope: '' }), /scope/);
+    await t.done();
   });
 });

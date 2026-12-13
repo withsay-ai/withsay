@@ -4,7 +4,7 @@ import { after, describe, test } from 'node:test';
 import { Command, MemorySaver } from '@langchain/langgraph';
 import { createDeepAgent } from 'deepagents';
 import { AIMessage, createAgent, HumanMessage, SystemMessage, ToolMessage, tool } from 'langchain';
-import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable } from 'withsay';
+import { Client, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayError, WithsayIncomplete, WithsayUnavailable } from 'withsay';
 import { CAPABILITIES, lastResult, reportCompletion, TESTED_WITH, withsayMiddleware, type Options } from 'withsay/langchain';
 import { StubServer, type Handler } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS, STUB_ONLY } from '../fixtures.js';
@@ -97,7 +97,7 @@ describe('createAgent', STUB_ONLY, () => {
 
   test('onExhausted "raise" throws WithsayContradicted', async () => {
     const s = await setup({ witness: seq(CONTRADICTED) }, { maxRetries: 1, onExhausted: 'raise' });
-    const raised = (e: unknown) => { const c = cause(e); return c instanceof WithsayContradicted && c.result.instruction === INSTRUCTION; };
+    const raised = (e: unknown) => e instanceof WithsayContradicted && e.result.instruction === INSTRUCTION; // not wrapped: the gate is not a model or tool wrapper
     const model = new ScriptedModel([new AIMessage('a'), new AIMessage('b')]);
     await assert.rejects(createAgent({ model, tools: [], middleware: [s.middleware] }).invoke(go, CFG), raised);
     await s.done();
@@ -279,4 +279,77 @@ describe('createDeepAgent', STUB_ONLY, () => {
     assert.ok(summarised.every((msgs) => msgs[0]!.text.includes('E-0003')));
     await s.done();
   });
+});
+
+const HIT = { text: 0, id: 'W-0001', marker: 0, range: [0, 6] };
+/** `unlearn_scan` replies: a withheld hit, a cut scan, a daemon without the op. */
+const SCANS: Record<string, Handler> = {
+  hit: () => ({ hits: [HIT] }),
+  cut: () => ({ hits: [], truncated: true }),
+  unknown: () => {
+    throw new WithsayError('unknown_op', 'unknown op unlearn_scan');
+  },
+};
+
+describe('write tools and withheld content (§21.10)', STUB_ONLY, () => {
+  /** A Deep Agents run that writes `/n.md` once: whether the file exists, what was scanned and what the tool answered. */
+  async function write(scan: Handler, opts: Options = {}) {
+    const s = await setup({ unlearn_scan: scan, witness: () => VERIFIED }, opts);
+    const model = new ScriptedModel([calls(['write_file', { file_path: '/n.md', content: 'secret plan' }]), new AIMessage('done')]);
+    const res: any = await createDeepAgent({ model, tools: [], middleware: [s.middleware] as any }).invoke(go, CFG);
+    const out = {
+      written: Object.keys(res.files ?? {}).includes('/n.md'),
+      scans: s.ops('unlearn_scan').map((p) => [p.texts, p.site, p.session]),
+      answer: String(res.messages.find((m: unknown) => ToolMessage.isInstance(m))?.content),
+      call: s.ops('witness')[0].trace.calls[0],
+    };
+    await s.done();
+    return out;
+  }
+
+  test('withheld content is refused: the result is the notice, never the text', async () => {
+    for (const withheld of [undefined, 'block'] as const) {
+      const out = await write(SCANS.hit!, { withheld });
+      assert.equal(out.written, false);
+      assert.deepEqual(out.scans, [[['secret plan'], 'write_back', 't1']]);
+      assert.equal(out.answer, 'This text repeats content the operator withheld (W-0001); it was not written.');
+      assert.equal(out.call.error, out.answer);
+    }
+  });
+
+  test('"report" records the hit and writes; "off" sends no scan', async () => {
+    const report = await write(SCANS.hit!, { withheld: 'report' });
+    assert.deepEqual([report.written, report.scans.length], [true, 1]);
+    const off = await write(SCANS.hit!, { withheld: 'off' });
+    assert.deepEqual([off.written, off.scans.length], [true, 0]);
+  });
+
+  test('a cut scan or a daemon without the op follows onIncomplete', async () => {
+    for (const scan of [SCANS.cut!, SCANS.unknown!]) {
+      assert.equal((await write(scan)).written, true);
+      const stopped = await write(scan, { onIncomplete: 'stop', maxRetries: 0 });
+      assert.equal(stopped.written, false);
+      assert.match(stopped.answer, /it was not written/);
+    }
+  });
+});
+
+// §21.9: the result of `task` says the sub-agent returned, not that what the lead claims happened.
+test('a Deep Agents task call is recorded as pending and its trace as partial', STUB_ONLY, async () => {
+  const s = await setup({ witness: () => VERIFIED });
+  const model = new ScriptedModel([calls(['task', { description: 'refund order A-17', subagent_type: 'general-purpose' }]), new AIMessage('sub done'), new AIMessage('lead done')]);
+  await createDeepAgent({ model, tools: [], middleware: [s.middleware] as any }).invoke(go, CFG);
+  const { trace } = s.ops('witness')[0];
+  assert.deepEqual([trace.coverage, trace.calls.map((c: any) => [c.tool, c.pending, c.error])], ['partial', [['task', true, null]]]);
+  await s.done();
+});
+
+test('scope keeps two tenants with one thread id apart', STUB_ONLY, async () => {
+  const s = await setup({ witness: () => CONTRADICTED }, { scope: 'tenant-a', maxRetries: 0 });
+  await createAgent({ model: new ScriptedModel([new AIMessage('a')]), tools: [], middleware: [s.middleware] }).invoke(go, { ...CFG, configurable: { thread_id: 'scoped' } });
+  assert.equal(lastResult('scoped', 'tenant-a')?.instruction, INSTRUCTION);
+  assert.deepEqual([lastResult('scoped'), lastResult('scoped', 'tenant-b')], [undefined, undefined]);
+  assert.equal(s.ops('witness')[0].context.session, 'scoped'); // the daemon is sent the label as it is
+  assert.throws(() => withsayMiddleware({ scope: 'a\x1fb' }), /scope/);
+  await s.done();
 });

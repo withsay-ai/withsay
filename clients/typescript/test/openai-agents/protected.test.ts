@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Agent, handoff, MemorySession, setTracingDisabled, tool, webSearchTool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
-import { ackDelivery, Client, Intent, MemoryOperations, reconcileEvidence, resolvePending, WithsayContradicted, type Item, type ToolContract, type WitnessParams } from 'withsay';
+import { ackDelivery, Client, Intent, MemoryOperations, reconcileEvidence, resolvePending, WithsayContradicted, WithsayError, type Item, type ToolContract, type WitnessParams } from 'withsay';
 import { lastResult, reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
 import { Daemon, StubServer } from 'withsay/testing';
 
@@ -607,6 +607,26 @@ describe('runProtected with the options of §21', { skip: real }, () => {
     const undeclared = new Agent({ name: 'a', model: new ScriptedModel([]), tools: [...s.agent.tools, tool({ name: 'other', description: 'x', parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => '' })] });
     await assert.rejects(run(undeclared, [intent('op-bad')], { classify: 'all' }), /not: other/);
     assert.equal(s.seen.length, 0);
+  });
+});
+
+describe('a busy daemon (§21.5)', () => {
+  test('holds with witness_unavailable and says when to try again', async () => {
+    const busy = () => {
+      throw Object.assign(new WithsayError('busy', 'the daemon is busy'), { retryAfterMs: 250 });
+    };
+    const stub = await StubServer.start({ handlers: { witness: busy } });
+    const client = new Client({ endpoint: stub.endpoint, timeout: 30 });
+    try {
+      await assert.rejects(client.witness({ text: 'x' }), (e) => (e as WithsayError).retryAfterMs === 250);
+      const s = scene(DOMAINS[0]!, 0, 'success');
+      const d = await runProtected(s.agent, s.prompt, { client, intents: [new Intent({ operationId: 'o', tool: DOMAINS[0]!.tool, target: s.target })], contracts: { [DOMAINS[0]!.tool]: contract(DOMAINS[0]!.field) }, render });
+      assert.deepEqual([d.status, d.retryAfterMs], ['hold', 250], d.reasons.join());
+      assert.ok(d.reasons.includes('witness_unavailable'), d.reasons.join());
+    } finally {
+      await client.close();
+      await stub.close();
+    }
   });
 });
 

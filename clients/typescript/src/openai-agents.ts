@@ -74,7 +74,7 @@ import {
   type Item,
   type OperationStore,
 } from './protected.js';
-import { Sessions } from './sessions.js';
+import { sessionKey, Sessions } from './sessions.js';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 
 const sdk = await import('@openai/agents').catch((e: unknown): never => {
@@ -91,6 +91,8 @@ export interface Options {
   client?: Client;
   /** withsay session label for use outside runVerified (default `"default"`); runVerified uses the session's id. */
   session?: string;
+  /** Your partition of session labels in this process (§21.4): one label in two scopes is two sessions. */
+  scope?: string | null;
   tiers?: readonly number[];
   maxRetries?: number;
   onExhausted?: 'allow' | 'raise';
@@ -115,6 +117,8 @@ export interface Options {
 interface State {
   client: Client;
   session: string;
+  /** `session` inside the scope: the key of its recorder and last result. */
+  key: string;
   tiers: readonly number[];
   tools: WitnessParams['tools'];
   minEvidence: Options['minEvidence'];
@@ -153,30 +157,30 @@ const results = new Sessions<WitnessResult>();
 const held = new WeakSet<WitnessResult>(); // results made from an incomplete check, not a contradiction
 
 /** A label whose recorder was evicted starts partial: its calls are gone (§20.4). */
-const recorderFor = (session: string): TraceRecorder => {
-  let r = recorders.get(session);
+const recorderFor = (key: string): TraceRecorder => {
+  let r = recorders.get(key);
   if (!r) {
     r = new TraceRecorder();
-    if (recorders.dropped(session)) r.markPartial();
-    recorders.set(session, r);
+    if (recorders.dropped(key)) r.markPartial();
+    recorders.set(key, r);
   }
   return r;
 };
 
 /** The label's recorder, made now if new: partial when the session has history it holds no calls of. */
-async function sessionRecorder(label: string, session: Session): Promise<TraceRecorder> {
-  const known = recorders.get(label);
+async function sessionRecorder(key: string, session: Session): Promise<TraceRecorder> {
+  const known = recorders.get(key);
   if (known) return known;
   const history = (await session.getItems(1)).length > 0;
-  const made = recorderFor(label);
+  const made = recorderFor(key);
   if (history) made.markPartial(); // calls from before withsay was attached
   return made;
 }
 
 /** Forgets a session's recorder and last result. */
-export function closeSession(session: string): void {
-  recorders.delete(session);
-  results.delete(session);
+export function closeSession(session: string, scope?: string | null): void {
+  recorders.delete(sessionKey(scope, session));
+  results.delete(sessionKey(scope, session));
 }
 
 export function clearSessions(): void {
@@ -185,8 +189,8 @@ export function clearSessions(): void {
 }
 
 /** The most recent gate result for a session label (the session's `getSessionId()` under runVerified). */
-export function lastResult(session: string): WitnessResult | undefined {
-  return results.get(session);
+export function lastResult(session: string, scope?: string | null): WitnessResult | undefined {
+  return results.get(sessionKey(scope, session));
 }
 
 /** `tool({ errorFunction: toolError })`: the model and the trace see the real error. */
@@ -202,10 +206,12 @@ function state(opts: Options): State {
   if (opts.onIncomplete !== undefined && !['proceed', 'stop'].includes(opts.onIncomplete)) throw new Error('withsay: onIncomplete must be "proceed" or "stop"');
   if (opts.minEvidence !== undefined && !['E1', 'E2', 'E3', 'E4'].includes(opts.minEvidence)) throw new Error('withsay: minEvidence must be "E1", "E2", "E3" or "E4"');
   // Earlier calls unseen, or every unlabelled conversation pooled in one trace: never claim full coverage.
-  if (opts.resumed || opts.session === undefined) recorderFor(opts.session ?? 'default').markPartial();
+  const key = sessionKey(opts.scope, opts.session ?? 'default');
+  if (opts.resumed || opts.session === undefined) recorderFor(key).markPartial();
   return {
     client: opts.client ?? new Client(),
     session: opts.session ?? 'default',
+    key,
     tiers: opts.tiers ?? [0],
     tools: opts.tools,
     minEvidence: opts.minEvidence,
@@ -241,7 +247,8 @@ const PASS = { tripwireTriggered: false, outputInfo: null };
 async function gate(st: State, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
   if (st.gated) return PASS;
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
-  const rec = (st.recorder ??= recorderFor(st.session));
+  const rec = (st.recorder ??= recorderFor(st.key));
+  if (st.turn !== null) rec.beginRun(st.turn); // under runVerified, which ends it
   record(rec, items);
   for (const id of st.run?.lost ?? []) rec.markAmbiguous(id);
   let raw: WitnessResult;
@@ -269,7 +276,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
     failOpen(e, st.strict);
     return PASS;
   }
-  results.set(st.session, raw);
+  results.set(st.key, raw);
   return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)), outputInfo: result };
 }
 
@@ -373,8 +380,8 @@ async function verified(
   } else {
     // Hold the session's recorder, so an eviction cannot swap it mid-run. None yet: the first check makes it, so a run
     // that stops before then leaves the next one to see history it has no calls for.
-    st.recorder = recorders.get(st.session);
-    if (!st.recorder && (await session.getItems(1)).length > 0) (st.recorder = recorderFor(st.session)).markPartial(); // earlier history
+    st.recorder = recorders.get(st.key);
+    if (!st.recorder && (await session.getItems(1)).length > 0) (st.recorder = recorderFor(st.key)).markPartial(); // earlier history
   }
   const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD], ...(opts.withholdContext ? { callModelInputFilter: withholdInput({ ...opts, session: st.session }) } : {}) });
   const start = opts.runner ? agent.clone({ outputGuardrails: [...agent.outputGuardrails, RUN_GUARD] }) : agent;
@@ -382,25 +389,31 @@ async function verified(
   if (opts.context !== undefined) runOpts.context = opts.context;
   if (opts.maxTurns !== undefined) runOpts.maxTurns = opts.maxTurns;
   const maxRetries = opts.maxRetries ?? 2;
-  return bound.run(st, async () => {
-    for (let attempt = 0; ; attempt++) {
-      st.final = attempt >= maxRetries;
-      st.gated = false;
-      if (run) run.last = null;
-      try {
-        return await runner.run(start, input, runOpts);
-      } catch (e) {
-        if (e instanceof sdk.GuardrailExecutionError && e.error instanceof WithsayError) throw e.error;
-        const info = e instanceof sdk.OutputGuardrailTripwireTriggered ? e.result.output.outputInfo : undefined;
-        if (!(info instanceof WitnessResult) || info.instruction === null) {
-          (st.recorder ?? recorderFor(st.session)).markPartial(); // the guardrail never saw this run's tool calls
-          throw e;
+  const mark = st.turn!;
+  st.recorder?.beginRun(mark);
+  try {
+    return await bound.run(st, async () => {
+      for (let attempt = 0; ; attempt++) {
+        st.final = attempt >= maxRetries;
+        st.gated = false;
+        if (run) run.last = null;
+        try {
+          return await runner.run(start, input, runOpts);
+        } catch (e) {
+          if (e instanceof sdk.GuardrailExecutionError && e.error instanceof WithsayError) throw e.error;
+          const info = e instanceof sdk.OutputGuardrailTripwireTriggered ? e.result.output.outputInfo : undefined;
+          if (!(info instanceof WitnessResult) || info.instruction === null) {
+            (st.recorder ?? recorderFor(st.key)).markPartial(); // the guardrail never saw this run's tool calls
+            throw e;
+          }
+          if (st.final) throw held.has(info) ? new WithsayIncomplete(info.unresolved.join('; ')) : new WithsayContradicted(info);
+          input = info.instruction; // the session already holds this attempt's tool calls
         }
-        if (st.final) throw held.has(info) ? new WithsayIncomplete(info.unresolved.join('; ')) : new WithsayContradicted(info);
-        input = info.instruction; // the session already holds this attempt's tool calls
       }
-    }
-  });
+    });
+  } finally {
+    st.recorder?.endRun(mark); // the recorder may have been made by the first check
+  }
 }
 
 /**
@@ -430,6 +443,8 @@ export interface ProtectedOptions {
   runner?: Runner;
   context?: unknown;
   maxTurns?: number;
+  /** Your partition of session labels in this process (§21.4). */
+  scope?: string | null;
   /** `receipt_required` delivers only when every verdict was recorded and signed for this run (§21.2). */
   evidence?: Evidence;
   /** `all`: every tool but `report_completion` must be declared `read` or `write` (§21.3). */
@@ -611,7 +626,8 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
   // Copies: a caller that changes them mid-run changes nothing.
   const intents = [...opts.intents];
   const contracts = structuredClone(opts.contracts);
-  const { render, fallback, session, maxRetries, runner, context, maxTurns } = opts;
+  const { render, fallback, session, maxRetries, runner, context, maxTurns, scope } = opts;
+  sessionKey(scope, ''); // refused before anything runs
   checkIntents(intents, contracts);
   checkOptions(agent, intents, contracts, opts);
   if (typeof input !== 'string' && !Array.isArray(input)) throw new Error('withsay: runProtected takes a string or a list of input items'); // a RunState resumes calls with the tools it was stopped with
@@ -651,7 +667,7 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
     return blocked('capability_missing');
   }
   // Taken before the run writes to the session, so that its own items do not count as unrecorded history.
-  const shared = session === undefined ? undefined : await sessionRecorder(await session.getSessionId(), session);
+  const shared = session === undefined ? undefined : await sessionRecorder(sessionKey(scope, await session.getSessionId()), session);
   const used = session ?? new sdk.MemorySession();
   label = await used.getSessionId(); // what `witness` is sent
   startedAt = `${new Date().toISOString().slice(0, 19)}Z`; // whole seconds, as the daemon writes `recorded_at`
@@ -668,8 +684,10 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
     if (operations !== undefined) await finishOperations(operations, intents, made);
     return made;
   };
+  const mark = {};
+  shared?.beginRun(mark);
   try {
-    const out = await verified(safe, input, { client, session: used, maxRetries, runner, context, maxTurns, tools: daemonContracts(contracts, capabilities), strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
+    const out = await verified(safe, input, { client, scope, session: used, maxRetries, runner, context, maxTurns, tools: daemonContracts(contracts, capabilities), strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
     if (out.interruptions?.length) shared?.markPartial(); // the guardrail never ran: this run's calls are not recorded
     const answer = out.interruptions?.length ? undefined : out.finalOutput;
     return await settled(run.last, { candidate: answer === undefined || answer === null ? null : typeof answer === 'string' ? answer : JSON.stringify(answer) });
@@ -683,5 +701,6 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
     // A later runVerified turn must know these calls were made, however this run ended. A run that failed before its
     // check recorded none, and `verified` has marked its recorder partial: the session's then is too.
     shared?.absorb(run.recorder);
+    shared?.endRun(mark);
   }
 }

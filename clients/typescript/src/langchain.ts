@@ -14,15 +14,16 @@
  * - A tool that throws makes `handler` throw, and with any `wrapToolCall` present the ToolNode then treats it as
  *   fatal (ToolNode.js `#handleError`); this middleware records it and returns the error `ToolMessage` the ToolNode
  *   would have produced without middleware.
- * - LangChain wraps an error thrown by middleware in `MiddlewareError` with the original as `cause`: with
- *   `strict` or `onExhausted: "raise"`, look for `WithsayUnavailable` / `WithsayContradicted` at `error.cause`.
+ * - LangChain wraps an error thrown by `wrapModelCall` or `wrapToolCall` in `MiddlewareError` with the original as
+ *   `cause`, but not one from the gate (`afterModel`): `WithsayContradicted`, `WithsayIncomplete` and a `strict`
+ *   witness failure are thrown as they are, a `strict` failure before a model or tool call is at `error.cause`.
  * - Deep Agents (JS bundle, `mergeMiddlewareStack`/forked specs, as in Python) gives user middleware to no sub-agent
  *   unless the spec is `mode: "fork"` or lists it; other sub-agent work shows up only as the `task` call.
  */
 import type { AgentMiddleware, ToolMessage as ToolMessageT } from 'langchain';
-import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
-import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, WithsayIncomplete, type Erratum, type WitnessResult } from './index.js';
-import { Sessions } from './sessions.js';
+import { checkMode, gateResult, injectedText, scrub, writeRefusal, type WithheldMode } from './withheld.js';
+import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, WithsayContradicted, WithsayIncomplete, type WitnessResult } from './index.js';
+import { sessionKey, Sessions } from './sessions.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/langchain needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -44,7 +45,7 @@ export interface Options {
   strict?: boolean;
   /**
    * `stop` holds an answer whose guard was cut or unavailable (`unresolved` not empty): it is sent back like a
-   * contradicted one, then `WithsayIncomplete` is raised (under `MiddlewareError`, see above). Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins.
+   * contradicted one, then `WithsayIncomplete` is raised. Default `proceed`, or `stop` when the daemon reports `profile: strict`; an explicit value wins.
    * A daemon that cannot be reached is not "incomplete": that stays `strict` / fail-open.
    */
   onIncomplete?: 'proceed' | 'stop';
@@ -58,6 +59,8 @@ export interface Options {
   withheld?: WithheldMode | null;
   /** Replace withheld spans in the messages of each model call. Default false. */
   withholdContext?: boolean;
+  /** Your partition of session labels in this process (§21.4): one label in two scopes is two sessions. */
+  scope?: string | null;
 }
 
 /** `report_completion`: only acknowledges; the gate reads the call's arguments from the trace. */
@@ -71,8 +74,8 @@ const results = new Sessions<WitnessResult>();
 let latest: WitnessResult | undefined;
 
 /** The last gate result of a session (thread id or `session` option), or of any session. */
-export function lastResult(session?: string): WitnessResult | undefined {
-  return session === undefined ? latest : results.get(session);
+export function lastResult(session?: string, scope?: string | null): WitnessResult | undefined {
+  return session === undefined ? latest : results.get(sessionKey(scope, session));
 }
 
 interface WState {
@@ -90,14 +93,16 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
   const strict = opts.strict ?? false;
   const writeTools = new Set(opts.writeTools ?? ['write_file', 'edit_file']);
   const writeArgs = opts.writeArgs ?? ['content', 'new_string'];
+  sessionKey(opts.scope, ''); // a scope that cannot partition is refused here
+  const key = (sid: string) => sessionKey(opts.scope, sid);
   const recorders = new Sessions<TraceRecorder>();
   const generated = new Sessions<true>(); // sessions with no thread id: dropped once their run is released
   const scope = (s: WState) => (opts.errataScope === 'all' ? null : (s._withsay_session ?? null));
   const recorder = (s: WState) => {
     const sid = s._withsay_session ?? '';
-    let r = recorders.get(sid);
+    let r = recorders.get(key(sid));
     if (!r) {
-      recorders.set(sid, (r = new TraceRecorder()));
+      recorders.set(key(sid), (r = new TraceRecorder()));
       r.markPartial(); // state from before this middleware was attached
     }
     return r;
@@ -111,8 +116,10 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       return null;
     }
   };
-  const release = (sid: string) => {
-    if (generated.delete(sid)) recorders.delete(sid);
+  const runOver = (sid: string, turn: string | undefined) => recorders.get(key(sid))?.endRun(turn);
+  const release = (sid: string, turn: string | undefined) => {
+    runOver(sid, turn); // first: a label deleted mid-run would be remembered as cut
+    if (generated.delete(sid)) recorders.delete(key(sid));
   };
 
   return lc.createMiddleware({
@@ -128,13 +135,17 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
     beforeAgent: (state, runtime) => {
       let sid = opts.session ?? (runtime.configurable?.thread_id as string | undefined);
       if (sid == null) generated.set((sid = `langchain-${crypto.randomUUID()}`), true);
-      if (!recorders.has(sid)) {
-        const r = new TraceRecorder();
+      let r = recorders.get(key(sid));
+      if (!r) {
+        r = new TraceRecorder();
         // History this recorder never saw.
-        if (recorders.dropped(sid) || state.messages.some((m: unknown) => lc.AIMessage.isInstance(m) || lc.ToolMessage.isInstance(m))) r.markPartial();
-        recorders.set(sid, r);
+        if (recorders.dropped(key(sid)) || state.messages.some((m: unknown) => lc.AIMessage.isInstance(m) || lc.ToolMessage.isInstance(m))) r.markPartial();
+        recorders.set(key(sid), r);
       }
-      return { _withsay_retries: 0, _withsay_session: sid, _withsay_turn: crypto.randomUUID() };
+      const turn = crypto.randomUUID();
+      // shortcut: a run that throws outside the gate keeps its mark: the label is evicted last (§21.4).
+      r.beginRun(turn);
+      return { _withsay_retries: 0, _withsay_session: sid, _withsay_turn: turn };
     },
 
     // Every model call, including after a jump (JS skips beforeModel then): errata for this call only.
@@ -157,13 +168,16 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       const callId = id ?? crypto.randomUUID();
       const rec = recorder(state);
       rec.start(callId, name, args);
+      // Deep Agents' `task`: its result says the sub-agent returned, not that the claimed effect happened (§21.9).
+      const delegated = name === 'task';
+      if (delegated) rec.markPartial(); // the sub-agent's calls are not in this trace
       const a = (args ?? {}) as Record<string, unknown>;
       const text = writeArgs.map((k) => a[k]).find((v): v is string => typeof v === 'string' && v !== '');
       if (writeTools.has(name) && text !== undefined) {
-        const hit: Erratum | null = await call(() => client.reasserts(text, scope(state)));
-        if (hit) {
-          rec.end(callId, { error: hit.text });
-          return new lc.ToolMessage({ content: hit.text, tool_call_id: id ?? '', name, status: 'error' });
+        const why = await writeRefusal(client, text, scope(state), strict, opts.onIncomplete, opts.withheld);
+        if (why !== null) {
+          rec.end(callId, { error: why });
+          return new lc.ToolMessage({ content: why, tool_call_id: id ?? '', name, status: 'error' });
         }
       }
       let out: ToolMessageT | unknown;
@@ -172,7 +186,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       } catch (e) {
         const interrupted = (e as any)?.is_bubble_up === true || request.runtime?.signal?.aborted === true;
         // An interrupt or abort leaves the outcome unknown: pending, not failed.
-        rec.end(callId, interrupted ? { pending: true } : { error: e instanceof Error ? e.message : String(e) });
+        rec.end(callId, interrupted ? { pending: true } : { error: e instanceof Error ? e.message : String(e), pending: delegated });
         // Any wrapToolCall makes the ToolNode treat a plain tool error as fatal; keep its no-middleware default
         // (an error ToolMessage) so attaching withsay changes nothing. Interrupts, aborts, input errors and
         // other middleware's errors go on to the ToolNode as before.
@@ -187,8 +201,8 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       const msg = lc.ToolMessage.isInstance(out) ? out : msgs.find((m) => lc.ToolMessage.isInstance(m) && m.tool_call_id === callId);
       if (lc.ToolMessage.isInstance(msg)) {
         // `status` is undefined on success in JS.
-        if (msg.status === 'error') rec.end(callId, { error: msg.text });
-        else rec.end(callId, { result: msg.content });
+        if (msg.status === 'error') rec.end(callId, { error: msg.text, pending: delegated });
+        else rec.end(callId, { result: msg.content, pending: delegated });
       } else rec.end(callId, { result: { command: pairs.map((p) => (Array.isArray(p) ? p[0] : null)) }, pending: true }); // e.g. a parent-graph Command: unknown here, never "nothing"
       return out as ToolMessageT;
     },
@@ -213,19 +227,23 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
           }),
         );
         const r = raw && gateResult(raw, opts.withheld);
-        if (raw) results.set(sid, (latest = raw));
+        if (raw) results.set(key(sid), (latest = raw));
         const stop = !!raw && raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
         const why = stop && raw ? raw.unresolved.join('; ') : '';
         const instruction = r?.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);
-        if (instruction == null) return release(sid);
+        const turn = s._withsay_turn;
+        if (instruction == null) return release(sid, turn);
         const n = s._withsay_retries ?? 0;
         if (n < maxRetries) return { messages: [new lc.HumanMessage(instruction)], _withsay_retries: n + 1, jumpTo: 'model' as const };
-        if (r?.instruction != null && opts.onExhausted === 'raise') throw new WithsayContradicted(r);
+        if (r?.instruction != null && opts.onExhausted === 'raise') {
+          runOver(sid, turn);
+          throw new WithsayContradicted(r);
+        }
         if (why) {
-          release(sid);
+          release(sid, turn);
           throw new WithsayIncomplete(why);
         }
-        release(sid); // the contradiction stays an active erratum
+        release(sid, turn); // the contradiction stays an active erratum
       },
     },
   }) as unknown as AgentMiddleware;

@@ -23,6 +23,7 @@ export {
   type Verdict,
   type VersionHit,
 } from './proto.js';
+export { configureSessions } from './sessions.js';
 // The rest of protected.ts is for the adapters.
 export {
   ackDelivery,
