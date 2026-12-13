@@ -39,6 +39,13 @@ this answer was cut or unavailable: <why>; it is held until the check completes"
 sends it back and, after `max_retries`, raises `WithsayIncomplete`; outside it the loop is yours. Output guardrails
 run on the final output of a non-streamed run: a streamed answer (`Runner.run_streamed`) has already left when the
 check returns.
+
+Protected delivery (frameworks.md §20.2): `run_protected` is the opt-in form that returns a `Decision`, not the
+model's answer. The host declares `Intent`s and write contracts (`effect`, `id_arg`, `done`); a write tool with a
+contract is not run for any other target, and `decision.text` is `render(items)` only when this run's own trace and
+the daemon's E3 verdicts prove every intent, else `fallback`. Not covered: a write tool with no contract (treated as
+a read), hosted tools, streaming, an action done in an earlier run, a tool result over 4,096 characters, and running
+one `operation_id` twice. Handoffs, agents used as tools and MCP servers are refused: their tools cannot be guarded.
 """
 
 from __future__ import annotations
@@ -46,11 +53,14 @@ from __future__ import annotations
 import asyncio
 import copy
 import dataclasses
+import hashlib
 import inspect
 import json
+import logging
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
+from functools import partial
 from typing import Any
 
 try:
@@ -76,6 +86,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
+from ._sessions import SessionMap
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -84,6 +95,7 @@ from .claims import (
     report_completion_ack,
 )
 from .client import AsyncClient, Client, fail_open
+from .protected import FALLBACK, MIN_EVIDENCE, POLICY, Decision, Intent, Item, check_intents, decide
 from .trace import TraceRecorder
 
 TESTED_WITH = "openai-agents 0.27.0"
@@ -94,13 +106,26 @@ _SERVER_MANAGED = ("conversation_id", "previous_response_id", "auto_previous_res
 
 Instructions = Callable[[RunContextWrapper[Any], Agent[Any]], Any]
 
-_recorders: dict[str, TraceRecorder] = {}  # per session label, accumulated across runs in this process
-_last: dict[str, WitnessResult] = {}
+_recorders: SessionMap[TraceRecorder] = SessionMap()  # per session label, accumulated across runs in this process
+_last: SessionMap[WitnessResult] = SessionMap()
+log = logging.getLogger("withsay")
 
 
 def last_result(session: str) -> WitnessResult | None:
     """The most recent gate result for a session label (the SDK `session.session_id` under `run_verified`)."""
     return _last.get(session)
+
+
+def close_session(session: str) -> None:
+    """Forget the trace and the last result of one session label."""
+    _recorders.pop(session, None)
+    _last.pop(session, None)
+
+
+def clear_sessions() -> None:
+    """Forget every session's trace and last result."""
+    _recorders.clear()
+    _last.clear()
 
 
 def tool_error(ctx: RunContextWrapper[Any], err: Exception) -> str:
@@ -113,7 +138,7 @@ class _State:
     client: Client | AsyncClient
     session: str
     tiers: tuple[int, ...] = (0,)
-    tools: dict[str, str] | None = None
+    tools: dict[str, Any] | None = None
     strict: bool = False
     errata_scope: str = "session"
     on_exhausted: str = "allow"
@@ -123,10 +148,18 @@ class _State:
     turn: str | None = None
     final: bool = False  # last attempt of run_verified: the guardrail releases unless on_exhausted="raise"
     gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
+    min_evidence: str | None = None
+    rec: TraceRecorder | None = None  # a run's own recorder, held for its whole duration
+    unseen: bool = False  # calls of this session were made where no recorder saw them
 
     @property
     def recorder(self) -> TraceRecorder:
-        return _recorders.setdefault(self.session, TraceRecorder())
+        if self.rec is not None:
+            return self.rec
+        rec = _recorders.setdefault(self.session, TraceRecorder())
+        if self.unseen:
+            rec.mark_partial()
+        return rec
 
 
 _current: ContextVar[_State | None] = ContextVar("withsay_openai_agents", default=None)
@@ -137,7 +170,7 @@ def _state(
     client: Client | AsyncClient | None = None,
     session: str | None = None,
     tiers: tuple[int, ...] = (0,),
-    tools: dict[str, str] | None = None,
+    tools: dict[str, Any] | None = None,
     strict: bool = False,
     errata_scope: str = "session",
     on_exhausted: str = "allow",
@@ -147,6 +180,7 @@ def _state(
     withhold_context: bool = False,
     context_ok: bool = False,
     on_incomplete: str | None = None,
+    min_evidence: str | None = None,
 ) -> _State:
     """Validated §7.3 options. `max_retries` only matters to run_verified; `resumed` and `session` to unbound use."""
     check_policy(withheld)
@@ -158,9 +192,12 @@ def _state(
         raise ValueError('on_exhausted must be "allow" or "raise"')
     if on_incomplete not in (None, "proceed", "stop"):
         raise ValueError('on_incomplete must be "proceed" or "stop"')
+    if min_evidence not in (None, "E1", "E2", "E3", "E4"):
+        raise ValueError('min_evidence must be "E1", "E2", "E3", "E4" or None')
     st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted,
-                withheld, withhold_context, on_incomplete)  # fmt: skip
+                withheld, withhold_context, on_incomplete, min_evidence=min_evidence)  # fmt: skip
     if resumed or session is None:  # earlier calls unseen, or every unlabelled conversation pooled in one trace
+        st.unseen = True
         st.recorder.mark_partial()
     return st
 
@@ -246,7 +283,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
         result: WitnessResult = await _call(
             st.client, "witness", text=output if isinstance(output, str) else str(output),
             trace=st.recorder.snapshot(), tools=st.tools, harness=HARNESS, session=st.session, turn=st.turn,
-            tiers=st.tiers,
+            tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}),
         )  # fmt: skip
     except WithsayError as e:
         fail_open(e, strict=st.strict)
@@ -376,10 +413,12 @@ async def run_verified(
     on_exhausted: str = "allow",
     strict: bool = False,
     errata_scope: str = "session",
-    tools: dict[str, str] | None = None,
+    tools: dict[str, Any] | None = None,
     withheld: str | None = None,
     withhold_context: bool = False,
     on_incomplete: str | None = None,
+    min_evidence: str | None = None,
+    _recorder: TraceRecorder | None = None,
     **runner_kwargs: Any,
 ) -> RunResult:
     """`Runner.run` with the withsay gate and a bounded send-back loop (§7.3).
@@ -396,10 +435,13 @@ async def run_verified(
         session = SQLiteSession(uuid.uuid4().hex)
     st = _state(client=client, session=session.session_id, tiers=tiers, tools=tools, strict=strict,
                 errata_scope=errata_scope, on_exhausted=on_exhausted, withheld=withheld,
-                withhold_context=withhold_context, context_ok=True, on_incomplete=on_incomplete)  # fmt: skip
+                withhold_context=withhold_context, context_ok=True, on_incomplete=on_incomplete,
+                min_evidence=min_evidence)  # fmt: skip
     st.turn = uuid.uuid4().hex
-    if st.session not in _recorders:
-        _recorders[st.session] = rec = TraceRecorder()
+    st.rec = _recorder if _recorder is not None else _recorders.get(st.session)
+    if st.rec is None:
+        st.rec = rec = TraceRecorder()
+        _recorders.insert(st.session, rec)  # the session's history, not an eviction, decides its coverage
         if await session.get_items(limit=1):
             rec.mark_partial()  # history from before withsay was attached
     cfg = run_config or RunConfig()
@@ -428,14 +470,141 @@ async def run_verified(
     raise AssertionError("unreachable")  # pragma: no cover
 
 
+_NEEDED = ("tool_contracts", "min_evidence", "evidence_levels")
+_REFUSAL = "ERROR: withsay: this target is not authorised for the operation"
+
+
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out = dict(pairs)
+    if len(out) != len(pairs):  # parsers differ in which duplicate key wins
+        raise ValueError("duplicate key")
+    return out
+
+
+def _guard(tool: FunctionTool, id_arg: str, targets: set[str], refused: list[tuple[str, str]]) -> FunctionTool:
+    """`tool` that runs only when `id_arg` is a string naming one of `targets`."""
+
+    async def guarded(ctx: Any, raw: str) -> Any:
+        try:
+            value = json.loads(raw, object_pairs_hook=_unique)[id_arg]
+        except (ValueError, TypeError, KeyError, RecursionError):
+            value = None
+        if not (isinstance(value, str) and value in targets):
+            refused.append((tool.name, value if isinstance(value, str) else json.dumps(value)))
+            return _REFUSAL
+        return await tool.on_invoke_tool(ctx, raw)
+
+    return dataclasses.replace(tool, on_invoke_tool=guarded)
+
+
+def _guarded_agent(
+    agent: Agent[Any],
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    refused: list[tuple[str, str]],
+) -> Agent[Any]:
+    """A clone of `agent` whose write tools are guarded; `ValueError` when a tool could get past the guard."""
+    if agent.handoffs:
+        raise ValueError("run_protected does not cover handoff agents yet")
+    if agent.mcp_servers:
+        raise ValueError("run_protected does not cover MCP servers yet: their tools cannot be guarded")
+    if any(getattr(t, "_is_agent_tool", False) for t in agent.tools):
+        raise ValueError("run_protected does not cover agents used as tools yet")
+    tools = list(agent.tools)
+    for name, contract in contracts.items():
+        if contract.get("effect") != "write":
+            continue
+        found = [n for n, t in enumerate(tools) if t.name == name]
+        if len(found) != 1 or not isinstance(tools[found[0]], FunctionTool):
+            raise ValueError(f"write contract {name!r} must name exactly one FunctionTool of the agent")
+        tool = tools[found[0]]
+        assert isinstance(tool, FunctionTool)
+        targets = {i.target for i in intents if i.tool == name}
+        tools[found[0]] = _guard(tool, contract["id_arg"], targets, refused)
+    return agent.clone(tools=tools)
+
+
+def _blocked(intents: Sequence[Intent], reason: str, fallback: str) -> Decision:
+    """A hold made before the model ran."""
+    items = tuple(Item(i, "not_attempted", (reason,), None, None) for i in intents)
+    digest = hashlib.sha256(fallback.encode()).hexdigest()
+    return Decision("hold", (reason,), fallback, items, None, None, POLICY, digest)
+
+
+async def run_protected(
+    agent: Agent[Any],
+    input: str | list[Any],
+    *,
+    intents: Sequence[Intent],
+    contracts: Mapping[str, Mapping[str, Any]],
+    render: Callable[[tuple[Item, ...]], str],
+    fallback: str = FALLBACK,
+    session: Session | None = None,
+    client: Client | AsyncClient | None = None,
+    max_retries: int = 2,
+    run_config: RunConfig | None = None,
+    hooks: RunHooks[Any] | None = None,
+    **runner_kwargs: Any,
+) -> Decision:
+    """`run_verified` behind a delivery decision (§20.2): show `decision.text` and nothing else the model said.
+
+    `ValueError` for options under which the gate could not hold. An error that is not a `WithsayError` (the model,
+    a tool that raises without a failure handler, `max_turns`) propagates, and nothing is to be delivered.
+    """
+    contracts = {k: dict(v) if isinstance(v, Mapping) else v for k, v in contracts.items()}
+    intents = tuple(intents)
+    check_intents(intents, contracts)
+    if not isinstance(input, (str, list)):  # a RunState resumes calls with the tools it was stopped with
+        raise ValueError("run_protected takes a string or a list of input items")
+    refused: list[tuple[str, str]] = []
+    clone = _guarded_agent(agent, intents, contracts, refused)
+    client = client or Client()
+    try:
+        have = (await _call(client, "health")).get("capabilities") or []
+    except WithsayError as e:
+        log.warning("withsay: %s; the answer is held", e)
+        return _blocked(intents, "witness_unavailable", fallback)
+    if missing := [c for c in _NEEDED if c not in have]:
+        log.warning("withsay: the daemon lacks %s; the answer is held", ", ".join(missing))
+        return _blocked(intents, "capability_missing", fallback)
+
+    recorder = TraceRecorder()  # this run's alone: no earlier success can stand in for one of its calls
+    decision = partial(decide, intents, contracts, render=render, fallback=fallback, refused=refused)
+    try:
+        run = await run_verified(
+            clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
+            max_retries=max_retries, tools=contracts, strict=True, on_exhausted="raise", on_incomplete="stop",
+            min_evidence=MIN_EVIDENCE, _recorder=recorder, **runner_kwargs,
+        )  # fmt: skip
+    except WithsayContradicted as e:
+        return decision(recorder.snapshot(), e.result, exhausted=True)
+    except WithsayIncomplete as e:
+        tripped = getattr(e.__cause__, "guardrail_result", None)
+        held = decision(recorder.snapshot(), tripped.output.output_info if tripped else None)
+        reasons = tuple(sorted({*held.reasons, "check_incomplete"}))
+        digest = hashlib.sha256(fallback.encode()).hexdigest()
+        return dataclasses.replace(held, status="hold", reasons=reasons, text=fallback, response_sha256=digest)
+    except WithsayError as e:
+        log.warning("withsay: %s; the answer is held", e)
+        return decision(recorder.snapshot(), None)
+    # The gate's result of this run only; none when the run stopped before the guardrail (a tool awaiting approval).
+    seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
+    result = next((r for r in seen if isinstance(r, WitnessResult)), None)
+    final = None if run.final_output is None else str(run.final_output)
+    return decision(recorder.snapshot(), result, candidate=final)
+
+
 __all__ = [
     "CAPABILITIES",
     "HARNESS",
     "SDK_TOOL_ERROR",
     "TESTED_WITH",
     "WithsayHooks",
+    "clear_sessions",
+    "close_session",
     "last_result",
     "report_completion",
+    "run_protected",
     "run_verified",
     "tool_error",
     "with_errata",
