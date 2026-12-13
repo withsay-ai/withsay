@@ -53,7 +53,7 @@ export interface Mem0Options {
   name?: string;
   /** What a plan asks of this channel: `placeholder` (default) or `delete` (this store drops the row, nothing else; restore re-adds it under a new id). */
   mode?: 'placeholder' | 'delete';
-  /** Mem0 has no atomic precondition (frameworks.md §21.1). Default true: you vouch that nothing else writes. False: `remove` and `restore` write nothing. */
+  /** Mem0 has no atomic precondition (frameworks.md §21.1). Default true: you vouch that nothing else writes. False: `remove`, `restore`, `strike` and `undo` write nothing. */
   singleWriter?: boolean;
   /** This writer's hold scope (unlearn.md §21.3), from trusted configuration. Declared by the host; not authenticated. */
   guardScope?: string | null;
@@ -343,6 +343,7 @@ export class Mem0Connector implements Connector {
 
   /** `memory.update(id, { text, metadata })`; the thrown value's message (≤ 200 chars) when it fails. */
   async #update(id: string, text: string, metadata: Record<string, unknown>): Promise<string | null> {
+    if (this.support.writers === 'refused') return NOT_SAFE; // strike and undo rewrite a memory too (§21.1)
     try {
       await this.memory.update(id, { text, metadata });
       return null;
