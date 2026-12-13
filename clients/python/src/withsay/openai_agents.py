@@ -441,7 +441,7 @@ async def run_verified(
     st.rec = _recorder if _recorder is not None else _recorders.get(st.session)
     if st.rec is None:
         st.rec = rec = TraceRecorder()
-        _recorders.insert(st.session, rec)  # the session's history, not an eviction, decides its coverage
+        _recorders[st.session] = rec  # partial already if this label's recorder was evicted
         if await session.get_items(limit=1):
             rec.mark_partial()  # history from before withsay was attached
     cfg = run_config or RunConfig()

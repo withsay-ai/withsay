@@ -443,8 +443,9 @@ async def test_100000_session_labels_stay_bounded(monkeypatch: pytest.MonkeyPatc
         tracemalloc.stop()
     assert len(oa._recorders) <= 1024 and len(oa._last) <= 1024
     assert full <= half * 1.1, (half, full)
-    # A label seen before may have lost its calls, so it can no longer claim a full trace.
+    # A label seen before may have lost its calls, so it can no longer claim a full trace; a new one still can.
     assert oa._state(client=client, session="s0").recorder.snapshot()["coverage"] == "partial"
+    assert oa._state(client=client, session="brand-new").recorder.snapshot()["coverage"] == "full"
     clear_sessions()
     assert not oa._recorders and not oa._last
 
@@ -475,6 +476,34 @@ def test_the_bounded_map_drops_the_least_recently_used_and_then_starts_partial()
     m["c"] = third = TraceRecorder()
     assert sorted(m) == ["a", "c"] and m.pop("b", None) is None and len(m) == 2
     assert third.snapshot()["coverage"] == "full"  # nothing had been evicted when it was made
-    m["b"] = again = TraceRecorder()
+    m["b"] = again = TraceRecorder()  # evicted above
     assert again.snapshot()["coverage"] == "partial"
     assert m.setdefault("b", TraceRecorder()) is again
+    m["d"] = new = TraceRecorder()  # never seen
+    assert new.snapshot()["coverage"] == "full"
+
+
+async def test_after_an_eviction_a_new_session_still_contradicts_a_false_claim(
+    client: RecordingClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two slots: the run's label, and the pooled "default" that every `WithsayHooks()` touches.
+    monkeypatch.setattr(oa, "_recorders", SessionMap(maxsize=2))
+    w = World("order", "cancel_pending_order", "#W1", "#W9")
+
+    async def claim_without_a_call(label: str) -> str:
+        a, _ = agent_of(script([], [w.claim("#W1")], "Cancelled."), w.tool())
+        try:
+            await run_verified(a, "please", client=client, session=SQLiteSession(label), run_config=OFFLINE,
+                               tools={w.name: "write"}, on_exhausted="raise", strict=True)  # fmt: skip
+        except WithsayContradicted as e:
+            assert [v.verdict for v in e.result.verdicts] == ["CONTRADICTED"]
+            return "contradicted"
+        return "released"
+
+    assert await claim_without_a_call("evicted-label") == "contradicted"
+    assert await claim_without_a_call("pushes-it-out") == "contradicted"
+    assert await claim_without_a_call("brand-new-label") == "contradicted"
+    assert oa._recorders["brand-new-label"].snapshot()["coverage"] == "full"
+    # Its calls are gone, so the absence of one proves nothing any more (even with an empty session history).
+    assert await claim_without_a_call("evicted-label") == "released"
+    assert oa._recorders["evicted-label"].snapshot()["coverage"] == "partial"

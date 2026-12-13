@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import itertools
-from typing import Annotated, Any
+from types import SimpleNamespace
+from typing import Annotated, Any, cast
 
 import pytest
 from deepagents import create_deep_agent
@@ -21,6 +22,7 @@ from withsay import (
     WithsayContradicted,
     WithsayUnavailable,
 )
+from withsay._sessions import SessionMap
 from withsay.langchain import CAPABILITIES, TESTED_WITH, WithsayMiddleware, report_completion
 from withsay.testing import StubServer, capture_warnings
 
@@ -320,3 +322,16 @@ def test_command_result_is_recorded_from_its_tool_message(stub: StubServer, mode
     WithsayMiddleware._end(rec, "c9", Command(graph=Command.PARENT, goto="other", update={"handoff": True}))
     (call,) = rec.snapshot()["calls"]
     assert call["result"] == {"command": ["handoff"]} and call["error"] is None and call["pending"]
+
+
+def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
+    mw = WithsayMiddleware(client=Client("/nonexistent"))
+    mw._recorders = SessionMap(maxsize=1)
+
+    def coverage(sid: str) -> str:
+        runtime = SimpleNamespace(execution_info=SimpleNamespace(thread_id=sid))
+        state = mw.before_agent(cast(Any, {"messages": []}), cast(Any, runtime))
+        assert state is not None
+        return str(mw._recorders[sid].snapshot()["coverage"])
+
+    assert [coverage(s) for s in ("old", "other", "brand-new", "old")] == ["full", "full", "full", "partial"]
