@@ -150,6 +150,8 @@ interface Run {
   lost?: ReadonlySet<string>;
   /** Extra `witness` context: `evidence` and `operation` (§21.2). */
   context?: Pick<WitnessParams, 'evidence' | 'operation'>;
+  /** True: release this result, do not send it back. */
+  stand?: (result: WitnessResult) => boolean;
 }
 
 const recorders = new Sessions<TraceRecorder>(); // per session label, accumulated across runs in this process
@@ -277,7 +279,8 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
     return PASS;
   }
   results.set(st.key, raw);
-  return { tripwireTriggered: result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)), outputInfo: result };
+  const trip = result.instruction !== null && (!st.final || st.onExhausted === 'raise' || held.has(result)) && !st.run?.stand?.(result);
+  return { tripwireTriggered: trip, outputInfo: result };
 }
 
 /**
@@ -621,6 +624,10 @@ async function beginOperations(operations: OperationStore, intents: readonly Int
  * a contract's `idempotency_arg` bind the write's arguments; `classify: 'all'` wants every tool declared; `operations`
  * runs an operation id once; a contract's `status` lets `resolvePending` settle a pending or lost write;
  * `assurance: 'high'` requires all of the first four.
+ *
+ * With any of these options, an answer is not sent back to the model while a write is neither proved nor known to have
+ * failed: the decision holds it instead. Without them the send-back is `runVerified`'s, and a model told that a
+ * timed-out write failed may write again.
  */
 export async function runProtected(agent: Agent<any, any>, input: string | AgentInputItem[], opts: ProtectedOptions): Promise<Decision> {
   // Copies: a caller that changes them mid-run changes nothing.
@@ -672,6 +679,9 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
   label = await used.getSessionId(); // what `witness` is sent
   startedAt = `${new Date().toISOString().slice(0, 19)}Z`; // whole seconds, as the daemon writes `recorded_at`
   if (evidence === 'receipt_required') run.context = { evidence, operation: operationOf(intents) };
+  // A write neither proved nor known to have failed: asking the model to fix its answer invites it to write again, so
+  // the result goes to `decide` as it is (§21.3).
+  if (opted) run.stand = (result) => decide(intents, contracts, run.recorder.snapshot(), result, { render: () => '', refused: guarding.refused }).items.some((i) => i.state === 'pending' || i.state === 'unknown');
   if (operations !== undefined) {
     const stored = await beginOperations(operations, intents, blocked);
     if (stored !== undefined) return stored;
