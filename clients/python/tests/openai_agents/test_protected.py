@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from agents import Agent, FunctionTool, RunConfig, SQLiteSession, function_tool
+from agents import Agent, FunctionTool, RunConfig, SQLiteSession, WebSearchTool, function_tool
 from agents.testing import ScriptedModel, assistant_message, function_call
 
 from withsay import Client, WithsayContradicted
@@ -320,6 +320,24 @@ async def test_a_tool_that_waits_for_approval_holds(client: RecordingClient) -> 
     assert not ran and d.status == "hold" and "witness_unavailable" in d.reasons
 
 
+async def test_a_hosted_tool_holds_a_real_success(client: RecordingClient) -> None:
+    w = World("order", "cancel_pending_order", "#W1", "#W9")
+    steps = script([calls((w.name, {"order_id": "#W1"}))], [w.claim("#W1")], "Cancelled.")
+    a, _ = agent_of(steps, w.tool(), WebSearchTool())  # runs server-side: its calls never reach the trace
+    d = await protect(a, [Intent("a", w.name, "#W1")], w.contracts, client)
+    assert d.status == "hold" and d.reasons == ("trace_partial",)
+
+
+async def test_a_call_made_after_a_send_back_delivers(client: RecordingClient) -> None:
+    w = World("order", "cancel_pending_order", "#W1", "#W9")
+    claim = w.claim("#W1")
+    steps = [report(0, claim), [assistant_message("Cancelled.")], calls((w.name, {"order_id": "#W1"})),
+             report(1, claim), [assistant_message("Cancelled.")]]  # fmt: skip
+    a, _ = agent_of(steps, w.tool())
+    d = await protect(a, [Intent("a", w.name, "#W1")], w.contracts, client)
+    assert d.status == "deliver" and len(client.results) == 2 and client.results[0].instruction
+
+
 async def test_agents_and_options_the_guard_cannot_cover_are_refused(client: RecordingClient) -> None:
     w = World("order", "cancel_pending_order", "#W1", "#W9")
     a, model = agent_of([], w.tool())
@@ -399,8 +417,10 @@ async def test_an_incomplete_check_holds(client: RecordingClient) -> None:
     assert d.status == "hold" and "check_incomplete" in d.reasons and "witness_unavailable" not in d.reasons
 
 
-async def test_100000_session_labels_stay_bounded() -> None:
-    clear_sessions()
+async def test_100000_session_labels_stay_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Fresh maps: "has evicted" is for the life of a map, and must not leak into other tests.
+    monkeypatch.setattr(oa, "_recorders", SessionMap())
+    monkeypatch.setattr(oa, "_last", SessionMap())
     stored = WitnessResult((), False, None, True, "none", None)
     client: Any = object()
 
