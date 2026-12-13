@@ -118,6 +118,12 @@ export function toHit(h: Wire): Hit {
   return Object.freeze({ text: h.text, id: h.id, marker: h.marker, range: h.range ? ([h.range[0], h.range[1]] as const) : null });
 }
 
+/** A sent source version that an active withholding holds: its index into `versions`, and the withholding. */
+export interface VersionHit {
+  readonly version: number;
+  readonly id: string;
+}
+
 /** What `scanDetailed` returns: the hits and whether the scan read everything it was given. */
 export interface ScanResult {
   readonly hits: readonly Hit[];
@@ -127,12 +133,15 @@ export interface ScanResult {
   readonly warnings: readonly string[];
   /** The `unlearn_scan` result as received. */
   readonly reply: Wire;
+  readonly versionHits: readonly VersionHit[];
+  /** Changes whenever the active withholdings do (§20.1); absent from an older daemon. */
+  readonly generation?: number;
 }
 
 export function toScanResult(r: Wire): ScanResult {
   const truncated = r.truncated === true;
   const warnings = Object.freeze([...(r.warnings ?? [])]) as readonly string[];
-  return Object.freeze({ hits: Object.freeze((r.hits ?? []).map(toHit)) as readonly Hit[], complete: !truncated && warnings.length === 0, truncated, warnings, reply: r });
+  return Object.freeze({ hits: Object.freeze((r.hits ?? []).map(toHit)) as readonly Hit[], complete: !truncated && warnings.length === 0, truncated, warnings, reply: r, versionHits: Object.freeze((r.version_hits ?? []).map((h: Wire): VersionHit => Object.freeze({ version: h.version, id: h.id }))), ...(r.generation != null && { generation: r.generation }) });
 }
 
 export class WitnessResult {

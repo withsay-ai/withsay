@@ -14,6 +14,7 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput, McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, VERSION, type WitnessResult } from './index.js';
+import { Sessions } from './sessions.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/claude-agent-sdk needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -60,7 +61,7 @@ interface State {
   reinject: boolean;
 }
 
-const results = new Map<string, WitnessResult>();
+const results = new Sessions<WitnessResult>();
 
 /** The last witness result of a session (by SDK `session_id`). */
 export function lastResult(sessionId: string): WitnessResult | undefined {
@@ -88,7 +89,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
   const maxRetries = opts.maxRetries ?? 2;
   const strict = opts.strict ?? false;
   const writeTools = new Set(['Write', 'Edit', ...Object.keys(opts.tools ?? {}).filter((t) => opts.tools![t] === 'write')]);
-  const states = new Map<string, State>();
+  const states = new Sessions<State>();
   const session = (i: HookInput) => opts.session ?? i.session_id;
   const scope = (i: HookInput) => (opts.errataScope === 'all' ? null : session(i));
 
@@ -97,7 +98,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const old = states.get(i.session_id);
     if (old) return [old, false];
     const s: State = { recorder: new TraceRecorder(), prompts: 0, retries: new Map(), injected: undefined, reinject: false };
-    if (opts.resumed) s.recorder.markPartial();
+    if (opts.resumed || states.evicted) s.recorder.markPartial();
     states.set(i.session_id, s);
     return [s, true];
   };

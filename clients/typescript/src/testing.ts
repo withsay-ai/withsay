@@ -50,7 +50,7 @@ export interface StubScript {
   profile?: string;
 }
 
-const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report'];
+const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report', 'version_guard'];
 
 const OUTCOMES = ['acted_on', 'not_acted_on', 'not_known'];
 

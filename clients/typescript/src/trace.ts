@@ -62,6 +62,17 @@ export class TraceRecorder {
   readonly #keys = new Map<string, string[]>();
   #seq = 0;
   #partial = false;
+  /** Recorded id → the framework call id and its JSON length in bytes. */
+  readonly #held = new Map<string, [string, number]>();
+  #bytes = 0;
+  readonly #maxCalls: number;
+  readonly #maxBytes: number;
+
+  /** Over either bound the oldest call that is not pending is dropped as calls arrive (§20.4). */
+  constructor(maxCalls: number = MAX_CALLS, maxBytes: number = MAX_BYTES) {
+    this.#maxCalls = maxCalls;
+    this.#maxBytes = maxBytes;
+  }
 
   /** Records a started call. A repeated `callId` is kept as `<id>#<n>` and makes the trace partial. */
   start(callId: string, tool: string, args: unknown, opts: { agent?: string | null; effect?: Effect | null } = {}): void {
@@ -69,18 +80,47 @@ export class TraceRecorder {
     for (let n = 2; this.#calls.has(key); n++) key = `${callId}#${n}`;
     if (key !== callId) this.#partial = true; // a reused id: which call an outcome belongs to is a guess
     this.#keys.set(callId, [...(this.#keys.get(callId) ?? []), key]);
-    this.#calls.set(key, {
+    const hit = { hit: false };
+    const call: Call = {
       seq: this.#seq++,
       tool,
-      args: parseArgs(args) ?? null,
+      args: cut(parseArgs(args), hit), // cut on arrival, so a huge value is not held
       result: null,
       error: null,
       effect: opts.effect ?? null,
       pending: true,
-      truncated: false,
+      truncated: hit.hit,
       agent: opts.agent ?? null,
       id: key,
-    });
+    };
+    this.#calls.set(key, call);
+    this.#account(key, callId, call);
+  }
+
+  #account(key: string, callId: string, call: Call): void {
+    const bytes = Buffer.byteLength(JSON.stringify(call)) + 1;
+    this.#bytes += bytes - (this.#held.get(key)?.[1] ?? 0);
+    this.#held.set(key, [callId, bytes]);
+    while (this.#calls.size > this.#maxCalls || this.#bytes > this.#maxBytes) this.#dropOne();
+  }
+
+  #dropOne(): void {
+    let victim: string | undefined;
+    for (const [k, c] of this.#calls) {
+      if (!c.pending) {
+        victim = k;
+        break;
+      }
+    }
+    victim ??= this.#calls.keys().next().value!;
+    const [callId, bytes] = this.#held.get(victim)!;
+    this.#bytes -= bytes;
+    this.#held.delete(victim);
+    this.#calls.delete(victim);
+    const rest = this.#keys.get(callId)!.filter((k) => k !== victim);
+    if (rest.length > 0) this.#keys.set(callId, rest);
+    else this.#keys.delete(callId);
+    this.#partial = true;
   }
 
   /** Ends the oldest still-pending call with this id, else its latest one. An end without a start means calls were missed: partial. */
@@ -91,9 +131,12 @@ export class TraceRecorder {
       this.#partial = true;
       return;
     }
-    c.result = opts.result ?? null;
-    c.error = opts.error ?? null;
+    const hit = { hit: c.truncated };
+    c.result = cut(opts.result, hit);
+    c.error = cut(opts.error, hit) as string | null;
+    c.truncated = hit.hit;
     c.pending = opts.pending ?? false;
+    this.#account(c.id!, callId, c);
   }
 
   markPartial(): void {
@@ -111,7 +154,7 @@ export class TraceRecorder {
     let bytes = 0;
     for (const c of all) {
       const hit = { hit: false };
-      const call = { ...c, tool: wellFormed(c.tool), agent: c.agent && wellFormed(c.agent), id: c.id && wellFormed(c.id), args: cut(c.args, hit), result: cut(c.result, hit), error: cut(c.error, hit) as string | null, truncated: hit.hit };
+      const call = { ...c, tool: wellFormed(c.tool), agent: c.agent && wellFormed(c.agent), id: c.id && wellFormed(c.id), args: cut(c.args, hit), result: cut(c.result, hit), error: cut(c.error, hit) as string | null, truncated: c.truncated || hit.hit };
       bytes += Buffer.byteLength(JSON.stringify(call)) + 1;
       if (calls.length === MAX_CALLS || bytes > MAX_BYTES) break;
       calls.push(call);
