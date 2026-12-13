@@ -85,6 +85,23 @@ test('trace: call order, hidden and real tool errors, gate inputs', async () => 
   }
 });
 
+test('the output of an agent used as a tool never takes the check from the final answer (§21.9)', async () => {
+  // Without its own guardrail the nested run inherits none; with one, it used to take the run's only check.
+  for (const [own, callerRunner] of [[false, false], [true, false], [true, true]]) {
+    const s = await stub([CONTRADICTED, VERIFIED]);
+    try {
+      const client = new RecordingClient({ endpoint: s.endpoint });
+      const sub = new Agent({ name: 'billing', model: new ScriptedModel([[assistantMessage('sub done')]]), outputGuardrails: own ? [withsayGuardrail({ client })] : [] });
+      const { agent: lead } = agent([[functionCall('billing', { input: 'refund' }, { callId: 'c1' })], [assistantMessage('I refunded order A-17.')], [assistantMessage('Not refunded.')]], { tools: [sub.asTool({ toolName: 'billing', toolDescription: 'Billing.' })] });
+      const r = await runVerified(lead, 'go', { session: session(), client, ...(callerRunner && { runner: new Runner() }) });
+      assert.equal(r.finalOutput, 'Not refunded.', `own=${own} callerRunner=${callerRunner}`);
+      assert.deepEqual(ops(s, 'witness').map((w) => w.text), ['I refunded order A-17.', 'Not refunded.']);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test('send-back: instruction as the next user message on the same session, rejected answer dropped', async () => {
   const s = await stub([CONTRADICTED, VERIFIED]);
   try {

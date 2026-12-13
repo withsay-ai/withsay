@@ -136,6 +136,8 @@ interface State {
   final: boolean;
   /** This attempt was already witnessed (an agent-level and the run-level guardrail may both run). */
   gated: boolean;
+  /** runVerified: ids of this attempt's own tool calls that started and have not ended. */
+  running?: Set<string>;
 }
 
 const bound = new AsyncLocalStorage<State>();
@@ -247,6 +249,10 @@ function record(rec: TraceRecorder, items: readonly unknown[]): void {
 const PASS = { tripwireTriggered: false, outputInfo: null };
 
 async function gate(st: State, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
+  // One of the run's own tool calls is still running, so this is the output of an agent it runs (`asTool`), not the
+  // answer: pass without using up the attempt's check (§21.9).
+  const done = new Set(items.map((i: any) => (i.type === 'function_call_result' ? i.callId : undefined)));
+  if (st.running && [...st.running].some((id) => !done.has(id))) return PASS;
   if (st.gated) return PASS;
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
   const rec = (st.recorder ??= recorderFor(st.key));
@@ -366,6 +372,15 @@ export const reportCompletion = sdk.tool({
 
 const RUN_GUARD = withsayGuardrail(); // reads the state runVerified binds
 
+const watched = new WeakSet<Runner>();
+/** Tracks the running tool calls of the run bound to each call of `runner`; a nested agent has a Runner of its own. */
+function watch(runner: Runner): void {
+  if (watched.has(runner)) return;
+  watched.add(runner);
+  runner.on('agent_tool_start', (_context, _agent, _tool, { toolCall }: any) => void bound.getStore()?.running?.add(toolCall.callId));
+  runner.on('agent_tool_end', (_context, _agent, _tool, _output, { toolCall }: any) => void bound.getStore()?.running?.delete(toolCall.callId));
+}
+
 /** The loop of runVerified; `run` is runProtected's private recorder and result. */
 async function verified(
   agent: Agent<any, any>,
@@ -388,6 +403,7 @@ async function verified(
   }
   const runner = opts.runner ?? new sdk.Runner({ outputGuardrails: [RUN_GUARD], ...(opts.withholdContext ? { callModelInputFilter: withholdInput({ ...opts, session: st.session }) } : {}) });
   const start = opts.runner ? agent.clone({ outputGuardrails: [...agent.outputGuardrails, RUN_GUARD] }) : agent;
+  watch(runner);
   const runOpts: Record<string, unknown> = { session };
   if (opts.context !== undefined) runOpts.context = opts.context;
   if (opts.maxTurns !== undefined) runOpts.maxTurns = opts.maxTurns;
@@ -399,6 +415,7 @@ async function verified(
       for (let attempt = 0; ; attempt++) {
         st.final = attempt >= maxRetries;
         st.gated = false;
+        st.running = new Set();
         if (run) run.last = null;
         try {
           return await runner.run(start, input, runOpts);
