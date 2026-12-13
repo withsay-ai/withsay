@@ -50,6 +50,10 @@ def _profile_of(health: dict[str, Any]) -> str:
     return "strict" if health.get("profile") == "strict" else "standard"
 
 
+def _capabilities_of(health: dict[str, Any]) -> frozenset[str]:
+    return frozenset(str(c) for c in health.get("capabilities") or ())
+
+
 def fail_open(err: WithsayError, *, strict: bool = False) -> None:
     """§7.3.6 for adapters: re-raise under `strict`, else log one warning per process and carry on."""
     global _warned
@@ -125,8 +129,11 @@ def _scan(texts: Sequence[str], session: str | None, record: bool, site: str | N
     return _Req("unlearn_scan", params | ({} if site is None else {"site": site}), _hits)
 
 
-def _scan_detailed(texts: Sequence[str], session: str | None, record: bool, site: str | None) -> _Req[ScanResult]:
-    return _Req("unlearn_scan", _scan(texts, session, record, site).params, ScanResult.from_dict)
+def _scan_detailed(
+    texts: Sequence[str], session: str | None, record: bool, site: str | None, versions: Sequence[str]
+) -> _Req[ScanResult]:
+    params = _scan(texts, session, record, site).params
+    return _Req("unlearn_scan", params | ({"versions": list(versions)} if versions else {}), ScanResult.from_dict)
 
 
 class Client:
@@ -143,6 +150,7 @@ class Client:
         self._file: BinaryIO | None = None
         self._token: str | None = None
         self._profile: str | None = None  # health.profile, read once per connection
+        self._capabilities: frozenset[str] | None = None  # health.capabilities, the same way
         self._lock = threading.Lock()
         self._n = 0
 
@@ -216,11 +224,28 @@ class Client:
         return self._do(_scan(texts, session, record, site))
 
     def scan_detailed(
-        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+        self,
+        texts: Sequence[str],
+        *,
+        session: str | None = None,
+        record: bool = True,
+        site: str | None = None,
+        versions: Sequence[str] = (),
     ) -> ScanResult:
         """`scan`, and whether it saw everything: `complete` is false when the scan was cut (`truncated`) or the guard
-        cannot match something (`warnings`). An older daemon's `unknown_op` is raised, never read as no hits."""
-        return self._do(_scan_detailed(texts, session, record, site))
+        cannot match something (`warnings`). An older daemon's `unknown_op` is raised, never read as no hits.
+        `versions` are source versions to match against the tags of active withholdings (`version_hits`); send them
+        only to a daemon with the `version_guard` capability, an older one ignores them (frameworks.md §20.1)."""
+        return self._do(_scan_detailed(texts, session, record, site, versions))
+
+    def capabilities(self) -> frozenset[str]:
+        """`health.capabilities`, read once per connection; empty, and asked again, when the daemon is unreachable."""
+        if self._capabilities is None:
+            try:
+                self._capabilities = _capabilities_of(self.health())
+            except WithsayError:
+                return frozenset()
+        return self._capabilities
 
     def health(self) -> dict[str, Any]:
         return self._do(_Req("health", {}, _same))
@@ -301,7 +326,7 @@ class Client:
             if c is not None:
                 c.close()
         self._sock = self._file = None
-        self._profile = None
+        self._profile = self._capabilities = None
 
 
 def _open_socket(ep: Endpoint) -> socket.socket:
@@ -331,6 +356,7 @@ class AsyncClient:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._lock: asyncio.Lock | None = None
         self._profile: str | None = None  # health.profile, read once per connection
+        self._capabilities: frozenset[str] | None = None
         self._n = 0
 
     async def witness(
@@ -397,10 +423,25 @@ class AsyncClient:
         return await self._do(_scan(texts, session, record, site))
 
     async def scan_detailed(
-        self, texts: Sequence[str], *, session: str | None = None, record: bool = True, site: str | None = None
+        self,
+        texts: Sequence[str],
+        *,
+        session: str | None = None,
+        record: bool = True,
+        site: str | None = None,
+        versions: Sequence[str] = (),
     ) -> ScanResult:
         """As `Client.scan_detailed`."""
-        return await self._do(_scan_detailed(texts, session, record, site))
+        return await self._do(_scan_detailed(texts, session, record, site, versions))
+
+    async def capabilities(self) -> frozenset[str]:
+        """`Client.capabilities`, awaited."""
+        if self._capabilities is None:
+            try:
+                self._capabilities = _capabilities_of(await self.health())
+            except WithsayError:
+                return frozenset()
+        return self._capabilities
 
     async def health(self) -> dict[str, Any]:
         return await self._do(_Req("health", {}, _same))
@@ -418,7 +459,7 @@ class AsyncClient:
         if self._writer is not None and self._loop is asyncio.get_running_loop():
             self._writer.close()
         self._reader = self._writer = None
-        self._profile = None
+        self._profile = self._capabilities = None
 
     async def __aenter__(self) -> AsyncClient:
         return self
@@ -434,7 +475,7 @@ class AsyncClient:
         loop = asyncio.get_running_loop()
         if self._loop is not loop:  # streams and locks belong to the loop that made them
             self._loop, self._lock, self._reader, self._writer = loop, asyncio.Lock(), None, None
-            self._profile = None
+            self._profile = self._capabilities = None
         assert self._lock is not None
         async with self._lock:
             for attempt in (0, 1):
@@ -490,4 +531,4 @@ class AsyncClient:
         if self._writer is not None:
             self._writer.close()
         self._reader = self._writer = None
-        self._profile = None
+        self._profile = self._capabilities = None
