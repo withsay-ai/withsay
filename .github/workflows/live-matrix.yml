@@ -201,7 +201,7 @@ jobs:
             echo "not run: this repository holds no ${{ matrix.secret_name }} secret"
           fi
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Run the module
