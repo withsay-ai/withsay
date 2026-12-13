@@ -23,7 +23,33 @@ export {
   type Verdict,
   type VersionHit,
 } from './proto.js';
-export * from './protected.js';
+// The rest of protected.ts is for the adapters.
+export {
+  ackDelivery,
+  checkIntents,
+  daemonName,
+  decide,
+  FileOperations,
+  Intent,
+  MemoryOperations,
+  MIN_EVIDENCE,
+  operationOf,
+  POLICY,
+  POLICY_2,
+  reconcileEvidence,
+  resolvePending,
+  type Begun,
+  type Contracts,
+  type DecideOptions,
+  type Decision,
+  type DecisionReason,
+  type Evidence,
+  type Item,
+  type ItemState,
+  type OperationStore,
+  type ResolveOptions,
+  type SettleOptions,
+} from './protected.js';
 
 export const VERSION = '0.4.0';
 const CONNECT_TIMEOUT_MS = 200;
@@ -67,6 +93,14 @@ export interface WitnessParams {
   sources?: readonly { name?: string; text: string }[];
   /** The trace's string tool results are sources too; they verify a value but contradict one only when the trace is complete (frameworks.md §17 G14). */
   traceSources?: boolean;
+  /** `receipt_required` (with `operation`) needs the capability of that name (frameworks.md §21.2). */
+  evidence?: 'observational' | 'receipt_required';
+  /** 1 to 64 of `A-Za-z0-9._-`. */
+  operation?: string;
+  /** The host's hold scope (unlearn.md §21.3); needs `hold_scope`. */
+  scope?: string;
+  /** Asks for `WitnessResult.timing` (§21.5). */
+  timing?: boolean;
 }
 
 export class Client {
@@ -83,7 +117,7 @@ export class Client {
   }
 
   async witness(p: WitnessParams = {}): Promise<WitnessResult> {
-    const context = { harness: p.harness ?? 'sdk', session: p.session, turn: p.turn, agent_id: p.agentId, tiers: p.tiers ?? [0], min_evidence: p.minEvidence };
+    const context = { harness: p.harness ?? 'sdk', session: p.session, turn: p.turn, agent_id: p.agentId, tiers: p.tiers ?? [0], min_evidence: p.minEvidence, evidence: p.evidence, operation: p.operation, scope: p.scope, timing: p.timing || undefined };
     const r = await this.request('witness', { claims: p.claims, text: p.text, trace: p.trace, tools: p.tools, sources: p.sources, trace_sources: p.traceSources || undefined, context });
     return new WitnessResult(r as Record<string, unknown>);
   }
@@ -135,6 +169,16 @@ export class Client {
   async scanDetailed(texts: readonly string[], opts: ScanOptions = {}): Promise<ScanResult> {
     const params = { texts, session: opts.session ?? null, record: opts.record ?? true, ...(opts.site === undefined ? {} : { site: opts.site }), ...(opts.versions?.length ? { versions: opts.versions } : {}), ...(opts.scope != null && { scope: opts.scope }) };
     return toScanResult((await this.request('unlearn_scan', params)) as Record<string, any>);
+  }
+
+  /** `{ receipts: { hash: {...} }, missing }` for at most 64 receipt hashes (frameworks.md §21.2); needs `receipt_required`. */
+  async receiptGet(receipts: readonly string[]): Promise<Record<string, any>> {
+    return (await this.request('receipt_get', { receipts })) as Record<string, any>;
+  }
+
+  /** Signs what the host reports about one delivery (frameworks.md §21.3); needs `delivery_ack`. */
+  async deliveryAck(operation: string, responseSha256: string, sink: string, outcome: 'delivered' | 'failed' | 'mismatch'): Promise<Record<string, any>> {
+    return (await this.request('delivery_ack', { operation, response_sha256: responseSha256, sink, outcome })) as Record<string, any>;
   }
 
   async health(): Promise<Record<string, any>> {

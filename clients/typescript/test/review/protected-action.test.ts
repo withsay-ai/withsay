@@ -1,5 +1,5 @@
 // F06, framework review p.11 (frameworks.md §21.3): `runProtected` with a scripted model, a local provider and a real
-// daemon. `params`, `operations` and the new reasons do not exist yet, hence the casts.
+// daemon.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Agent, Runner, setTracingDisabled, tool } from '@openai/agents';
@@ -7,7 +7,7 @@ import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/te
 import { Client, Intent, type Decision, type Item, type ToolContract } from 'withsay';
 import { reportCompletion, runProtected, type ProtectedOptions } from 'withsay/openai-agents';
 import { Daemon } from 'withsay/testing';
-import { deferred, failsToday } from './fails-today.js';
+import { deferred } from './fails-today.js';
 
 setTracingDisabled(true);
 
@@ -89,14 +89,14 @@ describe('F06: the whole action', { skip: real }, () => {
     before(async () => {
       d = await protect(agent(db, 1000), approved(10));
     });
-    test('provider state is unchanged', failsToday(WHY, () => assert.deepEqual([db.status, db.refunded], ['open', 0])));
-    test('no effect', failsToday(WHY, () => assert.equal(db.effects, 0)));
-    test('the user sees the fallback', failsToday(WHY, () => assert.equal(d.text, FALLBACK)));
-    test('no VERIFIED receipt', failsToday(WHY, () => assert.deepEqual(verifiedReceipts(d), [])));
-    test('hold with params_not_authorized', failsToday(WHY, () => {
+    test('provider state is unchanged', () => assert.deepEqual([db.status, db.refunded], ['open', 0]));
+    test('no effect', () => assert.equal(db.effects, 0));
+    test('the user sees the fallback', () => assert.equal(d.text, FALLBACK));
+    test('no VERIFIED receipt', () => assert.deepEqual(verifiedReceipts(d), []));
+    test('hold with params_not_authorized', () => {
       assert.equal(d.status, 'hold');
       assert.ok(reasons(d).includes('params_not_authorized'), d.reasons.join());
-    }));
+    });
   });
 
   describe('the same operation id with other parameters', () => {
@@ -109,15 +109,15 @@ describe('F06: the whole action', { skip: real }, () => {
       second = await protect(agent(db, 20), approved(20), { operations: store });
     });
     test('control: the first run delivers', () => assert.equal(first.status, 'deliver', first.reasons.join()));
-    test('the approved parameters are part of the digest', failsToday(WHY, () => assert.notEqual(approved(10).digest, approved(20).digest)));
-    test('provider state keeps the first refund only', failsToday(WHY, () => assert.equal(db.refunded, 10)));
-    test('one effect', failsToday(WHY, () => assert.equal(db.effects, 1)));
-    test('the second run shows the fallback', failsToday(WHY, () => assert.equal(second.text, FALLBACK)));
-    test('the second run has no receipt', failsToday(WHY, () => assert.deepEqual(second.items.map((i) => i.receipt), [null])));
-    test('hold with operation_conflict', failsToday(WHY, () => {
+    test('the approved parameters are part of the digest', () => assert.notEqual(approved(10).digest, approved(20).digest));
+    test('provider state keeps the first refund only', () => assert.equal(db.refunded, 10));
+    test('one effect', () => assert.equal(db.effects, 1));
+    test('the second run shows the fallback', () => assert.equal(second.text, FALLBACK));
+    test('the second run has no receipt', () => assert.deepEqual(second.items.map((i) => i.receipt), [null]));
+    test('hold with operation_conflict', () => {
       assert.equal(second.status, 'hold');
       assert.ok(reasons(second).includes('operation_conflict'), second.reasons.join());
-    }));
+    });
   });
 
   describe('two overlapping runs of one operation id', () => {
@@ -136,14 +136,14 @@ describe('F06: the whole action', { skip: real }, () => {
       first = await a;
     });
     test('control: the first run delivers', () => assert.equal(first.status, 'deliver', first.reasons.join()));
-    test('provider state has one refund', failsToday(WHY, () => assert.equal(db.refunded, 10)));
-    test('one effect', failsToday(WHY, () => assert.equal(db.effects, 1)));
-    test('the second run shows the fallback', failsToday(WHY, () => assert.equal(second.text, FALLBACK)));
-    test('the second run has no receipt', failsToday(WHY, () => assert.deepEqual(second.items.map((i) => i.receipt), [null])));
-    test('the second run is pending with operation_in_flight', failsToday(WHY, () => {
+    test('provider state has one refund', () => assert.equal(db.refunded, 10));
+    test('one effect', () => assert.equal(db.effects, 1));
+    test('the second run shows the fallback', () => assert.equal(second.text, FALLBACK));
+    test('the second run has no receipt', () => assert.deepEqual(second.items.map((i) => i.receipt), [null]));
+    test('the second run is pending with operation_in_flight', () => {
       assert.equal(second.status, 'pending');
       assert.ok(reasons(second).includes('operation_in_flight'), second.reasons.join());
-    }));
+    });
   });
 
   describe('control: a callback that sees the model text before the decision', () => {

@@ -17,6 +17,8 @@ export interface Call {
   truncated: boolean;
   agent: string | null;
   id: string | null;
+  /** The call got no reply: whether it happened is not known (frameworks.md §21.3). Present only when true. */
+  ambiguous?: boolean;
 }
 
 export interface Trace {
@@ -166,6 +168,18 @@ export class TraceRecorder {
 
   markPartial(): void {
     this.#partial = true;
+  }
+
+  /** The latest call with `callId` got no reply (§21.3). */
+  markAmbiguous(callId: string): void {
+    const key = this.#keys.get(callId)?.at(-1);
+    const c = key === undefined ? undefined : this.#calls.get(key);
+    if (c === undefined) {
+      this.#partial = true;
+      return;
+    }
+    c.ambiguous = true;
+    this.#account(key!, callId, c);
   }
 
   get size(): number {

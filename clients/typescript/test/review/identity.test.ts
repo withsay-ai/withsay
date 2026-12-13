@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Client, decide, Intent, TraceRecorder, type Contracts, type Decision } from 'withsay';
 import { Daemon } from 'withsay/testing';
-import { failsToday } from './fails-today.js';
 
 const contracts: Contracts = { cancel: { effect: 'write', id_arg: 'order_id', done: { path: 'status', equals: ['cancelled'] } } };
 const real = !process.env.WITHSAY_BIN && 'needs WITHSAY_BIN';
@@ -46,11 +45,11 @@ describe('a look-alike id beside the authorised one', { skip: real }, () => {
   });
 
   for (const lookalike of ['a-17', 'A17']) {
-    test(`${lookalike} does not confirm A-17`, failsToday('id leftover, framework review', async () => {
+    test(`${lookalike} does not confirm A-17`, async () => {
       const d = await run(lookalike);
       assert.equal(d.status, 'hold', `${d.status} "${d.text}" daemon: ${d.result?.verdicts[0]?.verdict}, identity ${d.result?.verdicts[0]?.identity}`);
       assert.notEqual(d.items[0]!.state, 'succeeded');
       assert.ok((d.reasons as readonly string[]).includes('target_ambiguous'), d.reasons.join());
-    }));
+    });
   }
 });

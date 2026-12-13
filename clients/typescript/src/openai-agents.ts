@@ -17,6 +17,10 @@
  * as failed, but only `tool({ errorFunction: toolError })` records the real message. A custom errorFunction must keep
  * the `ERROR:` prefix, or failed calls look successful.
  *
+ * Calls with no reply (§21.3, `runProtected` with an option of that section): the SDK's own `timeoutMs` and a timeout
+ * the tool throws into `toolError` make the item `unknown`. A timeout that the SDK's default error handler or a
+ * custom one turns into text cannot be told from a rejection: it stays `rejected`.
+ *
  * Checked against @openai/agents 0.23.2 (offline, `@openai/agents/testing` ScriptedModel), see TESTED_WITH:
  * - The trace comes from the guardrail's `details.output` (this run's `function_call` / `function_call_result` items,
  *   paired by `callId`; a result's `output` is `{type: 'text', text}` with objects JSON-encoded); the recorder
@@ -31,6 +35,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Agent, AgentInputItem, CallModelInputFilter, FunctionTool, OutputGuardrail, RunContext, Runner, RunResult, Session } from '@openai/agents';
 import {
   Client,
@@ -47,7 +52,28 @@ import {
   WitnessResult,
   type WitnessParams,
 } from './index.js';
-import { checkIntents, daemonName, decide, MIN_EVIDENCE, type Contracts, type Decision, type DecisionReason, type Intent, type Item } from './protected.js';
+import {
+  checkIntents,
+  daemonContracts,
+  daemonName,
+  decide,
+  dumpDecision,
+  fetchReceipts,
+  loadDecision,
+  MIN_EVIDENCE,
+  operationOf,
+  POLICY,
+  POLICY_2,
+  usesOptions,
+  withHold,
+  type Contracts,
+  type Decision,
+  type DecisionReason,
+  type Evidence,
+  type Intent,
+  type Item,
+  type OperationStore,
+} from './protected.js';
 import { Sessions } from './sessions.js';
 import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
 
@@ -110,9 +136,16 @@ interface State {
 
 const bound = new AsyncLocalStorage<State>();
 /** A protected run: a recorder of its own, and no result that an earlier run left behind. */
+/** Set while a guarded tool runs: what `toolError` calls when the tool threw a timeout. */
+const calling = new AsyncLocalStorage<() => void>();
+
 interface Run {
   recorder: TraceRecorder;
   last: WitnessResult | null;
+  /** Call ids that got no reply (§21.3). */
+  lost?: ReadonlySet<string>;
+  /** Extra `witness` context: `evidence` and `operation` (§21.2). */
+  context?: Pick<WitnessParams, 'evidence' | 'operation'>;
 }
 
 const recorders = new Sessions<TraceRecorder>(); // per session label, accumulated across runs in this process
@@ -157,7 +190,10 @@ export function lastResult(session: string): WitnessResult | undefined {
 }
 
 /** `tool({ errorFunction: toolError })`: the model and the trace see the real error. */
-export const toolError = (_ctx: unknown, err: unknown): string => `ERROR: ${err instanceof Error ? err.message : String(err)}`;
+export const toolError = (_ctx: unknown, err: unknown): string => {
+  if (err instanceof Error && /timeout|timedout/i.test(`${err.name} ${(err as NodeJS.ErrnoException).code ?? ''}`)) calling.getStore()?.();
+  return `ERROR: ${err instanceof Error ? err.message : String(err)}`;
+};
 
 function state(opts: Options): State {
   if (opts.errataScope !== undefined && !['session', 'all'].includes(opts.errataScope)) throw new Error('withsay: errataScope must be "session" or "all"');
@@ -207,6 +243,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
   st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
   const rec = (st.recorder ??= recorderFor(st.session));
   record(rec, items);
+  for (const id of st.run?.lost ?? []) rec.markAmbiguous(id);
   let raw: WitnessResult;
   let result: WitnessResult;
   try {
@@ -219,6 +256,7 @@ async function gate(st: State, output: unknown, items: readonly unknown[]): Prom
       turn: st.turn,
       tiers: st.tiers,
       minEvidence: st.minEvidence,
+      ...st.run?.context,
     });
     if (st.run) st.run.last = raw;
     result = gateResult(raw, st.withheld); // `outputInfo` carries it: runVerified sends its `instruction` back
@@ -392,9 +430,18 @@ export interface ProtectedOptions {
   runner?: Runner;
   context?: unknown;
   maxTurns?: number;
+  /** `receipt_required` delivers only when every verdict was recorded and signed for this run (§21.2). */
+  evidence?: Evidence;
+  /** `all`: every tool but `report_completion` must be declared `read` or `write` (§21.3). */
+  classify?: 'declared' | 'all';
+  /** Runs an operation id once: a finished one returns its stored decision, `replayed` (§21.3). */
+  operations?: OperationStore;
+  /** `high` requires `classify: 'all'`, `evidence: 'receipt_required'`, `operations` and `params` on every intent. */
+  assurance?: 'standard' | 'high';
 }
 
 const REFUSED = 'ERROR: withsay: this target is not authorised for the operation'; // `ERROR:` marks the call failed
+const REFUSED_PARAMS = 'ERROR: withsay: these arguments are not the approved ones for the operation';
 
 /** Whether an object of this valid JSON names a key twice: parsers differ in which one wins. */
 function duplicateKeys(json: string): boolean {
@@ -411,25 +458,59 @@ function duplicateKeys(json: string): boolean {
   return false;
 }
 
-/** `tool` that runs only when `idArg` is a string naming one of `targets`. */
-function guard(tool: FunctionTool<any, any, any>, idArg: string, targets: ReadonlySet<string>, refused: [string, string][]): FunctionTool<any, any, any> {
+interface Guarding {
+  refused: [string, string][];
+  mismatched: string[];
+  /** Records the call ids that got no reply; absent when no option of §21.3 is used. */
+  lost?: Set<string>;
+}
+
+/**
+ * `tool` that runs only when `idArg` is a string naming one of `targets` and, where its intent has `params`, the other
+ * arguments are those. `idempotencyArg` is set to the intent's operation id.
+ */
+function guard(tool: FunctionTool<any, any, any>, idArg: string, idempotencyArg: string | undefined, targets: ReadonlyMap<string, Intent>, g: Guarding): FunctionTool<any, any, any> {
   const invoke: typeof tool.invoke = async (runContext, input, details) => {
+    let args: Record<string, unknown> | undefined;
     let value: unknown;
     try {
-      const args = JSON.parse(input);
-      if (args !== null && typeof args === 'object' && !Array.isArray(args) && Object.hasOwn(args, idArg) && !duplicateKeys(input)) value = args[idArg];
+      const parsed = JSON.parse(input);
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) && Object.hasOwn(parsed, idArg) && !duplicateKeys(input)) value = (args = parsed)![idArg];
     } catch {
       value = undefined;
     }
-    if (typeof value === 'string' && targets.has(value)) return tool.invoke(runContext, input, details);
-    refused.push([tool.name, typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null')]);
-    return REFUSED;
+    const intent = typeof value === 'string' ? targets.get(value) : undefined;
+    if (intent === undefined) {
+      g.refused.push([tool.name, typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null')]);
+      return REFUSED;
+    }
+    if (intent.params !== null) {
+      const given = Object.fromEntries(Object.entries(args!).filter(([k]) => k !== idArg && k !== idempotencyArg));
+      if (!isDeepStrictEqual(given, intent.params)) {
+        g.mismatched.push(tool.name);
+        return REFUSED_PARAMS;
+      }
+    }
+    if (idempotencyArg !== undefined) input = JSON.stringify({ ...args, [idempotencyArg]: intent.operationId });
+    const callId = details?.toolCall?.callId;
+    if (g.lost === undefined || callId === undefined) return tool.invoke(runContext, input, details);
+    const note = () => g.lost!.add(callId);
+    // The SDK's own `timeoutMs` aborts the signal with its `ToolTimeoutError`, whatever it then returns or throws.
+    const signal = details?.signal;
+    const aborted = () => signal!.reason?.name === 'ToolTimeoutError' && note();
+    signal?.addEventListener('abort', aborted, { once: true });
+    try {
+      return await calling.run(note, () => tool.invoke(runContext, input, details));
+    } finally {
+      // Left listening when it fired: nothing more will. Removed otherwise, so a shared signal does not collect them.
+      signal?.removeEventListener('abort', aborted);
+    }
   };
   return { ...tool, invoke };
 }
 
 /** A clone of `agent` whose write tools are guarded; throws when a tool could get past the guard. */
-function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contracts: Contracts, refused: [string, string][]): Agent<any, any> {
+function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contracts: Contracts, guarding: Guarding): Agent<any, any> {
   for (const [name, c] of Object.entries(contracts)) {
     if (!['read', 'write', 'unknown'].includes(c.effect)) throw new Error(`withsay: contract of ${name}: effect must be "read", "write" or "unknown"`); // a typo would leave a write unguarded
   }
@@ -446,9 +527,70 @@ function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contra
     const found = tools.flatMap((t, n) => (t.name === name ? [n] : []));
     const tool = tools[found[0] ?? -1];
     if (found.length !== 1 || tool?.type !== 'function') throw new Error(`withsay: write contract ${name} must name exactly one function tool of the agent`);
-    tools[found[0]!] = guard(tool as FunctionTool<any, any, any>, c.id_arg!, new Set(intents.filter((i) => i.tool === name).map((i) => i.target)), refused);
+    tools[found[0]!] = guard(tool as FunctionTool<any, any, any>, c.id_arg!, c.idempotency_arg, new Map(intents.filter((i) => i.tool === name).map((i) => [i.target, i])), guarding);
   }
   return agent.clone({ tools });
+}
+
+/** Refuses the options of §21.2 and §21.3 that cannot hold, before anything runs. */
+function checkOptions(agent: Agent<any, any>, intents: readonly Intent[], contracts: Contracts, opts: ProtectedOptions): void {
+  const { evidence = 'observational', classify = 'declared', assurance = 'standard', operations } = opts;
+  if (evidence !== 'observational' && evidence !== 'receipt_required') throw new Error('withsay: evidence must be "observational" or "receipt_required"');
+  if (classify !== 'declared' && classify !== 'all') throw new Error('withsay: classify must be "declared" or "all"');
+  if (assurance !== 'standard' && assurance !== 'high') throw new Error('withsay: assurance must be "standard" or "high"');
+  if (assurance === 'high') {
+    const needs = [
+      classify !== 'all' && 'classify: "all"',
+      evidence !== 'receipt_required' && 'evidence: "receipt_required"',
+      operations === undefined && 'operations',
+      !intents.every((i) => i.params !== null) && 'params on every intent',
+    ].filter(Boolean);
+    if (needs.length > 0) throw new Error(`withsay: assurance "high" needs ${needs.join(', ')}`);
+  }
+  if (classify === 'all') {
+    const undeclared = agent.tools.map((t) => t.name).filter((n) => n !== REPORT_COMPLETION_NAME && !['read', 'write'].includes((Object.hasOwn(contracts, n) && contracts[n]!.effect) as string));
+    if (undeclared.length > 0) throw new Error(`withsay: classify "all" needs effect "read" or "write" for every tool; not: ${undeclared.join(', ')}`);
+  }
+  if (operations !== undefined && new Set(intents.map((i) => i.operationId)).size !== intents.length) throw new Error('withsay: with an operation store every intent needs its own operationId');
+}
+
+/** Whether the run of these operations is over: nothing in it may still happen. */
+const final = (d: Decision): boolean => d.status === 'deliver' || d.status === 'corrected' || (d.status === 'hold' && !d.items.some((i) => i.state === 'pending' || i.state === 'unknown'));
+
+async function finishOperations(operations: OperationStore, intents: readonly Intent[], decision: Decision): Promise<void> {
+  if (!final(decision)) return;
+  const text = dumpDecision(decision);
+  for (const i of intents) {
+    try {
+      await operations.finish(i.operationId, i.digest, text);
+    } catch (e) {
+      // The decision stands; the operation stays in flight, so it does not run again.
+      process.emitWarning(`could not record operation ${JSON.stringify(i.operationId)} as done: ${(e as Error).message}`, { code: 'WITHSAY_OPERATION_STORE' });
+    }
+  }
+}
+
+/** Undefined when every operation is new and the run may start; else the decision to return without running. */
+async function beginOperations(operations: OperationStore, intents: readonly Intent[], blocked: (reason: DecisionReason) => Decision): Promise<Decision | undefined> {
+  const states: [Intent, string][] = [];
+  for (const i of intents) states.push([i, await operations.begin(i.operationId, i.digest)]);
+  const found = new Set(states.map(([, state]) => state));
+  if (found.size === 1 && found.has('new')) return undefined;
+  if (found.size === 1 && found.has('done')) {
+    const stored = new Set<string | null>();
+    for (const i of intents) stored.add(await operations.get(i.operationId));
+    const [text] = stored;
+    if (stored.size === 1 && typeof text === 'string') {
+      const decision = loadDecision(text);
+      const digests = (list: readonly Intent[]) => list.map((i) => i.digest).sort().join();
+      if (digests(decision.items.map((i) => i.intent)) === digests(intents)) return decision;
+    }
+  }
+  if (found.has('in_flight') && !found.has('conflict')) return Object.freeze({ ...blocked('operation_in_flight'), status: 'pending' });
+  // Also a mix of done and new: the run would repeat what is done.
+  const held = blocked('operation_conflict');
+  await finishOperations(operations, states.filter(([, state]) => state === 'new').map(([i]) => i), held);
+  return held;
 }
 
 /**
@@ -456,7 +598,14 @@ function guardedAgent(agent: Agent<any, any>, intents: readonly Intent[], contra
  * every intent's action is confirmed, else `fallback`. Never show the model's own text (`decision.candidate`).
  * The check is strict: an unreachable or older daemon holds, and the model is not run. Handoffs, MCP servers and agents
  * used as tools are refused, and an agent with a hosted tool is held. Not covered: write tools without a contract
- * (treated as reads), streaming and durable idempotency; an action done in an earlier run must be done again or confirmed by the host.
+ * (treated as reads) and streaming; without `operations`, durable idempotency: an action done in an earlier run must be
+ * done again or confirmed by the host.
+ *
+ * The options of §21.2 and §21.3 are each off by default. `evidence: 'receipt_required'` holds with `recording_failed`
+ * when the check was not recorded; `reconcileEvidence` then settles it without running again. An intent's `params` and
+ * a contract's `idempotency_arg` bind the write's arguments; `classify: 'all'` wants every tool declared; `operations`
+ * runs an operation id once; a contract's `status` lets `resolvePending` settle a pending or lost write;
+ * `assurance: 'high'` requires all of the first four.
  */
 export async function runProtected(agent: Agent<any, any>, input: string | AgentInputItem[], opts: ProtectedOptions): Promise<Decision> {
   // Copies: a caller that changes them mid-run changes nothing.
@@ -464,49 +613,71 @@ export async function runProtected(agent: Agent<any, any>, input: string | Agent
   const contracts = structuredClone(opts.contracts);
   const { render, fallback, session, maxRetries, runner, context, maxTurns } = opts;
   checkIntents(intents, contracts);
+  checkOptions(agent, intents, contracts, opts);
   if (typeof input !== 'string' && !Array.isArray(input)) throw new Error('withsay: runProtected takes a string or a list of input items'); // a RunState resumes calls with the tools it was stopped with
-  const refused: [string, string][] = [];
-  const safe = guardedAgent(agent, intents, contracts, refused);
-  const run: Run = { recorder: new TraceRecorder(), last: null };
+  const { evidence = 'observational', classify = 'declared', assurance = 'standard', operations } = opts;
+  const opted = evidence !== 'observational' || classify === 'all' || operations !== undefined || assurance === 'high' || usesOptions(intents, contracts);
+  const policy = opted ? POLICY_2 : POLICY;
+  const guarding: Guarding = { refused: [], mismatched: [], ...(opted && { lost: new Set<string>() }) };
+  const safe = guardedAgent(agent, intents, contracts, guarding);
+  const run: Run = { recorder: new TraceRecorder(), last: null, lost: guarding.lost };
   if (safe.tools.some((t) => t.type !== 'function')) run.recorder.markPartial(); // hosted tools run where the trace cannot see them
-  const judge = (result: WitnessResult | null, extra: { candidate?: string | null; exhausted?: boolean } = {}): Decision =>
-    decide(intents, contracts, run.recorder.snapshot(), result, { render, fallback, refused, ...extra });
+  let label: string | null = null;
+  let startedAt: string | null = null;
+  const judge = (result: WitnessResult | null, extra: { candidate?: string | null; exhausted?: boolean; receipts?: Record<string, any> | null } = {}): Decision => {
+    const d = decide(intents, contracts, run.recorder.snapshot(), result, { render, fallback, refused: guarding.refused, evidence, startedAt, session: label, ...extra });
+    return withHold(Object.freeze({ ...d, policy }), guarding.mismatched.length > 0 ? ['params_not_authorized'] : [], fallback);
+  };
   /** A hold made before the model ran. */
   const blocked = (reason: DecisionReason): Decision => {
     const d = judge(null);
     const items = d.items.map((i): Item => Object.freeze({ ...i, state: 'not_attempted', reasons: Object.freeze([reason]) }));
-    return Object.freeze({ ...d, reasons: Object.freeze([reason]), items: Object.freeze(items) });
+    return Object.freeze({ ...d, reasons: Object.freeze([reason]), items: Object.freeze(items), trace: null, session: null, startedAt: null });
   };
 
   const client = opts.client ?? new Client();
-  let capabilities: unknown;
+  let have: unknown;
   try {
-    capabilities = (await client.health()).capabilities;
+    have = (await client.health()).capabilities;
   } catch (e) {
-    if (e instanceof WithsayError) return blocked('witness_unavailable');
+    if (e instanceof WithsayError) return Object.freeze({ ...blocked('witness_unavailable'), retryAfterMs: e.retryAfterMs ?? null });
     throw e;
   }
-  const missing = ['tool_contracts', 'min_evidence', 'evidence_levels'].filter((c) => !(Array.isArray(capabilities) && capabilities.includes(c)));
+  const capabilities = Array.isArray(have) ? (have as string[]) : [];
+  const needed = ['tool_contracts', 'min_evidence', 'evidence_levels', ...(evidence === 'receipt_required' ? ['receipt_required'] : [])];
+  const missing = needed.filter((c) => !capabilities.includes(c));
   if (missing.length > 0) {
     process.emitWarning(`the daemon lacks ${missing.join(', ')}; the run is held`, { code: 'WITHSAY_CAPABILITY_MISSING' });
     return blocked('capability_missing');
   }
-
   // Taken before the run writes to the session, so that its own items do not count as unrecorded history.
   const shared = session === undefined ? undefined : await sessionRecorder(await session.getSessionId(), session);
+  const used = session ?? new sdk.MemorySession();
+  label = await used.getSessionId(); // what `witness` is sent
+  startedAt = `${new Date().toISOString().slice(0, 19)}Z`; // whole seconds, as the daemon writes `recorded_at`
+  if (evidence === 'receipt_required') run.context = { evidence, operation: operationOf(intents) };
+  if (operations !== undefined) {
+    const stored = await beginOperations(operations, intents, blocked);
+    if (stored !== undefined) return stored;
+  }
+
+  const settled = async (result: WitnessResult | null, extra: { candidate?: string | null; exhausted?: boolean; unresolved?: boolean; retryAfterMs?: number } = {}): Promise<Decision> => {
+    const { unresolved = false, retryAfterMs = null, ...rest } = extra;
+    const receipts = evidence === 'receipt_required' ? await fetchReceipts(client, result) : null;
+    const made = Object.freeze({ ...withHold(judge(result, { ...rest, receipts }), unresolved ? ['check_incomplete'] : [], fallback), retryAfterMs });
+    if (operations !== undefined) await finishOperations(operations, intents, made);
+    return made;
+  };
   try {
-    const out = await verified(safe, input, { client, session, maxRetries, runner, context, maxTurns, tools: contracts, strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
+    const out = await verified(safe, input, { client, session: used, maxRetries, runner, context, maxTurns, tools: daemonContracts(contracts, capabilities), strict: true, onExhausted: 'raise', onIncomplete: 'stop', minEvidence: MIN_EVIDENCE }, run);
     if (out.interruptions?.length) shared?.markPartial(); // the guardrail never ran: this run's calls are not recorded
-    const final = out.interruptions?.length ? undefined : out.finalOutput;
-    return judge(run.last, { candidate: final === undefined || final === null ? null : typeof final === 'string' ? final : JSON.stringify(final) });
+    const answer = out.interruptions?.length ? undefined : out.finalOutput;
+    return await settled(run.last, { candidate: answer === undefined || answer === null ? null : typeof answer === 'string' ? answer : JSON.stringify(answer) });
   } catch (e) {
-    if (e instanceof WithsayContradicted) return judge(e.result, { exhausted: true });
-    if (e instanceof WithsayIncomplete) {
-      // The held attempt's result, only if unresolved: either way `decide` holds it.
-      const held = judge(run.last?.unresolved.length ? run.last : null);
-      return Object.freeze({ ...held, reasons: Object.freeze([...new Set<DecisionReason>([...held.reasons, 'check_incomplete'])].sort()) });
-    }
-    if (e instanceof WithsayError) return judge(null);
+    if (e instanceof WithsayContradicted) return await settled(e.result, { exhausted: true });
+    // The held attempt's result, only if unresolved: either way `decide` holds it.
+    if (e instanceof WithsayIncomplete) return await settled(run.last?.unresolved.length ? run.last : null, { unresolved: true });
+    if (e instanceof WithsayError) return await settled(null, { retryAfterMs: e.retryAfterMs });
     throw e;
   } finally {
     // A later runVerified turn must know these calls were made, however this run ended. A run that failed before its

@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { decide, Intent, WitnessResult, type DecideOptions, type Item } from 'withsay';
 import { CONFORMANCE_DIR } from 'withsay/testing';
-import { failsToday } from './fails-today.js';
 
 const ROW = (JSON.parse(readFileSync(join(CONFORMANCE_DIR, 'clients', 'protected.json'), 'utf8')) as any[]).find((r) => r.name === 'success');
 const FALLBACK = 'We could not confirm the requested change.';
@@ -41,7 +40,7 @@ describe('F05: a receipt when the policy demands one', () => {
     assert.equal(decided(unrecorded).status, 'deliver');
   });
 
-  test('receipt_required: unrecorded holds with recording_failed', failsToday('F05, framework review p.10', () => held(decided(unrecorded, 'receipt_required'), 'recording_failed')));
+  test('receipt_required: unrecorded holds with recording_failed', () => held(decided(unrecorded, 'receipt_required'), 'recording_failed'));
 
-  test('receipt_required: recorded flag without a receipt holds with missing_receipt', failsToday('F05, framework review p.10', () => held(decided(noReceipt, 'receipt_required'), 'missing_receipt')));
+  test('receipt_required: recorded flag without a receipt holds with missing_receipt', () => held(decided(noReceipt, 'receipt_required'), 'missing_receipt'));
 });
