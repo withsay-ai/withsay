@@ -112,6 +112,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+          fetch-depth: 0 # tools/tests/test_frozen.py reads the blobs of an earlier bench commit
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
@@ -153,6 +154,13 @@ jobs:
           python3 -m withsay_bench verify "$RUNNER_TEMP/bench-smoke" --enforce
       - name: Compatibility table check
         run: python3 docs/site/scripts/compat.py --check
+      # PyYAML: without it the release tests that read release.yml skip.
+      - name: README lab block and release script tests
+        if: matrix.python == '3.13'
+        run: |
+          python3 scripts/usability/lab_block.py --check README.md
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/release/test_release.py
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
       - name: Tests
         working-directory: clients/python
