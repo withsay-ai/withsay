@@ -27,7 +27,8 @@ use wu::reconcile::{Outcome as Found, Text};
 use wu::vault::{Line, Step, Vault};
 use wu::{
     Action, ActionState, Actor, Channel, ChannelKind, Counts, Original, Phase, Plan, PlanOpts,
-    RecoveryMode, Rule, ScopeFile, State, StoreItem, Subject,
+    RecoveryMode, Rule, ScopeFile, State, StoreItem, Subject, act_word, actor_word, merge_plans,
+    not_reached_json, plan_json, plan_warnings, recovery_word,
 };
 
 /// The `health.capabilities` entries of the withholding ops (unlearn.md §21).
@@ -44,8 +45,6 @@ const MAX_ITEMS: usize = 2000;
 /// §21.3: what every surface says about a scope.
 const SCOPE_NOTE: &str = "scope declared by the host; not authenticated";
 const SIGHTING_NOTE: &str = "whether the harness honoured the reply is not recorded";
-/// A plan with more occurrences than this carries a warning (a short or common marker).
-const MANY_OCCURRENCES: usize = 200;
 const WRITER_WAIT: Duration = Duration::from_secs(10);
 const HOOK_WAIT: Duration = Duration::from_secs(1);
 /// The fixed sentence a blocked answer is sent back with (U18); it never quotes the match.
@@ -257,31 +256,6 @@ fn recovery_word_of(w: &str) -> &'static str {
         "vault" => "vault",
         "vault_encrypted" => "vault_encrypted",
         _ => "none",
-    }
-}
-
-fn recovery_word(m: RecoveryMode) -> &'static str {
-    match m {
-        RecoveryMode::Vault => "vault",
-        RecoveryMode::VaultEncrypted => "vault_encrypted",
-        RecoveryMode::None => "none",
-    }
-}
-
-fn act_word(a: wu::Act) -> &'static str {
-    match a {
-        wu::Act::Placeholder => "placeholder",
-        wu::Act::Delete => "delete",
-        wu::Act::Advise => "advise",
-        wu::Act::None => "none",
-    }
-}
-
-fn actor_word(a: Actor) -> &'static str {
-    match a {
-        Actor::Daemon => "daemon",
-        Actor::Caller => "caller",
-        Actor::Adapter => "adapter",
     }
 }
 
@@ -1411,77 +1385,6 @@ fn add_support(out: &mut Value, meta: &Meta) {
     }
 }
 
-fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
-    let occ: Vec<Value> = plan
-        .occurrences
-        .iter()
-        .filter(|o| !matches!(o.channel.kind, ChannelKind::Transcript | ChannelKind::History))
-        .map(|o| {
-            let a = plan.actions.iter().find(|a| a.occurrence == o.n);
-            let mut v = json!({
-                "n": o.n, "channel": channel_label(&o.channel), "locator": o.locator, "range": o.range,
-                "found_by": o.found_by.to_string(),
-                "act": a.map_or("none", |a| act_word(a.act)),
-                "actor": a.map_or("daemon", |a| actor_word(a.actor)),
-            });
-            if truncated.contains(&channel_label(&o.channel)) {
-                v["truncated"] = json!(true);
-            }
-            v
-        })
-        .collect();
-    json!({
-        "draft": plan.draft, "plan_sha256": plan.plan_sha256, "binds_digest": true, "occurrences": occ,
-        "not_reached": not_reached_json(plan),
-        "sessions": plan.sessions, "recovery": recovery_word(plan.recovery),
-        "never": never(), "status": "planned",
-    })
-}
-
-/// Words so common that a marker made of them finds copies of nothing in particular.
-const STOPWORDS: &[&str] = &[
-    "a", "about", "after", "all", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can",
-    "for", "from", "had", "has", "have", "he", "her", "his", "i", "if", "in", "into", "is", "it",
-    "its", "me", "my", "no", "not", "of", "on", "or", "our", "she", "so", "that", "the", "their",
-    "them", "then", "there", "they", "this", "to", "up", "was", "we", "were", "what", "when",
-    "which", "who", "will", "with", "you", "your",
-];
-
-/// A plan that found many copies, or a marker of common words: said before anything is applied.
-fn plan_warnings(plan: &Plan, folded: &[String]) -> Vec<String> {
-    let mut out = Vec::new();
-    let files: BTreeSet<&str> = plan
-        .occurrences
-        .iter()
-        .map(|o| o.locator.as_str())
-        .collect();
-    if plan.occurrences.len() > MANY_OCCURRENCES {
-        out.push(format!(
-            "{} in {}: a short or common marker finds many copies; check the markers before you apply",
-            withsay_core::plural(plan.occurrences.len(), "occurrence"),
-            withsay_core::plural(files.len(), "place"),
-        ));
-    }
-    for (i, f) in folded.iter().enumerate() {
-        let words: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
-        let common = words.iter().filter(|w| STOPWORDS.contains(w)).count();
-        if !words.is_empty() && common * 10 >= words.len() * 6 {
-            out.push(format!(
-                "marker {i} is mostly common words ({common} of {}): it may match text that is not the subject",
-                words.len()
-            ));
-        }
-    }
-    out
-}
-
-fn not_reached_json(plan: &Plan) -> Vec<Value> {
-    plan.not_reached
-        .iter()
-        .map(|(c, r)| json!({"channel": channel_label(c), "reason": r}))
-        .collect()
-}
-
 /// The whole plan's hash, taken the way `withsay_unlearn::plan` takes it.
 fn reseal(plan: &mut Plan) {
     plan.plan_sha256 = String::new();
@@ -1548,42 +1451,6 @@ fn git_tracked(root: &Path, rel: &str) -> bool {
         .stderr(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success())
-}
-
-/// Adds the channels of `new` (planned alone) to `old`: numbers continue, a place already planned is not planned twice.
-fn merge_plans(mut old: Plan, new: Plan) -> Plan {
-    let mut map = BTreeMap::new();
-    for mut o in new.occurrences {
-        let dup = old
-            .occurrences
-            .iter()
-            .any(|x| x.channel == o.channel && x.locator == o.locator && x.range == o.range);
-        if dup {
-            continue;
-        }
-        map.insert(o.n, old.occurrences.len() as u32);
-        o.n = old.occurrences.len() as u32;
-        old.occurrences.push(o);
-    }
-    for mut a in new.actions {
-        let Some(&occ) = map.get(&a.occurrence) else {
-            continue;
-        };
-        a.occurrence = occ;
-        a.n = old.actions.len() as u32;
-        old.actions.push(a);
-    }
-    for r in new.not_reached {
-        if !old.not_reached.iter().any(|(c, _)| *c == r.0) {
-            old.not_reached.push(r);
-        }
-    }
-    for s in new.sessions {
-        if !old.sessions.contains(&s) {
-            old.sessions.push(s);
-        }
-    }
-    old
 }
 
 // ------------------------------------------------------------------------------------------------ unlearn_plan

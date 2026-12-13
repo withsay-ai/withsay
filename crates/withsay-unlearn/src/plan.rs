@@ -2,8 +2,9 @@
 
 use crate::fold::{contains_words, words};
 use crate::model::*;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use withsay_core::{ArtifactKind, Stage, plural, sha256_hex};
 use withsay_tier0::revoke::fold;
 
@@ -486,4 +487,144 @@ pub fn tighten(text: &str, range: [u64; 2], marker: &str) -> [u64; 2] {
 #[doc(hidden)]
 pub fn folded_words(s: &str) -> Vec<String> {
     words(s).into_iter().map(|w| w.text).collect()
+}
+
+pub fn recovery_word(m: RecoveryMode) -> &'static str {
+    match m {
+        RecoveryMode::Vault => "vault",
+        RecoveryMode::VaultEncrypted => "vault_encrypted",
+        RecoveryMode::None => "none",
+    }
+}
+
+pub fn act_word(a: Act) -> &'static str {
+    match a {
+        Act::Placeholder => "placeholder",
+        Act::Delete => "delete",
+        Act::Advise => "advise",
+        Act::None => "none",
+    }
+}
+
+pub fn actor_word(a: Actor) -> &'static str {
+    match a {
+        Actor::Daemon => "daemon",
+        Actor::Caller => "caller",
+        Actor::Adapter => "adapter",
+    }
+}
+
+pub fn not_reached_json(plan: &Plan) -> Vec<Value> {
+    plan.not_reached
+        .iter()
+        .map(|(c, r)| json!({"channel": c.label(), "reason": r}))
+        .collect()
+}
+
+pub fn plan_json(plan: &Plan, truncated: &[String]) -> Value {
+    let occ: Vec<Value> = plan
+        .occurrences
+        .iter()
+        .filter(|o| {
+            !matches!(
+                o.channel.kind,
+                ChannelKind::Transcript | ChannelKind::History
+            )
+        })
+        .map(|o| {
+            let a = plan.actions.iter().find(|a| a.occurrence == o.n);
+            let mut v = json!({
+                "n": o.n, "channel": o.channel.label(), "locator": o.locator, "range": o.range,
+                "found_by": o.found_by.to_string(),
+                "act": a.map_or("none", |a| act_word(a.act)),
+                "actor": a.map_or("daemon", |a| actor_word(a.actor)),
+            });
+            if truncated.contains(&o.channel.label()) {
+                v["truncated"] = json!(true);
+            }
+            v
+        })
+        .collect();
+    json!({
+        "draft": plan.draft, "plan_sha256": plan.plan_sha256, "binds_digest": true, "occurrences": occ,
+        "not_reached": not_reached_json(plan),
+        "sessions": plan.sessions, "recovery": recovery_word(plan.recovery),
+        "never": NOT_REACHED, "status": "planned",
+    })
+}
+
+/// Words so common that a marker made of them finds copies of nothing in particular.
+const STOPWORDS: &[&str] = &[
+    "a", "about", "after", "all", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can",
+    "for", "from", "had", "has", "have", "he", "her", "his", "i", "if", "in", "into", "is", "it",
+    "its", "me", "my", "no", "not", "of", "on", "or", "our", "she", "so", "that", "the", "their",
+    "them", "then", "there", "they", "this", "to", "up", "was", "we", "were", "what", "when",
+    "which", "who", "will", "with", "you", "your",
+];
+
+/// A plan with more occurrences than this carries a warning (a short or common marker).
+const MANY_OCCURRENCES: usize = 200;
+
+/// A plan that found many copies, or a marker of common words: said before anything is applied.
+pub fn plan_warnings(plan: &Plan, folded: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let files: BTreeSet<&str> = plan
+        .occurrences
+        .iter()
+        .map(|o| o.locator.as_str())
+        .collect();
+    if plan.occurrences.len() > MANY_OCCURRENCES {
+        out.push(format!(
+            "{} in {}: a short or common marker finds many copies; check the markers before you apply",
+            withsay_core::plural(plan.occurrences.len(), "occurrence"),
+            withsay_core::plural(files.len(), "place"),
+        ));
+    }
+    for (i, f) in folded.iter().enumerate() {
+        let words: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
+        let common = words.iter().filter(|w| STOPWORDS.contains(w)).count();
+        if !words.is_empty() && common * 10 >= words.len() * 6 {
+            out.push(format!(
+                "marker {i} is mostly common words ({common} of {}): it may match text that is not the subject",
+                words.len()
+            ));
+        }
+    }
+    out
+}
+
+/// Adds the channels of `new` (planned alone) to `old`: numbers continue, a place already planned is not planned twice.
+pub fn merge_plans(mut old: Plan, new: Plan) -> Plan {
+    let mut map = BTreeMap::new();
+    for mut o in new.occurrences {
+        let dup = old
+            .occurrences
+            .iter()
+            .any(|x| x.channel == o.channel && x.locator == o.locator && x.range == o.range);
+        if dup {
+            continue;
+        }
+        map.insert(o.n, old.occurrences.len() as u32);
+        o.n = old.occurrences.len() as u32;
+        old.occurrences.push(o);
+    }
+    for mut a in new.actions {
+        let Some(&occ) = map.get(&a.occurrence) else {
+            continue;
+        };
+        a.occurrence = occ;
+        a.n = old.actions.len() as u32;
+        old.actions.push(a);
+    }
+    for r in new.not_reached {
+        if !old.not_reached.iter().any(|(c, _)| *c == r.0) {
+            old.not_reached.push(r);
+        }
+    }
+    for s in new.sessions {
+        if !old.sessions.contains(&s) {
+            old.sessions.push(s);
+        }
+    }
+    old
 }
