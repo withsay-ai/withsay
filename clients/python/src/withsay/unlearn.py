@@ -85,7 +85,11 @@ NOT_REACHED: tuple[str, ...] = (
 @dataclass(frozen=True)
 class Subject:
     """What the caller withholds: its `text` (the daemon hashes it) or only its `sha256`, and 1 to 16 explicit
-    `markers` of 12 to 512 folded characters. No marker is derived from a document automatically."""
+    `markers` of 12 to 512 folded characters. No marker is derived from a document automatically.
+
+    `guard_scope` (1 to 128 bytes) limits the hold to writers that declare that scope, and writers that declare none
+    (§21.3). It is a scope declared by the host; not authenticated. Without it, or against a daemon without
+    `hold_scope`, the hold is root-wide. It is not `scope`, which says where the subject lives."""
 
     id: str
     text: str | None = None
@@ -95,6 +99,7 @@ class Subject:
     scope: str = "local"
     purpose: str | None = None
     derived: Sequence[str] = ()
+    guard_scope: str | None = None
 
 
 # --- the connector interface: the seam between this module and each store's connector file ---------------------
@@ -504,12 +509,15 @@ def _plan_params(
     recovery: bool | None,
     session: str | None,
     extend: str | None,
+    scoped: bool = False,
 ) -> dict[str, Any]:
     s: dict[str, Any] = {"id": subject.id}
     if subject.text is not None:
         s["text"] = subject.text
     if subject.sha256 is not None:
         s["sha256"] = subject.sha256
+    if scoped and subject.guard_scope is not None:
+        s["guard_scope"] = subject.guard_scope
     # An extension adds channels to a draft that already holds the paths and links of the first call.
     s |= {
         "markers": list(subject.markers), "tags": list(subject.tags), "scope": subject.scope,
@@ -735,14 +743,16 @@ def _plan_flow(
 ) -> _Flow[Plan]:
     channels = []
     by = _by_channel(connectors)
-    support = any(getattr(c, "SUPPORT", None) for c in by.values()) and "channel_support" in (yield _Caps())
+    declares = any(getattr(c, "SUPPORT", None) for c in by.values())
+    caps = (yield _Caps()) if declares or subject.guard_scope is not None else frozenset()
+    support, scoped = declares and "channel_support" in caps, "hold_scope" in caps
     for c in by.values():
         channels.append(_channel(c, (yield _Call(c.locate, ())), support))
     raw: dict[str, Any] = {}
     draft: str | None = None
     for page in _pages(channels):
         raw = yield _Send(
-            "unlearn_plan", _plan_params(subject, page, paths, also, scope_file, recovery, session, draft)
+            "unlearn_plan", _plan_params(subject, page, paths, also, scope_file, recovery, session, draft, scoped)
         )
         draft = parse(lambda r: str(r["draft"]), raw)
     return parse(_plan, raw)

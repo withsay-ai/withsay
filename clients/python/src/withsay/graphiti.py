@@ -63,6 +63,7 @@ from ._strike import (
     META_STRUCK,
     META_WITHHELD,
     NO_PRECONDITION,
+    NO_SCOPES,
     ONE_NOTE,
     Change,
     OnIncomplete,
@@ -70,6 +71,7 @@ from ._strike import (
     Undo,
     WithsayStruck,
     astop_on_incomplete,
+    check_guard_scope,
     check_on_incomplete,
     correction_ids,
     held_by_another,
@@ -114,6 +116,9 @@ class GraphitiConnector:
     `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
     store offers no atomic precondition. With False, `remove` is `skipped` and `restore` `not_restored`, and
     `SUPPORT["writers"]` is `"refused"` (frameworks.md §21.1).
+
+    `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
+    authenticated. Take it from trusted configuration, never from user input.
     """
 
     def __init__(
@@ -129,6 +134,7 @@ class GraphitiConnector:
         name: str | None = None,
         search: Callable[[str], Any] | None = None,
         single_writer: bool = True,
+    guard_scope: str | None = None,
     ) -> None:
         if not group_ids:
             raise ValueError("group_ids must name at least one group")
@@ -136,6 +142,8 @@ class GraphitiConnector:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
         self.on_incomplete: OnIncomplete | None = on_incomplete
+        check_guard_scope(guard_scope)
+        self.guard_scope = guard_scope
         self.graphiti = graphiti
         self.group_ids = list(group_ids)
         self.session = session
@@ -395,8 +403,14 @@ class GraphitiConnector:
                 if (hit := await self.client.reasserts(text, self.session)) is not None:
                     break
             if hit is None and strs:
+                scope = self.guard_scope
+                if scope is not None and "hold_scope" not in await self.client.capabilities():
+                    unresolved.append(NO_SCOPES)  # sent unscoped: every hold matches, which is stricter
+                    scope = None
                 try:
-                    scan = await self.client.scan_detailed(strs, session=self.session, site="write_back")
+                    scan = await self.client.scan_detailed(
+                        strs, session=self.session, site="write_back", scope=scope
+                    )
                 except WithsayError as e:
                     if e.code != "unknown_op":  # an older daemon has no withholdings to check
                         raise

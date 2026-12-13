@@ -73,6 +73,7 @@ from ._strike import (
     OnIncomplete,
     Report,
     WithsayStruck,
+    check_guard_scope,
     check_on_incomplete,
     decide_undo,
     held_by_another,
@@ -144,6 +145,9 @@ class LangGraphStoreConnector:
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `langgraph:<namespace joined by .>`)
     and `search` the caller's own retrieval (`query -> results`, each with `namespace`, `key` and `value`).
+
+    `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
+    authenticated. Take it from trusted configuration, never from user input.
     """
 
     def __init__(
@@ -162,6 +166,7 @@ class LangGraphStoreConnector:
         search: Callable[[str], Iterable[Any]] | None = None,
         compare_and_set: CompareAndSet | None = None,
         require_conditional: bool = False,
+    guard_scope: str | None = None,
     ) -> None:
         if not namespace:
             raise ValueError("namespace must be a non-empty prefix")
@@ -169,6 +174,8 @@ class LangGraphStoreConnector:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
         self.on_incomplete: OnIncomplete | None = on_incomplete
+        check_guard_scope(guard_scope)
+        self.guard_scope = guard_scope
         self.store = store
         self.namespace = tuple(namespace)
         self.text_key = text_key
@@ -271,7 +278,7 @@ class LangGraphStoreConnector:
         stop = stop_on_incomplete(self.client, self.on_incomplete)
         generation = refuse(
             self.client, texts, self.session, strict=self.strict, on_incomplete="stop" if stop else "proceed",
-            versions=versions, malformed_version=malformed,
+            versions=versions, malformed_version=malformed, scope=self.guard_scope,
         )  # fmt: skip
         self.store.put(namespace, key, value, *args, **kwargs)
         if stop and generation is not None:
@@ -281,7 +288,7 @@ class LangGraphStoreConnector:
         """Raise `WithsayIncomplete` if the active set moved during the write and now refuses it (§20.1)."""
         try:
             now = self.client.scan_detailed(
-                texts, session=self.session, record=False, site="write_back", versions=versions
+                texts, session=self.session, record=False, site="write_back", versions=versions, scope=self.guard_scope
             )
         except WithsayError as e:
             raise WithsayIncomplete(f"the write could not be rechecked; {item} was written and needs review") from e

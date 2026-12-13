@@ -96,6 +96,7 @@ from ._strike import (
     OnIncomplete,
     Report,
     WithsayStruck,
+    check_guard_scope,
     check_on_incomplete,
     decide_undo,
     held_by_another,
@@ -162,6 +163,9 @@ class PgvectorConnector:
     values, joined by `:`), `vector_column` names the column to save, null and put back (every scan reads it, so that a
     write can require it unchanged), and
     `search` is the caller's own retrieval (`query -> rows`, each `(id, text)` or a mapping with `id` and `text`).
+
+    `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
+    authenticated. Take it from trusted configuration, never from user input.
     """
 
     def __init__(
@@ -183,11 +187,14 @@ class PgvectorConnector:
         vector_column: str | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
+    guard_scope: str | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
         self.on_incomplete: OnIncomplete | None = on_incomplete
+        check_guard_scope(guard_scope)
+        self.guard_scope = guard_scope
         if where is not None and not where:
             raise ValueError("where={} would mean the whole table: pass where=None to say so")
         where = dict(where or {})
@@ -282,7 +289,10 @@ class PgvectorConnector:
     def check(self, text: str) -> None:
         """Raise `WithsayStruck` if `text` re-asserts an active erratum; for write paths the connector does not own
         (an ORM, `PGVector.add_texts`). A daemon failure logs one warning per process and passes, unless `strict`."""
-        refuse(self.client, [text], self.session, strict=self.strict, on_incomplete=self.on_incomplete)
+        refuse(
+            self.client, [text], self.session, strict=self.strict, on_incomplete=self.on_incomplete,
+            scope=self.guard_scope,
+        )  # fmt: skip
 
     def insert(self, values: dict[str, Any]) -> None:
         """`INSERT INTO T (<keys>) VALUES (%s, …)` and commit, refused with `WithsayStruck` when the text column's value
@@ -297,7 +307,7 @@ class PgvectorConnector:
         if texts or versions or malformed:
             refuse(
                 self.client, texts, self.session, strict=self.strict, on_incomplete=self.on_incomplete,
-                versions=versions, malformed_version=malformed,
+                versions=versions, malformed_version=malformed, scope=self.guard_scope,
             )  # fmt: skip
         self._insert(values)
 

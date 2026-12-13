@@ -50,6 +50,7 @@ from ._strike import (
     NO_PRECONDITION,
     OnIncomplete,
     WithsayStruck,
+    check_guard_scope,
     check_on_incomplete,
     decide_undo,
     held_by_another,
@@ -123,6 +124,9 @@ class Mem0Connector:
     `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
     store offers no atomic precondition. With False, `remove` is `skipped` and `restore` `not_restored`, and
     `SUPPORT["writers"]` is `"refused"` (frameworks.md §21.1).
+
+    `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
+    authenticated. Take it from trusted configuration, never from user input.
     """
 
     def __init__(
@@ -139,11 +143,14 @@ class Mem0Connector:
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
         single_writer: bool = True,
+    guard_scope: str | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
         self.on_incomplete: OnIncomplete | None = on_incomplete
+        check_guard_scope(guard_scope)
+        self.guard_scope = guard_scope
         self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
         self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
@@ -219,7 +226,7 @@ class Mem0Connector:
         versions, malformed = versions_of(kwargs.get("metadata"))
         refuse(
             self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete,
-            versions=versions, malformed_version=malformed,
+            versions=versions, malformed_version=malformed, scope=self.guard_scope,
         )  # fmt: skip
         return self.memory.add(messages, **kwargs)
 
