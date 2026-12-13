@@ -8,10 +8,9 @@ use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use withsay_core::{
-    ArtifactKind, Claim, ClaimEvent, ClaimState, ClaimType, Config, Env, ErratumAction,
-    ErratumStatus, Flags, Harness, HookEvent, HookReply, Loaded, Paths, ProbeCtx, ReceiptBody,
-    Source, StrikeEvent, StrikePolicy, StrikeState, Verdict, exit, now_rfc3339, sha256_hex,
-    strike_transition,
+    ArtifactKind, Claim, ClaimState, ClaimType, Config, Env, ErratumAction, ErratumStatus, Flags,
+    Harness, HookEvent, HookReply, Loaded, Paths, ProbeCtx, ReceiptBody, Source, StrikeEvent,
+    StrikePolicy, StrikeState, Verdict, exit, now_rfc3339, sha256_hex, strike_transition,
 };
 use withsay_ledger::readback::hex;
 use withsay_ledger::{ErratumRow, Index, Ledger, PublicKey, ReceiptRow, Signer};
@@ -594,7 +593,8 @@ fn check_last(ctx: &Ctx, offline: bool, flags: &Flags) -> Out {
     Ok(exit_for(rows.iter().filter_map(|r| r.verdict.as_ref())))
 }
 
-/// [v0.2] Re-probe VERIFIED/CONTRADICTED claims; a changed observation appends STALE then the new verdict.
+/// [v0.2] Re-probe VERIFIED/CONTRADICTED claims; a changed observation appends STALE then the new verdict. A
+/// claim already STALE is re-probed too, and signed again only when the new observation decides it.
 #[allow(clippy::too_many_arguments)]
 fn reprobe(
     ctx: &Ctx,
@@ -614,7 +614,8 @@ fn reprobe(
         let (Some(claim), Some(v)) = (&row.claim, row.verdict) else {
             continue;
         };
-        if !matches!(v, Verdict::Verified | Verdict::Contradicted) {
+        let stale = v == Verdict::Stale;
+        if !matches!(v, Verdict::Verified | Verdict::Contradicted) && !stale {
             continue;
         }
         // §19 R13: a revocation receipt is one moment's observation; never re-probed, never turned STALE.
@@ -643,12 +644,17 @@ fn reprobe(
             continue;
         };
         let record = withsay_core::ProbeRecord::from(&obs);
-        if Some(&record.observed) == row.observed.as_ref() {
+        let nv = withsay_core::decide(claim, &obs);
+        // The STALE receipt holds the observation that made it so: the same one may still decide it.
+        let unchanged = match stale {
+            true => !matches!(nv, Verdict::Verified | Verdict::Contradicted),
+            false => Some(&record.observed) == row.observed.as_ref(),
+        };
+        if unchanged {
             continue;
         }
-        let nv = withsay_core::decide(claim, &obs);
         let why = withsay_core::reason(claim, &obs, nv);
-        changed.push((claim.clone(), record, nv, why));
+        changed.push((claim.clone(), stale, record, nv, why));
     }
     if changed.is_empty() {
         return Ok(());
@@ -656,58 +662,61 @@ fn reprobe(
     let mut wr = ledger
         .writer(signer, Duration::from_secs(1))
         .map_err(internal)?;
-    for (mut claim, record, nv, why) in changed {
-        claim.state = step(claim.state, ClaimEvent::StateChanged);
-        if claim.state != ClaimState::Stale {
-            claim.state = ClaimState::Stale;
-        }
+    for (mut claim, stale, record, nv, why) in changed {
+        claim.state = ClaimState::Stale;
         let body = |claim: &Claim, verdict, reason: String| ReceiptBody::Verdict {
             claim: claim.clone(),
             probe: Some(record.clone()),
             verdict,
             reason,
         };
-        wr.append(&body(
-            &claim,
-            Verdict::Stale,
-            "observed state changed".into(),
-        ))
-        .map_err(internal)?;
+        if !stale {
+            wr.append(&body(
+                &claim,
+                Verdict::Stale,
+                "observed state changed".into(),
+            ))
+            .map_err(internal)?;
+        }
         let next = step(ClaimState::Stale, pipeline::event_for(nv));
         if next == ClaimState::Stale {
             continue;
         }
         claim.state = next;
-        wr.append(&body(&claim, nv, why.clone()))
+        let a = wr
+            .append(&body(&claim, nv, why.clone()))
             .map_err(internal)?;
-        if nv == Verdict::Verified {
-            let active = wr
-                .index()
-                .active_erratum_for_text(
-                    claim.claim_type,
-                    &claim.text_sha256,
-                    claim.source.session.as_deref(),
-                )
-                .map_err(internal)?;
-            if let Some(row) = active {
-                append_withdraw(
-                    &mut wr,
-                    &row,
-                    &claim.text_sha256,
-                    format!("re-probe verified: {why}"),
-                )
-                .map_err(|e| internal(format!("{e:?}")))?;
-                // Withdraw durable before files change: a crash then leaves struck files that
-                // `strike --undo` restores, not an active erratum whose strikes are gone.
-                wr.sync().map_err(internal)?;
-                undo_strikes(paths, dir, &row.erratum.erratum_id);
-                strike_rows(
-                    wr.index(),
-                    &row.erratum.erratum_id,
-                    None,
-                    Some(StrikeEvent::ReprobeVerified),
-                );
-            }
+        let active = wr
+            .index()
+            .active_erratum_for_text(
+                claim.claim_type,
+                &claim.text_sha256,
+                claim.source.session.as_deref(),
+            )
+            .map_err(internal)?;
+        if nv == Verdict::Contradicted && active.is_none() {
+            pipeline::append_erratum(&mut wr, &claim, &a.receipt, &why).map_err(internal)?;
+        }
+        if nv == Verdict::Verified
+            && let Some(row) = active
+        {
+            append_withdraw(
+                &mut wr,
+                &row,
+                &claim.text_sha256,
+                format!("re-probe verified: {why}"),
+            )
+            .map_err(|e| internal(format!("{e:?}")))?;
+            // Withdraw durable before files change: a crash then leaves struck files that
+            // `strike --undo` restores, not an active erratum whose strikes are gone.
+            wr.sync().map_err(internal)?;
+            undo_strikes(paths, dir, &row.erratum.erratum_id);
+            strike_rows(
+                wr.index(),
+                &row.erratum.erratum_id,
+                None,
+                Some(StrikeEvent::ReprobeVerified),
+            );
         }
     }
     wr.checkpoint(&loaded.config_sha256).map_err(internal)?;

@@ -108,6 +108,30 @@ pub fn withsay_dir(paths: &Paths) -> Option<std::path::PathBuf> {
     paths.withsay_dir().filter(|d| d.join("log").is_dir())
 }
 
+/// Appends the erratum of a CONTRADICTED verdict (contract D14), citing that verdict's `receipt`.
+pub fn append_erratum(
+    w: &mut Writer,
+    claim: &Claim,
+    receipt: &str,
+    why: &str,
+) -> Result<Appended, LedgerError> {
+    let date = &now_rfc3339()[..10];
+    w.append(&ReceiptBody::Erratum {
+        claim_id: claim.id.clone(),
+        text_sha256: claim.text_sha256.clone(),
+        action: ErratumAction::Create,
+        erratum: Erratum {
+            erratum_id: String::new(),
+            claim_id: claim.id.clone(),
+            receipt: receipt.to_string(),
+            status: ErratumStatus::Active,
+            locations: Vec::new(),
+            text: erratum_text(date, &claim.excerpt, why, receipt),
+        },
+        reason: why.to_string(),
+    })
+}
+
 /// Appends the withdrawal of an active erratum.
 pub fn append_withdraw(
     w: &mut Writer,
@@ -296,22 +320,7 @@ pub fn record(
                 .filter(own)
                 .map(|r| r.erratum.erratum_id.clone());
         } else if w.verdict == Verdict::Contradicted {
-            let date = &now_rfc3339()[..10];
-            let e = wr.append(&ReceiptBody::Erratum {
-                claim_id: claim.id.clone(),
-                text_sha256: claim.text_sha256.clone(),
-                action: ErratumAction::Create,
-                erratum: Erratum {
-                    erratum_id: String::new(),
-                    claim_id: claim.id.clone(),
-                    receipt: a.receipt.clone(),
-                    status: ErratumStatus::Active,
-                    locations: Vec::new(),
-                    text: erratum_text(date, &claim.excerpt, &w.reason, &a.receipt),
-                },
-                reason: w.reason.clone(),
-            })?;
-            w.erratum_id = e.erratum_id;
+            w.erratum_id = append_erratum(&mut wr, claim, &a.receipt, &w.reason)?.erratum_id;
         }
         if w.verdict == Verdict::Verified
             && !w.replayed
