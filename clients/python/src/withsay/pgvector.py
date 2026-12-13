@@ -18,8 +18,8 @@ Mapping for LangChain's `PGVector` table: `table="langchain_pg_embedding", id_co
 metadata_column="cmetadata", where={"collection_id": <uuid>}`.
 
 Limits:
-1. Tested only on the standard library's sqlite3 behind a strict shim: that proves statement shape and binding, not
-   PostgreSQL typing (`jsonb` coercion of a string parameter, a `uuid` id, `rowcount` under a given driver).
+1. PostgreSQL typing and row counts were run on PostgreSQL 16 with psycopg 3 (`tests/pgvector/test_postgres_real.py`);
+   the other tests use the standard library's sqlite3 behind a strict shim. psycopg2 was not run.
 2. The vector column is untouched: similarity search still finds a struck row (the model then reads the marker),
    and a row is not re-embedded on undo either. The stored vector encodes the original text throughout.
 3. A write requires the text, the metadata and, with `vector_column`, the vector (as text) to be as they were read
@@ -128,7 +128,7 @@ from .client import Client
 from .revocation import retrieval_route
 from .unlearn import Item, Original, Outcome, Pending, Read, Scan
 
-TESTED_WITH = "DB-API 2.0, %s placeholders (psycopg 3, psycopg2); not run against PostgreSQL"
+TESTED_WITH = "DB-API 2.0, %s placeholders (psycopg 3, psycopg2); PostgreSQL 16 run with psycopg 3"
 META_NULL = "withsay_null"  # in `Item.metadata`: the column held SQL NULL or a JSON null, not an object
 PAGE_SIZE = 500
 _DUMPS = functools.partial(json.dumps, allow_nan=False)  # NaN / Infinity would be invalid JSON
