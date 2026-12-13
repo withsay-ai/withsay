@@ -91,8 +91,8 @@ class Db:
     def connector(self, **kw: Any) -> PgvectorConnector:
         rowcounts = self.rowcounts
 
-        class Counting(Cursor[Any]):
-            def execute(self, query: str, *args: Any, **kwargs: Any) -> Any:  # type: ignore[override]
+        class Counting(Cursor[Any]):  # type: ignore[misc]
+            def execute(self, query: str, *args: Any, **kwargs: Any) -> Any:
                 out = super().execute(query, *args, **kwargs)
                 if query.startswith(("UPDATE", "DELETE")):
                     rowcounts.append(self.rowcount)
