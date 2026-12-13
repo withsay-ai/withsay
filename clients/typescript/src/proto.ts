@@ -19,6 +19,8 @@ export interface ServeInfo {
 }
 
 export class WithsayError extends Error {
+  /** The daemon's `data.retry_after_ms` (`busy`, `timeout`, frameworks.md §21.5). */
+  retryAfterMs?: number;
   constructor(readonly code: string, message: string) {
     super(message);
     this.name = new.target.name;
@@ -57,6 +59,10 @@ export interface ToolContract {
   id_arg?: string;
   done?: { path: string; equals: readonly unknown[] };
   pending?: { path: string; equals: readonly unknown[] };
+  /** A later read that settles a pending or lost write (§21.3); read only by a daemon with `status_contract`. */
+  status?: { tool: string; id_arg: string; done: { path: string; equals: readonly unknown[] } };
+  /** For `runProtected` only, never sent: the argument the guard sets to the intent's `operationId`. */
+  idempotency_arg?: string;
 }
 
 export interface Verdict {
@@ -73,6 +79,8 @@ export interface Verdict {
   readonly display: string | null;
   readonly erratumId: string | null;
   readonly repeat: boolean;
+  /** The receipt was recorded by an earlier, identical request (§21.2); present only when true. */
+  readonly replayed?: boolean;
   /** Absent (undefined) from a daemon that does not send it. */
   readonly evidence?: EvidenceLevel;
   /** Present only on a match. */
@@ -149,6 +157,10 @@ export class WitnessResult {
   readonly contradicted: boolean;
   readonly instruction: string | null;
   readonly recorded: boolean;
+  /** Why `recorded` is false, under `receipt_required` (§21.2). */
+  readonly recordError?: string;
+  /** `{queue_ms, check_ms, record_ms, encode_ms}`, when asked for. */
+  readonly timing?: Readonly<Record<string, number>>;
   readonly claimsSource: string;
   readonly traceSha256: string | null;
   /** Set only when the trace was an OTLP document (frameworks.md §14.2). */
@@ -187,6 +199,7 @@ export class WitnessResult {
           display: v.display ?? null,
           erratumId: v.erratum_id ?? null,
           repeat: Boolean(v.repeat),
+          ...(v.replayed === true && { replayed: true }),
           ...(v.evidence != null && { evidence: v.evidence }),
           ...(v.identity != null && { identity: v.identity }),
           ...(v.reason_code != null && { reasonCode: v.reason_code }),
@@ -196,6 +209,8 @@ export class WitnessResult {
     this.contradicted = Boolean(wire.contradicted);
     this.instruction = wire.instruction ?? null;
     this.recorded = Boolean(wire.recorded);
+    if (wire.record_error != null) this.recordError = wire.record_error;
+    if (wire.timing != null) this.timing = wire.timing;
     this.claimsSource = wire.claims_source;
     this.traceSha256 = wire.trace_sha256 ?? null;
     this.otel = wire.otel ?? null;
@@ -396,6 +411,7 @@ export class Connection {
     }
     const p = typeof msg.id === 'string' ? this.#pending.get(msg.id) : undefined;
     const err = msg.ok ? undefined : new WithsayError(msg.error?.code ?? 'internal', msg.error?.message ?? 'withsay: error');
+    if (err && Number.isInteger(msg.error?.data?.retry_after_ms)) err.retryAfterMs = msg.error.data.retry_after_ms;
     if (!p) {
       // `id: null` or unknown id (e.g. `busy` before any request was read): fail everything with that code.
       return this.#fail(err ?? new WithsayError('internal', 'withsay: reply to an unknown request'));

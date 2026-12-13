@@ -12,9 +12,9 @@
  * - Stop `{decision: "block", reason}` sends the agent back (shape confirmed; behaviour DOC-ONLY).
  */
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, HookJSONOutput, McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import { checkMode, gateResult, injectedText, scrub, type WithheldMode } from './withheld.js';
+import { checkMode, gateResult, injectedText, scrub, type WithheldMode, writeRefusal } from './withheld.js';
 import { Client, failOpen, stopOnIncomplete, REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_NAME, REPORT_COMPLETION_SCHEMA, reportCompletionAck, TraceRecorder, VERSION, type WitnessResult } from './index.js';
-import { Sessions } from './sessions.js';
+import { sessionKey, Sessions } from './sessions.js';
 
 const need = (pkg: string) => (e: unknown): never => {
   throw new Error(`withsay/claude-agent-sdk needs the optional peer dependency ${pkg}: npm install ${pkg}`, { cause: e });
@@ -45,6 +45,8 @@ export interface Options {
   errataScope?: 'session' | 'all';
   /** Tool effects sent to the daemon; tools marked `"write"` also get write-back refusal (as do `Write` and `Edit`). */
   tools?: Record<string, 'read' | 'write'>;
+  /** Your partition of session labels in this process (§21.4): one label in two scopes is two sessions. */
+  scope?: string | null;
   /** The session started before these hooks were attached: the trace is partial. */
   resumed?: boolean;
   /** `block` (also the default) sends an answer that repeats withheld content back; `report` and `off` do not (`off` also drops the notices). */
@@ -64,8 +66,8 @@ interface State {
 const results = new Sessions<WitnessResult>();
 
 /** The last witness result of a session (by SDK `session_id`). */
-export function lastResult(sessionId: string): WitnessResult | undefined {
-  return results.get(sessionId);
+export function lastResult(sessionId: string, scope?: string | null): WitnessResult | undefined {
+  return results.get(sessionKey(scope, sessionId));
 }
 
 const isReport = (tool: string) => tool === REPORT_COMPLETION_NAME || tool.endsWith(`__${REPORT_COMPLETION_NAME}`);
@@ -89,17 +91,19 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
   const maxRetries = opts.maxRetries ?? 2;
   const strict = opts.strict ?? false;
   const writeTools = new Set(['Write', 'Edit', ...Object.keys(opts.tools ?? {}).filter((t) => opts.tools![t] === 'write')]);
-  const states = new Sessions<State>();
+  sessionKey(opts.scope, ''); // a scope that cannot partition is refused here
+  const states = new Sessions<State>((s) => s.recorder);
+  const keyOf = (i: HookInput) => sessionKey(opts.scope, i.session_id);
   const session = (i: HookInput) => opts.session ?? i.session_id;
   const scope = (i: HookInput) => (opts.errataScope === 'all' ? null : session(i));
 
   /** The session's state; `isNew` when this is the first event seen for it. */
   const state = (i: HookInput): [State, boolean] => {
-    const old = states.get(i.session_id);
+    const old = states.get(keyOf(i));
     if (old) return [old, false];
     const s: State = { recorder: new TraceRecorder(), prompts: 0, retries: new Map(), injected: undefined, reinject: false };
-    if (opts.resumed || states.dropped(i.session_id)) s.recorder.markPartial();
-    states.set(i.session_id, s);
+    if (opts.resumed || states.dropped(keyOf(i))) s.recorder.markPartial();
+    states.set(keyOf(i), s);
     return [s, true];
   };
 
@@ -129,15 +133,10 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     const id = i.tool_use_id ?? toolUseId ?? crypto.randomUUID();
     s.recorder.start(id, i.tool_name, i.tool_input, { agent: i.agent_id ?? null });
     if (writeTools.has(i.tool_name) || writeTools.has(i.tool_name.replace(/^mcp__.+?__/, ''))) {
-      let hit = null;
-      try {
-        hit = await client.reasserts(writtenText(i.tool_input), scope(i));
-      } catch (e) {
-        failOpen(e, strict);
-      }
-      if (hit) {
-        s.recorder.end(id, { error: hit.text }); // refused: the write never happened
-        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: hit.text } };
+      const why = await writeRefusal(client, writtenText(i.tool_input), scope(i), strict, opts.onIncomplete, opts.withheld);
+      if (why !== null) {
+        s.recorder.end(id, { error: why }); // refused: the write never happened
+        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } };
       }
     }
     return {};
@@ -164,6 +163,8 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     if (i.hook_event_name !== 'UserPromptSubmit' && i.hook_event_name !== 'SessionStart') return {};
     const [s, isNew] = state(i);
     if (i.hook_event_name === 'UserPromptSubmit') {
+      // shortcut: a turn that never reaches Stop keeps its mark: the label is evicted last (§21.4).
+      s.recorder.beginRun(states);
       s.prompts++;
       return inject(i, s, 'UserPromptSubmit', s.reinject, isNew);
     }
@@ -177,7 +178,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     return {};
   });
 
-  const stop = hook(async (i) => {
+  const gate = hook(async (i) => {
     if (i.hook_event_name !== 'Stop' && i.hook_event_name !== 'SubagentStop') return {};
     const [s] = state(i);
     const agentId = i.agent_id ?? null;
@@ -195,7 +196,7 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
       tiers,
     });
     const r = gateResult(raw, opts.withheld);
-    results.set(i.session_id, raw);
+    results.set(keyOf(i), raw);
     const key = `${i.agent_id ?? ''}\0${i.prompt_id ?? `#${s.prompts}`}`;
     const n = s.retries.get(key) ?? 0;
     const stop = raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
@@ -206,6 +207,16 @@ export function withsayHooks(opts: Options = {}): Partial<Record<HookEvent, Hook
     s.retries.set(key, n + 1);
     return { decision: 'block', reason: instruction };
   });
+
+  /** The turn is over unless the agent is sent back; a subagent's stop never ends it. */
+  const stop: HookCallback = async (input, toolUseId, options) => {
+    let out: HookJSONOutput = {};
+    try {
+      return (out = await gate(input, toolUseId, options));
+    } finally {
+      if (input.hook_event_name === 'Stop' && !('decision' in out)) state(input)[0].recorder.endRun(states);
+    }
+  };
 
   return {
     PreToolUse: [{ hooks: [preToolUse] }],

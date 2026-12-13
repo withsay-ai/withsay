@@ -25,18 +25,23 @@ describe('decide: spec/conformance/clients/protected.json', () => {
   test('every row is there', () => assert.ok(ROWS.length >= 23));
   for (const row of ROWS) {
     test(row.name, () => {
-      const intents = row.intents.map((i: any) => new Intent({ operationId: i.operation_id, tool: i.tool, target: i.target, scope: i.scope }));
+      const intents = row.intents.map((i: any) => new Intent({ operationId: i.operation_id, tool: i.tool, target: i.target, scope: i.scope, params: i.params }));
       if (row.expect.error) return assert.throws(() => decide(intents, row.contracts, row.trace, null, { render }), new RegExp(row.expect.error));
       const d = decide(intents, row.contracts, row.trace, row.result === null ? null : new WitnessResult(row.result), {
         render,
         exhausted: row.exhausted,
         refused: row.refused,
         candidate: 'the model said so',
+        evidence: row.evidence,
+        receipts: row.receipts,
+        startedAt: row.started_at,
+        session: row.session,
       });
       assert.deepEqual({ status: d.status, reasons: [...d.reasons], items: d.items.map((i) => ({ target: i.intent.target, state: i.state })) }, row.expect);
       assert.equal(d.text, row.expect.status === 'deliver' ? render(d.items) : FALLBACK);
       assert.equal(d.responseSha256, sha(d.text));
-      assert.equal(d.policy, 'verified-action/1');
+      const opted = row.evidence === 'receipt_required' || Object.values(row.contracts).some((c: any) => c.status);
+      assert.equal(d.policy, opted ? 'verified-action/2' : 'verified-action/1');
       assert.equal(d.candidate, 'the model said so');
     });
   }

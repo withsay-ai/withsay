@@ -28,7 +28,7 @@
 // 10. `delete` then `restore` re-adds the text with `infer: false` under a new id (`restored_new_id`); the `add` options
 //     `userId` and `infer` on the platform class are (u), as no real package is imported here.
 import { Client } from './index.js';
-import { META, ONE_CORRECTION, refuse, retrievalRoute, struckMeta, struckText, undone, verify, versionsOf, intact, type Change, type Connector, type OnIncomplete, type Original, type Outcome, type Pending, type Report, type Scan, type StoreItem } from './strike.js';
+import { META, ONE_CORRECTION, refuse, reportConflicts, retrievalRoute, struckMeta, struckText, undone, verify, versionsOf, intact, type Change, type Connector, type OnIncomplete, type Original, type Outcome, type Pending, type Read, type Report, type Scan, type StoreItem } from './strike.js';
 
 export { META, WithsayStruck, type Change, type Report } from './strike.js';
 
@@ -53,12 +53,17 @@ export interface Mem0Options {
   name?: string;
   /** What a plan asks of this channel: `placeholder` (default) or `delete` (this store drops the row, nothing else; restore re-adds it under a new id). */
   mode?: 'placeholder' | 'delete';
+  /** Mem0 has no atomic precondition (frameworks.md §21.1). Default true: you vouch that nothing else writes. False: `remove` and `restore` write nothing. */
+  singleWriter?: boolean;
+  /** This writer's hold scope (unlearn.md §21.3), from trusted configuration. Declared by the host; not authenticated. */
+  guardScope?: string | null;
 }
 
 /** Metadata key of a placeholder written by `remove`, `"W-0042#3"`. */
 export const WITHHELD_KEY = 'withsay_withheld';
 const PLACEHOLDER = /^\[withheld (W-\d{4,}) #(\d+)\]$/;
 const IDENTITY = ['user_id', 'agent_id', 'run_id'] as const;
+const NOT_SAFE = 'this store offers no atomic precondition; use a controlled writer';
 const CAMEL = { user_id: 'userId', agent_id: 'agentId', run_id: 'runId' } as const;
 
 /** A string `source_version` in a memory's metadata: the tag a plan finds a memory by. */
@@ -79,8 +84,14 @@ export class Mem0Connector implements Connector {
   readonly notReached: readonly string[] = ['Mem0 history rows keep the old text (old_memory)', 'a consolidation may rewrite the memory'];
   /** Ids this connector dropped with `delete` in this process: a restore may re-add them even when the daemon's pending entry names no `act`. */
   #dropped = new Set<string>();
+  /** Ids this process re-added under a new id: `read` cannot tell whether the old one came back. */
+  #readded = new Set<string>();
+  readonly support: Readonly<Record<string, string>>;
+  readonly guardScope: string | null;
   /** Text of each item as the last `locate` read it: the compare-and-set base of `remove`. */
   #located = new Map<string, string>();
+  /** Whether that `locate` read the whole scope. */
+  #complete = true;
   readonly memory: any;
   readonly filters: Record<string, unknown>;
   readonly session: string | null;
@@ -104,6 +115,8 @@ export class Mem0Connector implements Connector {
     this.limit = limit;
     this.strict = opts.strict ?? false;
     this.onIncomplete = opts.onIncomplete;
+    this.support = Object.freeze({ writers: (opts.singleWriter ?? true) ? 'single-writer-assumed' : 'refused' });
+    this.guardScope = opts.guardScope ?? null;
     const identity = IDENTITY.map((k) => opts.filters[k]).find((v) => typeof v === 'string' && v !== '');
     this.mode = opts.mode ?? 'placeholder';
     this.channel = `store:mem0:${opts.name ?? identity ?? 'default'}`;
@@ -113,40 +126,66 @@ export class Mem0Connector implements Connector {
   async locate(): Promise<Scan> {
     const { items, complete } = await this.#scan();
     this.#located = new Map(items.map((it) => [it.id, it.text]));
+    this.#complete = complete;
     return { items: items.map((it): StoreItem => ({ id: it.id, text: it.text, sourceVersion: versionOf(it.meta), metadata: it.meta })), complete };
   }
 
-  /** Compare-and-set: acts only if the item's text still equals what `locate` returned for this id. */
+  /**
+   * Compare-and-set: acts only if the item's text still equals what `locate` returned for this id. An error before the
+   * write is `failed`; one from the write or after it is left to the caller, which reports `unknown` (unlearn.md §21.1).
+   */
   async remove(action: Pending): Promise<Outcome> {
+    if (this.support.writers === 'refused') return { state: 'skipped', why: NOT_SAFE };
     const id = action.locator;
     const was = this.#located.get(id);
-    if (was === undefined) return { state: 'skipped', why: 'the item was not in the scope locate read' };
-    const now = (await this.#scan()).items.find((it) => it.id === id);
+    if (was === undefined) {
+      // On a retry a dropped item, or one outside a cut scope, may be this hold's own lost write: never final (§21.1).
+      const lost = (action.act === 'delete' || !this.#complete) && (await this.client.capabilities()).has('unlearn_reconcile');
+      return { state: lost ? 'unknown' : 'skipped', why: 'the item was not in the scope locate read' };
+    }
+    let now: Item | undefined;
+    let cover: boolean;
+    try {
+      now = (await this.#scan()).items.find((it) => it.id === id);
+      // Without the daemon's cover rule a skip would let the first restore put the text back under the second hold.
+      cover = (await this.client.capabilities()).has('restore_coverage');
+    } catch (e) {
+      return { state: 'failed', why: message(e) };
+    }
     if (now === undefined || now.text !== was) return { state: 'skipped', why: 'changed since locate' };
+    // §21.2: the same item held twice. Judged by the text: a flag left beside rewritten text is not a placeholder.
+    const held = PLACEHOLDER.exec(now.text)?.[1];
+    if (cover && held !== undefined && held !== PLACEHOLDER.exec(action.placeholder ?? '')?.[1]) return { state: 'skipped', why: `already withheld by ${held}` };
     if (action.act === 'delete') {
-      try {
-        await this.memory.delete(id);
-      } catch (e) {
-        return { state: 'failed', why: message(e) };
-      }
+      this.#dropped.add(id); // before the write: a lost reply may still have dropped it
+      await this.memory.delete(id);
       const left = (await this.#scan()).items.some((it) => it.id === id);
-      if (left) return { state: 'failed', why: 'the item is still in the store after delete' };
-      this.#dropped.add(id);
+      if (left) return { state: 'unknown', why: 'the item is still in the store after delete' };
       return { state: 'applied', readback: null };
     }
     const m = PLACEHOLDER.exec(action.placeholder ?? '');
     if (m === null) return { state: 'failed', why: 'the daemon sent no placeholder of the form [withheld W-0000 #n]' };
-    const failed = await this.#update(id, action.placeholder!, { ...now.meta, [WITHHELD_KEY]: `${m[1]}#${m[2]}` });
-    if (failed !== null) return { state: 'failed', why: failed };
+    try {
+      await this.memory.update(id, { text: action.placeholder!, metadata: { ...now.meta, [WITHHELD_KEY]: `${m[1]}#${m[2]}` } });
+    } catch (e) {
+      if (!rejected(e)) throw e;
+      return { state: 'failed', why: message(e) };
+    }
     const after = (await this.#scan()).items.find((it) => it.id === id);
     return { state: 'applied', readback: after?.text ?? null };
   }
 
-  /** Puts `original` back, only if the item still equals the placeholder written by `remove`. */
+  /** Puts `original` back, only if the item still equals the placeholder written by `remove`. Errors as in `remove`, with `not_restored`. */
   async restore(action: Pending, original: Original): Promise<Outcome> {
+    if (this.support.writers === 'refused') return { state: 'not_restored', why: NOT_SAFE };
     const meta = original.metadata ?? {};
-    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(original, meta);
-    const now = (await this.#scan()).items.find((it) => it.id === action.locator);
+    if (action.act === 'delete' || this.#dropped.has(action.locator)) return this.#readd(action.locator, original, meta);
+    let now: Item | undefined;
+    try {
+      now = (await this.#scan()).items.find((it) => it.id === action.locator);
+    } catch (e) {
+      return { state: 'not_restored', why: message(e) };
+    }
     if (now === undefined) return { state: 'not_restored', why: 'the item is not in the store' };
     const key = now.meta[WITHHELD_KEY];
     const m = typeof key === 'string' ? /^(W-\d{4,})#(\d+)$/.exec(key) : null;
@@ -158,10 +197,14 @@ export class Mem0Connector implements Connector {
     const want = Object.fromEntries(Object.entries(now.meta).filter(([k]) => k !== WITHHELD_KEY));
     const kept = Object.keys(want).filter((k) => !(k in meta) || JSON.stringify(want[k]) !== JSON.stringify(meta[k])).sort();
     // OSS merges metadata flat and cannot drop the trail key; the platform is sent the metadata whole.
-    const failed = await this.#update(action.locator, original.text, this.platform ? want : { ...want, [WITHHELD_KEY]: null });
-    if (failed !== null) return { state: 'not_restored', why: failed };
+    try {
+      await this.memory.update(action.locator, { text: original.text, metadata: this.platform ? want : { ...want, [WITHHELD_KEY]: null } });
+    } catch (e) {
+      if (!rejected(e)) throw e;
+      return { state: 'not_restored', why: message(e) };
+    }
     const after = (await this.#scan()).items.find((it) => it.id === action.locator);
-    if (after === undefined || after.text !== original.text) return { state: 'not_restored', why: 'the text read back after the update differs from the original', readback: after?.text ?? null };
+    if (after === undefined || after.text !== original.text) return { state: 'unknown', why: 'the text read back after the update differs from the original', readback: after?.text ?? null };
     const extra = Object.keys(after.meta).filter((k) => !(k in want));
     const same = Object.keys(want).every((k) => JSON.stringify(after.meta[k]) === JSON.stringify(want[k]));
     if (!same || extra.some((k) => k !== WITHHELD_KEY || after.meta[k] !== null)) return { state: 'not_restored', why: 'the text was put back but the metadata read back differs from what was sent', readback: after.text };
@@ -172,22 +215,33 @@ export class Mem0Connector implements Connector {
     return notes.length ? { state: 'restored', readback: after.text, why: `text restored; ${notes.join('; ')}` } : { state: 'restored', readback: after.text };
   }
 
+  /** The item as it is now, for `reconcile`. `null` when the scope was cut (absence is not shown) or this process re-added it under a new id. */
+  async read(action: Pending): Promise<Read | null> {
+    if (this.#readded.has(action.locator)) return null;
+    const { items, complete } = await this.#scan();
+    const now = items.find((it) => it.id === action.locator);
+    if (now !== undefined) return { present: true, text: now.text };
+    return complete ? { present: false } : null;
+  }
+
   /** A retrieval route (frameworks.md §19.2) from this memory's own `search`. Never sets `complete`. */
   async reprobe(queries: readonly string[]): Promise<Record<string, unknown>> {
     return { ...(await retrievalRoute(this.channel, async (q) => results(await this.memory.search(q, { filters: this.filters, topK: 10 })) as any[], queries, { id: (r: any) => String(r.id), text: (r: any) => (typeof r.memory === 'string' ? r.memory : null), version: (r: any) => (r.metadata?.[WITHHELD_KEY] === undefined ? r.metadata?.source_version : undefined) })) };
   }
 
   /** `delete` mode's restore: a re-add that infers nothing; Mem0 assigns a new id. */
-  async #readd(original: Original, meta: Record<string, unknown>): Promise<Outcome> {
-    const before = new Set((await this.#scan()).items.map((it) => it.id));
-    const ids = Object.fromEntries(IDENTITY.filter((k) => this.filters[k] !== undefined).map((k) => [CAMEL[k], this.filters[k]]));
+  async #readd(locator: string, original: Original, meta: Record<string, unknown>): Promise<Outcome> {
+    let before: Set<string>;
     try {
-      await this.memory.add([{ role: 'user', content: original.text }], { ...ids, infer: false, metadata: meta });
+      before = new Set((await this.#scan()).items.map((it) => it.id));
     } catch (e) {
       return { state: 'not_restored', why: message(e) };
     }
+    const ids = Object.fromEntries(IDENTITY.filter((k) => this.filters[k] !== undefined).map((k) => [CAMEL[k], this.filters[k]]));
+    this.#readded.add(locator);
+    await this.memory.add([{ role: 'user', content: original.text }], { ...ids, infer: false, metadata: meta });
     const added = (await this.#scan()).items.find((it) => !before.has(it.id) && it.text === original.text);
-    if (added === undefined) return { state: 'not_restored', why: 'the re-added text was not found in the store' };
+    if (added === undefined) return { state: 'unknown', why: 'the re-added text was not found in the store' };
     return { state: 'restored_new_id', readback: added.text, newId: added.id };
   }
 
@@ -204,7 +258,7 @@ export class Mem0Connector implements Connector {
       const skipped = apply ? await this.#update(it.id, after, struckMeta(it.meta, it.text, errata)) : null;
       changes.push({ id: it.id, erratumId: errata[0]!.erratumId, receipt: errata[0]!.receipt, before: it.text, after, applied: apply && skipped === null, skipped });
     }
-    return { changes, scanned, complete, ...(await this.#notes(changes.length > 0)) };
+    return { changes, scanned, complete, ...reportConflicts('strike', changes), ...(await this.#notes(changes.length > 0)) };
   }
 
   /**
@@ -242,7 +296,7 @@ export class Mem0Connector implements Connector {
       const skipped = await this.#update(id, w.text, w.meta);
       changes.push({ id, erratumId: eid, receipt, before: it.text, after: w.text, applied: skipped === null, skipped, ...(note === null ? {} : { note }) });
     }
-    return { changes, scanned, complete, ...(await this.#notes(struck.length > 0)) };
+    return { changes, scanned, complete, ...reportConflicts('undo', changes), ...(await this.#notes(struck.length > 0)) };
   }
 
   /** A daemon that sends no `errata` in its `reasserts` reply returns one correction per item; the report says so. */
@@ -255,7 +309,7 @@ export class Mem0Connector implements Connector {
   /** `memory.add(messages, options)`, rejected with `WithsayStruck` when a message re-asserts an active erratum or repeats withheld content, or `metadata.source_version` is withheld. */
   async add(messages: unknown, options?: Record<string, unknown>): Promise<unknown> {
     const [versions, malformedVersion] = versionsOf((options?.metadata ?? {}) as Record<string, unknown>);
-    await refuse(this.client, texts(messages), this.session, this.strict, this.onIncomplete, { versions, malformedVersion });
+    await refuse(this.client, texts(messages), this.session, this.strict, this.onIncomplete, { versions, malformedVersion, scope: this.guardScope });
     return this.memory.add(messages, options);
   }
 
@@ -285,6 +339,9 @@ export class Mem0Connector implements Connector {
     }
   }
 }
+
+/** Mem0's refusal to update an immutable memory: a write the store rejected, so the outcome is known. */
+const rejected = (e: unknown): boolean => /immutable/i.test(message(e));
 
 /** The thrown value's message, at most 200 characters. */
 function message(e: unknown): string {
