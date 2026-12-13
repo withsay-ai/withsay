@@ -10,7 +10,7 @@
 
 Withsay checks what an AI agent says it did against what actually happened:<br>its own tool calls, Git, the file system, a re-run of the tests.
 
-**[Website](https://withsay.ai/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
+**[Website](https://withsay.ai/)** · **[Learn](https://withsay.ai/learn/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
 
 <a href="https://github.com/withsay-ai/withsay/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/withsay-ai/withsay/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-23408E"></a>
@@ -42,11 +42,15 @@ git push origin main
 withsay check "pushed to origin/main"   # VERIFIED (exit 0)
 ```
 
-Every result is one of three:
+Every claim gets one of three verdicts, and your app decides what the user sees:
 
-- **VERIFIED**: the evidence matches the claim.
-- **CONTRADICTED**: the evidence shows otherwise.
-- **UNVERIFIABLE**: nothing it could check settles it. Withsay never guesses.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/withsay-verdicts-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/withsay-verdicts-light.svg">
+  <img src="assets/withsay-verdicts-light.svg" alt="The agent says &quot;I cancelled order A-17.&quot; If cancel_order returned cancelled: VERIFIED, the app sends it. If it returned an error: CONTRADICTED, the app holds it. If it returned pending: UNVERIFIABLE, the app waits." width="100%">
+</picture>
+
+Withsay never guesses. If nothing it can check settles a claim, the verdict is UNVERIFIABLE.
 
 ## Use it with your agent
 
@@ -64,7 +68,15 @@ Each guide has a runnable example in [withsay-examples](https://github.com/withs
 
 ## Unlearn
 
-Take a record back out of what your agents can read: a retired price, an old clause, data someone asked you to stop using. Unlearn withholds it from files, prompts, memory stores and tool results, checks answers for it, and can put it back byte for byte. It works in your application. It does not change the model. [How Unlearn works](https://withsay.ai/docs/concepts/unlearn/)
+Take a record back out of what your agents can read: a retired price, an old clause, data someone asked you to stop using. Unlearn withholds it from files, prompts, memory stores and tool results, checks answers for it, and can put it back byte for byte. It works in your application. It does not change the model.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/withsay-unlearn-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/withsay-unlearn-light.svg">
+  <img src="assets/withsay-unlearn-light.svg" alt="A recorded Unlearn run. Apply: a retired discount in notes/pricing.md becomes the placeholder [withheld W-0000 #0]. Verify: a copy in archive/old.md the plan missed is found, CONTRADICTED. Restore: the note is back byte-identical, VERIFIED." width="100%">
+</picture>
+
+[How Unlearn works](https://withsay.ai/docs/concepts/unlearn/) · [Try it in your browser](https://withsay.ai/learn/)
 
 ## Good to know
 
