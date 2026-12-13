@@ -70,7 +70,7 @@ jobs:
             echo "not run: this repository holds neither the secret nor LIVE_MATRIX_LOCAL for ${{ matrix.provider }}"
           fi
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module
@@ -147,7 +147,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run the module

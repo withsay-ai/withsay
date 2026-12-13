@@ -135,7 +135,7 @@ jobs:
       - name: Client fixtures lint
         run: python3 spec/conformance/clients/lint.py
       # The bench needs Python 3.12 (tools/pyproject.toml), whatever the runner image's python3 is.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: matrix.python == '3.13'
         with:
           python-version: "3.12"
