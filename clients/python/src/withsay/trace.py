@@ -15,9 +15,15 @@ MAX_TRACE_BYTES = 6 * 1024 * 1024
 
 
 class TraceRecorder:
-    """Thread-safe recorder of one session's tool calls. `seq` follows start order."""
+    """Thread-safe recorder of one session's tool calls. `seq` follows start order.
 
-    def __init__(self) -> None:
+    It holds at most `max_calls` calls and `max_bytes` of their JSON (frameworks.md §20.4): past either bound the oldest
+    finished call is dropped, the oldest of all when none has finished, and the trace is partial from then on."""
+
+    def __init__(self, max_calls: int = MAX_CALLS, max_bytes: int = MAX_TRACE_BYTES) -> None:
+        self.max_calls, self.max_bytes = max_calls, max_bytes
+        self._sizes: dict[str, tuple[str, int]] = {}  # recorded id -> (framework call id, JSON bytes)
+        self._bytes = 0
         self._lock = threading.Lock()
         self._calls: dict[str, dict[str, Any]] = {}
         self._keys: dict[str, list[str]] = {}  # framework call id -> recorded ids, oldest first
@@ -44,6 +50,7 @@ class TraceRecorder:
                 "pending": True, "truncated": cut, "agent": agent, "id": _utf8(key),
             }  # fmt: skip
             self._seq += 1
+            self._bound(key, call_id)
 
     def end(self, call_id: str, *, result: Any = None, error: str | None = None, pending: bool = False) -> None:
         """Record a call's outcome: the oldest still-pending call with this id, else its latest one.
@@ -55,11 +62,27 @@ class TraceRecorder:
         with self._lock:
             keys = self._keys.get(call_id, [])
             key = next((k for k in keys if self._calls[k]["pending"]), keys[-1] if keys else None)
-            call = None if key is None else self._calls[key]
-            if call is None:
+            if key is None:
                 self._partial = True
                 return
+            call = self._calls[key]
             call.update(result=result, error=error, pending=pending, truncated=call["truncated"] or cut)
+            self._bound(key, call_id)
+
+    def _bound(self, key: str, call_id: str) -> None:
+        """With the lock held: re-measure the call at `key`, then drop calls while over either bound."""
+        size = _size(self._calls[key])
+        self._bytes += size - self._sizes.get(key, (call_id, 0))[1]
+        self._sizes[key] = call_id, size
+        while self._calls and (len(self._calls) > self.max_calls or self._bytes > self.max_bytes):
+            oldest = next((k for k, c in self._calls.items() if not c["pending"]), next(iter(self._calls)))
+            del self._calls[oldest]
+            owner, gone = self._sizes.pop(oldest)
+            self._bytes -= gone
+            self._keys[owner].remove(oldest)
+            if not self._keys[owner]:
+                del self._keys[owner]
+            self._partial = True
 
     def mark_partial(self) -> None:
         with self._lock:
@@ -73,12 +96,16 @@ class TraceRecorder:
         kept: list[dict[str, Any]] = []
         size = 0
         for c in reversed(calls[-MAX_CALLS:]):
-            size += len(json.dumps(c, ensure_ascii=False).encode("utf-8", "replace"))
+            size += _size(c)
             if size > MAX_TRACE_BYTES:
                 break
             kept.append(c)
         partial = partial or len(kept) < len(calls)
         return {"coverage": "partial" if partial else "full", "calls": kept[::-1]}
+
+
+def _size(call: dict[str, Any]) -> int:
+    return len(json.dumps(call, ensure_ascii=False).encode("utf-8", "replace"))
 
 
 def clean(value: Any) -> tuple[Any, bool]:
