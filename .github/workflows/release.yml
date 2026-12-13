@@ -9,6 +9,14 @@ name: Release
 #   publish-pypi    needs the repository variable PUBLISH_PYPI = true and the secret PYPI_API_TOKEN
 #   publish-npm     needs the repository variable PUBLISH_NPM = true and the secret NPM_TOKEN
 # The release page itself is created by the `release` job from the tag.
+#
+# Signing and publishing also wait for the `gate` job, which needs a release decision about the very files this run
+# built. The first run of a tag has none, so `gate` fails and those jobs are skipped. Then:
+#   1. download the `candidate` artifact (candidate.json) of the run;
+#   2. run withsay-bench against that commit, then `python3 -m support decide --candidate candidate.json ...`;
+#   3. put the text of release-decision.json in the repository variable RELEASE_DECISION (it is not a secret);
+#   4. "Re-run failed jobs". The files are not built again; "Re-run all jobs" builds new ones and needs a new decision.
+# The variable is as trustworthy as the people who can set it: the decision carries no signature.
 
 on:
   push:
@@ -130,6 +138,49 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # What was built, once: the commit, the pinned docs, examples and bench commits, and the digest of every file.
+  candidate:
+    needs: assemble
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - run: python3 scripts/release/check_candidate.py --dist dist --write-candidate candidate.json && cat candidate.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: candidate.json
+          if-no-files-found: error
+
+  # Fails unless RELEASE_DECISION is a decision about these files that allows them. Signing and publishing need it.
+  gate:
+    needs: candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      # The support profile, which names the mandatory checks, is read from the bench commit this tag pins
+      - run: git submodule update --init --depth 1 tools
+      - name: Check the decision against the candidate
+        env:
+          DECISION: ${{ vars.RELEASE_DECISION }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DECISION" > release-decision.json
+          python3 scripts/release/check_candidate.py --dist dist --decision release-decision.json
+
   release:
     needs: assemble
     runs-on: ubuntu-latest
@@ -149,7 +200,7 @@ jobs:
 
   # Optional. Its steps run only when the owner has set a signing identity in repository secrets.
   sign:
-    needs: release
+    needs: [release, gate]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -176,9 +227,9 @@ jobs:
             --armor --detach-sign --output dist/SHA256SUMS.asc dist/SHA256SUMS
           gh release upload "$TAG" dist/SHA256SUMS.asc --repo "$GITHUB_REPOSITORY"
 
-  # Registry publishing: each job is off until its repository variable is set to true.
+  # Registry publishing: each job is off until its repository variable is set to true, and runs only after the gate.
   publish-crates:
-    needs: assemble
+    needs: gate
     if: ${{ vars.PUBLISH_CRATES == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -191,7 +242,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
   publish-pypi:
-    needs: assemble
+    needs: gate
     if: ${{ vars.PUBLISH_PYPI == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -206,7 +257,7 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-npm:
-    needs: assemble
+    needs: gate
     if: ${{ vars.PUBLISH_NPM == 'true' }}
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,18 @@
+{
+  "receipt_readers": [
+    "withsay verify, in the binary of this release",
+    "spec/verifier/verify.mjs, a second reader by the same project; not an independent audit"
+  ],
+  "migration_constraints": [
+    "A vault manifest may hold the action state `unknown`. A binary built before that state existed cannot read such a manifest: settle those actions before a downgrade.",
+    "Copy the journal before switching writers, and rehearse with scripts/release/rollback_rehearsal.sh."
+  ],
+  "known_limits": [
+    "A verdict covers the evidence in its receipt, not whether the claim is true in general.",
+    "An agent with unrestricted shell access as the same user can defeat any local tool.",
+    "Memory connectors are tested on stand-ins, not against live provider stores.",
+    "Withholding a subject changes no model.",
+    "The full list is at https://withsay.ai/docs/limitations"
+  ],
+  "previous_compatible_release": {"version": null, "note": "No release has been published."}
+}

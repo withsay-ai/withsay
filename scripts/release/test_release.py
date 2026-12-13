@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+import tomllib
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -26,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
+import check_candidate  # noqa: E402
 import releaselib  # noqa: E402
 import sbom  # noqa: E402
 import verify_manifest  # noqa: E402
@@ -352,6 +354,214 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual([p.name for p in out.iterdir()], ["keep.txt"])
 
 
+def head_of_root():
+    return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+CHECK_IDS = ["protected_delivery", "F01", "F02"]
+
+
+class GateTests(unittest.TestCase):
+    """check_candidate.py: only a decision about exactly these files, made after them, lets the publish jobs run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.dist = t / "dist"
+        make_dist(self.dist)
+        with redirect_stdout(io.StringIO()):
+            write_manifest.main([str(self.dist), "--root", str(ROOT), "--revision", head_of_root(),
+                                 "--build-time", "2026-01-02T03:04:05Z", "--tag", "v9.9.9"])
+        self.profile = write(t / "profile.json", json.dumps({"profile": "p/1", "checks": [{"id": i} for i in CHECK_IDS]}))
+        self.candidate_file = t / "candidate.json"
+        self.decision_file = t / "release-decision.json"
+        self.assertEqual(self.cli("--write-candidate", self.candidate_file)[0], 0)
+        self.decision = {
+            "candidate": json.loads(self.candidate_file.read_text()),
+            "integrity": "pass",
+            # protocol 2 stays blocked by design; unchanged is what lets it through
+            "compatibility": {"decision": "blocked", "unchanged": True},
+            "supported_use": {"profile": "p/1", "decision": "pass", "checks": [{"id": i, "decision": "pass"} for i in CHECK_IDS]},
+            "made_at": "2026-01-03T00:00:00+00:00",
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def cli(self, *args):
+        argv = ["--dist", str(self.dist), "--root", str(ROOT), "--profile", str(self.profile), *map(str, args)]
+        with redirect_stdout(io.StringIO()) as out:
+            code = check_candidate.main(argv)
+        return code, out.getvalue()
+
+    def gate(self):
+        self.decision_file.write_text(json.dumps(self.decision))
+        return self.cli("--decision", self.decision_file)
+
+    def blocked(self, expect):
+        code, out = self.gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn(expect, out)
+
+    def test_candidate_is_what_the_bench_reads(self):
+        c = self.decision["candidate"]
+        self.assertEqual(set(c), {"core", "docs", "examples", "bench", "artifacts", "built_at"})
+        for key in ("core", "docs", "examples", "bench"):
+            self.assertRegex(c[key], r"^[0-9a-f]{40}$")
+        self.assertEqual(c["core"], head_of_root())
+        self.assertEqual(len(c["artifacts"]), 5)
+        self.assertEqual(c["built_at"], "2026-01-02T03:04:05Z")
+
+    def test_a_matching_decision_passes(self):
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+
+    def test_another_revision_blocks(self):
+        for key in ("core", "docs", "examples", "bench"):
+            with self.subTest(key):
+                good = self.decision["candidate"][key]
+                self.decision["candidate"][key] = "f" * 40
+                self.blocked(f"candidate.{key}")
+                self.decision["candidate"][key] = good
+
+    def test_another_build_time_blocks(self):
+        # the bench times its runs against this value, so an earlier one must not get through
+        self.decision["candidate"]["built_at"] = "2020-01-01T00:00:00Z"
+        self.blocked("candidate.built_at")
+
+    def test_artifact_digests_must_match_both_ways(self):
+        arts = self.decision["candidate"]["artifacts"]
+        name = sorted(arts)[0]
+        good = arts[name]
+        for label, change in (("differs", lambda: arts.update({name: "0" * 64})), ("absent", lambda: arts.pop(name)),
+                              ("extra", lambda: arts.update({"other.tgz": "0" * 64}))):
+            with self.subTest(label):
+                change()
+                self.blocked("candidate.artifacts")
+                arts.pop("other.tgz", None)
+                arts[name] = good
+
+    def test_a_file_changed_after_the_manifest_blocks(self):
+        (self.dist / "withsay-0.4.0.tgz").write_bytes(b"another npm")
+        self.blocked("MISMATCH")
+
+    def test_a_manifest_for_another_commit_blocks(self):
+        run_manifest(self.dist)  # REV is not the commit of ROOT
+        self.blocked("another commit")
+
+    def test_each_of_the_three_decisions_can_block(self):
+        cases = {
+            "integrity": lambda d: d.update(integrity="invalid"),
+            "compatibility": lambda d: d["compatibility"].update(unchanged=False),
+            "supported_use.decision": lambda d: d["supported_use"].update(decision="blocked"),
+            "supported_use.profile": lambda d: d["supported_use"].update(profile="p/2"),
+        }
+        for expect, change in cases.items():
+            with self.subTest(expect):
+                good = json.loads(json.dumps(self.decision))
+                change(self.decision)
+                self.blocked(expect)
+                self.decision = good
+
+    def test_a_skipped_or_missing_mandatory_check_blocks(self):
+        checks = self.decision["supported_use"]["checks"]
+        for decision in ("skipped", "blocked"):
+            with self.subTest(decision):
+                checks[1]["decision"] = decision
+                self.blocked("F01")
+        del checks[1]
+        self.blocked("F01")
+
+    def test_a_decision_older_than_the_candidate_blocks(self):
+        self.decision["made_at"] = "2026-01-02T00:00:00+00:00"
+        self.blocked("stale")
+
+    def test_anything_unreadable_blocks(self):
+        for text in ("", "not json", "[]", "{}"):
+            with self.subTest(text):
+                self.decision_file.write_text(text)
+                self.assertEqual(self.cli("--decision", self.decision_file)[0], 1)
+        for key in ("candidate", "integrity", "compatibility", "supported_use", "made_at"):
+            with self.subTest(key):
+                good = self.decision.pop(key)
+                self.assertEqual(self.gate()[0], 1)
+                self.decision[key] = good
+        self.profile.unlink()
+        self.assertEqual(self.gate()[0], 1)
+
+
+class CompatibilityTests(unittest.TestCase):
+    def test_the_manifest_states_what_a_release_needs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            make_dist(d)
+            run_manifest(d)
+            m = json.loads((d / "release-manifest.json").read_text())
+        project = tomllib.loads((ROOT / "clients/python/pyproject.toml").read_text())["project"]
+        self.assertEqual(m["supported_combinations"]["python"], project["requires-python"])
+        self.assertEqual(m["supported_combinations"]["python_frameworks"]["openai-agents"],
+                         project["optional-dependencies"]["openai-agents"])
+        self.assertNotIn("dev", m["supported_combinations"]["python_frameworks"])
+        self.assertEqual(m["supported_combinations"]["rust_minimum"], "1.95")
+        self.assertIn("https://withsay.ai/receipt/v0.1", m["receipt_readers"]["formats"])
+        self.assertIn("spec/verifier/verify.mjs", " ".join(m["receipt_readers"]["readers"]))
+        schema = re.search(r"UPDATE meta SET value = '(\d+)' WHERE key = 'schema'",
+                           (ROOT / "crates/withsay-ledger/src/index.rs").read_text()).group(1)
+        self.assertTrue(any(f"index schema {schema}" in c for c in m["migration_constraints"]))
+        self.assertTrue(any("`unknown`" in c for c in m["migration_constraints"]))
+        self.assertTrue(m["known_limits"])
+        self.assertIn("version", m["previous_compatible_release"])
+
+
+def stub(path, body):
+    write(path, "#!/bin/sh\n" + body)
+    path.chmod(0o755)
+    return path
+
+
+@unittest.skipIf(os.name == "nt", "POSIX shell scripts")
+class ScriptTests(unittest.TestCase):
+    """clean_install.sh and rollback_rehearsal.sh refuse a binary that does not do what they ask. Stubs, no build."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.t = Path(self.tmp.name)
+        self.root = self.t / "root"
+        write(self.root / ".withsay/log/entries.jsonl", "one\n")
+        self.env = dict(os.environ, WITHSAY_KEY_DIR=str(self.t / "keys"), TMPDIR=str(self.t))
+        # records an entry in the journal of the directory it runs in, as `check` does; `verify` accepts
+        self.writes = stub(self.t / "writes", 'case "$1" in check) echo more >> .withsay/log/entries.jsonl; exit 3 ;; esac\n')
+        self.silent = stub(self.t / "silent", 'case "$1" in check) exit 3 ;; esac\n')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sh(self, script, *args, **env):
+        return subprocess.run(["sh", str(HERE / script), *map(str, args)], capture_output=True, text=True,
+                              env={**self.env, **env}, timeout=60)
+
+    def test_rehearsal_writes_to_copies_only(self):
+        r = self.sh("rollback_rehearsal.sh", self.writes, self.writes, self.root)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.root / ".withsay/log/entries.jsonl").read_text(), "one\n")
+
+    def test_rehearsal_fails_when_the_new_binary_records_nothing(self):
+        r = self.sh("rollback_rehearsal.sh", self.silent, self.writes, self.root)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+
+    def test_rehearsal_needs_a_journal_and_a_key_directory(self):
+        self.assertEqual(self.sh("rollback_rehearsal.sh", self.writes, self.writes, self.t).returncode, 2)
+        self.assertEqual(self.sh("rollback_rehearsal.sh", self.writes, self.writes, self.root, WITHSAY_KEY_DIR="").returncode, 2)
+
+    def test_install_check_fails_on_a_binary_that_accepts_a_tampered_ledger(self):
+        r = self.sh("clean_install.sh", self.writes, self.t / "no.whl", self.t / "no.tgz")
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("tampered", r.stdout + r.stderr)
+
+    def test_install_check_usage(self):
+        self.assertEqual(self.sh("clean_install.sh", self.writes).returncode, 2)
+
+
 class WorkflowTests(unittest.TestCase):
     PATH = ROOT / ".github/workflows/release.yml"
 
@@ -379,7 +589,8 @@ class WorkflowTests(unittest.TestCase):
         self.need_yaml()
         self.assertEqual(
             set(self.doc["jobs"]),
-            {"binaries", "python", "typescript", "assemble", "release", "sign", "publish-crates", "publish-pypi", "publish-npm"},
+            {"binaries", "python", "typescript", "assemble", "candidate", "gate", "release", "sign",
+             "publish-crates", "publish-pypi", "publish-npm"},
         )
         targets = {m["target"] for m in self.doc["jobs"]["binaries"]["strategy"]["matrix"]["include"]}
         self.assertEqual(targets, {"aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux", "aarch64-unknown-linux"})
@@ -388,7 +599,25 @@ class WorkflowTests(unittest.TestCase):
         self.need_yaml()
         for job, var in (("publish-crates", "PUBLISH_CRATES"), ("publish-pypi", "PUBLISH_PYPI"), ("publish-npm", "PUBLISH_NPM")):
             self.assertEqual(self.doc["jobs"][job]["if"], "${{ vars.%s == 'true' }}" % var)
-            self.assertIn("assemble", self.doc["jobs"][job]["needs"])
+            self.assertEqual(self.doc["jobs"][job]["needs"], "gate")
+
+    def test_signing_and_publishing_wait_for_the_gate(self):
+        self.need_yaml()
+        jobs = self.doc["jobs"]
+        self.assertEqual(jobs["candidate"]["needs"], "assemble")
+        self.assertEqual(jobs["gate"]["needs"], "candidate")
+        self.assertEqual(jobs["sign"]["needs"], ["release", "gate"])
+        self.assertNotIn("if", jobs["gate"])
+        # a status function in a job condition would run it after a failed gate
+        self.assertNotRegex(self.text, r"(always|failure|cancelled)\(\)|continue-on-error")
+
+    def test_the_decision_reaches_the_shell_as_data(self):
+        lines = [line.strip() for line in self.text.splitlines() if "vars.RELEASE_DECISION }}" in line]
+        self.assertEqual(lines, ["DECISION: ${{ vars.RELEASE_DECISION }}"])
+
+    def test_no_secret_was_added(self):
+        self.assertEqual(set(re.findall(r"secrets\.(\w+)", self.text)),
+                         {"RELEASE_GPG_PRIVATE_KEY", "RELEASE_GPG_PASSPHRASE", "CARGO_REGISTRY_TOKEN", "PYPI_API_TOKEN", "NPM_TOKEN"})
 
     def test_signing_steps_need_an_identity(self):
         self.need_yaml()
@@ -423,6 +652,8 @@ class ProseTests(unittest.TestCase):
         ".github/workflows/release.yml", "install.sh",
         "scripts/release/dry_run.sh", "scripts/release/releaselib.py", "scripts/release/sbom.py",
         "scripts/release/test_release.py", "scripts/release/verify_manifest.py", "scripts/release/write_manifest.py",
+        "scripts/release/check_candidate.py", "scripts/release/clean_install.sh", "scripts/release/rollback_rehearsal.sh",
+        "scripts/release/compatibility.json",
     ]
 
     def test_no_banned_words_and_plain_ascii(self):
@@ -433,7 +664,8 @@ class ProseTests(unittest.TestCase):
                 self.assertIsNone(re.search(r"\b%s\b" % re.escape(w), text, re.I), f"{f}: {w}")
 
     def test_scripts_are_executable_where_run_directly(self):
-        for f in ("install.sh", "scripts/release/dry_run.sh", "scripts/release/verify_manifest.py"):
+        for f in ("install.sh", "scripts/release/dry_run.sh", "scripts/release/verify_manifest.py",
+                  "scripts/release/check_candidate.py", "scripts/release/clean_install.sh", "scripts/release/rollback_rehearsal.sh"):
             self.assertTrue((ROOT / f).stat().st_mode & stat.S_IXUSR, f)
 
 
