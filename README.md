@@ -8,7 +8,7 @@
 
 ### Check what AI agents say they did against what really happened.
 
-**[Website](http://rushabh.info/withsay.ai/)** · **[Docs](http://rushabh.info/withsay.ai/docs/)** · **[Contributing](CONTRIBUTING.md)**
+**[Website](https://withsay.ai/)** · **[Docs](https://withsay.ai/docs/)** · **[Contributing](CONTRIBUTING.md)**
 
 An open claim ledger. Verdicts come from probes and fixed rules, never from a model.
 
@@ -158,11 +158,11 @@ The Python client is in [`clients/python`](clients/python) and the TypeScript cl
 
 Every framework has a runnable, offline example in [`examples/`](https://github.com/withsay-ai/withsay-examples): no API keys, no network, and nothing outside a temp directory.
 
-The [walkthrough](http://rushabh.info/withsay.ai/docs/demo) follows one source document through four agents and four memory stores, withdraws it, and ends on a pack you can check with `withsay verify`; its example is `examples/source-withdrawal-python`.
+The [walkthrough](https://withsay.ai/docs/demo) follows one source document through four agents and four memory stores, withdraws it, and ends on a pack you can check with `withsay verify`; its example is `examples/source-withdrawal-python`.
 
 ### Withholding a subject
 
-`withsay unlearn` withholds a subject (a retired clause, a record someone asked you to stop using) from the channels you give it: files, prompt templates, memory stores (Mem0, Graphiti, LangGraph Store, pgvector) and tool results. It checks answers for it and sends back one that repeats it, signs what it did, and keeps what it replaced in a local vault, so `withsay unlearn restore` can put it back byte-identical. Withsay.ai cannot change a model's weights. A withholding keeps three kinds of statement apart. **Acted on:** the channels where a placeholder was written, or where a connector reported that it wrote one. **Looked at:** channels where the subject was found and not acted on, such as a near match you did not name, an exported log, or a store scan cut by a limit. **Never reached:** a fixed list of twelve, printed by `plan`, `apply` and `show` (`verify` prints its own nine-line list of what it never observed, and `restore` prints none), led by model weights, provider logs and prompt caches, context already sent and answers already delivered, and including paraphrases nobody tagged and stores, files and namespaces you did not give. `verify` never reports an all-clear: a result of `not_observed` is not evidence of absence, and a route you did not test is listed. See [Withholding a subject](http://rushabh.info/withsay.ai/docs/concepts/unlearn) and the runnable `examples/unlearn-*`.
+`withsay unlearn` withholds a subject (a retired clause, a record someone asked you to stop using) from the channels you give it: files, prompt templates, memory stores (Mem0, Graphiti, LangGraph Store, pgvector) and tool results. It checks answers for it and sends back one that repeats it, signs what it did, and keeps what it replaced in a local vault, so `withsay unlearn restore` can put it back byte-identical. Withsay.ai cannot change a model's weights. A withholding keeps three kinds of statement apart. **Acted on:** the channels where a placeholder was written, or where a connector reported that it wrote one. **Looked at:** channels where the subject was found and not acted on, such as a near match you did not name, an exported log, or a store scan cut by a limit. **Never reached:** a fixed list of twelve, printed by `plan`, `apply` and `show` (`verify` prints its own nine-line list of what it never observed, and `restore` prints none), led by model weights, provider logs and prompt caches, context already sent and answers already delivered, and including paraphrases nobody tagged and stores, files and namespaces you did not give. `verify` never reports an all-clear: a result of `not_observed` is not evidence of absence, and a route you did not test is listed. See [Withholding a subject](https://withsay.ai/docs/concepts/unlearn) and the runnable `examples/unlearn-*`.
 
 ### Checking against a source
 
@@ -204,7 +204,7 @@ withsay lineage --check-bundle bundle/ --key KEY --require-key --json   # states
 withsay lineage W-0042                                   # a withholding; withsay unlearn lineage W-0042 draws the same one
 ```
 
-What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/lineage.md), the [lineage page](http://rushabh.info/withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](https://github.com/withsay-ai/withsay-examples/tree/main/lineage-python) and [`support-rag-python`](https://github.com/withsay-ai/withsay-examples/tree/main/support-rag-python).
+What the ledger never recorded (whether a hook sent an answer back, whether an erratum was shown to a later session, whether a write was refused) is drawn as a gap labelled "not recorded", never as an event. The page itself is an unsigned rendering that anyone can edit after it is written; the evidence bundle holds the receipts, their inclusion proofs and a rebuild check, and `--check-bundle` re-checks them offline. See [`docs/design/lineage.md`](https://github.com/withsay-ai/withsay-docs/blob/main/design/lineage.md), the [lineage page](https://withsay.ai/docs/concepts/lineage) of the documentation site, and the examples [`lineage-python`](https://github.com/withsay-ai/withsay-examples/tree/main/lineage-python) and [`support-rag-python`](https://github.com/withsay-ai/withsay-examples/tree/main/support-rag-python).
 
 ## Exit codes
 
@@ -221,7 +221,7 @@ In hook mode (`withsay hook …`, `withsay errata --inject …`) the process alw
 
 ## Documentation
 
-- Website: <http://rushabh.info/withsay.ai/>, and the documentation site: <http://rushabh.info/withsay.ai/docs/>
+- Website: <https://withsay.ai/>, and the documentation site: <https://withsay.ai/docs/>
 - User guide: [`docs/book`](https://github.com/withsay-ai/withsay-docs/blob/main/book/src/SUMMARY.md) (an mdBook; build with `mdbook build docs/book`)
 - Receipt format, byte layouts and test vectors: [`spec/receipt-v0.1.md`](spec/receipt-v0.1.md) (draft)
 - Website and brand: [`docs/website/`](https://github.com/withsay-ai/withsay-docs/tree/main/website)
