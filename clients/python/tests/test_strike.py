@@ -379,18 +379,42 @@ def test_a_malformed_version_holds_the_write_only_under_stop() -> None:
             core.refuse(c, [], None, strict=False, on_incomplete="stop", malformed_version=True)
 
 
-def test_a_version_the_daemon_would_reject_does_not_cost_the_text_check() -> None:
-    """Over 512 bytes the daemon answers `bad_request` for the whole scan, which would fail open (§20.1)."""
-    long = "é" * 257  # 514 bytes
+def _like_the_daemon(reply: dict[str, Any]) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """`reply`, after the daemon's §20.1 bounds on `params.versions`."""
+
+    def handler(p: dict[str, Any]) -> dict[str, Any]:
+        versions = p.get("versions", [])
+        if len(versions) > 64 or any(not 1 <= len(v.encode()) <= 512 for v in versions):
+            raise WithsayError("bad_request", "params.versions: at most 64 strings of 1 to 512 bytes")
+        return reply
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    ("versions", "sent"),
+    [
+        (("é" * 257,), None),  # 514 bytes
+        (("",), None),
+        (("é" * 257, "doc@v1"), ["doc@v1"]),
+        (tuple(f"doc@v{i}" for i in range(65)), [f"doc@v{i}" for i in range(64)]),
+    ],
+    ids=["513-bytes", "empty", "one-of-two", "65-versions"],
+)
+def test_a_version_the_daemon_would_reject_does_not_cost_the_text_check(
+    versions: tuple[str, ...], sent: list[str] | None
+) -> None:
+    """The daemon answers `bad_request` for the whole scan, which would fail open and skip the literal check."""
+    hit = {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 1]}]}
     with StubServer() as stub, Client(stub.endpoint) as c:
-        stub.on("unlearn_scan", {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 1]}]})
+        stub.on("unlearn_scan", _like_the_daemon(hit))
         with pytest.raises(core.WithsayStruck):
-            core.refuse(c, ["repeats the memo"], None, strict=False, versions=(long,))
-        stub.on("unlearn_scan", CLEAN)
-        core.refuse(c, ["a"], None, strict=False, versions=(long,))
-        with pytest.raises(WithsayIncomplete, match="512 bytes"):
-            core.refuse(c, ["a"], None, strict=False, on_incomplete="stop", versions=(long,))
-        assert all("versions" not in p for p in stub.ops("unlearn_scan"))
+            core.refuse(c, ["repeats the memo"], None, strict=False, on_incomplete="proceed", versions=versions)
+        stub.on("unlearn_scan", _like_the_daemon(CLEAN))
+        core.refuse(c, ["a"], None, strict=True, on_incomplete="proceed", versions=versions)
+        with pytest.raises(WithsayIncomplete, match="source_version not sent"):
+            core.refuse(c, ["a"], None, strict=False, on_incomplete="stop", versions=versions)
+        assert [p.get("versions") for p in stub.ops("unlearn_scan")] == [sent] * 3
 
 
 def test_a_versioned_write_with_the_daemon_down(tmp_path: Path) -> None:

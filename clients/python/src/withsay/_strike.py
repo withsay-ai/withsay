@@ -31,7 +31,8 @@ META_CORRECTIONS = "withsay_corrections"  # [{"erratum_id", "receipt"}] in id or
 OnIncomplete = Literal["proceed", "stop"]
 LEGACY_NOTE = "correction line not checked: this daemon cannot return a withdrawn correction"
 ONE_NOTE = "this daemon returns one correction per item"
-MAX_VERSION_BYTES = 512  # what `unlearn_scan` accepts; one longer version fails the whole request
+# `unlearn_scan` takes at most 64 versions of 1 to 512 bytes; anything else fails the whole request, text check and all
+MAX_VERSIONS, MAX_VERSION_BYTES = 64, 512
 
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
@@ -279,7 +280,7 @@ def refuse(
     """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
     withheld content or a source version in `versions` whose tag is withheld (`unlearn_scan`, frameworks.md §20.1);
     else return the daemon's generation of the active set, if it sent one. A daemon without `version_guard` is sent no
-    version: that, `malformed_version` and a version over 512 bytes each leave the check incomplete.
+    version: that, `malformed_version` and a version outside the daemon's bounds each leave the check incomplete.
 
     A daemon failure fails open (one warning per process) unless `strict`; a daemon that predates withholdings
     (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that did not run in full (a daemon error,
@@ -291,9 +292,11 @@ def refuse(
     generation: int | None = None
     texts = list(texts)
     unresolved = ["source_version is not a string"] if malformed_version else []
-    sent = [v for v in versions if len(v.encode("utf-8", "surrogatepass")) <= MAX_VERSION_BYTES]
+    sent = [v for v in versions if 0 < len(v.encode("utf-8", "surrogatepass")) <= MAX_VERSION_BYTES][:MAX_VERSIONS]
     if len(sent) < len(versions):
-        unresolved.append(f"source_version is longer than {MAX_VERSION_BYTES} bytes")
+        unresolved.append(
+            f"source_version not sent: the daemon takes at most {MAX_VERSIONS} of 1 to {MAX_VERSION_BYTES} bytes"
+        )
     try:
         for text in texts:
             if (hit := client.reasserts(text, session)) is not None:

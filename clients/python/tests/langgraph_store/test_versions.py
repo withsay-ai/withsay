@@ -34,6 +34,8 @@ class Holds:
         self.generation += 1
 
     def __call__(self, p: dict[str, Any]) -> dict[str, Any]:
+        if any(len(v.encode()) > 512 for v in p.get("versions", [])):
+            raise WithsayError("bad_request", "params.versions: at most 64 strings of 1 to 512 bytes")
         holds = sorted(self.active.items())
         hits = [
             {"text": i, "id": h, "marker": 0, "range": [0, 1]}
@@ -119,6 +121,19 @@ def test_a_write_with_only_a_version_is_checked(store: FakeStore, stub_client: C
     c = conn(store, stub_client)
     holds.declare("W-0001", "first marker text", "doc@v1")
     assert admitted(c, "k", {"source_version": "doc@v1"}) == 0
+
+
+def test_an_overlong_version_does_not_let_a_literal_marker_through(
+    store: FakeStore, stub_client: Client, holds: Holds
+) -> None:
+    holds.declare("W-0001", "first marker text", "doc@v1")
+    long = "v" * 513
+    proceed = conn(store, stub_client, on_incomplete="proceed")
+    assert admitted(proceed, "k", {"text": "the first marker text", "source_version": long}) == 0
+    assert admitted(proceed, "j", {"text": "unrelated", "source_version": long}) == 1
+    with pytest.raises(WithsayIncomplete):
+        conn(store, stub_client, on_incomplete="stop").put(NS, "i", {"text": "unrelated", "source_version": long})
+    assert (NS, "i") not in store.data
 
 
 def test_a_delete_through_put_is_passed_on(stub_client: Client) -> None:
