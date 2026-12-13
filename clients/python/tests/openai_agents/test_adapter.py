@@ -250,6 +250,18 @@ async def test_standalone_guardrail_trips_and_user_hooks_still_fire() -> None:
     assert inner.events == ["agent_start", "end:get_order"]
 
 
+async def test_guardrail_called_without_a_run_context_still_checks() -> None:
+    """A host that calls the guardrail function itself may pass no context; that never reads as already checked."""
+    a, _ = agent([assistant_message("ok")])
+    with StubServer() as stub:
+        client = RecordingClient(stub.endpoint)
+        guard = withsay_guardrail(client=client, session=sid())
+        first = await guard.guardrail_function(None, a, "I refunded order A-17.")  # type: ignore[arg-type,misc]
+        second = await guard.guardrail_function(None, a, "I refunded order A-17.")  # type: ignore[arg-type,misc]
+        assert len(stub.ops("witness")) == 2
+    assert isinstance(first.output_info, WitnessResult) and isinstance(second.output_info, WitnessResult)
+
+
 def test_bad_options_rejected() -> None:
     with pytest.raises(ValueError):
         withsay_guardrail(errata_scope="tenant")

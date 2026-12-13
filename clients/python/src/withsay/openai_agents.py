@@ -322,7 +322,7 @@ async def _why(client: Client | AsyncClient, result: WitnessResult, on_incomplet
 
 
 async def _gate(st: _State, ctx: RunContextWrapper[Any], output: Any) -> GuardrailFunctionOutput:
-    if st.gated is ctx:  # per context: a nested run's check does not use up this run's
+    if ctx is not None and st.gated is ctx:  # per context: a nested run's check does not use up this run's
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
     st.gated = ctx  # set before the first await: sibling guardrails of this attempt then pass
     try:
