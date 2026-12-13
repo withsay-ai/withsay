@@ -105,6 +105,7 @@ from ._strike import (
     ordered,
     placeholder_of,
     refuse,
+    report_conflicts,
     restore_meta,
     route_version,
     struck_meta,
@@ -212,6 +213,7 @@ class PgvectorConnector:
             "version_propagation": "fixture-only",
             "write_interception": "fixture-only",  # `insert` and `check` only
             "retrieval_coverage": "unsupported",  # `reprobe` never sets `complete`
+            "writers": "conditional",  # every write carries the §20.3 predicate
         }
         self._search = search
         self._located: dict[str, _Row] = {}
@@ -249,7 +251,8 @@ class PgvectorConnector:
             changes.append(Change(str(r.raw_id), e.erratum_id, e.receipt, r.text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = one_per_item(self.client) if changes else None
-        return Report(tuple(replace(c, note=note) for c in changes), scanned, complete)
+        noted = tuple(replace(c, note=note) for c in changes)
+        return Report(noted, scanned, complete, **report_conflicts("strike", changes))
 
     def undo(self, erratum_id: str | None = None) -> Report:
         """Take back one correction at a time. With `erratum_id`, that correction is withdrawn from the rows struck
@@ -274,7 +277,7 @@ class PgvectorConnector:
                 continue
             skipped = self._try_update(r, u.text, {**meta, **u.flags})
             changes.append(Change(str(r.raw_id), eid, receipt, r.text, u.text, skipped is None, skipped, note))
-        return Report(tuple(changes), scanned, complete)
+        return Report(tuple(changes), scanned, complete, **report_conflicts("undo", changes))
 
     def check(self, text: str) -> None:
         """Raise `WithsayStruck` if `text` re-asserts an active erratum; for write paths the connector does not own
@@ -385,7 +388,7 @@ class PgvectorConnector:
         except Exception as e:
             return Outcome("unknown", why=why(e))
         if action.act == "delete":
-            return Outcome("unknown", why="the row is still there after delete") if back else Outcome("applied")
+            return Outcome("applied", why="recreated by another writer after the delete" if back else None)
         return Outcome("applied", readback=back.text if back else None)
 
     def _blank(self, row: _Row, ph: str, meta: dict[str, Any]) -> str | None:

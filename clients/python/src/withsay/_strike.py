@@ -14,12 +14,12 @@ import hashlib
 import inspect
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ._proto import Errata, Erratum, Hit, WithsayError, WithsayIncomplete, WitnessResult
 from .client import Client, fail_open
-from .unlearn import Outcome, Pending, withhold_spans
+from .unlearn import Outcome, Pending, conflict_fields, is_conflict, withhold_spans
 
 META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
     "withsay_struck",
@@ -38,6 +38,7 @@ MAX_VERSIONS, MAX_VERSION_BYTES = 64, 4096
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
 META_WITHHELD = "withsay_withheld"  # "W-0042#3": the withholding and the action that wrote the placeholder
+NO_PRECONDITION = "this store offers no atomic precondition; use a controlled writer"
 META_VECTOR = "withsay_vector"  # pgvector only: the saved vector travels in `Item.metadata`, which has no vector field
 _PLACEHOLDER = re.compile(r"\[withheld (W-\d{4,}) #(\d+)\]")
 
@@ -78,6 +79,14 @@ class Report:
     changes: tuple[Change, ...]
     scanned: int
     complete: bool  # False when `limit` cut the scan
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # {"strike": n} or {"undo": n} (frameworks.md §21.1)
+    replan: str | None = None  # what to do about `conflicts`
+
+
+def report_conflicts(verb: str, changes: Iterable[Any]) -> dict[str, Any]:
+    """`conflicts` and `replan` of a report: the items `strike` or `undo` left because they had changed."""
+    n = sum(1 for c in changes if is_conflict(c.skipped))
+    return conflict_fields({verb: n} if n else {})
 
 
 def ordered(e: Erratum | Iterable[Erratum]) -> list[Erratum]:

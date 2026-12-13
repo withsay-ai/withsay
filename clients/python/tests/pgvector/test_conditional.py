@@ -183,4 +183,5 @@ def test_support_labels_nothing_enforced(client: Client) -> None:
         "version_propagation": "fixture-only",
         "write_interception": "fixture-only",
         "retrieval_coverage": "unsupported",
+        "writers": "conditional",  # every write carries the §20.3 predicate (frameworks.md §21.1)
     }

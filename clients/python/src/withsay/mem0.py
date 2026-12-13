@@ -38,7 +38,7 @@ restore that was not reported is found by it and nothing is added twice (a scan 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ._strike import (
@@ -47,6 +47,7 @@ from ._strike import (
     META_RECEIPT,
     META_STRUCK,
     META_WITHHELD,
+    NO_PRECONDITION,
     OnIncomplete,
     WithsayStruck,
     check_on_incomplete,
@@ -58,6 +59,7 @@ from ._strike import (
     ordered,
     placeholder_of,
     refuse,
+    report_conflicts,
     restore_meta,
     route_version,
     struck_meta,
@@ -95,6 +97,8 @@ class Mem0Report:
     changes: tuple[Mem0Change, ...]
     scanned: int
     complete: bool  # False when `limit` cut the scan
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # as `withsay._strike.Report`
+    replan: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +119,10 @@ class Mem0Connector:
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `mem0:<the first value in filters>`)
     and `search` the caller's own retrieval (`query -> results`, each a dict with `id` and `memory`).
+
+    `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
+    store offers no atomic precondition. With False, `remove` is `skipped` and `restore` `not_restored`, and
+    `SUPPORT["writers"]` is `"refused"` (frameworks.md §21.1).
     """
 
     def __init__(
@@ -130,6 +138,7 @@ class Mem0Connector:
         on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
+        single_writer: bool = True,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
@@ -150,6 +159,8 @@ class Mem0Connector:
         self.platform = type(memory).__module__.startswith("mem0.client") if platform is None else platform
         self.limit = limit
         self.strict = strict
+        self.single_writer = single_writer
+        self.SUPPORT: Mapping[str, str] = {"writers": "single-writer-assumed" if single_writer else "refused"}
 
     def strike(self, *, apply: bool = False) -> Mem0Report:
         """Mark every memory that repeats an active erratum. A dry run (`apply=False`) only reports.
@@ -191,12 +202,13 @@ class Mem0Connector:
                 continue
             skipped = self._update(it.id, u.text, {**it.meta, **u.flags})
             changes.append(Mem0Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, note))
-        return Mem0Report(tuple(changes), scanned, complete)
+        return Mem0Report(tuple(changes), scanned, complete, **report_conflicts("undo", changes))
 
     def _noted(self, changes: list[Mem0Change], scanned: int, complete: bool) -> Mem0Report:
         """The report, with the daemon's one-correction limit on every line when it has it."""
         note = one_per_item(self.client) if changes else None
-        return Mem0Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
+        noted = tuple(replace(c, note=join_notes(c.note, note)) for c in changes)
+        return Mem0Report(noted, scanned, complete, **report_conflicts("strike", changes))
 
     def add(self, messages: Any, **kwargs: Any) -> Any:
         """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum or
@@ -225,6 +237,8 @@ class Mem0Connector:
         returned for it; the outcome carries the text read back after the write."""
         if (refused := unsupported(self.can, action)) is not None:
             return refused
+        if not self.single_writer:
+            return Outcome("skipped", why=NO_PRECONDITION)
         seen = self._located.get(action.locator)
         if seen is None:
             return Outcome("skipped", why="the memory was not in the last locate")
@@ -252,6 +266,8 @@ class Mem0Connector:
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put `original` back only if the memory still holds exactly the placeholder (a deleted one is re-added with
         `infer=False` and gets a new id). A memory that already holds the original is `restored` without a write."""
+        if not self.single_writer:
+            return Outcome("not_restored", why=NO_PRECONDITION)
         try:
             now = self._get(action.locator)
             if action.act == "delete":

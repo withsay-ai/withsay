@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import inspect
 import uuid
+from collections import Counter
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar, cast
@@ -241,6 +242,8 @@ class Applied:
     replayed: bool = False
     approval_declared: Mapping[str, Any] | None = None
     unresolved: tuple[int, ...] = ()  # actions of unknown outcome: `reconcile` them
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # {"remove": n}: items another writer changed first
+    replan: str | None = None  # what to do about `conflicts`
 
 
 @dataclass(frozen=True)
@@ -300,6 +303,8 @@ class Restored:
     still_withheld: tuple[Mapping[str, Any], ...] = ()
     now_eligible: tuple[Mapping[str, Any], ...] = ()
     needs_attention: tuple[str, ...] = ()
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # {"restore": n}
+    replan: str | None = None
 
 
 @dataclass(frozen=True)
@@ -313,6 +318,8 @@ class Reconciled:
     raw: Mapping[str, Any]
     unresolved: tuple[int, ...] = ()
     replayed: bool = False  # the same results had settled these before; nothing was signed
+    conflicts: Mapping[str, int] = field(default_factory=dict)
+    replan: str | None = None
 
 
 @dataclass(frozen=True)
@@ -445,7 +452,7 @@ def _by_channel(connectors: Sequence[Connector]) -> dict[str, Connector]:
     return out
 
 
-def _channel(c: Connector, scan_: Scan) -> dict[str, Any]:
+def _channel(c: Connector, scan_: Scan, support: bool) -> dict[str, Any]:
     items = [{"id": i.id, "text": i.text, "source_version": i.source_version} for i in scan_.items]
     out: dict[str, Any] = {
         "kind": "store", "name": c.channel.removeprefix("store:"), "items": items, "complete": scan_.complete,
@@ -457,6 +464,8 @@ def _channel(c: Connector, scan_: Scan) -> dict[str, Any]:
         out["not_reached"] = list(hints)
     if hasattr(c, "vector_column"):
         out["vector_column"] = getattr(c, "vector_column", None)
+    if support and (declared := getattr(c, "SUPPORT", None)):  # what the connector says it can do (§21.1)
+        out["support"] = dict(declared)
     return out
 
 
@@ -536,17 +545,17 @@ def _split(raw: Mapping[str, Any], why: str) -> tuple[tuple[Mapping[str, Any], .
     return acted, tuple(a for a in actions if a.get("state") in _NOT_ACTED) + left
 
 
-def _applied(raw: dict[str, Any], why: str, mode: str) -> Applied:
+def _applied(raw: dict[str, Any], why: str, mode: str, tally: Mapping[str, int]) -> Applied:
     acted, looked = _split(raw, why)
     return Applied(
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
         mode=str(raw.get("mode") or mode), plan_sha256=raw.get("plan_sha256"), replayed=raw.get("replayed") is True,
-        approval_declared=raw.get("approval_declared"), unresolved=_unresolved(raw),
+        approval_declared=raw.get("approval_declared"), unresolved=_unresolved(raw), **conflict_fields(tally),
     )  # fmt: skip
 
 
-def _restored(raw: dict[str, Any], why: str) -> Restored:
+def _restored(raw: dict[str, Any], why: str, tally: Mapping[str, int]) -> Restored:
     acted, looked = _split(raw, why)
     report = raw.get("report") or {}  # the reply to `unlearn_report`, kept by `_settle`
     return Restored(
@@ -555,15 +564,28 @@ def _restored(raw: dict[str, Any], why: str) -> Restored:
         unresolved=_unresolved(raw), still_withheld=tuple(a for a in looked if a.get("state") == "still_withheld"),
         now_eligible=_lst(raw, "now_eligible") + _lst(report, "now_eligible"),
         needs_attention=tuple(str(r) for r in (*_lst(raw, "reasons"), *_lst(report, "reasons"))),
+        **conflict_fields(tally),
     )  # fmt: skip
 
 
-def _reconciled(raw: dict[str, Any]) -> Reconciled:
+def _reconciled(raw: dict[str, Any], tally: Mapping[str, int]) -> Reconciled:
     acted, looked = _split(raw, "no connector was given for this channel")
     return Reconciled(
         status=str(raw["status"]), id=str(raw["id"]), acted=acted, looked_at=looked, raw=raw,
-        unresolved=_unresolved(raw), replayed=raw.get("replayed") is True,
+        unresolved=_unresolved(raw), replayed=raw.get("replayed") is True, **conflict_fields(tally),
     )  # fmt: skip
+
+
+def is_conflict(why: str | None) -> bool:
+    """A write that lost to another writer (frameworks.md §21.1): `conflict: …` or `changed …`."""
+    return (why or "").startswith(("conflict:", "changed"))
+
+
+def conflict_fields(conflicts: Mapping[str, int]) -> dict[str, Any]:
+    """The `conflicts` and `replan` of a result, from `{verb: count}` with no zero counts."""
+    n = sum(conflicts.values())
+    replan = f"{n} item(s) changed since they were read; plan again" if n else None
+    return {"conflicts": dict(conflicts), "replan": replan}
 
 
 def _unresolved(raw: Mapping[str, Any]) -> tuple[int, ...]:
@@ -593,7 +615,9 @@ def _act(c: Connector, p: Pending, phase: str) -> _Flow[Outcome]:
         return Outcome("unknown", why=(str(e) or type(e).__name__)[:200])
 
 
-def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Flow[dict[str, Any]]:
+def _settle(
+    raw: dict[str, Any], phase: str, by: Mapping[str, Connector], tally: Counter[str]
+) -> _Flow[dict[str, Any]]:
     """Run the pending actions through their connectors, report them in one `unlearn_report`, fold the report in.
 
     A pending action with no connector is left unreported: nothing was tried, and the result lists it.
@@ -608,6 +632,8 @@ def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Fl
             continue
         p = parse(lambda d: _pending(d, phase), e)
         out = yield from _act(c, p, phase)
+        if is_conflict(out.why):
+            tally["remove" if phase == "apply" else "restore"] += 1
         state = "not_restored" if phase == "restore" and out.state == "failed" else out.state
         if state == "unknown" and "unlearn_reconcile" not in (yield _Caps()):  # an older daemon takes no `unknown`
             state = "failed" if phase == "apply" else "not_restored"
@@ -626,6 +652,7 @@ def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Fl
 def _reconcile(
     wid: str,
     by: Mapping[str, Connector],
+    tally: Counter[str],
     declare: Mapping[int, str] | None = None,
     declared_by: Mapping[str, str] | None = None,
 ) -> _Flow[dict[str, Any]]:
@@ -657,19 +684,23 @@ def _reconcile(
     if declared_by is not None:
         params["declared_by"] = dict(declared_by)
     raw: dict[str, Any] = yield _Send("unlearn_reconcile", params)
+    for a in raw.get("actions") or ():  # what the daemon itself found changed
+        verb = {"skipped": "remove", "not_restored": "restore"}.get(str(a.get("state")))
+        if verb is not None and a.get("decision") == "settled":
+            tally[verb] += 1
     sent = raw.get("pending") or ()
     left: list[Any] = []
     for phase in ("apply", "restore"):  # a restore entry carries its original
         again = [e for e in sent if ("original" in e) == (phase == "restore")]
         if not again:
             continue
-        raw = yield from _settle({**raw, "pending": again}, phase, by)
+        raw = yield from _settle({**raw, "pending": again}, phase, by, tally)
         left += raw.get("pending") or ()
     # The pending entries carry withheld text; the result a caller keeps does not.
     return {**raw, "pending": [{k: v for k, v in e.items() if k != "original"} for e in left]}
 
 
-def _resend(raw: dict[str, Any], by: Mapping[str, Connector]) -> _Flow[dict[str, Any]]:
+def _resend(raw: dict[str, Any], by: Mapping[str, Connector], tally: Counter[str]) -> _Flow[dict[str, Any]]:
     """A replay or resume of `apply`. The first call may have written before it stopped, so each pending action is
     reported `unknown` and reconciled: the daemon, which alone can tell the original from an edit, says what to send
     again. A daemon without `unlearn_reconcile` cannot, so nothing is dispatched (today's behaviour)."""
@@ -681,7 +712,7 @@ def _resend(raw: dict[str, Any], by: Mapping[str, Connector]) -> _Flow[dict[str,
     rep = yield _Send("unlearn_report", {"id": wid, "phase": "apply", "results": [
         {"n": e["n"], "state": "unknown", "readback": None, "why": why} for e in mine
     ]})  # fmt: skip
-    done = yield from _reconcile(wid, by)
+    done = yield from _reconcile(wid, by, tally)
     actions: dict[Any, Any] = {}
     for reply in (raw, rep, done):
         actions |= {a["n"]: a for a in reply.get("actions") or ()}
@@ -703,8 +734,10 @@ def _plan_flow(
     session: str | None,
 ) -> _Flow[Plan]:
     channels = []
-    for c in _by_channel(connectors).values():
-        channels.append(_channel(c, (yield _Call(c.locate, ()))))
+    by = _by_channel(connectors)
+    support = any(getattr(c, "SUPPORT", None) for c in by.values()) and "channel_support" in (yield _Caps())
+    for c in by.values():
+        channels.append(_channel(c, (yield _Call(c.locate, ())), support))
     raw: dict[str, Any] = {}
     draft: str | None = None
     for page in _pages(channels):
@@ -755,9 +788,10 @@ def _apply_flow(
     if digest is not None and raw.get("plan_sha256") != digest:  # the daemon did not confirm the plan it applied
         raise WithsayError("unsupported", _UNBOUND)
     again = resume or raw.get("replayed") is True
-    settled = yield from (_resend(raw, by) if again else _settle(raw, "apply", by))
+    tally: Counter[str] = Counter()
+    settled = yield from (_resend(raw, by, tally) if again else _settle(raw, "apply", by, tally))
     mode = "local" if digest is None else "bound"
-    return parse(lambda r: _applied(r, "no connector was given for this channel", mode), settled)
+    return parse(lambda r: _applied(r, "no connector was given for this channel", mode, tally), settled)
 
 
 def _verify_flow(
@@ -817,13 +851,14 @@ def _restore_flow(
     params = {"id": id, "channels": None if channels is None else list(channels), "dry_run": dry_run,
               "release_only": release_only}  # fmt: skip
     raw = yield _Send("unlearn_restore", params)
+    tally: Counter[str] = Counter()
     if dry_run or release_only:  # nothing is put back, so no connector is called
         settled, why = dict(raw), "a dry run or a release changes no channel"
     else:
-        settled, why = (yield from _settle(raw, "restore", by)), "no connector was given for this channel"
+        settled, why = (yield from _settle(raw, "restore", by, tally)), "no connector was given for this channel"
     # The pending entries carry withheld text; the result a caller keeps does not.
     settled["pending"] = [{k: v for k, v in e.items() if k != "original"} for e in settled.get("pending") or ()]
-    return parse(lambda r: _restored(r, why), settled)
+    return parse(lambda r: _restored(r, why, tally), settled)
 
 
 def _reconcile_flow(
@@ -835,8 +870,9 @@ def _reconcile_flow(
     by = _by_channel(connectors)
     if "unlearn_reconcile" not in (yield _Caps()):
         raise WithsayError("unsupported", "this daemon cannot reconcile an unknown outcome")
-    raw = yield from _reconcile(id, by, declare, declared_by)
-    return parse(_reconciled, raw)
+    tally: Counter[str] = Counter()
+    raw = yield from _reconcile(id, by, tally, declare, declared_by)
+    return parse(lambda r: _reconciled(r, tally), raw)
 
 
 def _delivery(raw: dict[str, Any]) -> DeliveryReport:

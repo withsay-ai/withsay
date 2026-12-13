@@ -184,7 +184,7 @@ def test_today_restore_writes_into_an_item_recreated_with_the_placeholder_before
     assert barrier.inner.data[KEY].value == {"text": FACT, "source": "another record"}
 
 
-def test_today_a_recreate_right_after_a_conditional_delete_reports_unknown(
+def test_a_recreate_right_after_a_conditional_delete_is_applied(
     barrier: BarrierStore, stubbed: Client
 ) -> None:
     def cas(namespace: tuple[str, ...], key: str, seen: Any, value: dict[str, Any] | None, index: Any) -> bool:
@@ -196,7 +196,7 @@ def test_today_a_recreate_right_after_a_conditional_delete_reports_unknown(
                                 compare_and_set=cas)  # fmt: skip
     c.locate()
     out = c.remove(pending("delete"))
-    assert (out.state, out.why) == ("unknown", "the item is still there after delete")  # the delete did apply
+    assert (out.state, out.why) == ("applied", "recreated by another writer after the delete")
     assert barrier.inner.data[KEY].value == NEWER
 
 
@@ -239,6 +239,23 @@ def test_a_hold_declared_between_check_and_put_on_a_real_daemon(
     assert store.value(NS, "k") == {"text": CLAIM}  # written either way: detection, not prevention
     with pytest.raises(WithsayStruck):
         c.put(NS, "k2", {"text": CLAIM})
+
+
+def test_an_ordinary_put_of_an_enforced_connector_that_races_a_new_hold_raises(
+    store: FakeStore, client: Client
+) -> None:
+    store.seed(NS, "earlier", {"text": CLAIM})
+    c = LangGraphStoreConnector.enforced(
+        store, compare_and_set=lambda *a: True, namespace=NS, text_key="text", session=None, client=client
+    )
+
+    def declare() -> None:
+        subject = Subject(id="globex-pricing", text=CLAIM, markers=[MARKER])
+        apply(client, plan(client, subject, [c]), [c])
+
+    before_write(store, declare)
+    with pytest.raises(WithsayIncomplete, match=r"memories\.u1/k was written and needs review"):
+        c.put(NS, "k", {"text": CLAIM})
 
 
 def test_a_daemon_that_dies_between_put_and_recheck_holds_under_stop(

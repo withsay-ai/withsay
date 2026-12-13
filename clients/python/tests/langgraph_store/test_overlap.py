@@ -230,7 +230,8 @@ def test_support_says_what_the_store_can_do(barrier: BarrierStore, client: Clien
             "retrieval_coverage"}  # fmt: skip
     plain, conditional = conn(barrier, client, cas=False), conn(barrier, client)
     for c in (plain, conditional):
-        assert set(c.SUPPORT) == keys
-        assert set(c.SUPPORT.values()) <= {"enforced", "fixture-only", "unsupported"}
+        assert set(c.SUPPORT) == keys | {"writers"}
+        assert {c.SUPPORT[k] for k in keys} <= {"enforced", "fixture-only", "unsupported"}
+    assert (plain.SUPPORT["writers"], conditional.SUPPORT["writers"]) == ("single-writer-assumed", "conditional")
     assert plain.SUPPORT["conditional_mutation"] == "unsupported"  # the documented window of limit 7
     assert conditional.SUPPORT["conditional_mutation"] == "enforced"

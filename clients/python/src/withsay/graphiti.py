@@ -62,6 +62,7 @@ from ._strike import (
     META_RECEIPT,
     META_STRUCK,
     META_WITHHELD,
+    NO_PRECONDITION,
     ONE_NOTE,
     Change,
     OnIncomplete,
@@ -78,6 +79,7 @@ from ._strike import (
     legacy_id,
     ordered,
     placeholder_of,
+    report_conflicts,
     restore_meta,
     restored_meta,
     route_version,
@@ -108,6 +110,10 @@ class GraphitiConnector:
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `graphiti:<group_ids joined by ,>`)
     and `search` the caller's own retrieval (`query -> edges`, sync or async, each with `uuid` and `fact`).
+
+    `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
+    store offers no atomic precondition. With False, `remove` is `skipped` and `restore` `not_restored`, and
+    `SUPPORT["writers"]` is `"refused"` (frameworks.md §21.1).
     """
 
     def __init__(
@@ -122,6 +128,7 @@ class GraphitiConnector:
         on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Any] | None = None,
+        single_writer: bool = True,
     ) -> None:
         if not group_ids:
             raise ValueError("group_ids must name at least one group")
@@ -136,6 +143,8 @@ class GraphitiConnector:
         self.limit = limit
         self.strict = strict
         self.channel = "store:" + (name or "graphiti:" + ",".join(self.group_ids))[:100]
+        self.single_writer = single_writer
+        self.SUPPORT: Mapping[str, str] = {"writers": "single-writer-assumed" if single_writer else "refused"}
         self.can: tuple[str, ...] = ("placeholder",)
         self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
             "episodes and entity summaries that state the fact",
@@ -164,7 +173,8 @@ class GraphitiConnector:
             changes.append(Change(str(edge.uuid), e.erratum_id, e.receipt, text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = await self._one() if changes else None
-        return Report(tuple(replace(c, note=note) for c in changes), scanned, complete)
+        noted = tuple(replace(c, note=note) for c in changes)
+        return Report(noted, scanned, complete, **report_conflicts("strike", changes))
 
     async def undo(self, erratum_id: str | None = None) -> Report:
         """Take back one correction at a time. With `erratum_id`, that correction is withdrawn from the facts struck
@@ -187,7 +197,7 @@ class GraphitiConnector:
                 continue
             skipped = await self._try_write(edge, u.text, {**meta, **u.flags})
             changes.append(Change(str(edge.uuid), eid, receipt, text, u.text, skipped is None, skipped, note))
-        return Report(tuple(changes), scanned, complete)
+        return Report(tuple(changes), scanned, complete, **report_conflicts("undo", changes))
 
     async def _decide(
         self, text: str, meta: Mapping[str, Any], erratum_id: str | None, active: set[str], *, single: bool
@@ -250,6 +260,8 @@ class GraphitiConnector:
         the fact read back after the save. `delete` is not offered."""
         if (refused := unsupported(self.can, action)) is not None:
             return refused
+        if not self.single_writer:
+            return Outcome("skipped", why=NO_PRECONDITION)
         fact = self._located.get(action.locator)
         if fact is None:
             return Outcome("skipped", why="the edge was not in the last locate")
@@ -276,6 +288,8 @@ class GraphitiConnector:
         only if the edge still holds the placeholder. `remove` changed only the fact and that attribute, so any other
         difference from `original.metadata` is an edit made during the hold: it is kept and the outcome names it.
         An edge that already holds the original (an earlier call saved and was not reported) is `restored` as is."""
+        if not self.single_writer:
+            return Outcome("not_restored", why=NO_PRECONDITION)
         if action.act != "placeholder":
             return Outcome("not_restored", why=f"this store does not offer {action.act}")
         try:
