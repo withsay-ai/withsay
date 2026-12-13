@@ -13,6 +13,18 @@
 
 The Rust evaluation binary lives alongside the extractor in `crates/withsay-extract/examples/eval.rs`. The examples load the checked-out SDKs, and both the Rust tests and evaluation scripts read design or documentation files.
 
+## Who owns what
+
+A fact that shows up in more than one place has one owner. Change it there, then update the copies.
+
+| Fact | Owned by | Copies and their check |
+| --- | --- | --- |
+| Commands of the first-receipt lab | `docs/site/content/docs/first-receipt.mdx` | the block in `README.md`: `python3 scripts/usability/lab_block.py --check README.md` |
+| Version labels and milestone names | the manifests, and `versions.labels.json` | `python3 scripts/versions.py --check`; the generated docs page: `python3 docs/site/scripts/compat.py --check` |
+| Receipt and ledger formats | [`spec/`](spec/README.md) | the Rust writer and the Node verifier, held by their tests |
+| Behaviour of public interfaces | `docs/design/` | code comments and tests cite its sections |
+| Benchmark protocol, cohorts and decisions | `tools/` | core reads them and does not edit them |
+
 ## Get the full workspace
 
 ```sh
@@ -46,7 +58,28 @@ git add examples
 git commit -m "Use reviewed examples revision"
 ```
 
+Before you commit a pin, look at what core reads from that repository. A docs pin can change the first-receipt page, which changes the lab block in `README.md` in the same commit. An examples pin can add or rename an example, which needs the CI matrix and a docs recording. Check again:
+
+```sh
+git submodule status                                    # no line starts with + or -
+python3 scripts/versions.py --check
+python3 scripts/usability/lab_block.py --check README.md
+```
+
 To undo a pin update, revert the core commit and run `git submodule update --init --recursive`. This keeps the companion history intact.
+
+## Release checks
+
+Run these from core at the commit you intend to tag, with its pinned submodules. The last command builds with cargo.
+
+```sh
+python3 scripts/versions.py --check && python3 scripts/test_versions.py
+python3 scripts/usability/lab_block.py --check README.md
+python3 scripts/release/test_release.py
+sh scripts/release/dry_run.sh --out "$(mktemp -d)"
+```
+
+A dry run uploads, signs and publishes nothing. What happens when a tag is pushed, and what must be set up before anything is signed or published, is written at the top of [`release.yml`](.github/workflows/release.yml). Only a maintainer pushes a tag.
 
 ## Check and publish the site
 

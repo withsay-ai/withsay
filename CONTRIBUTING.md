@@ -37,6 +37,25 @@ export WITHSAY_HOME="$(mktemp -d)/withsay-home"
 
 A test that needs the network or a key is a bug. Use a stub or a recorded fixture instead.
 
+## Smallest useful pull request
+
+One change, with the check that would have caught it. Run the command for what you touched; the sections below give the setup.
+
+| Change | Smallest useful pull request | Test command |
+| --- | --- | --- |
+| Rust bug | A failing test and the fix in one crate | `cargo nextest run -p <crate>`, then `cargo clippy --workspace --all-targets -- -D warnings` |
+| Python client or adapter | One behaviour and its test | in `clients/python`: `uv run --all-extras pytest -q`, `ruff check .` and `mypy` |
+| TypeScript client or adapter | One behaviour and its test | in `clients/typescript`: `npm test && npm run test:conformance` |
+| Conformance case | One case, documented in its folder's README | that folder's `lint.py`, then the client suites |
+| Verifier or receipt spec | A vector that shows the difference, then the text | `node --test spec/verifier/*.test.mjs` |
+| Example | One example or one scenario in it | in its folder: `sh run.sh`, `npm ci && npm start` or `uv run --locked main.py` |
+| Documentation page (withsay-docs) | One page | in `docs/site`: `pnpm run check:recordings`, `pnpm build`, `pnpm run check:budget` |
+| README or version labels | The text, with the lab block unchanged or regenerated | `python3 scripts/versions.py --check` and `python3 scripts/usability/lab_block.py --check README.md` |
+| Lab, version or release scripts | One rule and its test | `python3 scripts/usability/test_usability.py`, `python3 scripts/test_versions.py` or `python3 scripts/release/test_release.py` |
+| Bench tools (withsay-bench) | One check or one data fix | in `tools`: `python3 -m unittest discover -s tests` |
+
+A fixture, recording, lockfile or test vector changes only when the behaviour it records changes, and the pull request says why.
+
 ## Rust workspace
 
 From the repository root:
