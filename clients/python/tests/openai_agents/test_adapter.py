@@ -19,6 +19,7 @@ from agents import (
     function_tool,
 )
 from agents.testing import ScriptedModel, assistant_message, function_call
+from agents.tool_context import ToolContext
 
 from withsay import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -289,8 +290,7 @@ async def test_hosted_tools_make_the_trace_partial(standalone: bool) -> None:
 
 
 async def test_an_agent_used_as_a_tool_is_pending_and_the_trace_partial(stub: StubServer) -> None:
-    """§21.9: the nested run's calls are not in this trace. `run_config` of its own keeps the gate on the lead's
-    answer: a nested run that inherits `run_verified`'s guardrail takes the check for itself."""
+    """§21.9: the nested run's calls are not in this trace."""
     worker = Agent(name="billing", instructions="x", model=ScriptedModel([[assistant_message("done")]]))
     nested = worker.as_tool("billing", "Refunds orders.", run_config=RunConfig(tracing_disabled=True))
     lead = Agent(
@@ -306,3 +306,33 @@ async def test_an_agent_used_as_a_tool_is_pending_and_the_trace_partial(stub: St
     (sent,) = stub.ops("witness")
     assert sent["text"] == "Refunded." and sent["trace"]["coverage"] == "partial"
     assert [(c["tool"], c["pending"], c["error"]) for c in sent["trace"]["calls"]] == [("billing", True, None)]
+
+
+@pytest.mark.parametrize("case", ["inherited", "sub_guardrail", "failed_and_parallel", "tool_context"])
+async def test_a_nested_run_does_not_take_the_check_of_the_leads_answer(case: str) -> None:
+    """`as_tool` without a `run_config` of its own inherits `run_verified`'s guardrail. The lead's final answer is
+    checked all the same, on every attempt, whatever calls the trace still holds as pending."""
+    own = case == "sub_guardrail"  # the sub-agent has a guardrail of its own: its answer is checked too
+    calls = [function_call("billing", {"input": "Refund order A-17."}, call_id="t")]
+    worker = Agent(name="billing", instructions="x", model=ScriptedModel([[assistant_message("done")]]))
+    tools: list[Tool] = [refund_order]
+    if case == "failed_and_parallel":
+        broken = Agent(name="broken", instructions="x", model=ScriptedModel([]))  # no step: the nested run raises
+        tools.append(broken.as_tool("audit", "Audits."))
+        calls += [function_call("audit", {"input": "x"}, call_id="a")]
+        calls += [function_call("refund_order", {"order_id": "A-17"}, call_id="r")]
+    context = ToolContext(None, tool_name="outer", tool_call_id="o", tool_arguments="{}")
+    lead_model = ScriptedModel([calls, [assistant_message("I refunded it.")], [assistant_message("I did not.")]])
+    with StubServer() as stub:
+        client = RecordingClient(stub.endpoint)
+        stub.on("witness", [*([reply(None)] if own else []), reply(), reply(None)])
+        if own:
+            worker.output_guardrails = [withsay_guardrail()]
+        lead = Agent(
+            name="lead", instructions="x", model=lead_model, tools=[*tools, worker.as_tool("billing", "Refunds.")]
+        )
+        kw: dict[str, Any] = {"context": context} if case == "tool_context" else {}
+        result = await run_verified(lead, "go", client=client, run_config=OFFLINE, **kw)
+        sent = [w["text"] for w in stub.ops("witness")]
+    assert sent == [*(["done"] if own else []), "I refunded it.", "I did not."]
+    assert result.final_output == "I did not."

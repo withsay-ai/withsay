@@ -25,9 +25,9 @@ Checked against openai-agents 0.27.0 (offline, `agents.testing.ScriptedModel`):
   `UserError` on Responses models, so `run_verified` refuses them up front.
 Unsupported (untested): streaming (`Runner.run_streamed`) and structured `output_type` agents.
 
-An agent used as a tool (`Agent.as_tool`) is recorded as pending and the trace as partial (frameworks.md §21.9). Give it
-its own `run_config=`: with none it inherits the run's, so `run_verified`'s guardrail checks the nested agent's answer
-and not the final one.
+An agent used as a tool (`Agent.as_tool`) is recorded as pending and the trace as partial (frameworks.md §21.9). With no
+`run_config=` of its own it inherits the run's: `run_verified`'s guardrail then passes the nested agent's answer
+unchecked and checks the final one.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that `with_errata` appends).
@@ -89,6 +89,7 @@ try:
 
     # Internal to the tested openai-agents: the only way to see the exception a tool's failure handler turns to text.
     from agents.tool import resolve_function_tool_failure_error_function, set_function_tool_failure_error_function
+    from agents.tool_context import ToolContext
 except ImportError as e:  # pragma: no cover
     raise ImportError(
         "withsay.openai_agents needs the openai-agents extra: pip install 'withsay[openai-agents]'"
@@ -176,7 +177,8 @@ class _State:
     on_incomplete: str | None = None
     turn: str | None = None
     final: bool = False  # last attempt of run_verified: the guardrail releases unless on_exhausted="raise"
-    gated: bool = False  # this attempt was already witnessed (agent- and run-level guardrails may both run)
+    gated: Any = None  # the run context already witnessed this attempt (agent- and run-level guardrails may both run)
+    root: Any = None  # the `context=` run_verified was given
     min_evidence: str | None = None
     rec: TraceRecorder | None = None  # a run's own recorder, held for its whole duration
     context: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # more `witness` members, when set
@@ -319,10 +321,10 @@ async def _why(client: Client | AsyncClient, result: WitnessResult, on_incomplet
     return "; ".join(result.unresolved) if stop else ""
 
 
-async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
-    if st.gated:
+async def _gate(st: _State, ctx: RunContextWrapper[Any], output: Any) -> GuardrailFunctionOutput:
+    if st.gated is ctx:  # per context: a nested run's check does not use up this run's
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
-    st.gated = True  # set before the first await: sibling guardrails of this attempt then pass
+    st.gated = ctx  # set before the first await: sibling guardrails of this attempt then pass
     try:
         result: WitnessResult = await _call(
             st.client, "witness", text=output if isinstance(output, str) else str(output),
@@ -357,10 +359,10 @@ def withsay_guardrail(**options: Any) -> OutputGuardrail[Any]:
     async def withsay(ctx: RunContextWrapper[Any], agent: Agent[Any], output: Any) -> GuardrailFunctionOutput:
         st = _current.get()
         if st is None:
-            own.gated = False  # unbound: every run is its own attempt
+            own.gated = None  # unbound: every run is its own attempt
             st = own
         _check_hosted(st.recorder, agent)
-        return await _gate(st, output)
+        return await _gate(st, ctx, output)
 
     return OutputGuardrail(guardrail_function=withsay, name="withsay")
 
@@ -442,7 +444,19 @@ report_completion = FunctionTool(
     strict_json_schema=False,  # optional properties (id, count, ...) are not allowed in strict mode
 )
 
-_RUN_GUARD = withsay_guardrail()  # run-level instance used by run_verified; it always reads the bound state
+_BOUND = withsay_guardrail()  # it reads the state run_verified binds
+
+
+async def _run_level(ctx: RunContextWrapper[Any], agent: Agent[Any], output: Any) -> GuardrailFunctionOutput:
+    """The guardrail run_verified puts in its `run_config`. A nested run that inherits that config (`Agent.as_tool`)
+    runs on a tool's context: its answer is a tool result, not the answer to check."""
+    st = _current.get()
+    if st is not None and isinstance(ctx, ToolContext) and ctx is not st.root:
+        return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
+    return await _BOUND.guardrail_function(ctx, agent, output)  # type: ignore[no-any-return, misc]
+
+
+_RUN_GUARD: OutputGuardrail[Any] = OutputGuardrail(guardrail_function=_run_level, name="withsay")
 
 
 async def _session_recorder(key: str, session: Session) -> TraceRecorder:
@@ -504,7 +518,7 @@ async def run_verified(
                 min_evidence=min_evidence, scope=scope)  # fmt: skip
     st.turn = uuid.uuid4().hex
     st.rec = _recorder if _recorder is not None else await _session_recorder(st.key, session)
-    st.context, st.stand = _context or {}, _stand
+    st.context, st.stand, st.root = _context or {}, _stand, runner_kwargs.get("context")
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
@@ -514,7 +528,7 @@ async def run_verified(
     st.rec._begin_run(run)
     try:
         for attempt in range(max_retries + 1):
-            st.final, st.gated = attempt == max_retries, False
+            st.final, st.gated = attempt == max_retries, None
             try:
                 return await Runner.run(agent, input, session=session, hooks=run_hooks, run_config=cfg,
                                         **runner_kwargs)  # fmt: skip
