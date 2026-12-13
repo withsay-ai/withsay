@@ -41,7 +41,7 @@ jobs:
           -- --ignored --nocapture
       - name: Keep the directories of failing sequences
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: restart-gate-failures
           path: ${{ runner.temp }}/restart-gate

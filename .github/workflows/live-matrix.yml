@@ -85,7 +85,7 @@ jobs:
             --provider-version "$(pip show ${{ matrix.version_of }} | sed -n 's/^Version: //p')" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-${{ matrix.provider }}
           path: ${{ runner.temp }}/entry.json
@@ -124,7 +124,7 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider pgvector --language python --kind live \
             --provider-version "psycopg $(pip show psycopg | sed -n 's/^Version: //p'), $(docker image inspect pgvector/pgvector:pg16 --format '{{.Id}}' | cut -c1-19)" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-pgvector
           path: ${{ runner.temp }}/entry.json
@@ -163,7 +163,7 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/live-stores/results.py" entry --provider graphiti --language python --kind live \
             --provider-version "graphiti-core $(pip show graphiti-core | sed -n 's/^Version: //p')" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-entry-python-graphiti
           path: ${{ runner.temp }}/entry.json
@@ -218,7 +218,7 @@ jobs:
             --provider-version "mem0ai $(node -p "require('mem0ai/package.json').version")" \
             --junit "$RUNNER_TEMP/live.xml" > "$RUNNER_TEMP/entry.json"
       - if: steps.gate.outputs.have == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: live-entry-typescript-${{ matrix.provider }}
           path: ${{ runner.temp }}/entry.json
@@ -248,7 +248,7 @@ jobs:
           fi
           python3 tools/live-stores/results.py merge --where "GitHub-hosted runner, workflow run ${{ github.run_id }}" \
             --out live-results.json "${files[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: live-results
           path: live-results.json
