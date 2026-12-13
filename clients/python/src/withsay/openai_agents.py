@@ -91,7 +91,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -136,15 +136,15 @@ _last: SessionMap[WitnessResult] = SessionMap()
 log = logging.getLogger("withsay")
 
 
-def last_result(session: str) -> WitnessResult | None:
+def last_result(session: str, scope: str | None = None) -> WitnessResult | None:
     """The most recent gate result for a session label (the SDK `session.session_id` under `run_verified`)."""
-    return _last.get(session)
+    return _last.get(session_key(scope, session))
 
 
-def close_session(session: str) -> None:
+def close_session(session: str, scope: str | None = None) -> None:
     """Forget the trace and the last result of one session label."""
-    _recorders.pop(session, None)
-    _last.pop(session, None)
+    _recorders.pop(session_key(scope, session), None)
+    _last.pop(session_key(scope, session), None)
 
 
 def clear_sessions() -> None:
@@ -177,12 +177,17 @@ class _State:
     rec: TraceRecorder | None = None  # a run's own recorder, held for its whole duration
     context: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # more `witness` members, when set
     unseen: bool = False  # calls of this session were made where no recorder saw them
+    scope: str | None = None  # the application's partition of session labels (§21.4)
+
+    @property
+    def key(self) -> str:
+        return session_key(self.scope, self.session)
 
     @property
     def recorder(self) -> TraceRecorder:
         if self.rec is not None:
             return self.rec
-        rec = _recorders.setdefault(self.session, TraceRecorder())
+        rec = _recorders.setdefault(self.key, TraceRecorder())
         if self.unseen:
             rec.mark_partial()
         return rec
@@ -207,6 +212,7 @@ def _state(
     context_ok: bool = False,
     on_incomplete: str | None = None,
     min_evidence: str | None = None,
+    scope: str | None = None,
 ) -> _State:
     """Validated §7.3 options. `max_retries` only matters to run_verified; `resumed` and `session` to unbound use."""
     check_policy(withheld)
@@ -221,7 +227,8 @@ def _state(
     if min_evidence not in (None, "E1", "E2", "E3", "E4"):
         raise ValueError('min_evidence must be "E1", "E2", "E3", "E4" or None')
     st = _State(client or Client(), session or "default", tiers, tools, strict, errata_scope, on_exhausted,
-                withheld, withhold_context, on_incomplete, min_evidence=min_evidence)  # fmt: skip
+                withheld, withhold_context, on_incomplete, min_evidence=min_evidence, scope=scope)  # fmt: skip
+    session_key(scope, "")  # a scope that cannot partition is refused here, not at the first call
     if resumed or session is None:  # earlier calls unseen, or every unlabelled conversation pooled in one trace
         st.unseen = True
         st.recorder.mark_partial()
@@ -276,10 +283,16 @@ class WithsayHooks(RunHooks[Any]):
 
     async def on_agent_start(self, context: Any, agent: Agent[Any]) -> None:
         _check_hosted(self._rec(), agent)
+        if _current.get() is None:  # `run_verified` marks its own runs
+            # shortcut: a run that raises never ends its mark: the label is evicted last, and closing it leaves its
+            # next trace partial until it is closed again (§21.4).
+            self._rec()._begin_run(id(context.usage))
         if self.inner:
             await self.inner.on_agent_start(context, agent)
 
     async def on_agent_end(self, context: Any, agent: Agent[Any], output: Any) -> None:
+        if _current.get() is None:
+            self._rec()._end_run(id(context.usage))
         if self.inner:  # Python fires this before the output guardrails: it does not mean "accepted"
             await self.inner.on_agent_end(context, agent, output)
 
@@ -307,7 +320,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
     except WithsayError as e:
         fail_open(e, strict=st.strict)
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
-    _last[st.session] = result = gated(result, st.withheld)
+    _last[st.key] = result = gated(result, st.withheld)
     if why := await _why(st.client, result, st.on_incomplete):
         if result.instruction is None:
             result = dataclasses.replace(
@@ -315,7 +328,7 @@ async def _gate(st: _State, output: Any) -> GuardrailFunctionOutput:
                 instruction=f"the check of this answer was cut or unavailable: {why}; "
                 "it is held until the check completes",
             )
-        _last[st.session] = result
+        _last[st.key] = result
     trip = result.instruction is not None and (not st.final or st.on_exhausted == "raise" or bool(why))
     return GuardrailFunctionOutput(output_info=result, tripwire_triggered=trip)
 
@@ -419,19 +432,19 @@ report_completion = FunctionTool(
 _RUN_GUARD = withsay_guardrail()  # run-level instance used by run_verified; it always reads the bound state
 
 
-async def _session_recorder(label: str, session: Session) -> TraceRecorder:
-    """The recorder `label` accumulates across runs, made on first use: partial when the session already has history
+async def _session_recorder(key: str, session: Session) -> TraceRecorder:
+    """The recorder `key` accumulates across runs, made on first use: partial when the session already has history
     from before it, or an earlier recorder of the label was evicted."""
-    rec = _recorders.get(label)
-    if rec is None:
-        rec = TraceRecorder()
-        _recorders[label] = rec  # partial already if this label's recorder was evicted
-        try:
-            if await session.get_items(limit=1):
-                rec.mark_partial()  # history from before withsay was attached
-        except BaseException:
-            rec.mark_partial()  # nothing says there is none
-            raise
+    rec = _recorders.get(key)
+    if rec is not None:
+        return rec
+    history = True  # a read that fails does not say there is none
+    try:
+        history = bool(await session.get_items(limit=1))
+    finally:  # stored only now: a run that finds it must find the answer in it
+        rec = _recorders.setdefault(key, TraceRecorder())
+        if history:
+            rec.mark_partial()
     return rec
 
 
@@ -453,6 +466,7 @@ async def run_verified(
     withhold_context: bool = False,
     on_incomplete: str | None = None,
     min_evidence: str | None = None,
+    scope: str | None = None,
     _recorder: TraceRecorder | None = None,
     _context: Mapping[str, Any] | None = None,
     **runner_kwargs: Any,
@@ -463,7 +477,8 @@ async def run_verified(
     `session_id` is the withsay session. Remaining keyword arguments go to `Runner.run`. On exhaustion the
     last answer is released (`on_exhausted="allow"`, the erratum stays active) or `WithsayContradicted` is
     raised (`"raise"`); an answer held by `on_incomplete="stop"` raises `WithsayIncomplete`
-    instead. The last result is `last_result(session.session_id)`.
+    instead. The last result is `last_result(session.session_id)`. `scope` partitions session labels inside this
+    process (§21.4); pass it to `last_result` and `close_session` too.
     """
     if bad := [k for k in _SERVER_MANAGED if runner_kwargs.get(k)]:
         raise ValueError(f"run_verified needs a local Session; {bad[0]} keeps rejected answers server-side")
@@ -472,16 +487,17 @@ async def run_verified(
     st = _state(client=client, session=session.session_id, tiers=tiers, tools=tools, strict=strict,
                 errata_scope=errata_scope, on_exhausted=on_exhausted, withheld=withheld,
                 withhold_context=withhold_context, context_ok=True, on_incomplete=on_incomplete,
-                min_evidence=min_evidence)  # fmt: skip
+                min_evidence=min_evidence, scope=scope)  # fmt: skip
     st.turn = uuid.uuid4().hex
-    st.rec = _recorder if _recorder is not None else await _session_recorder(st.session, session)
+    st.rec = _recorder if _recorder is not None else await _session_recorder(st.key, session)
     st.context = _context or {}
     cfg = run_config or RunConfig()
     cfg = dataclasses.replace(cfg, output_guardrails=[*(cfg.output_guardrails or []), _RUN_GUARD])
     if withhold_context:
         cfg = dataclasses.replace(cfg, call_model_input_filter=_context_filter(st, cfg.call_model_input_filter))
     run_hooks = hooks if isinstance(hooks, WithsayHooks) else WithsayHooks(hooks)
-    token = _current.set(st)
+    token, run = _current.set(st), object()
+    st.rec._begin_run(run)
     try:
         for attempt in range(max_retries + 1):
             st.final, st.gated = attempt == max_retries, False
@@ -498,6 +514,7 @@ async def run_verified(
                     raise WithsayContradicted(result) from e
                 input = result.instruction  # the session already holds this attempt's tool calls
     finally:
+        st.rec._end_run(run)
         _current.reset(token)
     raise AssertionError("unreachable")  # pragma: no cover
 
@@ -721,6 +738,7 @@ async def run_protected(
     classify: str = "declared",
     operations: OperationStore | None = None,
     assurance: str = "standard",
+    scope: str | None = None,
     **runner_kwargs: Any,
 ) -> Decision:
     """`run_verified` behind a delivery decision (§20.2): show `decision.text` and nothing else the model said.
@@ -744,6 +762,7 @@ async def run_protected(
     if bad := [k for k in _SERVER_MANAGED if runner_kwargs.get(k)]:  # `run_verified`'s, before an operation begins
         raise ValueError(f"run_verified needs a local Session; {bad[0]} keeps rejected answers server-side")
     check_policy(runner_kwargs.get("withheld"))
+    session_key(scope, "")
     opted = (evidence != "observational" or classify == "all" or operations is not None or assurance == "high"
              or _uses_options(intents, contracts))  # fmt: skip
     policy = POLICY_2 if opted else POLICY
@@ -757,14 +776,15 @@ async def run_protected(
         have = (await _call(client, "health")).get("capabilities") or []
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return blocked("witness_unavailable")
+        return dataclasses.replace(blocked("witness_unavailable"), retry_after_ms=e.retry_after_ms)
     needed = (*_NEEDED, "receipt_required") if evidence == "receipt_required" else _NEEDED
     if missing := [c for c in needed if c not in have]:
         log.warning("withsay: the daemon lacks %s; the answer is held", ", ".join(missing))
         return blocked("capability_missing")
 
     # Taken before the run writes to the session, so that its own items do not count as unrecorded history.
-    shared = None if session is None else await _session_recorder(session.session_id or "default", session)
+    key = session_key(scope, "default" if session is None else session.session_id or "default")
+    shared = None if session is None else await _session_recorder(key, session)
     session = session if session is not None else SQLiteSession(uuid.uuid4().hex)
     label = session.session_id or "default"  # what `run_verified` sends to `witness`
     started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # as the daemon writes it
@@ -789,11 +809,14 @@ async def run_protected(
             _finish(operations, intents, made)
         return made
 
+    running = object()
+    if shared is not None:
+        shared._begin_run(running)
     try:
         run = await run_verified(
             clone, input, session=session, client=client, hooks=hooks, run_config=run_config,
             max_retries=max_retries, tools=tools, strict=True, on_exhausted="raise", on_incomplete="stop",
-            min_evidence=MIN_EVIDENCE, _recorder=recorder, _context=context, **runner_kwargs,
+            min_evidence=MIN_EVIDENCE, scope=scope, _recorder=recorder, _context=context, **runner_kwargs,
         )  # fmt: skip
     except WithsayContradicted as e:
         return await settled(e.result, exhausted=True)
@@ -802,10 +825,11 @@ async def run_protected(
         return await settled(tripped.output.output_info if tripped else None, unresolved=True)
     except WithsayError as e:
         log.warning("withsay: %s; the answer is held", e)
-        return await settled(None)
+        return dataclasses.replace(await settled(None), retry_after_ms=e.retry_after_ms)
     finally:
         if shared is not None:  # a later `run_verified` turn must know these calls were made, however this run ended
             shared._absorb(recorder)
+            shared._end_run(running)
     # The gate's result of this run only; none when the run stopped before the guardrail (a tool awaiting approval).
     seen = [g.output.output_info for g in run.output_guardrail_results if g.guardrail.get_name() == "withsay"]
     result = next((r for r in seen if isinstance(r, WitnessResult)), None)

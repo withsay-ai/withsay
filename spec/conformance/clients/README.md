@@ -213,3 +213,6 @@ in an entry is information: `decide` does not compare it, because a verdict name
 A trace call with `ambiguous: true` is a write whose reply was lost: the item is `unknown` with `outcome_unknown`, and
 `call_rejected` is not added. A verdict with rule `reconciled_by_status` at `E4` settles a call that is pending or
 ambiguous. A contract's `status` key is read by the daemon, not by `decide`.
+
+A trace that holds the byte-equal call and a call of the same tool whose id differs only in case, or equals it in ASCII
+letters and digits, adds `target_ambiguous`: the item is not `succeeded`. A look-alike alone stays `no_matching_call`.

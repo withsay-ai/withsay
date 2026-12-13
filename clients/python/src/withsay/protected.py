@@ -79,6 +79,7 @@ class Decision:
     session: str | None = None  # the label `witness` was sent
     started_at: str | None = None  # RFC 3339, UTC, whole seconds
     replayed: bool = False  # the stored decision of an operation already done: nothing ran
+    retry_after_ms: int | None = None  # a `busy` or `timeout` daemon's own word on when to try again (§21.5)
 
 
 class OperationStore(Protocol):
@@ -205,6 +206,15 @@ def _load(text: str) -> Decision:
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _lookalike(call: Mapping[str, Any], intent: Intent, id_arg: str) -> bool:
+    """A call of the intent's tool whose id differs from the target only in case or punctuation (§3.7, §11.14)."""
+    args = call.get("args")
+    if call["tool"] != intent.tool or not isinstance(args, dict) or id_arg not in args:
+        return False
+    given = str(args[id_arg])
+    return given != intent.target and (given.lower() == intent.target.lower() or _norm(given) == _norm(intent.target))
 
 
 def daemon_name(name: str) -> str:
@@ -430,6 +440,9 @@ def _item(
         and str(c["args"][id_arg]) == intent.target
     ]
     matched = _claims_of(intent, claims)
+    # The right call beside one whose id differs only in case or punctuation: which the claim means is not known.
+    if mine and any(_lookalike(c, intent, id_arg) for c in calls):
+        why.add("target_ambiguous")
     # A later status read settled a write that was pending or had no reply (§21.3).
     settled = any(
         n < len(verdicts)

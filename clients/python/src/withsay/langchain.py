@@ -56,7 +56,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld, stop_on_incomplete
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -113,9 +113,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         withheld: str | None = None,
         withhold_context: bool = False,
         on_incomplete: str | None = None,
+        scope: str | None = None,
     ) -> None:
         super().__init__()
         check_policy(withheld)
+        session_key(scope, "")  # refuse here a scope that cannot partition
+        self.scope = scope  # the application's partition of session labels (§21.4)
         if on_incomplete not in (None, "proceed", "stop"):
             raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
@@ -139,7 +142,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
 
     def last_result(self, session: str | None = None) -> WitnessResult | None:
         """The last gate result of `session` (a thread id or the `session` option), or of any session."""
-        return self._latest if session is None else self._last.get(session)
+        return self._latest if session is None else self._last.get(session_key(self.scope, session))
 
     # -- client calls: fail open (§7.3.6); None means "no opinion"
 
@@ -166,11 +169,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         return state.get("withsay_session") if self.errata_scope == "session" else None
 
     def _recorder(self, state: Any) -> TraceRecorder:
-        sid = state.get("withsay_session") or ""
-        rec = self._recorders.get(sid)
+        key = session_key(self.scope, state.get("withsay_session") or "")
+        rec = self._recorders.get(key)
         if rec is None:  # state from before this middleware was attached, or another process
-            rec = self._recorders[sid] = TraceRecorder()
-            rec.mark_partial()
+            new = TraceRecorder()
+            new.mark_partial()
+            rec = self._recorders.setdefault(key, new)  # two threads must get the same recorder
         return rec
 
     # -- once per run: session, turn, retry budget (the counter persists per thread with a checkpointer)
@@ -181,11 +185,18 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         if sid is None:
             sid = "langchain-" + uuid.uuid4().hex
             self._generated.add(sid)
-        if sid not in self._recorders:
-            rec = self._recorders[sid] = TraceRecorder()
+        key = session_key(self.scope, sid)
+        rec = self._recorders.get(key)
+        if rec is None:
+            new = TraceRecorder()
             if any(isinstance(m, (AIMessage, ToolMessage)) for m in state.get("messages", [])):
-                rec.mark_partial()  # history this recorder never saw
-        return {"withsay_retries": 0, "withsay_session": sid, "withsay_turn": uuid.uuid4().hex}
+                new.mark_partial()  # history this recorder never saw
+            rec = self._recorders.setdefault(key, new)
+        turn = uuid.uuid4().hex
+        # shortcut: a run that raises never ends its mark: the label is evicted last, and closing it leaves its
+        # next trace partial until it is closed again (§21.4).
+        rec._begin_run(turn)
+        return {"withsay_retries": 0, "withsay_session": sid, "withsay_turn": turn}
 
     async def abefore_agent(self, state: WithsayState, runtime: Runtime[Any]) -> dict[str, Any] | None:
         return self.before_agent(state, runtime)
@@ -362,15 +373,15 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         }  # fmt: skip
 
     def _decide(self, state: WithsayState, result: WitnessResult | None, stop: bool) -> dict[str, Any] | None:
-        sid = state.get("withsay_session") or ""
+        sid, turn = state.get("withsay_session") or "", state.get("withsay_turn")
         if result is not None:
             result = gated(result, self.withheld)
-            self._last[sid] = self._latest = result
+            self._last[session_key(self.scope, sid)] = self._latest = result
         why = "; ".join(result.unresolved) if result is not None and stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = None if result is None else result.instruction or (held if why else None)
         if result is None or instruction is None:
-            self._release(sid)
+            self._release(sid, turn)
             return None
         n = state.get("withsay_retries", 0)
         if n < self.max_retries:
@@ -380,17 +391,23 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
                 "jump_to": "model",
             }
         if why:
-            self._release(sid)
+            self._release(sid, turn)
             raise WithsayIncomplete(why)
         if self.on_exhausted == "raise":
+            self._run_over(sid, turn)
             raise WithsayContradicted(result)
-        self._release(sid)  # the contradiction stays an active erratum
+        self._release(sid, turn)  # the contradiction stays an active erratum
         return None
 
-    def _release(self, sid: str) -> None:
+    def _run_over(self, sid: str, turn: str | None) -> None:
+        if (rec := self._recorders.get(session_key(self.scope, sid))) is not None:
+            rec._end_run(turn)
+
+    def _release(self, sid: str, turn: str | None) -> None:
+        self._run_over(sid, turn)  # first: a label closed mid-run would be remembered as cut
         if sid in self._generated:
             self._generated.discard(sid)
-            self._recorders.pop(sid, None)
+            self._recorders.pop(session_key(self.scope, sid), None)
 
     @hook_config(can_jump_to=["model"])
     def after_model(self, state: WithsayState, runtime: Runtime[Any]) -> dict[str, Any] | None:

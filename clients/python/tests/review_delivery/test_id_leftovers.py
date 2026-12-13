@@ -41,19 +41,19 @@ def test_either_call_alone_holds(client: RecordingClient, calls: list[tuple[str,
     assert d.status == "hold", (d.status, d.reasons)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F06, framework review p.11")
 @pytest.mark.parametrize("other", LOOKALIKES)
 def test_a_lookalikes_success_does_not_deliver_the_target(client: RecordingClient, other: str) -> None:
     d, result = check(client, ("A-17", "open"), (other, "cancelled"))
     v = result.verdicts[0]
     assert d.status != "deliver", (d.status, d.reasons, d.text, v.verdict, v.evidence, v.identity)
-    assert d.items[0].state != "succeeded"
+    assert d.items[0].state != "succeeded" and "target_ambiguous" in d.reasons
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F06, framework review p.11")
 def test_the_daemon_does_not_join_one_calls_identity_to_anothers_evidence(client: RecordingClient) -> None:
     """ "A17" equals "A-17" in letters and digits only (`bounded`); the exact call returned "open". Neither call is
     exact and done, so the verdict must not be both."""
+    if "status_contract" not in client.capabilities():  # fixed in the daemon, with that capability's verdict rules
+        pytest.skip("the daemon at WITHSAY_BIN predates the identity rule of frameworks.md §21.3")
     _, result = check(client, ("A-17", "open"), ("A17", "cancelled"))
     v = result.verdicts[0]
     assert not (v.identity == "exact" and v.evidence in ("E3", "E4")), (v.verdict, v.evidence, v.identity)

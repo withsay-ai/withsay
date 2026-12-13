@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import threading
 from types import SimpleNamespace
 from typing import Annotated, Any, cast
 
@@ -22,6 +24,7 @@ from withsay import (
     WithsayContradicted,
     WithsayUnavailable,
 )
+from withsay import langchain as langchain_adapter
 from withsay._sessions import SessionMap
 from withsay.langchain import CAPABILITIES, TESTED_WITH, WithsayMiddleware, report_completion
 from withsay.testing import StubServer, capture_warnings
@@ -335,3 +338,52 @@ def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
         return str(mw._recorders[sid].snapshot()["coverage"])
 
     assert [coverage(s) for s in ("old", "other", "brand-new", "old")] == ["full", "full", "full", "partial"]
+
+
+def test_two_threads_on_one_new_label_get_one_recorder(monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = threading.Barrier(2)
+
+    class Slow(TraceRecorder):
+        def __init__(self) -> None:
+            super().__init__()
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait(2)
+
+    monkeypatch.setattr(langchain_adapter, "TraceRecorder", Slow)
+    middleware = WithsayMiddleware(client=Client(), scope="acme")
+    got: list[TraceRecorder] = []
+    threads = [threading.Thread(target=lambda: got.append(middleware._recorder({"withsay_session": "s"})))
+               for _ in range(2)]  # fmt: skip
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert got[0] is got[1] is middleware._recorders["acme\x1fs"]
+
+
+def test_a_run_is_in_flight_until_the_gate_releases(stub: StubServer, model: Any) -> None:
+    seen: list[bool] = []
+    mw = WithsayMiddleware(client=Client(stub.endpoint), scope="acme", max_retries=0, on_exhausted="raise")
+
+    def probe() -> str:
+        """Look."""
+        seen.append(mw._recorders["acme\x1ft1"]._in_flight)
+        return "ok"
+
+    def run(cfg: Any) -> None:
+        m = model(calls(("probe", {})), AIMessage(content="done"))
+        create_agent(m, tools=[probe], middleware=[mw]).invoke({"messages": [HumanMessage("go")]}, cfg)
+
+    run(CFG)
+    assert seen == [True] and not mw._recorders["acme\x1ft1"]._in_flight
+    assert mw.last_result("t1") is not None
+    stub.on("witness", result(INSTRUCTION))
+    with pytest.raises(WithsayContradicted):
+        run(CFG)
+    assert not mw._recorders["acme\x1ft1"]._in_flight
+
+
+def test_a_released_generated_session_is_not_remembered_as_evicted(stub: StubServer, model: Any) -> None:
+    mw = WithsayMiddleware(client=Client(stub.endpoint))
+    create_agent(model(AIMessage(content="done")), middleware=[mw]).invoke({"messages": [HumanMessage("go")]})
+    assert not list(mw._recorders) and mw._recorders._gone is None

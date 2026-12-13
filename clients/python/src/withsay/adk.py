@@ -65,7 +65,7 @@ import asyncio
 import inspect
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Any, cast
 
 try:
     from google.adk.agents import BaseAgent, LoopAgent
@@ -83,7 +83,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.adk needs the adk extra (Python >= 3.11): pip install 'withsay[adk]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -104,9 +104,10 @@ STATE_INSTRUCTION = "withsay_instruction"
 _last: SessionMap[WitnessResult] = SessionMap()
 
 
-def last_result(session_id: str) -> WitnessResult | None:
-    """The most recent gate result for a session (the `session` option if set, else the ADK session id)."""
-    return _last.get(session_id)
+def last_result(session_id: str, scope: str | None = None) -> WitnessResult | None:
+    """The most recent gate result for a session (the `session` option if set, else the ADK session id), in the
+    plugin's `scope` when it has one."""
+    return _last.get(session_key(scope, session_id))
 
 
 class ReportCompletionTool(BaseTool):
@@ -184,8 +185,10 @@ class WithsayPlugin(BasePlugin):
         withheld: str | None = None,
         withhold_context: bool = False,
         on_incomplete: str | None = None,
+        scope: str | None = None,
     ) -> None:
         check_policy(withheld)
+        session_key(scope, "")  # refuse here a scope that cannot partition
         if on_incomplete not in (None, "proceed", "stop"):
             raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
@@ -198,6 +201,7 @@ class WithsayPlugin(BasePlugin):
         self.session, self.tiers, self.max_retries, self.on_exhausted = session, tiers, max_retries, on_exhausted
         self.strict, self.errata_scope, self.tools = strict, errata_scope, tools
         self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
+        self.scope = scope  # the application's partition of session labels (§21.4)
         self.recorders: SessionMap[TraceRecorder] = SessionMap()
         self.retries: dict[tuple[str, str, str], int] = {}
         self._done: set[str] = set()  # call ids whose outcome is recorded (refused or raised)
@@ -217,14 +221,23 @@ class WithsayPlugin(BasePlugin):
         return sid if self.errata_scope == "session" else None
 
     def _recorder(self, ctx: CallbackContext) -> TraceRecorder:
-        sid = self._sid(ctx)
-        rec = self.recorders.get(sid)
+        key = session_key(self.scope, self._sid(ctx))
+        rec = self.recorders.get(key)
         if rec is None:
-            rec = self.recorders[sid] = TraceRecorder()
+            new = TraceRecorder()
             # Tool results this plugin never saw (prior process, persistent session service): not the full trace.
             if any(r.name != SEND_BACK_TOOL for e in ctx.session.events for r in e.get_function_responses()):
-                rec.mark_partial()
+                new.mark_partial()
+            rec = self.recorders.setdefault(key, new)  # two threads must get the same recorder
         return rec
+
+    async def before_run_callback(self, *, invocation_context: InvocationContext) -> None:
+        # shortcut: a run that raises never ends its mark: the label is evicted last, and closing it leaves its
+        # next trace partial until it is closed again (§21.4).
+        self._recorder(cast(CallbackContext, invocation_context))._begin_run(invocation_context.invocation_id)
+
+    async def after_run_callback(self, *, invocation_context: InvocationContext) -> None:
+        self._recorder(cast(CallbackContext, invocation_context))._end_run(invocation_context.invocation_id)
 
     def _gated(self, agent: str) -> bool:
         return self.gate_agents is None or agent in self.gate_agents
@@ -302,7 +315,7 @@ class WithsayPlugin(BasePlugin):
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return None
-        _last[sid] = result = gated(result, self.withheld)
+        _last[session_key(self.scope, sid)] = result = gated(result, self.withheld)
         key = (sid, turn, agent)
         stop = bool(result.unresolved) and await astop_on_incomplete(self.client, self.on_incomplete)
         why = "; ".join(result.unresolved) if stop else ""

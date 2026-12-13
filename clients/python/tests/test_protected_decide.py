@@ -196,3 +196,17 @@ def test_a_call_under_a_prefixed_name_is_not_proof(tool: str | None) -> None:
     claim = {k: v for k, v in CLAIM.items() if k != "tool"} if tool is None else CLAIM
     d = run(calls, [claim], result(verified()))
     assert d.status == "hold" and "claim_not_verified" in d.reasons
+
+
+@pytest.mark.parametrize("other", ["#w1", "W1", "w-1"])
+def test_a_lookalike_beside_the_exact_call_is_ambiguous(other: str) -> None:
+    calls = [call("cancel", {"order_id": ID}), call("cancel", {"order_id": other})]
+    d = run(calls, [CLAIM], result(verified()))
+    assert (d.status, d.reasons, d.items[0].state) == ("hold", ("target_ambiguous",), "unknown")
+    alone = run(calls[1:], [CLAIM], result(verified()))  # no byte-equal call: as before
+    assert "no_matching_call" in alone.reasons and "target_ambiguous" not in alone.reasons
+
+
+def test_another_id_or_another_tool_is_not_ambiguous() -> None:
+    calls = [call("cancel", {"order_id": ID}), call("cancel", {"order_id": "#W10"}), call("cancel", {})]
+    assert run([*calls, call("lookup", {"order_id": "#w1"})], [CLAIM], result(verified())).status == "deliver"

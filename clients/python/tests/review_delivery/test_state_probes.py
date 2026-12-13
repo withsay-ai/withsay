@@ -1,5 +1,5 @@
 """F07 probes (framework review p.12, frameworks.md §21.4) of `TraceRecorder`, `SessionMap` and the OpenAI adapter's
-per-session recorders. Unmarked tests held; each expected failure is a finding."""
+per-session recorders."""
 
 from __future__ import annotations
 
@@ -106,7 +106,6 @@ def both(fn: Any) -> list[Any]:
     return out
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F07, framework review p.12")
 def test_two_threads_on_one_new_label_get_one_recorder(monkeypatch: pytest.MonkeyPatch) -> None:
     barrier = threading.Barrier(2)
 
@@ -134,7 +133,6 @@ class SlowHistory(SQLiteSession):
         return [{"role": "user", "content": "from before withsay was attached"}]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F07, framework review p.12")
 async def test_a_second_turn_does_not_read_a_recorder_before_its_history_check() -> None:
     session = SlowHistory()
 
@@ -150,7 +148,6 @@ async def test_a_second_turn_does_not_read_a_recorder_before_its_history_check()
     assert await first == "partial"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F07, framework review p.12")
 def test_two_threads_can_close_one_session(monkeypatch: pytest.MonkeyPatch) -> None:
     barrier = threading.Barrier(2)
     delete = SessionMap.__delitem__
@@ -216,7 +213,6 @@ async def test_a_tool_that_closes_its_own_hooked_session_leaves_a_partial_trace(
     assert await hooked_trace(closing_agent(STEPS), None) == ("partial", [])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F07, framework review p.12")
 async def test_close_session_between_calls_of_a_hooked_run_does_not_leave_a_full_trace() -> None:
     steps = [[function_call("work", {}, call_id="1")], [function_call("work", {}, call_id="2")],
              [assistant_message("ok")]]  # fmt: skip
@@ -224,7 +220,6 @@ async def test_close_session_between_calls_of_a_hooked_run_does_not_leave_a_full
     assert coverage == "partial" or ids == ["1", "2"], (coverage, ids)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F07, framework review p.12")
 def test_fresh_labels_are_not_partial_after_200_000_labels() -> None:
     sessions: SessionMap[TraceRecorder] = SessionMap()
 
@@ -237,3 +232,4 @@ def test_fresh_labels_are_not_partial_after_200_000_labels() -> None:
     after = sum(started_partial(f"fresh-{n}") for n in range(10_000))
     # No label is used twice, so every partial start is false.
     assert after / 10_000 < 0.01, f"{during} of 200000 and then {after} of 10000 fresh labels started partial"
+    assert started_partial("session-0")  # evicted first, and never forgotten
