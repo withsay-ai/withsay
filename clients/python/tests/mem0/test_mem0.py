@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from withsay import Client, Erratum, WithsayUnavailable
+from withsay._strike import NO_PRECONDITION
 from withsay.mem0 import (
     META_ERRATUM,
     META_ORIGINAL,
@@ -295,3 +296,20 @@ def test_platform_page_without_results_list_raises(plat: FakePlatform, client: C
     plat.get_all = lambda **_: page  # type: ignore[method-assign]
     with pytest.raises(TypeError, match="no results list"):
         connector(plat, client, platform=True).strike()
+
+
+def test_without_a_single_writer_strike_and_undo_write_nothing(
+    mem: FakeMemory, client: Client, erratum: Erratum
+) -> None:
+    mem.seed(HIT)
+    refusing = connector(mem, client, single_writer=False)
+    c = only(refusing.strike(apply=True))
+    assert (c.applied, c.skipped) == (False, NO_PRECONDITION)
+    assert mem.calls_to("update") == []
+    connector(mem, client).strike(apply=True)
+    mem.calls.clear()
+    u = only(refusing.undo(erratum.erratum_id))
+    assert (u.applied, u.skipped) == (False, NO_PRECONDITION)
+    assert mem.calls_to("update") == []
+    refusing.add(OTHER[1], user_id="u1")  # a new write needs no precondition
+    assert len(mem.calls_to("add")) == 1
