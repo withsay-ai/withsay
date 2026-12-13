@@ -10,7 +10,7 @@
 
 Withsay checks what an AI agent says it did against what actually happened:<br>its own tool calls, Git, the file system, a re-run of the tests.
 
-**[Website](https://withsay.ai/)** · **[Learn](https://withsay.ai/learn/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
+**[Website](https://withsay.ai/)** · **[Tutorial](https://withsay.ai/learn/)** · **[Docs](https://withsay.ai/docs/)** · **[Reference](REFERENCE.md)**
 
 <a href="https://github.com/withsay-ai/withsay/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/withsay-ai/withsay/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-23408E"></a>
