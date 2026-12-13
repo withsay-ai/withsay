@@ -13,7 +13,7 @@ use std::path::PathBuf;
 const MARKER: &str = "15% loyalty discount for Globex";
 const OTHER: &str = "Zorvane acquisition price is eleven million";
 const TAG: &str = "globex-pricing@v1";
-const BAD: &str = "params.versions: at most 64 strings of 1 to 512 bytes";
+const BAD: &str = "params.versions: at most 64 strings of 1 to 4096 bytes";
 
 struct Fx {
     env: Env,
@@ -242,7 +242,7 @@ fn versions_past_the_bounds_are_refused() {
     for bad in [
         json!(many(65)),
         json!([""]),
-        json!(["x".repeat(513)]),
+        json!(["x".repeat(4097)]),
         json!([1]),
         json!("v1"),
         json!(null),
@@ -254,9 +254,33 @@ fn versions_past_the_bounds_are_refused() {
             "{bad}: {r}"
         );
     }
-    for good in [json!(many(64)), json!(["x".repeat(512)]), json!([])] {
+    for good in [json!(many(64)), json!(["x".repeat(4096)]), json!([])] {
         c.ok("unlearn_scan", json!({"texts": [], "versions": good}));
     }
+}
+
+/// Every tag that can be declared can be checked: one past the version bound is refused at declaration.
+#[test]
+fn a_declared_tag_is_never_longer_than_a_version_may_be() {
+    let (_fx, d) = Fx::new();
+    let mut c = d.client();
+    for n in [627, 4096] {
+        let tag = "x".repeat(n);
+        let id = hold(&mut c, "globex", &[MARKER], &[&tag]);
+        let r = scan(&mut c, &[], &[&tag]);
+        assert_eq!(r["version_hits"], json!([hit(0, &id)]), "{n}: {r}");
+        release(&mut c, &id);
+    }
+    let r = c.call(
+        "unlearn_plan",
+        json!({"subject": {"id": "long", "text": MARKER, "markers": [MARKER], "tags": ["x".repeat(4097)],
+                           "scope": "t-001", "purpose": null, "derived": []},
+               "channels": [], "paths": [], "also": [], "scope_file": "span", "recovery": "vault", "extend": null,
+               "context": {"session": "ops-0", "harness": "sdk"}}),
+    );
+    assert_eq!(r["error"]["code"], "bad_request", "{r}");
+    let message = r["error"]["message"].as_str().unwrap();
+    assert!(message.contains("a tag is at most 4096 bytes"), "{r}");
 }
 
 #[test]

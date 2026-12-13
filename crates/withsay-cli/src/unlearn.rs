@@ -4116,9 +4116,9 @@ impl Engine {
         let versions: Vec<String> = serde_json::from_value(p.versions)
             .ok()
             .filter(|v: &Vec<String>| {
-                v.len() <= 64 && v.iter().all(|s| (1..=512).contains(&s.len()))
+                v.len() <= 64 && v.iter().all(|s| (1..=wu::MAX_TAG_BYTES).contains(&s.len()))
             })
-            .ok_or_else(|| bad("params.versions: at most 64 strings of 1 to 512 bytes"))?;
+            .ok_or_else(|| bad("params.versions: at most 64 strings of 1 to 4096 bytes"))?;
         let site = Site::parse(p.site.as_deref())?;
         let loaded = self.config()?;
         let (dir, _) = self.initialised().ok_or_else(not_init)?;
