@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Agent, MemorySession, OutputGuardrailTripwireTriggered, Runner, setTracingDisabled, tool, type Tool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
 import { REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted, WithsayIncomplete, WithsayUnavailable, WitnessResult } from 'withsay';
-import { lastResult, reportCompletion, runVerified, SDK_TOOL_ERROR, TESTED_WITH, toolError, withErrata, withsayGuardrail } from 'withsay/openai-agents';
+import { lastResult, outputOf, reportCompletion, runVerified, SDK_TOOL_ERROR, TESTED_WITH, toolError, withErrata, withsayGuardrail } from 'withsay/openai-agents';
 import { check, CONFORMANCE_DIR, RecordingClient, StubServer, type Handler, type Scenario } from 'withsay/testing';
 import { CONTRADICTED, ERRATUM, healthOf, healthReads, PROFILE_ROWS } from '../fixtures.js';
 import { drive } from './drive.js';
@@ -316,4 +316,14 @@ test('a hosted tool call (web search) makes the trace partial (review finding 4)
   } finally {
     await s.close();
   }
+});
+
+test('a tool call with no result item never leaves the final answer unchecked', () => {
+  const call = { type: 'function_call', callId: 'c1' };
+  const result = { type: 'function_call_result', callId: 'c1' };
+  assert.equal(outputOf(new Set(['c1']), [{ type: 'message' }]), 'nested');
+  assert.equal(outputOf(new Set(['c1']), [call, { type: 'message' }]), 'unsettled');
+  assert.equal(outputOf(new Set(['c1']), [call, result]), 'answer');
+  assert.equal(outputOf(new Set(), [call]), 'answer');
+  assert.equal(outputOf(undefined, []), 'answer');
 });

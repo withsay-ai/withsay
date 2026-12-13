@@ -263,13 +263,29 @@ function record(rec: TraceRecorder, items: readonly unknown[], delegates: Readon
 
 const PASS = { tripwireTriggered: false, outputInfo: null };
 
+/**
+ * Whose output a run-level guardrail got (§21.9). `nested`: a call of this run is still running and these items do not
+ * hold it, so they are from the agent it runs (`asTool`). `unsettled`: they hold it but no result for it, so in doubt.
+ * @internal
+ */
+export function outputOf(running: Iterable<string> | undefined, items: readonly unknown[]): 'answer' | 'nested' | 'unsettled' {
+  const made = new Set<unknown>();
+  const done = new Set<unknown>();
+  for (const i of items as Record<string, any>[]) {
+    if (i.type === 'function_call') made.add(i.callId);
+    else if (i.type === 'function_call_result') done.add(i.callId);
+  }
+  const open = [...(running ?? [])].filter((id) => !done.has(id));
+  if (!open.length) return 'answer';
+  return open.some((id) => made.has(id)) ? 'unsettled' : 'nested';
+}
+
 async function gate(st: State, agent: unknown, output: unknown, items: readonly unknown[]): Promise<{ tripwireTriggered: boolean; outputInfo: unknown }> {
-  // One of the run's own tool calls is still running, so this is the output of an agent it runs (`asTool`), not the
-  // answer: pass without using up the attempt's check (§21.9).
-  const done = new Set(items.map((i: any) => (i.type === 'function_call_result' ? i.callId : undefined)));
-  if (st.running && [...st.running].some((id) => !done.has(id))) return PASS;
+  const whose = outputOf(st.running, items);
+  if (whose === 'nested') return PASS; // not the answer: leave the attempt's check for it
   if (st.gated) return PASS;
-  st.gated = true; // set before the first await: sibling guardrails of this attempt then pass
+  // Set before the first await: sibling guardrails of this attempt then pass. In doubt, check and use nothing up.
+  if (whose === 'answer') st.gated = true;
   const rec = (st.recorder ??= recorderFor(st.key));
   if (st.turn !== null) rec.beginRun(st.turn); // under runVerified, which ends it
   record(rec, items, delegations(agent, new Set(st.delegates)));
