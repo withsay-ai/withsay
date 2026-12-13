@@ -1233,19 +1233,20 @@ fn rows(
         .filter(|c| c.ok() && !c.pending_body && (write || !c.empty()))
         .collect();
     if let Some(c) = good.first() {
+        let identity_of = |c: &Seen| match idv.map(|i| c.names(i)) {
+            Some(Names::Yes(x)) => Some(x),
+            _ => None,
+        };
+        let identity = good.iter().filter_map(|c| identity_of(c)).max();
         return Decision {
+            // §21.3: from the calls with that identity only, so a look-alike's E3 is not lent to another's `exact`.
             evidence: good
                 .iter()
+                .filter(|c| identity_of(c) == identity)
                 .map(|c| c.evidence())
                 .max()
                 .unwrap_or(Evidence::E0),
-            identity: good
-                .iter()
-                .filter_map(|c| match idv.map(|i| c.names(i)) {
-                    Some(Names::Yes(x)) => Some(x),
-                    _ => None,
-                })
-                .max(),
+            identity,
             ..hit(Matched, c)
         };
     }

@@ -1704,3 +1704,47 @@ fn a_status_read_made_after_the_report_still_settles_the_write() {
     let o = observe_with(&claim(refund()), &t, &effects, &extra, Some(1), false, "h").observed;
     assert_eq!(rule_of(&o), ReconciledByStatus);
 }
+
+/// frameworks.md §21.3: `evidence` comes only from the calls that carry the reported `identity`.
+#[test]
+fn evidence_and_identity_come_from_the_same_calls() {
+    let tools = json!({"refund_order": {"effect":"write","id_arg":"order_id",
+                       "done":{"path":"status","equals":["refunded"]}}});
+    let on = |seq: u32, id: &str, status: &str| json!({"seq":seq,"tool":"refund_order","args":{"order_id":id},"result":{"status":status}});
+    let run = |calls: Value, min| full(refund(), "full", calls, tools.clone(), min);
+    let is = |rule, evidence: &str, identity: &str, code: Option<&str>| {
+        (
+            rule,
+            evidence.to_string(),
+            Some(identity.to_string()),
+            code.map(String::from),
+        )
+    };
+    let exact_open = on(0, "A-17", "open");
+    let bounded_done = on(1, "A17", "refunded");
+    // The other record's E3 no longer joins this one's `exact`, whichever call came first.
+    for calls in [
+        json!([exact_open, bounded_done]),
+        json!([bounded_done, exact_open]),
+    ] {
+        assert_eq!(run(calls, None), is(Matched, "E2", "exact", None));
+    }
+    assert_eq!(
+        run(json!([exact_open, bounded_done]), Some(Evidence::E3)),
+        is(Weak, "E2", "exact", Some("evidence_below_minimum"))
+    );
+    // One identity: the strongest of its calls, as before.
+    assert_eq!(
+        run(json!([exact_open, on(1, "A-17", "refunded")]), None),
+        is(Matched, "E3", "exact", None)
+    );
+    assert_eq!(
+        run(json!([bounded_done]), None),
+        is(Matched, "E3", "bounded", None)
+    );
+    // Not fixed by the rule: §4.6 ignores case in `exact`, so `a-17` carries the same identity.
+    assert_eq!(
+        run(json!([exact_open, on(1, "a-17", "refunded")]), None),
+        is(Matched, "E3", "exact", None)
+    );
+}
