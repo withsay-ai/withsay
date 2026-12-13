@@ -148,31 +148,59 @@ export function undone(original: string, meta: Record<string, unknown>, remainin
   return remaining.length === 0 ? { text: original, meta: restoredMeta(meta) } : { text: struckText(original, remaining), meta: struckMeta(meta, original, remaining) };
 }
 
+/** The `source_version` tag a written value carries, for `refuse`: `[versions, malformed]`. */
+export function versionsOf(meta: Readonly<Record<string, unknown>>): [readonly string[], boolean] {
+  const v = meta.source_version;
+  if (v === undefined) return [[], false]; // never reaches a store as JSON: the same as absent
+  return typeof v === 'string' && v !== '' ? [[v], false] : [[], true];
+}
+
+/** What the daemon accepts; one version outside it would fail the whole scan, the text check with it. */
+const sendable = (v: string): boolean => v !== '' && Buffer.byteLength(v) <= 512 && !/\p{Surrogate}/u.test(v);
+
 /**
- * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content
- * (`withheldId` is then set). A daemon failure fails open (one warning per process) unless `strict`; a daemon that
- * does not know `unlearn_scan` has nothing withheld, so the scan is skipped. Under `onIncomplete: 'stop'` (and not
- * `strict`) a daemon failure, `unknown_op`, a cut scan or a scan warning rejects with `WithsayIncomplete` instead.
+ * Rejects with `WithsayStruck` for the first text that re-asserts an active erratum or repeats withheld content, or a
+ * source version that an active withholding holds (`withheldId` is then set). A daemon failure fails open (one warning
+ * per process) unless `strict`; a daemon that does not know `unlearn_scan` has nothing withheld, so the scan is skipped.
+ * Under `onIncomplete: 'stop'` (and not `strict`) a daemon failure, `unknown_op`, a cut scan, a scan warning or a version
+ * that could not be checked rejects with `WithsayIncomplete` instead. Resolves to the guard's generation, if known.
  */
-export async function refuse(client: Client, texts: Iterable<string>, session: string | null, strict: boolean, onIncomplete?: OnIncomplete): Promise<void> {
+export async function refuse(
+  client: Client,
+  texts: Iterable<string>,
+  session: string | null,
+  strict: boolean,
+  onIncomplete?: OnIncomplete,
+  opts: { versions?: readonly string[]; malformedVersion?: boolean } = {},
+): Promise<number | undefined> {
   const stop = !strict && (await stopOnIncomplete(client, onIncomplete));
   const all = [...texts]; // read once: callers pass generators
+  const versions = opts.versions ?? [];
   let hit: Erratum | null = null;
   let withheld: string | null = null;
-  let why: string | null = null;
+  let generation: number | undefined;
+  const why: string[] = opts.malformedVersion ? ['source_version is not a string'] : [];
   try {
     for (const text of all) {
       if ((hit = await client.reasserts(text, session)) !== null) break;
     }
-    if (hit === null && all.length > 0) {
+    // Scanned even when no version can be sent: a daemon that is down must still raise under `strict`.
+    if (hit === null && (all.length > 0 || versions.length > 0)) {
+      let sent = versions.filter(sendable).slice(0, 64);
+      if (sent.length < versions.length) why.push('source_version not sent: the daemon takes at most 64 of 1 to 512 bytes');
+      if (sent.length > 0 && !(await client.capabilities()).has('version_guard')) {
+        why.push('the daemon cannot check source versions');
+        sent = [];
+      }
       try {
-        const scan = await client.scanDetailed(all, { session, site: 'write_back' }); // a refused write
-        withheld = scan.hits[0]?.id ?? null;
-        if (scan.truncated) why = 'the scan was cut';
-        else if (scan.warnings.length > 0) why = `scan warning: ${scan.warnings[0]}`;
+        const scan = await client.scanDetailed(all, { session, site: 'write_back', versions: sent }); // a refused write
+        withheld = scan.hits[0]?.id ?? scan.versionHits[0]?.id ?? null;
+        generation = scan.generation;
+        if (scan.truncated) why.push('the scan was cut');
+        else if (scan.warnings.length > 0) why.push(`scan warning: ${scan.warnings[0]}`);
       } catch (e) {
         if (!(e instanceof WithsayError && e.code === 'unknown_op')) throw e;
-        why = 'this daemon cannot scan for withheld content';
+        why.push('this daemon cannot scan for withheld content');
       }
     }
   } catch (e) {
@@ -181,5 +209,6 @@ export async function refuse(client: Client, texts: Iterable<string>, session: s
   }
   if (hit !== null) throw new WithsayStruck(hit);
   if (withheld !== null) throw forWithheld(withheld);
-  if (stop && why !== null) throw new WithsayIncomplete(why);
+  if (stop && why.length > 0) throw new WithsayIncomplete(why.join('; '));
+  return generation;
 }

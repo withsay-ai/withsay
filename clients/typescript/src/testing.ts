@@ -50,7 +50,7 @@ export interface StubScript {
   profile?: string;
 }
 
-const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report'];
+const CAPABILITIES = ['evidence_levels', 'tool_contracts', 'min_evidence', 'reasserts_all', 'errata_named', 'uncovered_text', 'delivery_report', 'version_guard'];
 
 const OUTCOMES = ['acted_on', 'not_acted_on', 'not_known'];
 
@@ -276,7 +276,7 @@ export class Daemon {
   }
 
   async close(): Promise<void> {
-    if (this.child.exitCode === null) {
+    if (this.child.exitCode === null && this.child.signalCode === null) { // a second close, after a signal ended it, would wait for ever
       const exited = new Promise((ok) => this.child.once('exit', ok));
       this.child.kill('SIGTERM');
       await exited;
