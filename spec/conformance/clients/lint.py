@@ -380,6 +380,7 @@ def protected_rule(row):
         run.add("check_incomplete")
     held, reported_nothing, claims = bool(run), claims == [], claims or []
     items, why_items = [], set()
+    provers = {c["tool"] for c in trace["calls"] if row["contracts"].get(c["tool"], {}).get("done")}
     for i in row["intents"]:
         id_arg = row["contracts"][i["tool"]]["id_arg"]
         calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
@@ -397,6 +398,8 @@ def protected_rule(row):
         if not mine:
             why.add("claim_target_mismatch")
         for n in mine:
+            if claims[n].get("tool") is None and provers - {i["tool"]}:  # proved, maybe, by that other tool's call
+                why.add("claim_not_verified")
             v = verdicts[n] if n < len(verdicts) else None
             if v is None or v["verdict"] != "VERIFIED":
                 why.add("claim_not_verified")
