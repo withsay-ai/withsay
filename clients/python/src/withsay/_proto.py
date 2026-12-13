@@ -92,6 +92,14 @@ class Hit:
 
 
 @dataclass(frozen=True)
+class VersionHit:
+    """One (source version, active withholding) match of a scan (frameworks.md §20.1)."""
+
+    version: int  # index into the versions sent
+    id: str  # withholding id
+
+
+@dataclass(frozen=True)
 class ScanResult:
     """`Client.scan_detailed`: the hits and whether the scan saw everything. `reply` is the result as received."""
 
@@ -100,11 +108,16 @@ class ScanResult:
     truncated: bool
     warnings: tuple[str, ...]
     reply: dict[str, Any]
+    version_hits: tuple[VersionHit, ...] = ()
+    generation: int | None = None  # of the active set; None from a daemon without `version_guard`
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> ScanResult:
         truncated, warnings = d.get("truncated") is True, tuple(str(w) for w in d.get("warnings") or ())
-        return cls(tuple(Hit.from_dict(h) for h in d["hits"]), not truncated and not warnings, truncated, warnings, d)
+        hits = tuple(Hit.from_dict(h) for h in d["hits"])
+        versions = tuple(VersionHit(int(h["version"]), str(h["id"])) for h in d.get("version_hits") or ())
+        generation = None if d.get("generation") is None else int(d["generation"])
+        return cls(hits, not truncated and not warnings, truncated, warnings, d, versions, generation)
 
 
 @dataclass(frozen=True)

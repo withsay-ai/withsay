@@ -129,3 +129,68 @@ def test_thread_safe_unique_seq() -> None:
         t.join()
     seqs = [c["seq"] for c in r.snapshot()["calls"]]
     assert sorted(seqs) == list(range(1600)) and seqs == sorted(seqs)
+
+
+# -- §20.4: bounded as calls arrive, not only in the snapshot --------------------------------------------------------
+
+
+def test_10000_calls_keep_the_newest_5000_and_report_partial() -> None:
+    r = TraceRecorder()
+    for i in range(10_000):
+        r.start(f"c{i}", "t", {})
+        r.end(f"c{i}", result="ok")
+    assert len(r._calls) == len(r._keys) == 5000
+    snap = r.snapshot()
+    assert snap["coverage"] == "partial"
+    assert [c["seq"] for c in (snap["calls"][0], snap["calls"][-1])] == [5000, 9999]
+
+
+def test_a_recorder_within_its_bounds_stays_full() -> None:
+    r = TraceRecorder(max_calls=2)
+    for i in range(2):
+        r.start(f"c{i}", "t", {})
+    assert r.snapshot()["coverage"] == "full"
+
+
+def size(r: TraceRecorder) -> int:
+    return sum(len(json.dumps(c, ensure_ascii=False).encode()) for c in r.snapshot()["calls"])
+
+
+def test_the_byte_bound_counts_the_result_that_arrives_at_the_end() -> None:
+    r = TraceRecorder(max_bytes=2000)
+    for i in range(50):
+        r.start(f"c{i}", "t", {})
+        r.end(f"c{i}", result="é" * 200)
+        assert size(r) <= 2000
+    assert r.snapshot()["coverage"] == "partial" and r.snapshot()["calls"][-1]["seq"] == 49
+    assert len(r._calls) == len(r._keys) < 5
+
+
+def test_pending_calls_outlive_finished_ones() -> None:
+    r = TraceRecorder(max_calls=3)
+    r.start("slow", "t", {})
+    for i in range(10):
+        r.start(f"c{i}", "t", {})
+        r.end(f"c{i}", result="ok")
+    r.end("slow", result="done")
+    assert [c["id"] for c in r.snapshot()["calls"]] == ["slow", "c8", "c9"]
+
+
+def test_when_every_call_is_pending_the_oldest_goes_and_its_end_is_harmless() -> None:
+    r = TraceRecorder(max_calls=2)
+    for name in ("a", "b", "c"):
+        r.start(name, "t", {})
+    r.end("a", result="late")
+    snap = r.snapshot()
+    assert snap["coverage"] == "partial" and [c["id"] for c in snap["calls"]] == ["b", "c"]
+
+
+def test_a_reused_id_is_evicted_one_call_at_a_time() -> None:
+    r = TraceRecorder(max_calls=2)
+    for _ in range(4):
+        r.start("x", "t", {})
+        r.end("x", result="ok")
+    r.start("x", "t", {})
+    r.end("x", result="last")
+    assert len(r._calls) == 2 == sum(len(k) for k in r._keys.values())
+    assert r.snapshot()["calls"][-1]["result"] == "last"

@@ -94,7 +94,8 @@ def test_apply_writes_exactly_the_marker_and_metadata(
     meta = flags(erratum, HIT, source="chat")
     assert pg.statements[-1] == (
         'UPDATE "items" SET "document" = %s, "cmetadata" = %s WHERE "id" = %s AND "document" = %s '
-        'AND "collection_id" = %s', [marked(HIT, erratum), json.dumps(meta), "r1", HIT, "c1"])  # fmt: skip
+        'AND CAST("cmetadata" AS jsonb) = CAST(%s AS jsonb) AND "collection_id" = %s',
+        [marked(HIT, erratum), json.dumps(meta), "r1", HIT, json.dumps({"source": "chat"}), "c1"])  # fmt: skip
     assert (pg.commits, pg.rollbacks) == (2, 0)  # the scan, then the row
     assert pg.row("r1")["text"] == marked(HIT, erratum) and pg.row("r1")["meta"] == meta
     assert all(pg.row(f"o{i}")["text"] == t and pg.row(f"o{i}")["meta"] is None for i, t in enumerate(OTHER))
