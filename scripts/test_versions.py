@@ -98,13 +98,13 @@ class Drift(Scratch):
         self.assertIn("protocol.typescript", out)
 
     def test_readme_table_disagrees_with_the_manifest(self):
-        self.edit("README.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
+        self.edit("REFERENCE.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("readme.python", out)
 
     def test_new_roadmap_row_is_a_difference(self):
-        self.edit("README.md", "| v0.11 |", "| v0.12 |")
+        self.edit("REFERENCE.md", "| v0.11 |", "| v0.12 |")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("roadmap.last", out)

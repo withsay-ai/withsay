@@ -32,7 +32,7 @@ SOURCE_GLOBS = [
     "clients/typescript/package.json", "clients/typescript/src/index.ts", "clients/typescript/src/proto.ts",
     "crates/withsay-cli/src/engine.rs", "crates/withsay-cli/src/serve.rs", "crates/withsay-core/src/lib.rs",
     "crates/withsay-lineage/src/model.rs",
-    "spec/schemas/*.json", "spec/lineage/graph.schema.json", "spec/receipt-*.md", "README.md",
+    "spec/schemas/*.json", "spec/lineage/graph.schema.json", "spec/receipt-*.md", "REFERENCE.md",
 ]
 
 
@@ -69,12 +69,12 @@ def _toml(root: Path, rel: str):
 
 
 def _readme_table(root: Path) -> dict[str, str]:
-    """Rows of the README 'Version labels' table: label name -> the Value cell."""
+    """Rows of the REFERENCE.md 'Version labels' table: label name -> the Value cell."""
     out: dict[str, str] = {}
-    start = re.search(r"^### Version labels$", _text(root, "README.md"), re.M)
+    start = re.search(r"^### Version labels$", _text(root, "REFERENCE.md"), re.M)
     if not start:
-        raise LabelError("README.md has no 'Version labels' heading")
-    for line in _text(root, "README.md")[start.end():].splitlines():
+        raise LabelError("REFERENCE.md has no 'Version labels' heading")
+    for line in _text(root, "REFERENCE.md")[start.end():].splitlines():
         if line.startswith("## "):
             break
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -84,14 +84,14 @@ def _readme_table(root: Path) -> dict[str, str]:
 
 
 def _roadmap_rows(root: Path) -> list[str]:
-    """First column of the README milestone table, rows named exactly vN.M (a row such as v0.10+ is a plan, not a row)."""
+    """First column of the REFERENCE.md milestone table, rows named exactly vN.M (a row such as v0.10+ is a plan, not a row)."""
     rows = []
-    for line in _text(root, "README.md").splitlines():
+    for line in _text(root, "REFERENCE.md").splitlines():
         m = re.match(r"\|\s*(v\d+\.\d+)\s*\|", line)
         if m:
             rows.append(m.group(1))
     if not rows:
-        raise LabelError("README.md has no milestone rows")
+        raise LabelError("REFERENCE.md has no milestone rows")
     return rows
 
 
@@ -145,10 +145,10 @@ def read_labels(root: Path) -> dict[str, tuple[str, str]]:
         "spec/lineage/graph.schema.json")
 
     rows = _roadmap_rows(root)
-    put("roadmap.rows", ",".join(rows), "README.md")
+    put("roadmap.rows", ",".join(rows), "REFERENCE.md")
     key = lambda r: tuple(int(n) for n in r[1:].split("."))  # noqa: E731
-    put("roadmap.first", min(rows, key=key), "README.md")
-    put("roadmap.last", max(rows, key=key), "README.md")
+    put("roadmap.first", min(rows, key=key), "REFERENCE.md")
+    put("roadmap.last", max(rows, key=key), "REFERENCE.md")
 
     table = _readme_table(root)
     for name, key_id in [
@@ -156,16 +156,16 @@ def read_labels(root: Path) -> dict[str, tuple[str, str]]:
         ("Daemon protocol", "readme.protocol"), ("Receipt format", "readme.receipt_format"), ("Lineage document", "readme.lineage"),
     ]:
         if name not in table:
-            raise LabelError(f"README.md 'Version labels' table has no row {name!r}")
+            raise LabelError(f"REFERENCE.md 'Version labels' table has no row {name!r}")
         m = re.search(r"`([^`]+)`", table[name])
         if not m:
-            raise LabelError(f"README.md 'Version labels' row {name!r} has no backticked value")
-        put(key_id, m.group(1), "README.md (Version labels table)")
+            raise LabelError(f"REFERENCE.md 'Version labels' row {name!r} has no backticked value")
+        put(key_id, m.group(1), "REFERENCE.md (Version labels table)")
     m = re.fullmatch(r"`(v\d+\.\d+)` to `(v\d+\.\d+)`", table.get("Roadmap rows", ""))
     if not m:
-        raise LabelError("README.md 'Version labels' table has no row 'Roadmap rows' of the form `vA` to `vB`")
-    put("readme.roadmap_first", m.group(1), "README.md (Version labels table)")
-    put("readme.roadmap_last", m.group(2), "README.md (Version labels table)")
+        raise LabelError("REFERENCE.md 'Version labels' table has no row 'Roadmap rows' of the form `vA` to `vB`")
+    put("readme.roadmap_first", m.group(1), "REFERENCE.md (Version labels table)")
+    put("readme.roadmap_last", m.group(2), "REFERENCE.md (Version labels table)")
     return L
 
 
