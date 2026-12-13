@@ -201,6 +201,48 @@ jobs:
             | tee "$RUNNER_TEMP/postgres.txt"
           if grep -q '^SKIPPED' "$RUNNER_TEMP/postgres.txt"; then exit 1; fi
 
+  # Install the built binary, wheel and npm archive into scratch prefixes, then rehearse going back (F13.9). The files
+  # are built from this commit; the ones a tag builds in release.yml are not installed by any job.
+  install:
+    runs-on: ubuntu-latest
+    env:
+      # No release is published (scripts/release/compatibility.json), so going back means to this core commit.
+      PREVIOUS: ddb6a9a88d37903374d2346796aa3167f09b12cc
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # for the previous commit
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # dry_run.sh leaves out the wheel or the npm archive when these are missing; the globs below then fail.
+      - name: Build the files
+        run: |
+          python -m pip install build hatchling
+          (cd clients/typescript && npm ci)
+          sh scripts/release/dry_run.sh --out "$RUNNER_TEMP/dist"
+      - name: Install into scratch prefixes and verify the prior ledger
+        run: >
+          sh scripts/release/clean_install.sh "$RUNNER_TEMP"/dist/withsay-dry-run-*.tar.gz
+          "$RUNNER_TEMP"/dist/*.whl "$RUNNER_TEMP"/dist/*.tgz
+      - name: Rehearse going back
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/previous" "$PREVIOUS"
+          (cd "$RUNNER_TEMP/previous" && cargo build --locked -p withsay-cli --target-dir "$RUNNER_TEMP/previous-target")
+          old="$RUNNER_TEMP/previous-target/debug/withsay"
+          # a journal the previous build wrote, with no hooks; `check` exits 3 for the unverifiable claim it records
+          export WITHSAY_KEY_DIR="$RUNNER_TEMP/keys"
+          git init -q "$RUNNER_TEMP/root"
+          (cd "$RUNNER_TEMP/root" && "$old" init --harness none && { "$old" check "pushed to origin/main" || [ $? -eq 3 ]; })
+          sh scripts/release/rollback_rehearsal.sh "$PWD/target/release/withsay" "$old" "$RUNNER_TEMP/root"
+
   clients-typescript:
     name: clients-typescript (node ${{ matrix.node }})
     runs-on: ubuntu-latest
