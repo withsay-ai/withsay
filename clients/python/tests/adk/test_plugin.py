@@ -15,6 +15,7 @@ from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
 from withsay import REPORT_COMPLETION_DESCRIPTION, REPORT_COMPLETION_SCHEMA, WithsayContradicted
+from withsay._sessions import SessionMap
 from withsay.adk import WithsayPlugin, last_result, report_completion, verified_loop
 from withsay.testing import RecordingClient, StubServer, check
 
@@ -162,3 +163,14 @@ async def test_model_side_tools_make_the_trace_partial(tool: types.Tool, coverag
         warnings.simplefilter("ignore")
         await plugin.before_model_callback(callback_context=ctx, llm_request=request)
     assert plugin.recorders["s"].snapshot()["coverage"] == coverage
+
+
+def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
+    plugin = WithsayPlugin(client=RecordingClient("/nonexistent"))
+    plugin.recorders = SessionMap(maxsize=1)
+
+    def coverage(sid: str) -> str:
+        ctx = SimpleNamespace(session=SimpleNamespace(id=sid, events=[]))
+        return str(plugin._recorder(cast(Any, ctx)).snapshot()["coverage"])
+
+    assert [coverage(s) for s in ("old", "other", "brand-new", "old")] == ["full", "full", "full", "partial"]

@@ -56,6 +56,7 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
+from ._sessions import SessionMap
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld, stop_on_incomplete
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
@@ -127,9 +128,9 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self.write_tools, self.write_args = write_tools, write_args
         self.withheld, self.withhold_context, self.on_incomplete = withheld, withhold_context, on_incomplete
         self.tools = [report_completion]
-        self._recorders: dict[str, TraceRecorder] = {}
+        self._recorders: SessionMap[TraceRecorder] = SessionMap()
         self._generated: set[str] = set()  # sessions with no thread id: dropped once their run is released
-        self._last: dict[str, WitnessResult] = {}
+        self._last: SessionMap[WitnessResult] = SessionMap()
         self._latest: WitnessResult | None = None
 
     @property
