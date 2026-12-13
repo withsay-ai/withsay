@@ -13,15 +13,18 @@ use std::process::Command;
 use withsay_core::{ArtifactKind, Occurrence, Stage, VERSION, new_id, now_rfc3339};
 use withsay_ledger::{Ledger, PublicKey, VerifyReport};
 
-pub const KINDS: [&str; 4] = [
+pub const KINDS: [&str; 5] = [
     "lost-index",
     "truncated-tail",
     "missing-checkpoint",
     "bad-key",
+    "restore-backup",
 ];
 
 pub struct Rep {
     kind: String,
+    /// What the throwaway scope held.
+    data: &'static str,
     steps: Vec<(String, bool, String)>,
     recovered: Vec<String>,
     not_recovered: Vec<String>,
@@ -31,6 +34,7 @@ impl Rep {
     fn new(kind: &str) -> Rep {
         Rep {
             kind: kind.into(),
+            data: "synthetic-seed receipts written by `managed record`",
             steps: Vec::new(),
             recovered: Vec::new(),
             not_recovered: Vec::new(),
@@ -53,7 +57,7 @@ impl Rep {
                 "store": format!("a throwaway scope directory, {}", ran_in.display()),
                 "user": "one operating-system user: the scope's files are readable by that user and by any process it runs",
                 "release": format!("withsay {VERSION}"),
-                "data": "synthetic-seed receipts written by `managed record`",
+                "data": self.data,
                 "signer": "a key file (no external signer was used)",
             },
             "steps": self.steps.iter().enumerate().map(|(i, (n, h, d))| json!({"n": i + 1, "step": n, "held": h, "detail": d})).collect::<Vec<_>>(),
@@ -487,6 +491,185 @@ fn bad_key(scope: &Scope, c: &dyn Custody, r: &mut Rep) -> Result<(), String> {
     Ok(())
 }
 
+// The drill's store: a record that stays withheld, one whose hold is released, and a positive control.
+const STORE: &str = "store/records.md";
+const HELD: &str = "synthetic-seed: the Zorvane retainer rate is 4.75 per cent.";
+const RELEASED: &str = "synthetic-seed: the Quillet deposit is held for nine weeks.";
+const CONTROL: &str = "synthetic-seed: the office opens at eight on weekdays.";
+
+/// One `withsay unlearn` command that reads and writes nothing outside the scope. Its stdout, which is JSON with
+/// `--json`; the exit code is left to the caller's reading of it (a check that finds something exits non-zero).
+fn unlearn(exe: &Path, scope: &Scope, args: &[&str]) -> Result<String, String> {
+    let home = scope.dir.join("home");
+    let mut c = Command::new(exe);
+    c.arg("unlearn").args(args).current_dir(&scope.dir);
+    for name in ["HOME", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {
+        c.env(name, &home);
+    }
+    for (k, v) in scope.env() {
+        c.env(k, v);
+    }
+    let out = c.output().map_err(|e| e.to_string())?;
+    if !out.status.success() && out.stdout.is_empty() {
+        return Err(format!(
+            "unlearn {}: {}",
+            args.first().unwrap_or(&""),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn reply(exe: &Path, scope: &Scope, args: &[&str]) -> Result<Value, String> {
+    let mut args = args.to_vec();
+    args.push("--json");
+    let text = unlearn(exe, scope, &args)?;
+    serde_json::from_str(&text).map_err(|e| format!("unlearn {}: {e}", args[0]))
+}
+
+/// Plans and applies a hold on the text of `file`; returns its id.
+fn hold(exe: &Path, scope: &Scope, file: &str, label: &str) -> Result<String, String> {
+    let plan = reply(
+        exe,
+        scope,
+        &[
+            "plan",
+            "--text-file",
+            file,
+            "--paths",
+            STORE,
+            "--label",
+            label,
+        ],
+    )?;
+    let draft = plan["draft"].as_str().ok_or("unlearn plan: no draft")?;
+    let done = reply(exe, scope, &["apply", draft, "--yes"])?;
+    done["id"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| "unlearn apply: no id".into())
+}
+
+/// What `unlearn verify` answers about `id` when the store's lines are what a reader would get.
+fn check(exe: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    let store = String::from_utf8(scope.read(STORE)?).map_err(|e| e.to_string())?;
+    let items: Vec<Value> = store
+        .lines()
+        .enumerate()
+        .map(|(i, text)| json!({"id": i.to_string(), "text": text}))
+        .collect();
+    let request = json!({
+        "routes": [{"kind": "retrieval", "name": "file:records", "queries": ["rate"], "items": items,
+                    "complete": true}],
+        "control": {"source": {"id": "control", "text": CONTROL}, "markers": [CONTROL]},
+        "unobserved": ["backups and snapshots other than the copy restored here"],
+    });
+    scope.write("verify.json", request.to_string().as_bytes())?;
+    reply(exe, scope, &["verify", id, "--request", "verify.json"])
+}
+
+fn restore_backup(scope: &Scope, r: &mut Rep) -> Result<(), String> {
+    r.data = "three synthetic-seed records in a store file of the scope; receipts written by `withsay unlearn`";
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let store = || String::from_utf8(scope.read(STORE)?).map_err(|e| e.to_string());
+    let records = format!("{HELD}\n{RELEASED}\n{CONTROL}\n");
+    private_dir(&scope.file("store")?)?;
+    scope.write(STORE, records.as_bytes())?;
+    // The older copy of the store, taken before any hold.
+    let backup = records.clone();
+
+    scope.write("held.txt", HELD.as_bytes())?;
+    scope.write("released.txt", RELEASED.as_bytes())?;
+    let kept = hold(&exe, scope, "held.txt", "stays")?;
+    let released = hold(&exe, scope, "released.txt", "released")?;
+    let now = store()?;
+    r.step(
+        "before the fault: two records withheld",
+        !now.contains(HELD) && !now.contains(RELEASED) && now.contains(CONTROL),
+        format!("{kept} and {released}"),
+    );
+    reply(&exe, scope, &["restore", &released])?;
+    let now = store()?;
+    r.step(
+        "one hold released: its record is back, the other stays withheld",
+        !now.contains(HELD) && now.contains(RELEASED),
+        format!("{released} restored"),
+    );
+
+    scope.write(STORE, backup.as_bytes())?;
+    let found = check(&exe, scope, &kept)?;
+    r.step(
+        "fault: the older copy restored over the store; a check of the active hold finds its record again",
+        found["status"] == "found",
+        format!("status {}", found["status"].as_str().unwrap_or("?")),
+    );
+
+    // Recovery, before any reader: every hold still active is applied to the restored copy. A new hold, under its
+    // own label: the old one already reads applied, and releasing it first would open its guard.
+    let listed = reply(&exe, scope, &["list"])?;
+    let active: Vec<&str> = listed["withholdings"]
+        .as_array()
+        .ok_or("unlearn list: no withholdings")?
+        .iter()
+        .filter(|w| w["state"] == "applied" || w["state"] == "partly_applied")
+        .filter_map(|w| w["id"].as_str())
+        .collect();
+    let mut replayed = Vec::new();
+    for id in &active {
+        // Beside the scope: `show` refuses to write withheld text inside the repository.
+        let out = scope.dir.with_file_name("replay.txt");
+        let file = out.display().to_string();
+        unlearn(&exe, scope, &["show", id, "--content", "--out", &file])?;
+        let content = fs::read_to_string(&out).map_err(|e| e.to_string())?;
+        // "subject <label>:\n<text>\naction 0:\n..."
+        let subject = content
+            .split_once('\n')
+            .and_then(|(_, rest)| rest.split_once("\naction "))
+            .ok_or("unlearn show: no subject in the content")?
+            .0;
+        fs::write(&out, subject).map_err(|e| e.to_string())?;
+        replayed.push(hold(&exe, scope, &file, &format!("replay of {id}"))?);
+        fs::remove_file(&out).map_err(|e| e.to_string())?;
+    }
+    r.step(
+        "recovery: every active hold replayed on the restored copy before any reader",
+        active == [kept.as_str()] && !store()?.contains(HELD),
+        format!("{} replayed as {}", active.join(", "), replayed.join(", ")),
+    );
+    let after = check(&exe, scope, &kept)?;
+    let route = &after["routes"][0];
+    r.step(
+        "positive control found, the held record not observed on the tested route",
+        route["control"]["rule"] == "control_found" && route["rule"] == "not_observed",
+        format!(
+            "route {}; control {}",
+            route["rule"].as_str().unwrap_or("?"),
+            route["control"]["rule"].as_str().unwrap_or("?")
+        ),
+    );
+    r.step(
+        "the released record is not withheld again",
+        store()?.lines().any(|l| l == RELEASED),
+        format!("{released} was not replayed and its record reads as before"),
+    );
+    let excluded: Vec<&str> = ["never_observed", "unobserved"]
+        .iter()
+        .filter_map(|k| after[*k].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    r.recovered.push(format!(
+        "the active hold {kept}, applied again to the restored copy as {}",
+        replayed.join(", ")
+    ));
+    r.not_recovered
+        .push(format!("not tested: {}", excluded.join("; ")));
+    r.not_recovered.push(format!(
+        "{kept} still reads applied although the copy replaced its placeholder; its guard stays and the replay holds the record now. Name an owner for both"
+    ));
+    Ok(())
+}
+
 /// Runs one drill in a throwaway scope under `base`. Returns the report and the directory used.
 pub fn run(kind: &str, base: &Path) -> Result<(Rep, PathBuf), String> {
     if !KINDS.contains(&kind) {
@@ -502,6 +685,7 @@ pub fn run(kind: &str, base: &Path) -> Result<(Rep, PathBuf), String> {
         "lost-index" => lost_index(&scope, &*c, &mut r)?,
         "truncated-tail" => truncated_tail(&scope, &*c, &mut r)?,
         "missing-checkpoint" => missing_checkpoint(&scope, &*c, &mut r)?,
+        "restore-backup" => restore_backup(&scope, &mut r)?,
         _ => bad_key(&scope, &*c, &mut r)?,
     }
     Ok((r, dir))

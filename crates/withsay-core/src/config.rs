@@ -177,6 +177,30 @@ pub struct Config {
     /// Skipped when unset, so a config that does not use withholdings hashes as before.
     #[serde(default, skip_serializing_if = "UnlearnCfg::is_default")]
     pub unlearn: UnlearnCfg,
+    /// Skipped at the default, so a config that does not set it hashes as before.
+    #[serde(default, skip_serializing_if = "ServeCfg::is_default")]
+    pub serve: ServeCfg,
+}
+
+/// `[serve]`: user config only (a repository must not be able to make the daemon give up on its checks).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServeCfg {
+    /// A daemon request past this is answered `timeout` (frameworks.md §21.5).
+    pub request_timeout_ms: u64,
+}
+
+impl Default for ServeCfg {
+    fn default() -> ServeCfg {
+        ServeCfg {
+            request_timeout_ms: 30_000,
+        }
+    }
+}
+
+impl ServeCfg {
+    fn is_default(&self) -> bool {
+        *self == ServeCfg::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -321,6 +345,7 @@ impl Default for Config {
                 redact: vec!["secrets".into(), "emails".into()],
             },
             unlearn: UnlearnCfg::default(),
+            serve: ServeCfg::default(),
         }
     }
 }
@@ -352,7 +377,7 @@ pub enum ConfigError {
     Invalid { key: String, message: String },
 }
 
-const KEYS: [&str; 25] = [
+const KEYS: [&str; 26] = [
     "profile",
     "policy.strike",
     "policy.block_stop_on",
@@ -378,6 +403,7 @@ const KEYS: [&str; 25] = [
     "privacy.store_excerpts",
     "privacy.excerpt_max",
     "privacy.redact",
+    "serve.request_timeout_ms",
 ];
 
 /// Repo values above this are capped (seconds).
@@ -494,10 +520,12 @@ fn env_value(key: &str, raw: &str) -> Result<toml::Value, String> {
             "false" => toml::Value::Boolean(false),
             _ => return Err(format!("expected true or false, got {raw:?}")),
         },
-        "probes.test.timeout_s" | "privacy.excerpt_max" => toml::Value::Integer(
-            raw.parse()
-                .map_err(|_| format!("expected a non-negative integer, got {raw:?}"))?,
-        ),
+        "probes.test.timeout_s" | "privacy.excerpt_max" | "serve.request_timeout_ms" => {
+            toml::Value::Integer(
+                raw.parse()
+                    .map_err(|_| format!("expected a non-negative integer, got {raw:?}"))?,
+            )
+        }
         _ => toml::Value::String(raw.into()),
     })
 }
@@ -536,6 +564,7 @@ fn set(c: &mut Config, key: &str, v: toml::Value) -> Result<bool, String> {
         "privacy.store_excerpts" => c.privacy.store_excerpts = de(v)?,
         "privacy.excerpt_max" => c.privacy.excerpt_max = de(v)?,
         "privacy.redact" => c.privacy.redact = de(v)?,
+        "serve.request_timeout_ms" => c.serve.request_timeout_ms = de(v)?,
         _ => return Ok(false),
     }
     Ok(true)
@@ -618,7 +647,7 @@ fn tighten(c: &mut Config, base_command_set: bool, key: &str, v: toml::Value) ->
             c.policy.unlearn.require_plan_digest == r.policy.unlearn.require_plan_digest
         }
         // Names where a secret is read from: the user's choice only.
-        "unlearn.vault_key_env" => {
+        "unlearn.vault_key_env" | "serve.request_timeout_ms" => {
             return Some(format!("{key} is read from the user config only; ignored"));
         }
         "unlearn.revoked_approvers" => {

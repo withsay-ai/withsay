@@ -17,9 +17,9 @@ pub use dsse::open_unverified;
 pub use dsse::{PAYLOAD_TYPE, pae, receipt_hash};
 pub use index::{ErratumRow, Index, ReceiptRow};
 pub use keys::{KeyError, PublicKey, Signer};
-pub use ledger::{Appended, Ledger, Writer, display_id};
+pub use ledger::{Appended, Ledger, Unresolved, Writer, display_id};
 pub use merkle::*;
-pub use verify::{VerifyFailure, VerifyReport, verify};
+pub use verify::{History, VerifyFailure, VerifyReport, history, verify};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LedgerError {

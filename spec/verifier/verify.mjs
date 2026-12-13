@@ -216,7 +216,26 @@ export function checkBundle(dir, keyLines) {
   };
 }
 
-export function checkLedger(dir, keyLines) {
+// `--expect-head INDEX:ROOT` (frameworks.md §21.5): the index of the last entry of a head the caller kept and the
+// Merkle root over the entries up to it, 64 hex digits or base64.
+export function parseHead(text) {
+  const m = /^(\d{1,8}):([0-9a-f]{64}|[A-Za-z0-9+/]{43}=?)$/.exec(text);
+  return m && { index: Number(m[1]), root: Buffer.from(m[2], m[2].length === 64 ? 'hex' : 'base64') };
+}
+// The log against that head. It compares hashes only; signatures are the checks above.
+function history(leaves, { index, root }) {
+  const n = leaves.length;
+  const from = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+  return {
+    expected_head: { index, root: hex(root) },
+    observed_head: n ? { index: n - 1, root: hex(mth(leaves)) } : null,
+    consistent: index < n && mth(leaves.slice(0, index + 1)).equals(root),
+    unchecked_suffix: from(index + 1, n),
+    missing: from(n, index + 1),
+  };
+}
+
+export function checkLedger(dir, keyLines, expect) {
   const logDir = [join(dir, 'log'), join(dir, '.withsay', 'log'), dir].find((d) => existsSync(join(d, 'entries.jsonl')));
   const origin = readFileSync(join(logDir, 'origin'), 'utf8').replace(/\n$/, '');
   const etext = readFileSync(join(logDir, 'entries.jsonl'), 'utf8');
@@ -263,6 +282,9 @@ export function checkLedger(dir, keyLines) {
   });
   if (lines.length && !cps) fail(3, 'checkpoints.txt', 'entries but no checkpoint');
   const tail = Array.from({ length: lines.length - last }, (_, i) => last + i);
+  // A torn last line is not an entry of the history.
+  const kept = expect && history(etext.endsWith('\n') ? leaves : leaves.slice(0, -1), expect);
+  const extra = kept ? { signatures: failures.length ? 'invalid' : 'valid', history: kept, current_state: 'not_established' } : {};
   const m = (set) => failures.filter((f) => set.includes(f.step)).map((f) => `${f.at}: ${f.message}`);
   const st = steps(step(m([1, 2]), `${lines.length} entries signed by a trusted key`),
     step(m([3, 4]), `${lines.length} entries; ${cps} checkpoints, each root recomputed from the entries and its signature ok; ${tail.length} after the newest, not anchored`));
@@ -270,24 +292,27 @@ export function checkLedger(dir, keyLines) {
     ledger: dir, verified_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     trust: { source: 'caller', independent: true, key_ids: keyLines.map(parseKeyLine).filter(Boolean).map((k) => k.id) },
     checkpoint: null, steps: st, uncovered_tail: tail, failures, carried: 'nothing read beyond the three log files',
-    result: failures.length ? 'failed' : 'holds',
+    result: failures.length || kept?.consistent === false ? 'failed' : 'holds', ...extra,
   };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2), keys = [];
-  let dir = null, require = false;
+  let dir = null, require = false, head;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--key') keys.push(a[++i] ?? '');
     else if (a[i] === '--require-key') require = true;
+    else if (a[i] === '--expect-head') head = parseHead(a[++i] ?? '');
     else if (!dir && !a[i].startsWith('--')) dir = a[i];
     else dir = '';
   }
-  if (!dir || (require && !keys.length) || keys.some((k) => !parseKeyLine(k))) {
-    process.stderr.write('usage: verify.mjs DIR [--key "withsay-ed25519 <base64>"]... [--require-key]\n');
+  const bundle = dir && existsSync(join(dir, 'proofs.json'));
+  // `head` is null when --expect-head could not be read; a bundle holds no log to compare.
+  if (!dir || (require && !keys.length) || keys.some((k) => !parseKeyLine(k)) || head === null || (head && bundle)) {
+    process.stderr.write('usage: verify.mjs DIR [--key "withsay-ed25519 <base64>"]... [--require-key] [--expect-head INDEX:ROOT (ledger only)]\n');
     process.exit(64);
   }
-  const out = existsSync(join(dir, 'proofs.json')) ? checkBundle(dir, keys) : checkLedger(dir, keys);
+  const out = bundle ? checkBundle(dir, keys) : checkLedger(dir, keys, head);
   process.stdout.write(JSON.stringify(out, null, 2) + '\n');
   process.exit(out.result === 'failed' ? 4 : 0);
 }

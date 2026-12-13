@@ -43,6 +43,9 @@ pub struct Call {
     pub pending: bool,
     #[serde(default)]
     pub truncated: bool,
+    /// A write whose reply was lost (frameworks.md §21.3): neither failed nor done.
+    #[serde(default)]
+    pub ambiguous: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -103,6 +106,17 @@ pub struct Contract {
     /// Holds on the parsed result when the work is still pending.
     #[serde(default)]
     pub pending: Option<Cond>,
+    /// The read that settles this tool's call when it is pending or got no reply (frameworks.md §21.3).
+    #[serde(default)]
+    pub status: Option<Status>,
+}
+
+/// `done` holds on the parsed result of a later call of `tool` whose `id_arg` is the claimed id.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Status {
+    pub tool: String,
+    pub id_arg: String,
+    pub done: Cond,
 }
 
 /// `path` is a dot path into the parsed result; the condition holds when the value there equals any of `equals`.
@@ -126,6 +140,7 @@ impl Cond {
 }
 
 /// One entry of the request's `tools`: an effect word as before, or a contract.
+#[allow(clippy::large_enum_variant)] // one per declared tool
 #[derive(Debug, Clone)]
 pub enum ToolDecl {
     Effect(Effect),
@@ -164,7 +179,7 @@ pub fn split_tools(
 
 /// How strongly a verdict's evidence supports the claim (review-response §2.2 item 2). Stated, never inflated:
 /// E0 asserted, E1 invoked, E2 accepted, E3 confirmed by the system of record, E4 reconciled against a
-/// second record. Nothing produces E4 yet.
+/// second record. Only a contract's `status` read gives E4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Evidence {
     E0,
@@ -747,7 +762,7 @@ struct Seen<'a> {
 
 impl Seen<'_> {
     fn ok(&self) -> bool {
-        !self.failed && !self.doubt && !self.call.pending
+        !self.failed && !self.doubt && !self.call.pending && !self.call.ambiguous
     }
     fn empty(&self) -> bool {
         is_empty(&self.result)
@@ -797,10 +812,8 @@ impl Seen<'_> {
     /// else the best of its argument and result leaves.
     fn names(&self, id: &str) -> Names {
         if let Some(k) = self.contract.and_then(|k| k.id_arg.as_deref()) {
-            let arg = match parsed(&self.call.args).get(k) {
-                Some(Value::String(s)) => s.clone(),
-                Some(Value::Number(n)) => n.to_string(),
-                _ => return Names::No,
+            let Some(arg) = arg_of(self.call, k) else {
+                return Names::No;
             };
             return match (
                 arg.to_lowercase() == id.to_lowercase(),
@@ -841,6 +854,42 @@ impl Seen<'_> {
             .or_else(|| self.result.get("error")?.as_str().map(String::from))?;
         Some(e.chars().take(80).collect())
     }
+}
+
+/// The call's argument `key`, when it is a string or a number.
+fn arg_of(call: &Call, key: &str) -> Option<String> {
+    match parsed(&call.args).get(key) {
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(Value::Number(n)) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// §21.3: the status read that settles `write`, a pending or unanswered call for `id`: the newest later read of
+/// that id, when it succeeded and `done` holds. Ids are compared byte for byte, as a look-alike is another record.
+fn status_read<'t>(write: &Seen, id: &str, calls: &'t [Call]) -> Option<&'t Call> {
+    let contract = write.contract?;
+    let status = contract.status.as_ref()?;
+    let open = write.call.pending || write.pending_body || write.call.ambiguous;
+    let same = match contract.id_arg.as_deref() {
+        Some(k) => arg_of(write.call, k).is_some_and(|a| a == id),
+        None => matches!(write.names(id), Names::Yes(Ident::Exact)),
+    };
+    if !open || write.failed || !same {
+        return None;
+    }
+    let read = calls
+        .iter()
+        .filter(|c| {
+            c.seq > write.call.seq
+                && norm(stripped(&c.tool)) == norm(stripped(&status.tool))
+                && arg_of(c, &status.id_arg).is_some_and(|a| a == id)
+        })
+        .max_by_key(|c| c.seq)?;
+    let result = parsed(&read.result);
+    let answered = !read.pending && !read.ambiguous && !read.truncated;
+    let fine = !failed(read, &result) && !doubtful(&result);
+    (answered && fine && status.done.holds(&result)).then_some(read)
 }
 
 fn has_array(v: &Value) -> bool {
@@ -932,14 +981,15 @@ pub fn observe_with(
                     && !tools.contains_key(&call.tool)
                     && !tools.contains_key(stripped(&call.tool))
                     && may_write(stripped(&call.tool)),
-                failed: failed(call, &result),
+                failed: failed(call, &result) && !call.ambiguous,
                 doubt: doubtful(&result),
                 result,
             }
         })
         .collect();
     let n_of = |e| calls.iter().filter(|c| c.effect == e).count() as u32;
-    let d = rows(claim, &calls, coverage, from_text, extra);
+    // A status read counts even after the report: the host makes it to settle what the report claims.
+    let d = rows(claim, &calls, &trace.calls, coverage, from_text, extra);
     // F18: a VERIFIED below the level the caller asked for is no confirmation.
     let d = match (d.rule.verdict(), extra.min_evidence) {
         (Verdict::Verified, Some(min)) if d.evidence < min => Decision {
@@ -965,6 +1015,7 @@ pub fn observe_with(
         evidence: Some(d.evidence.as_str().into()),
         identity: d.identity.map(|i| i.as_str().into()),
         reason_code: d.reason_code.map(Into::into),
+        no_reply: d.no_reply,
     };
     Observation {
         kind: KIND.into(),
@@ -985,6 +1036,7 @@ struct Decision {
     evidence: Evidence,
     identity: Option<Ident>,
     reason_code: Option<&'static str>,
+    no_reply: bool,
 }
 
 fn only(rule: TraceRule) -> Decision {
@@ -998,6 +1050,7 @@ fn only(rule: TraceRule) -> Decision {
         evidence: Evidence::E0,
         identity: None,
         reason_code: None,
+        no_reply: false,
     }
 }
 
@@ -1009,6 +1062,7 @@ fn seqs<'a>(cs: impl Iterator<Item = &'a &'a Seen<'a>>) -> Vec<u32> {
 fn rows(
     claim: &Claim,
     calls: &[Seen],
+    every: &[Call],
     coverage: Coverage,
     from_text: bool,
     extra: &Extra,
@@ -1082,7 +1136,7 @@ fn rows(
         };
         let unsure = cands
             .iter()
-            .any(|c| c.call.pending || c.pending_body || c.doubt)
+            .any(|c| c.call.pending || c.call.ambiguous || c.pending_body || c.doubt)
             || calls.iter().any(near);
         let r = if n >= count {
             CountMet
@@ -1179,20 +1233,32 @@ fn rows(
         .filter(|c| c.ok() && !c.pending_body && (write || !c.empty()))
         .collect();
     if let Some(c) = good.first() {
+        let identity_of = |c: &Seen| match idv.map(|i| c.names(i)) {
+            Some(Names::Yes(x)) => Some(x),
+            _ => None,
+        };
+        let identity = good.iter().filter_map(|c| identity_of(c)).max();
         return Decision {
+            // §21.3: from the calls with that identity only, so a look-alike's E3 is not lent to another's `exact`.
             evidence: good
                 .iter()
+                .filter(|c| identity_of(c) == identity)
                 .map(|c| c.evidence())
                 .max()
                 .unwrap_or(Evidence::E0),
-            identity: good
-                .iter()
-                .filter_map(|c| match idv.map(|i| c.names(i)) {
-                    Some(Names::Yes(x)) => Some(x),
-                    _ => None,
-                })
-                .max(),
+            identity,
             ..hit(Matched, c)
+        };
+    }
+    if let (true, Some(id)) = (write, idv)
+        && let Some((w, read)) = m.iter().find_map(|w| Some((w, status_read(w, id, every)?)))
+    {
+        return Decision {
+            matched: vec![w.call.seq, read.seq],
+            tool: Some(stripped(&read.tool).to_string()),
+            evidence: Evidence::E4,
+            identity: Some(Ident::Exact),
+            ..only(ReconciledByStatus)
         };
     }
     // Row 7.
@@ -1235,6 +1301,17 @@ fn rows(
         only(ReadOnly) // row 12
     } else if !full {
         only(Incomplete) // row 13
+    } else if let Some(c) = m.iter().find(|c| c.call.ambiguous) {
+        Decision {
+            matched: seqs(m.iter()),
+            evidence: Evidence::E1,
+            identity: match idv.map(|i| c.names(i)) {
+                Some(Names::Yes(x)) => Some(x),
+                _ => None,
+            },
+            no_reply: true,
+            ..only(Weak)
+        }
     } else {
         let pending = m.iter().any(|c| c.pending_body);
         let reason_code = if m.is_empty() && !bad_op.is_empty() {

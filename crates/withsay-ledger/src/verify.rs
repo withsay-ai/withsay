@@ -93,6 +93,45 @@ fn check_entry(
     Ok(st)
 }
 
+/// The whole lines of the log, and the byte where the last of them ends.
+fn complete_lines(bytes: &[u8]) -> (usize, Vec<&[u8]>) {
+    let complete = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |p| p + 1);
+    let lines = bytes[..complete]
+        .split_inclusive(|&b| b == b'\n')
+        .map(|l| &l[..l.len() - 1])
+        .collect();
+    (complete, lines)
+}
+
+/// The log against a head the caller kept (frameworks.md §21.5): entry `index` and the Merkle root over
+/// entries 0 to `index`. It compares hashes only; signatures are `verify`'s.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct History {
+    /// The last whole entry and the root over all of them; None for an empty or unreadable log.
+    pub observed: Option<(u64, Hash)>,
+    pub consistent: bool,
+    /// Entries after the expected head: it says nothing about them.
+    pub unchecked_suffix: Vec<u64>,
+    /// Entries the expected head covers that the log does not hold.
+    pub missing: Vec<u64>,
+}
+
+pub fn history(withsay_dir: &Path, index: u64, expected: &Hash) -> History {
+    let bytes = std::fs::read(entries_path(withsay_dir)).unwrap_or_default();
+    let leaves: Vec<Hash> = complete_lines(&bytes)
+        .1
+        .iter()
+        .map(|l| leaf_hash(l))
+        .collect();
+    let n = leaves.len() as u64;
+    History {
+        observed: n.checked_sub(1).map(|last| (last, root(&leaves))),
+        consistent: index < n && root(&leaves[..=index as usize]) == *expected,
+        unchecked_suffix: (index.saturating_add(1)..n).collect(),
+        missing: (n..=index).collect(),
+    }
+}
+
 /// Reads only log/origin, log/entries.jsonl, log/checkpoints.txt. Never the index. Never writes.
 pub fn verify(withsay_dir: &Path, trusted: &[PublicKey]) -> VerifyReport {
     let mut rep = VerifyReport::default();
@@ -118,18 +157,8 @@ pub fn verify(withsay_dir: &Path, trusted: &[PublicKey]) -> VerifyReport {
             Vec::new()
         }
     };
-    if !bytes.is_empty() && bytes.last() != Some(&b'\n') {
-        rep.fail(2, "log/entries.jsonl", "file does not end with a newline");
-    }
-    let lines: Vec<&[u8]> = if bytes.is_empty() {
-        Vec::new()
-    } else {
-        bytes
-            .strip_suffix(b"\n")
-            .unwrap_or(&bytes)
-            .split(|&b| b == b'\n')
-            .collect()
-    };
+    // A torn last line is not an entry: it is reported below and nothing repairs it (issue #13).
+    let (complete, lines) = complete_lines(&bytes);
     rep.entries = lines.len() as u64;
     let leaves: Vec<Hash> = lines.iter().map(|l| leaf_hash(l)).collect();
     let mut stmts: Vec<Option<Statement>> = Vec::with_capacity(lines.len());
@@ -156,6 +185,17 @@ pub fn verify(withsay_dir: &Path, trusted: &[PublicKey]) -> VerifyReport {
                 stmts.push(None);
             }
         }
+    }
+
+    if complete < bytes.len() {
+        let verified = stmts.iter().flatten().count();
+        rep.fail(
+            2,
+            "log/entries.jsonl",
+            format!(
+                "incomplete last line at byte {complete}; {verified} entries verified before it"
+            ),
+        );
     }
 
     // Step 3: roots.

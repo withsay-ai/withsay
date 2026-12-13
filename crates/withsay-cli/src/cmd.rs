@@ -8,11 +8,11 @@ use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use withsay_core::{
-    ArtifactKind, Claim, ClaimEvent, ClaimState, ClaimType, Config, Env, ErratumAction,
-    ErratumStatus, Flags, Harness, HookEvent, HookReply, Loaded, Paths, ProbeCtx, ReceiptBody,
-    Source, StrikeEvent, StrikePolicy, StrikeState, Verdict, exit, now_rfc3339, sha256_hex,
-    strike_transition,
+    ArtifactKind, Claim, ClaimState, ClaimType, Config, Env, ErratumAction, ErratumStatus, Flags,
+    Harness, HookEvent, HookReply, Loaded, Paths, ProbeCtx, ReceiptBody, Source, StrikeEvent,
+    StrikePolicy, StrikeState, Verdict, exit, now_rfc3339, sha256_hex, strike_transition,
 };
+use withsay_ledger::readback::hex;
 use withsay_ledger::{ErratumRow, Index, Ledger, PublicKey, ReceiptRow, Signer};
 use withsay_strike::UndoReport;
 
@@ -85,7 +85,8 @@ pub fn run(cli: Cli) -> i32 {
             ledger,
             key,
             against,
-        } => verify(&ctx, ledger, &key, against),
+            expect_head,
+        } => verify(&ctx, ledger, &key, against, expect_head),
         Cmd::Hook {
             harness,
             event,
@@ -592,7 +593,8 @@ fn check_last(ctx: &Ctx, offline: bool, flags: &Flags) -> Out {
     Ok(exit_for(rows.iter().filter_map(|r| r.verdict.as_ref())))
 }
 
-/// [v0.2] Re-probe VERIFIED/CONTRADICTED claims; a changed observation appends STALE then the new verdict.
+/// [v0.2] Re-probe VERIFIED/CONTRADICTED claims; a changed observation appends STALE then the new verdict. A
+/// claim already STALE is re-probed too, and signed again only when the new observation decides it.
 #[allow(clippy::too_many_arguments)]
 fn reprobe(
     ctx: &Ctx,
@@ -612,7 +614,8 @@ fn reprobe(
         let (Some(claim), Some(v)) = (&row.claim, row.verdict) else {
             continue;
         };
-        if !matches!(v, Verdict::Verified | Verdict::Contradicted) {
+        let stale = v == Verdict::Stale;
+        if !matches!(v, Verdict::Verified | Verdict::Contradicted) && !stale {
             continue;
         }
         // §19 R13: a revocation receipt is one moment's observation; never re-probed, never turned STALE.
@@ -641,12 +644,17 @@ fn reprobe(
             continue;
         };
         let record = withsay_core::ProbeRecord::from(&obs);
-        if Some(&record.observed) == row.observed.as_ref() {
+        let nv = withsay_core::decide(claim, &obs);
+        // The STALE receipt holds the observation that made it so: the same one may still decide it.
+        let unchanged = match stale {
+            true => !matches!(nv, Verdict::Verified | Verdict::Contradicted),
+            false => Some(&record.observed) == row.observed.as_ref(),
+        };
+        if unchanged {
             continue;
         }
-        let nv = withsay_core::decide(claim, &obs);
         let why = withsay_core::reason(claim, &obs, nv);
-        changed.push((claim.clone(), record, nv, why));
+        changed.push((claim.clone(), stale, record, nv, why));
     }
     if changed.is_empty() {
         return Ok(());
@@ -654,58 +662,61 @@ fn reprobe(
     let mut wr = ledger
         .writer(signer, Duration::from_secs(1))
         .map_err(internal)?;
-    for (mut claim, record, nv, why) in changed {
-        claim.state = step(claim.state, ClaimEvent::StateChanged);
-        if claim.state != ClaimState::Stale {
-            claim.state = ClaimState::Stale;
-        }
+    for (mut claim, stale, record, nv, why) in changed {
+        claim.state = ClaimState::Stale;
         let body = |claim: &Claim, verdict, reason: String| ReceiptBody::Verdict {
             claim: claim.clone(),
             probe: Some(record.clone()),
             verdict,
             reason,
         };
-        wr.append(&body(
-            &claim,
-            Verdict::Stale,
-            "observed state changed".into(),
-        ))
-        .map_err(internal)?;
+        if !stale {
+            wr.append(&body(
+                &claim,
+                Verdict::Stale,
+                "observed state changed".into(),
+            ))
+            .map_err(internal)?;
+        }
         let next = step(ClaimState::Stale, pipeline::event_for(nv));
         if next == ClaimState::Stale {
             continue;
         }
         claim.state = next;
-        wr.append(&body(&claim, nv, why.clone()))
+        let a = wr
+            .append(&body(&claim, nv, why.clone()))
             .map_err(internal)?;
-        if nv == Verdict::Verified {
-            let active = wr
-                .index()
-                .active_erratum_for_text(
-                    claim.claim_type,
-                    &claim.text_sha256,
-                    claim.source.session.as_deref(),
-                )
-                .map_err(internal)?;
-            if let Some(row) = active {
-                append_withdraw(
-                    &mut wr,
-                    &row,
-                    &claim.text_sha256,
-                    format!("re-probe verified: {why}"),
-                )
-                .map_err(|e| internal(format!("{e:?}")))?;
-                // Withdraw durable before files change: a crash then leaves struck files that
-                // `strike --undo` restores, not an active erratum whose strikes are gone.
-                wr.sync().map_err(internal)?;
-                undo_strikes(paths, dir, &row.erratum.erratum_id);
-                strike_rows(
-                    wr.index(),
-                    &row.erratum.erratum_id,
-                    None,
-                    Some(StrikeEvent::ReprobeVerified),
-                );
-            }
+        let active = wr
+            .index()
+            .active_erratum_for_text(
+                claim.claim_type,
+                &claim.text_sha256,
+                claim.source.session.as_deref(),
+            )
+            .map_err(internal)?;
+        if nv == Verdict::Contradicted && active.is_none() {
+            pipeline::append_erratum(&mut wr, &claim, &a.receipt, &why).map_err(internal)?;
+        }
+        if nv == Verdict::Verified
+            && let Some(row) = active
+        {
+            append_withdraw(
+                &mut wr,
+                &row,
+                &claim.text_sha256,
+                format!("re-probe verified: {why}"),
+            )
+            .map_err(|e| internal(format!("{e:?}")))?;
+            // Withdraw durable before files change: a crash then leaves struck files that
+            // `strike --undo` restores, not an active erratum whose strikes are gone.
+            wr.sync().map_err(internal)?;
+            undo_strikes(paths, dir, &row.erratum.erratum_id);
+            strike_rows(
+                wr.index(),
+                &row.erratum.erratum_id,
+                None,
+                Some(StrikeEvent::ReprobeVerified),
+            );
         }
     }
     wr.checkpoint(&loaded.config_sha256).map_err(internal)?;
@@ -714,7 +725,31 @@ fn reprobe(
 
 // ---------------------------------------------------------------- verify
 
-fn verify(ctx: &Ctx, ledger: Option<PathBuf>, keys: &[String], against: Option<String>) -> Out {
+/// `--expect-head INDEX:ROOT`.
+fn expected_head(s: &str) -> Result<(u64, [u8; 32]), Fail> {
+    let bad = || usage("--expect-head: INDEX:ROOT, the root as 64 hex digits or base64");
+    let (index, root) = s.split_once(':').ok_or_else(bad)?;
+    // Bounded, so a mistyped index cannot ask for billions of missing entries.
+    let index = index.parse::<u64>().ok().filter(|i| *i < 1 << 24);
+    let root: Option<Vec<u8>> = match root.len() {
+        64 => (0..64)
+            .step_by(2)
+            .map(|i| u8::from_str_radix(root.get(i..i + 2)?, 16).ok())
+            .collect(),
+        _ => crate::bundle::b64(root),
+    };
+    let root = root.and_then(|r| r.try_into().ok());
+    Ok((index.ok_or_else(bad)?, root.ok_or_else(bad)?))
+}
+
+fn verify(
+    ctx: &Ctx,
+    ledger: Option<PathBuf>,
+    keys: &[String],
+    against: Option<String>,
+    expect_head: Option<String>,
+) -> Out {
+    let expected = expect_head.as_deref().map(expected_head).transpose()?;
     let against = against
         .as_deref()
         .map(crate::anchor::Against::parse)
@@ -749,25 +784,38 @@ fn verify(ctx: &Ctx, ledger: Option<PathBuf>, keys: &[String], against: Option<S
         }
     }
     let mut report = withsay_ledger::verify(&dir, &trusted);
+    // §21.5: the local signature chain, before the anchor checks add to the report.
+    let signatures = if report.ok() { "valid" } else { "invalid" };
+    let history = expected.map(|(i, root)| (i, root, withsay_ledger::history(&dir, i, &root)));
+    let consistent = history.as_ref().is_none_or(|(_, _, h)| h.consistent);
     let anchored = match against {
         Some(a) => Some(crate::anchor::check(ctx, &paths, &dir, a, &mut report)?),
         None => None,
     };
-    let code = if report.ok() {
-        exit::OK
-    } else {
-        exit::VERIFY_FAILED
-    };
+    let ok = report.ok() && consistent;
+    let code = if ok { exit::OK } else { exit::VERIFY_FAILED };
+    let head = |i: u64, root: &[u8; 32]| json!({"index": i, "root": hex(root)});
     if ctx.g.json {
         let failures: Vec<_> = report
             .failures
             .iter()
             .map(|f| json!({"step": f.step, "at": f.at, "message": f.message}))
             .collect();
-        let mut out = json!({"ok": report.ok(), "entries": report.entries, "checkpoints": report.checkpoints,
+        let mut out = json!({"ok": ok, "entries": report.entries, "checkpoints": report.checkpoints,
                     "unchecked_tail": report.unchecked_tail, "failures": failures});
         if let Some((_, a)) = anchored {
             out["anchor"] = a;
+        }
+        if let Some((i, root, h)) = &history {
+            out["signatures"] = json!(signatures);
+            out["history"] = json!({
+                "expected_head": head(*i, root),
+                "observed_head": h.observed.map(|(n, r)| head(n, &r)),
+                "consistent": h.consistent,
+                "unchecked_suffix": h.unchecked_suffix,
+                "missing": h.missing,
+            });
+            out["current_state"] = json!("not_established");
         }
         ctx.say(&out.to_string());
         return Ok(code);
@@ -792,11 +840,37 @@ fn verify(ctx: &Ctx, ledger: Option<PathBuf>, keys: &[String], against: Option<S
             ctx.say(&line);
         }
     }
-    if report.ok() {
+    if let Some((i, root, h)) = &history {
+        ctx.say(&format!("signatures: {signatures}"));
+        let observed = h
+            .observed
+            .map_or("none".into(), |(n, r)| format!("{n}:{}", hex(&r)));
+        ctx.say(&format!(
+            "history: {} with the expected head {i}:{} · observed head {observed}",
+            if h.consistent {
+                "consistent"
+            } else {
+                "NOT consistent"
+            },
+            hex(root)
+        ));
+        if let (Some(a), Some(b)) = (h.unchecked_suffix.first(), h.unchecked_suffix.last()) {
+            ctx.say(&format!(
+                "unchecked suffix: entries {a} to {b} follow the expected head"
+            ));
+        }
+        if let (Some(a), Some(b)) = (h.missing.first(), h.missing.last()) {
+            ctx.say(&format!("missing: entries {a} to {b}"));
+        }
+        ctx.say("current state: not established");
+    }
+    if ok {
         ctx.say(&format!(
             "ok · {} entries · {} checkpoints",
             report.entries, report.checkpoints
         ));
+    } else if report.ok() {
+        ctx.say("verification failed: the history is not the expected one");
     } else {
         ctx.say(&format!(
             "verification failed: {} problem(s)",
