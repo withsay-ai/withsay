@@ -96,7 +96,7 @@ def test_remove_reports_a_failing_put(store: FakeStore) -> None:
     c.locate()
     store.fail.add("k1")
     out = c.remove(pending("memories.u1/k1"))
-    assert out.state == "failed" and "put failed" in (out.why or "")
+    assert out.state == "unknown" and "put failed" in (out.why or "")  # the put may have landed (§21.1)
     assert store.value(NS, "k1") == VALUE
 
 
@@ -149,6 +149,10 @@ def test_delete_then_restore_keeps_the_key(store: FakeStore) -> None:
     original = Original(first.text, first.metadata)
     out = c.restore(pending("memories.u1/k1", "delete"), original)
     assert (out.state, out.new_id) == ("restored", None) and store.value(NS, "k1") == VALUE
+    store.calls.clear()
+    assert c.restore(pending("memories.u1/k1", "delete"), original).state == "restored"  # it already holds it
+    assert store.calls_to("put") == []
+    store.seed(NS, "k1", {"data": {"text": "Another note."}})
     assert c.restore(pending("memories.u1/k1", "delete"), original).state == "not_restored"  # the key exists again
 
 

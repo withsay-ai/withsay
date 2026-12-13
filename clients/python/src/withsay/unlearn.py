@@ -7,8 +7,8 @@ A result has no success flag and no truth value on purpose: read `status` and th
 
 Standard library only; no store's package is imported. A connector's methods may be coroutines when used through the
 async twins. The ops are `unlearn_plan`, `unlearn_apply`, `unlearn_report`, `unlearn_verify`, `unlearn_restore`,
-`unlearn_show` and `unlearn_scan` (docs/design/unlearn.md section 5), and `delivery_report`, with which a host says what
-it did with a guard reply (docs/design/delivery-report.md).
+`unlearn_show`, `unlearn_scan` and `unlearn_reconcile` (docs/design/unlearn.md sections 5 and 21), and
+`delivery_report`, with which a host says what it did with a guard reply (docs/design/delivery-report.md).
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ __all__ = [
     "Outcome",
     "Pending",
     "Plan",
+    "Read",
+    "Reconciled",
     "Restored",
     "Result",
     "Scan",
@@ -44,12 +46,14 @@ __all__ = [
     "adelivery_report",
     "aplan",
     "apply",
+    "areconcile",
     "arestore",
     "ascan",
     "ashow",
     "averify",
     "delivery_report",
     "plan",
+    "reconcile",
     "restore",
     "scan",
     "show",
@@ -139,7 +143,8 @@ class Pending:
 
 @dataclass(frozen=True)
 class Outcome:
-    """What a connector did. `state`: `applied`, `skipped`, `failed`, `restored`, `restored_new_id` or `not_restored`.
+    """What a connector did. `state`: `applied`, `skipped`, `failed`, `restored`, `restored_new_id`, `not_restored` or
+    `unknown` (the write may or may not have landed, §21.1; only `reconcile` settles it).
     `readback` is the item's text as the connector read it after its write; `new_id` is set by a store that
     assigned a new id on re-insert."""
 
@@ -149,8 +154,23 @@ class Outcome:
     new_id: str | None = None
 
 
+@dataclass(frozen=True)
+class Read:
+    """What a connector sees now at one locator. `text` is None for an item with no text."""
+
+    present: bool
+    text: str | None = None
+
+
 class Connector(Protocol):
-    """A store the caller can act on. A connector's methods may be coroutines when used through the async twins."""
+    """A store the caller can act on. A connector's methods may be coroutines when used through the async twins.
+
+    Optional: `read(action: Pending) -> Read | None`, which `reconcile` uses to say what the store holds after a write
+    of unknown outcome. None or an exception means not available, and the action stays unknown.
+
+    An exception out of `remove` or `restore` is `unknown`, so raise only when the write may have happened; return
+    `failed` (`restore`: `not_restored`) when it certainly did not.
+    """
 
     channel: str  # "store:<name>", unique per call
     can: tuple[str, ...]  # ("placeholder",) or ("placeholder", "delete")
@@ -220,6 +240,7 @@ class Applied:
     plan_sha256: str | None = None
     replayed: bool = False
     approval_declared: Mapping[str, Any] | None = None
+    unresolved: tuple[int, ...] = ()  # actions of unknown outcome: `reconcile` them
 
 
 @dataclass(frozen=True)
@@ -270,6 +291,20 @@ class Restored:
     not_reached: tuple[Mapping[str, Any], ...]
     never: tuple[str, ...]
     raw: Mapping[str, Any]
+    unresolved: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Reconciled:
+    """The result of `reconcile`. `acted` and `looked_at` cover the actions of this call only."""
+
+    status: str
+    id: str
+    acted: tuple[Mapping[str, Any], ...]
+    looked_at: tuple[Mapping[str, Any], ...]
+    raw: Mapping[str, Any]
+    unresolved: tuple[int, ...] = ()
+    replayed: bool = False  # the same results had settled these before; nothing was signed
 
 
 @dataclass(frozen=True)
@@ -303,7 +338,7 @@ _MAX_ITEMS = 2000
 _MAX_BYTES = 4 * 1024 * 1024
 
 _ACTS = ("placeholder", "delete")
-_NOT_ACTED = frozenset({"skipped", "failed", "pending", "not_restored"})
+_NOT_ACTED = frozenset({"skipped", "failed", "pending", "not_restored", "intent", "unknown", "still_withheld"})
 
 
 @dataclass(frozen=True)
@@ -318,7 +353,12 @@ class _Call:
     args: tuple[Any, ...]
 
 
-_Eff = _Send | _Call
+@dataclass(frozen=True)
+class _Caps:
+    """The daemon's `health.capabilities`, read once per connection."""
+
+
+_Eff = _Send | _Call | _Caps
 _Flow = Generator[_Eff, Any, T]
 
 
@@ -340,8 +380,12 @@ def _drive(client: Client, flow: _Flow[T]) -> T:
     try:
         eff = next(flow)
         while True:
+            val: Any
             try:
-                val = client.request(eff.op, eff.params) if isinstance(eff, _Send) else _call_now(eff)
+                if isinstance(eff, _Caps):
+                    val = client.capabilities()
+                else:
+                    val = client.request(eff.op, eff.params) if isinstance(eff, _Send) else _call_now(eff)
             except Exception as e:
                 eff = flow.throw(e)
             else:
@@ -354,8 +398,12 @@ async def _adrive(client: AsyncClient, flow: _Flow[T]) -> T:
     try:
         eff = next(flow)
         while True:
+            val: Any
             try:
-                val = await client.request(eff.op, eff.params) if isinstance(eff, _Send) else await _acall(eff)
+                if isinstance(eff, _Caps):
+                    val = await client.capabilities()
+                else:
+                    val = await client.request(eff.op, eff.params) if isinstance(eff, _Send) else await _acall(eff)
             except Exception as e:
                 eff = flow.throw(e)
             else:
@@ -468,7 +516,8 @@ def _plan(raw: dict[str, Any]) -> Plan:
 
 def _split(raw: Mapping[str, Any], why: str) -> tuple[tuple[Mapping[str, Any], ...], tuple[Mapping[str, Any], ...]]:
     """(acted, looked at): what the daemon or a connector acted on, and what it left as it was (`why` for pending)."""
-    actions = _lst(raw, "actions")
+    waiting = {e.get("n") for e in raw.get("pending") or ()}
+    actions = tuple(a for a in _lst(raw, "actions") if a.get("n") not in waiting)  # listed once, as pending
     left = tuple(
         {"n": e.get("n"), "channel": e.get("channel"), "locator": e.get("locator"), "state": "pending", "why": why}
         for e in raw.get("pending") or ()
@@ -483,7 +532,7 @@ def _applied(raw: dict[str, Any], why: str, mode: str) -> Applied:
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
         mode=str(raw.get("mode") or mode), plan_sha256=raw.get("plan_sha256"), replayed=raw.get("replayed") is True,
-        approval_declared=raw.get("approval_declared"),
+        approval_declared=raw.get("approval_declared"), unresolved=_unresolved(raw),
     )  # fmt: skip
 
 
@@ -492,7 +541,20 @@ def _restored(raw: dict[str, Any], why: str) -> Restored:
     return Restored(
         status=str(raw["status"]), id=str(raw["id"]), recovery=str(raw.get("recovery") or ""), acted=acted,
         looked_at=looked, not_reached=_lst(raw, "not_reached"), never=_never(raw), raw=raw,
+        unresolved=_unresolved(raw),
     )  # fmt: skip
+
+
+def _reconciled(raw: dict[str, Any]) -> Reconciled:
+    acted, looked = _split(raw, "no connector was given for this channel")
+    return Reconciled(
+        status=str(raw["status"]), id=str(raw["id"]), acted=acted, looked_at=looked, raw=raw,
+        unresolved=_unresolved(raw), replayed=raw.get("replayed") is True,
+    )  # fmt: skip
+
+
+def _unresolved(raw: Mapping[str, Any]) -> tuple[int, ...]:
+    return tuple(raw.get("unresolved") or ())
 
 
 def _pending(e: Mapping[str, Any], phase: str) -> Pending:
@@ -505,7 +567,8 @@ def _pending(e: Mapping[str, Any], phase: str) -> Pending:
 
 
 def _act(c: Connector, p: Pending, phase: str) -> _Flow[Outcome]:
-    """One connector call. An exception from the connector is an outcome, not a raise; a daemon error is neither."""
+    """One connector call. An exception from the connector is an outcome, not a raise; a daemon error is neither.
+    The exception is `unknown`: the call may have reached the store (§21.1)."""
     try:
         if phase == "apply":
             return cast(Outcome, (yield _Call(c.remove, (p,))))
@@ -514,7 +577,7 @@ def _act(c: Connector, p: Pending, phase: str) -> _Flow[Outcome]:
     except WithsayError:
         raise
     except Exception as e:
-        return Outcome("failed" if phase == "apply" else "not_restored", why=(str(e) or type(e).__name__)[:200])
+        return Outcome("unknown", why=(str(e) or type(e).__name__)[:200])
 
 
 def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Flow[dict[str, Any]]:
@@ -532,7 +595,10 @@ def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Fl
             continue
         p = parse(lambda d: _pending(d, phase), e)
         out = yield from _act(c, p, phase)
-        res: dict[str, Any] = {"n": p.n, "state": out.state, "readback": out.readback, "why": out.why}
+        state = "not_restored" if phase == "restore" and out.state == "failed" else out.state
+        if state == "unknown" and "unlearn_reconcile" not in (yield _Caps()):  # an older daemon takes no `unknown`
+            state = "failed" if phase == "apply" else "not_restored"
+        res: dict[str, Any] = {"n": p.n, "state": state, "readback": out.readback, "why": out.why}
         if out.new_id is not None:
             res["new_id"] = out.new_id
         results.append(res)
@@ -541,7 +607,74 @@ def _settle(raw: dict[str, Any], phase: str, by: Mapping[str, Connector]) -> _Fl
     rep = yield _Send("unlearn_report", {"id": wid, "phase": phase, "results": results})
     merged = {a["n"]: a for a in raw.get("actions") or ()} | {a["n"]: a for a in rep.get("actions") or ()}
     return {**raw, "status": rep.get("status", raw.get("status")), "actions": list(merged.values()),
-            "pending": left, "report": rep}  # fmt: skip
+            "pending": left, "unresolved": rep.get("unresolved") or [], "report": rep}  # fmt: skip
+
+
+def _reconcile(
+    wid: str,
+    by: Mapping[str, Connector],
+    declare: Mapping[int, str] | None = None,
+    declared_by: Mapping[str, str] | None = None,
+) -> _Flow[dict[str, Any]]:
+    """Read what the store holds for each unknown action, let the daemon classify it (§21.1), and dispatch only what it
+    sends back. A connector is located before it is read, so an edit made after the read is refused by `remove`."""
+    shown = yield _Send("unlearn_show", {"id": wid})
+    todo = [a for a in shown.get("actions") or () if a.get("state") == "unknown" and str(a.get("channel")) in by]
+    for ch in dict.fromkeys(str(a["channel"]) for a in todo):
+        yield _Call(by[ch].locate, ())
+    results: list[dict[str, Any]] = []
+    for a in todo:
+        read = getattr(by[str(a["channel"])], "read", None)
+        if read is None:
+            continue
+        p = parse(lambda d: Pending(int(d["n"]), str(d["channel"]), str(d["locator"]), str(d["act"]),
+                                    placeholder=f"[withheld {wid} #{d['n']}]"), a)  # fmt: skip
+        try:
+            got: Read | None = yield _Call(read, (p,))
+        except WithsayError:
+            raise
+        except Exception:
+            got = None
+        present = got is not None and got.present
+        results.append({"n": p.n, "available": got is not None, "present": present,
+                        "readback": got.text if got is not None and present else None})  # fmt: skip
+    params: dict[str, Any] = {"id": wid, "results": results}
+    if declare:
+        params["declare"] = {str(n): word for n, word in declare.items()}
+    if declared_by is not None:
+        params["declared_by"] = dict(declared_by)
+    raw: dict[str, Any] = yield _Send("unlearn_reconcile", params)
+    sent = raw.get("pending") or ()
+    left: list[Any] = []
+    for phase in ("apply", "restore"):  # a restore entry carries its original
+        again = [e for e in sent if ("original" in e) == (phase == "restore")]
+        if not again:
+            continue
+        raw = yield from _settle({**raw, "pending": again}, phase, by)
+        left += raw.get("pending") or ()
+    # The pending entries carry withheld text; the result a caller keeps does not.
+    return {**raw, "pending": [{k: v for k, v in e.items() if k != "original"} for e in left]}
+
+
+def _resend(raw: dict[str, Any], by: Mapping[str, Connector]) -> _Flow[dict[str, Any]]:
+    """A replay or resume of `apply`. The first call may have written before it stopped, so each pending action is
+    reported `unknown` and reconciled: the daemon, which alone can tell the original from an edit, says what to send
+    again. A daemon without `unlearn_reconcile` cannot, so nothing is dispatched (today's behaviour)."""
+    mine = [e for e in raw.get("pending") or () if str(e.get("channel")) in by]
+    if not mine or "unlearn_reconcile" not in (yield _Caps()):
+        return dict(raw)
+    wid = parse(lambda r: str(r["id"]), raw)
+    why = "the apply stopped before this action was reported"
+    rep = yield _Send("unlearn_report", {"id": wid, "phase": "apply", "results": [
+        {"n": e["n"], "state": "unknown", "readback": None, "why": why} for e in mine
+    ]})  # fmt: skip
+    done = yield from _reconcile(wid, by)
+    actions: dict[Any, Any] = {}
+    for reply in (raw, rep, done):
+        actions |= {a["n"]: a for a in reply.get("actions") or ()}
+    left = [e for e in raw.get("pending") or () if str(e.get("channel")) not in by]
+    return {**raw, "status": done.get("status", raw.get("status")), "actions": list(actions.values()),
+            "pending": left + list(done.get("pending") or ()), "unresolved": done.get("unresolved") or []}  # fmt: skip
 
 
 # --- flows ---
@@ -578,6 +711,7 @@ def _apply_flow(
     operation_id: str | None,
     bound: bool,
     approval: Mapping[str, str] | None = None,
+    resume: bool = False,
 ) -> _Flow[Applied]:
     by = _by_channel(connectors)
     digest = None
@@ -596,18 +730,19 @@ def _apply_flow(
         for i in (yield _Call(c.locate, ())).items:
             if want is None or (ch, i.id) in want:
                 items.append({"channel": ch, "id": i.id, "text": i.text, "metadata": dict(i.metadata), "vector": None})
-    params: dict[str, Any] = {"draft": draft, "resume": False, "items": items}
+    params: dict[str, Any] = {"draft": draft, "resume": resume, "items": items}
     if digest is not None:
-        params |= {"expected_plan_sha256": digest, "operation_id": operation_id or f"op-{uuid.uuid4().hex}"}
-    elif operation_id is not None:
+        params["expected_plan_sha256"] = digest
+        operation_id = operation_id or (None if resume else f"op-{uuid.uuid4().hex}")
+    if operation_id is not None:
         params["operation_id"] = operation_id
     if approval is not None:
         params["approval"] = dict(approval)
     raw = yield _Send("unlearn_apply", params)
     if digest is not None and raw.get("plan_sha256") != digest:  # the daemon did not confirm the plan it applied
         raise WithsayError("unsupported", _UNBOUND)
-    # A replay did nothing again, so no connector is called: the first call's pending list is not ours to redo.
-    settled = dict(raw) if raw.get("replayed") is True else (yield from _settle(raw, "apply", by))
+    again = resume or raw.get("replayed") is True
+    settled = yield from (_resend(raw, by) if again else _settle(raw, "apply", by))
     mode = "local" if digest is None else "bound"
     return parse(lambda r: _applied(r, "no connector was given for this channel", mode), settled)
 
@@ -678,6 +813,19 @@ def _restore_flow(
     return parse(lambda r: _restored(r, why), settled)
 
 
+def _reconcile_flow(
+    id: str,
+    connectors: Sequence[Connector],
+    declare: Mapping[int, str] | None,
+    declared_by: Mapping[str, str] | None,
+) -> _Flow[Reconciled]:
+    by = _by_channel(connectors)
+    if "unlearn_reconcile" not in (yield _Caps()):
+        raise WithsayError("unsupported", "this daemon cannot reconcile an unknown outcome")
+    raw = yield from _reconcile(id, by, declare, declared_by)
+    return parse(_reconciled, raw)
+
+
 def _delivery(raw: dict[str, Any]) -> DeliveryReport:
     return DeliveryReport(
         receipt=str(raw["receipt"]), index=int(raw["index"]), reply=str(raw["reply"]), outcome=str(raw["outcome"]),
@@ -741,6 +889,7 @@ def apply(
     operation_id: str | None = None,
     bound: bool = True,
     approval: Mapping[str, str] | None = None,
+    resume: bool = False,
 ) -> Applied:
     """`plan` is a `Plan` or a draft id.
 
@@ -750,11 +899,33 @@ def apply(
     Raises `WithsayError("unsupported")` before sending anything when a bound apply is asked of a daemon whose plan
     reply did not say `binds_digest`.
 
+    `resume=True` finishes the withholding this draft already became. It, and a retry of an `operation_id`, settle the
+    actions still pending: each is first read back (`reconcile`), so one already written is not written again and one
+    edited since is left alone. Run one call per `operation_id` at a time: nothing locks a replay against a first call
+    that is still dispatching.
+
     `approval` is `{"approver": ..., "policy_version": ..., "expires_at": <RFC 3339 time with an offset>}`. It is a
     declaration by the caller: the daemon does not authenticate it, records it as declared by the caller, and refuses
     an `expires_at` in the past (`invalid_state`, nothing applied). It is not an authorisation.
     """
-    return _drive(client, _apply_flow(plan, connectors, operation_id, bound, approval))
+    return _drive(client, _apply_flow(plan, connectors, operation_id, bound, approval, resume))
+
+
+def reconcile(
+    client: Client,
+    id: str,
+    connectors: Sequence[Connector] = (),
+    *,
+    declare: Mapping[int, str] | None = None,
+    declared_by: Mapping[str, str] | None = None,
+) -> Reconciled:
+    """Settle the actions of unknown outcome (§21.1): each connector's `read` says what the store holds, the daemon
+    decides, and only what it sends back is dispatched. `declare` (`{n: "applied" | "not_applied" | "restored" |
+    "not_restored"}`) with `declared_by` (`{"operator", "note"}`) settles one no read-back can. An action that was
+    never reported is not `unknown`: retry `apply` or `resume` it. `WithsayError("unsupported")` on a daemon without
+    `unlearn_reconcile`.
+    """
+    return _drive(client, _reconcile_flow(id, connectors, declare, declared_by))
 
 
 def verify(
@@ -863,8 +1034,20 @@ async def aapply(
     operation_id: str | None = None,
     bound: bool = True,
     approval: Mapping[str, str] | None = None,
+    resume: bool = False,
 ) -> Applied:
-    return await _adrive(client, _apply_flow(plan, connectors, operation_id, bound, approval))
+    return await _adrive(client, _apply_flow(plan, connectors, operation_id, bound, approval, resume))
+
+
+async def areconcile(
+    client: AsyncClient,
+    id: str,
+    connectors: Sequence[Connector] = (),
+    *,
+    declare: Mapping[int, str] | None = None,
+    declared_by: Mapping[str, str] | None = None,
+) -> Reconciled:
+    return await _adrive(client, _reconcile_flow(id, connectors, declare, declared_by))
 
 
 async def averify(

@@ -96,13 +96,16 @@ def test_restore_of_a_deleted_item_never_overwrites_a_key_that_reappears(
         barrier.arm(NS, "k1", write)
     out = c.restore(pending("delete"), ORIGINAL)
     late = when == "between-read-and-write"
-    assert (out.state, out.why) == ("not_restored", CONFLICT if late else "the key exists again")
+    if not late and value == OLD:  # it already holds the original: restored, with no write (§21.1)
+        assert (out.state, out.why) == ("restored", None)
+    else:
+        assert (out.state, out.why) == ("not_restored", CONFLICT if late else "the key exists again")
     assert expected == ([None] if late else [])
     assert barrier.inner.data[KEY].value == value and barrier.direct == []
 
 
 @pytest.mark.parametrize(("op", "act"), [("remove", "delete"), ("restore", "placeholder"), ("restore", "delete")])
-def test_a_conditional_write_that_raises_fails_without_a_fallback_write(
+def test_a_conditional_write_that_raises_is_unknown_without_a_fallback_write(
     barrier: BarrierStore, stubbed: Client, op: str, act: str
 ) -> None:
     good = conn(barrier, stubbed)
@@ -112,7 +115,7 @@ def test_a_conditional_write_that_raises_fails_without_a_fallback_write(
     before = copy.deepcopy(barrier.inner.data.get(KEY))
     good._cas = broken
     out = run(good, op, act)
-    assert (out.state, out.why) == ("failed", "store is read-only")
+    assert (out.state, out.why) == ("unknown", "store is read-only")  # it may have landed (§21.1)
     assert barrier.inner.data.get(KEY) == before and barrier.direct == []
 
 
@@ -181,7 +184,7 @@ def test_today_restore_writes_into_an_item_recreated_with_the_placeholder_before
     assert barrier.inner.data[KEY].value == {"text": FACT, "source": "another record"}
 
 
-def test_today_a_recreate_right_after_a_conditional_delete_reports_failed(
+def test_today_a_recreate_right_after_a_conditional_delete_reports_unknown(
     barrier: BarrierStore, stubbed: Client
 ) -> None:
     def cas(namespace: tuple[str, ...], key: str, seen: Any, value: dict[str, Any] | None, index: Any) -> bool:
@@ -193,7 +196,7 @@ def test_today_a_recreate_right_after_a_conditional_delete_reports_failed(
                                 compare_and_set=cas)  # fmt: skip
     c.locate()
     out = c.remove(pending("delete"))
-    assert (out.state, out.why) == ("failed", "the item is still there after delete")  # the delete did apply
+    assert (out.state, out.why) == ("unknown", "the item is still there after delete")  # the delete did apply
     assert barrier.inner.data[KEY].value == NEWER
 
 

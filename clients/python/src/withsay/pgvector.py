@@ -117,7 +117,7 @@ from ._strike import (
 )
 from .client import Client
 from .revocation import retrieval_route
-from .unlearn import Item, Original, Outcome, Pending, Scan
+from .unlearn import Item, Original, Outcome, Pending, Read, Scan
 
 TESTED_WITH = "DB-API 2.0, %s placeholders (psycopg 3, psycopg2); not run against PostgreSQL"
 PAGE_SIZE = 500
@@ -244,7 +244,7 @@ class PgvectorConnector:
             if r.meta is None:  # known before any write, so reported in a dry run too
                 skipped: str | None = "metadata"
             else:
-                skipped = self._update(r, after, struck_meta(r.meta, r.text, found)) if apply else None
+                skipped = self._try_update(r, after, struck_meta(r.meta, r.text, found)) if apply else None
             changes.append(Change(str(r.raw_id), e.erratum_id, e.receipt, r.text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = one_per_item(self.client) if changes else None
@@ -271,7 +271,7 @@ class PgvectorConnector:
             if u.state == "changed":
                 changes.append(Change(str(r.raw_id), eid, receipt, r.text, r.text, False, "changed", note))
                 continue
-            skipped = self._update(r, u.text, {**meta, **u.flags})
+            skipped = self._try_update(r, u.text, {**meta, **u.flags})
             changes.append(Change(str(r.raw_id), eid, receipt, r.text, u.text, skipped is None, skipped, note))
         return Report(tuple(changes), scanned, complete)
 
@@ -363,32 +363,46 @@ class PgvectorConnector:
         if seen is None:
             return Outcome("skipped", why="the row was not in the last locate")
         ph = str(action.placeholder)
-        try:
+        try:  # before the first write: an error here means nothing changed
             now = self._get(seen.raw_id)
-            if now is None or now.text != seen.text:
-                return Outcome("skipped", why="changed")
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        if now is None or now.text != seen.text:
+            return Outcome("skipped", why="changed")
+        try:  # from the write on, the outcome may be unknown (unlearn.md §21.1)
             if action.act == "delete":
                 reason = self._delete(seen)
             elif seen.meta is None:
                 return Outcome("skipped", why="metadata")
             else:
-                meta = {**seen.meta, META_WITHHELD: tag_of(ph)}
-                reason = self._update(seen, ph, meta, vector=None)
-                if reason not in (None, "changed") and seen.vector is not None:  # NULL refused: zeros, same length
-                    reason = self._update(seen, ph, meta, vector=_zeros(seen.vector))
+                reason = self._blank(seen, ph, {**seen.meta, META_WITHHELD: tag_of(ph)})
             if reason is not None:
                 return Outcome("skipped" if reason == "changed" else "failed", why=reason)
             back = self._get(seen.raw_id)
         except Exception as e:
-            self.conn.rollback()
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         if action.act == "delete":
-            return Outcome("failed", why="the row is still there after delete") if back else Outcome("applied")
+            return Outcome("unknown", why="the row is still there after delete") if back else Outcome("applied")
         return Outcome("applied", readback=back.text if back else None)
+
+    def _blank(self, row: _Row, ph: str, meta: dict[str, Any]) -> str | None:
+        """The placeholder write, with the vector set to NULL, or to zeros of the same length when NULL is refused."""
+        try:
+            reason = self._update(row, ph, meta, vector=None)
+        except Exception as first:
+            # A refused NULL is rolled back, so the second statement matches. It matches nothing if the first one did
+            # land, and then the first error stands.
+            if row.vector is None or self._update(row, ph, meta, vector=_zeros(row.vector)) is not None:
+                raise first
+            return None
+        if reason in (None, "changed") or row.vector is None:
+            return reason
+        return self._update(row, ph, meta, vector=_zeros(row.vector))
 
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put the row back (text, metadata and, with `vector_column`, the vector), only if it still holds the
-        placeholder; a deleted row is INSERTed again under its id."""
+        placeholder; a deleted row is INSERTed again under its id. A row that already holds the original (an earlier
+        call wrote it and was not reported) is `restored` without a write."""
         before = {k: v for k, v in original.metadata.items() if k != META_VECTOR}
         meta = before
         vector = original.vector if original.vector is not None else original.metadata.get(META_VECTOR)
@@ -397,29 +411,47 @@ class PgvectorConnector:
             now = self._get(raw_id)
             if action.act == "delete":
                 if now is not None:
-                    return Outcome("not_restored", why="the id exists again")
+                    if now.text != original.text or now.meta != before:
+                        return Outcome("not_restored", why="the id exists again")
+                    return Outcome("restored", readback=now.text)
                 values: dict[str, Any] = {
                     self.id_column: raw_id, self.text_column: original.text,
                     self.metadata_column: self.to_json(meta), **self.where,
                 }  # fmt: skip
                 if self.vector_column is not None:
                     values[self.vector_column] = vector
+            else:
+                if now is not None and now.text == original.text and META_WITHHELD not in (now.meta or {}):
+                    return Outcome("restored", readback=now.text)
+                tag = None if now is None or now.meta is None else now.meta.get(META_WITHHELD)
+                if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
+                    why_not = "changed since it was withheld" if now else "the row is absent"
+                    return Outcome("not_restored", why=why_not)
+                meta, kept = restore_meta(now.meta or {}, before)  # `remove` changed only the text and the flag
+        except Exception as e:
+            return Outcome("not_restored", why=why(e))
+        try:
+            if action.act == "delete":
                 self._insert(values)
                 back = self._get(raw_id)
-                note = None if self._vec is not None else "no vector_column: the row came back without its vector"
-                return Outcome("restored", readback=back.text if back else None, why=note)
-            tag = None if now is None or now.meta is None else now.meta.get(META_WITHHELD)
-            if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
-                return Outcome("not_restored", why="changed since it was withheld" if now else "the row is absent")
-            meta, kept = restore_meta(now.meta or {}, before)  # `remove` changed only the text and the flag
-            reason = self._update(now, original.text, meta, vector=vector)
-            if reason is not None:
-                return Outcome("not_restored" if reason == "changed" else "failed", why=reason)
-            back = self._get(raw_id)
+                kept = None if self._vec is not None else "no vector_column: the row came back without its vector"
+            else:
+                assert now is not None
+                reason = self._update(now, original.text, meta, vector=vector)
+                if reason is not None:
+                    return Outcome("not_restored", why=reason)
+                back = self._get(raw_id)
         except Exception as e:
-            self.conn.rollback()
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         return Outcome("restored", readback=back.text if back else None, why=kept)
+
+    def read(self, action: Pending) -> Read | None:
+        """What the table holds under the locator's id now, for `reconcile`; None when more than one row matches."""
+        raw_id = self._located[action.locator].raw_id if action.locator in self._located else action.locator
+        rows = self._fetch(raw_id)
+        if len(rows) > 1:
+            return None
+        return Read(True, rows[0][1] if isinstance(rows[0][1], str) else None) if rows else Read(False)
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from the caller's `search`; `complete` is never set. There is no default: a table has no
@@ -442,6 +474,10 @@ class PgvectorConnector:
 
     def _get(self, raw_id: Any) -> _Row | None:
         """The row with this id in the scope, or None."""
+        rows = self._fetch(raw_id)
+        return _row(rows[0]) if len(rows) == 1 else None
+
+    def _fetch(self, raw_id: Any) -> list[Any]:
         sql = f"SELECT {self._columns()} FROM {self._table} WHERE {self._id} = %s"
         sql += "".join(f" AND {c}" for c in self._where)
         try:
@@ -452,7 +488,7 @@ class PgvectorConnector:
         except Exception:
             self.conn.rollback()
             raise
-        return _row(rows[0]) if len(rows) == 1 else None
+        return rows
 
     def _unchanged(self, row: _Row) -> tuple[str, list[Any]]:
         """The WHERE of a write to `row`: its id and scope, and its text, metadata and vector still as read."""
@@ -472,33 +508,15 @@ class PgvectorConnector:
 
     def _delete(self, row: _Row) -> str | None:
         """DELETE compare-and-set on the row as it was read; why it was not deleted, or None."""
-        try:
-            where, params = self._unchanged(row)
-            cur = self.conn.cursor()
-            cur.execute(f"DELETE FROM {self._table} WHERE {where}", params)
-            if cur.rowcount != 1:
-                self.conn.rollback()
-                return "changed" if cur.rowcount == 0 else f"{cur.rowcount} rows matched; rolled back"
-            self.conn.commit()
-        except Exception as e:
-            self.conn.rollback()
-            return why(e)
-        return None
+        where, params = self._unchanged(row)
+        return self._cas(f"DELETE FROM {self._table} WHERE {where}", params)
 
-    def _columns(self) -> str:
-        vector = "" if self._vec is None else f", CAST({self._vec} AS text)"
-        return f"{self._id}, {self._text}, {self._meta}{vector}"
-
-    def _update(self, row: _Row, new: str, meta: dict[str, Any], vector: Any = _UNSET) -> str | None:
-        """Compare-and-set on the row as it was read, one commit per row; why it was not written, or None.
-        `vector` (a value, or None for NULL) is written too when given and the connector has a `vector_column`."""
-        with_vec = vector is not _UNSET and self._vec is not None
-        sql = f"UPDATE {self._table} SET {self._text} = %s, {self._meta} = %s"
-        sql += f", {self._vec} = %s" if with_vec else ""
+    def _cas(self, sql: str, params: list[Any]) -> str | None:
+        """One compare-and-set statement and its commit; why it was rolled back, or None. A driver error is raised
+        (after a rollback): the statement may have landed."""
         try:
-            where, params = self._unchanged(row)
             cur = self.conn.cursor()
-            cur.execute(f"{sql} WHERE {where}", [new, self.to_json(meta), *([vector] if with_vec else []), *params])
+            cur.execute(sql, params)
             if cur.rowcount != 1:  # 0: edited, deleted or moved out of scope since the scan; >1: id not unique
                 self.conn.rollback()
                 if cur.rowcount == 0:
@@ -507,10 +525,35 @@ class PgvectorConnector:
                     return "the driver did not report rowcount; rolled back, not written"
                 return f"{cur.rowcount} rows matched the id; rolled back, not written"
             self.conn.commit()
-        except Exception as e:
+        except Exception:
             self.conn.rollback()
-            return (str(e) or type(e).__name__)[:200]
+            raise
         return None
+
+    def _columns(self) -> str:
+        vector = "" if self._vec is None else f", CAST({self._vec} AS text)"
+        return f"{self._id}, {self._text}, {self._meta}{vector}"
+
+    def _update(self, row: _Row, new: str, meta: dict[str, Any], vector: Any = _UNSET) -> str | None:
+        """Compare-and-set on the row as it was read, one commit per row; why it was not written, or None.
+        `vector` (a value, or None for NULL) is written too when given and the connector has a `vector_column`.
+        Raises what `_cas` raises."""
+        with_vec = vector is not _UNSET and self._vec is not None
+        sql = f"UPDATE {self._table} SET {self._text} = %s, {self._meta} = %s"
+        sql += f", {self._vec} = %s" if with_vec else ""
+        try:
+            where, params = self._unchanged(row)
+            args = [new, self.to_json(meta), *([vector] if with_vec else []), *params]
+        except Exception as e:  # nothing was sent
+            return why(e)
+        return self._cas(f"{sql} WHERE {where}", args)
+
+    def _try_update(self, row: _Row, new: str, meta: dict[str, Any]) -> str | None:
+        """`_update` for `strike` and `undo`, which report a driver error as `skipped`."""
+        try:
+            return self._update(row, new, meta)
+        except Exception as e:
+            return why(e)
 
 
 def _row(raw: Any) -> _Row | None:

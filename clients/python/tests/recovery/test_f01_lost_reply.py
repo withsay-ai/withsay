@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from withsay import Client, WithsayError, unlearn
+from withsay import Client, WithsayError
 from withsay.langgraph_store import LangGraphStoreConnector
 from withsay.testing import Daemon
-from withsay.unlearn import Outcome, Pending, Subject, apply, plan, restore, show
+from withsay.unlearn import Outcome, Pending, Subject, apply, plan, reconcile, restore, show
 
 NS = ("memories", "u1")
 FACT = "Per the memo we apply the 15% loyalty discount for Globex to this renewal."
@@ -22,6 +22,8 @@ def _sequence(store: Any, client: Client, daemon: Daemon, *, lose_reply: bool) -
 
     Nothing here asserts the behaviour under test: a broken premise is `pytest.fail`, never an expected failure.
     """
+    if "unlearn_reconcile" not in client.capabilities():
+        pytest.skip("this daemon has no unlearn_reconcile (unlearn.md §21.1)")
     store.put(NS, "k1", VALUE)
     c = LangGraphStoreConnector(store, namespace=NS, text_key="data.text", session=None, client=client)
     real = c.remove
@@ -55,9 +57,8 @@ def _sequence(store: Any, client: Client, daemon: Daemon, *, lose_reply: bool) -
     seen["replay"] = look(
         "apply again", (again.status, again.replayed, [e["n"] for e in again.raw.get("pending") or ()])
     )
-    reconcile = getattr(unlearn, "reconcile", None)  # §21.1: absent today; settles an unknown outcome
-    if lose_reply and reconcile is not None:
-        reconcile(client, first.id, [c])
+    if lose_reply:
+        reconcile(client, first.id, [c])  # §21.1: settles the unknown outcome
     try:
         restored: Any = restore(client, first.id, [c]).status
     except WithsayError as e:
@@ -77,7 +78,6 @@ def _trace(seen: dict[str, Any]) -> str:
     return "\n" + "\n".join(str(seen[k]) for k in ("apply", "replay", "restore"))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F01, framework review p.6")
 def test_a_lost_reply_is_not_final_and_the_original_comes_back(store: Any, client: Client, daemon: Daemon) -> None:
     seen = _sequence(store, client, daemon, lose_reply=True)
     states = [state for _, state, _ in seen["apply"]["show"][1]]
@@ -94,9 +94,8 @@ def test_control_the_same_sequence_with_the_reply_delivered(store: Any, client: 
     assert store.get(NS, "k1").value == VALUE and len(seen["calls"]) == 1, _trace(seen)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F01, framework review p.6")
 def test_a_replay_of_a_completed_apply_hands_back_nothing_pending(store: Any, client: Client, daemon: Daemon) -> None:
-    """Found beside the control: today's replay returns the reply stored before the connector reported, so even a
-    successful apply lists its action as pending. §21.1: a replay returns the current pending."""
+    """Found beside the control: on core `ddb6a9a` a replay returns the reply stored before the connector reported, so
+    even a successful apply lists its action as pending. §21.1: a replay returns the current pending."""
     seen = _sequence(store, client, daemon, lose_reply=False)
     assert seen["replay"]["result"][1:] == (True, []), _trace(seen)  # (replayed, pending)

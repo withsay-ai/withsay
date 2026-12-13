@@ -228,7 +228,7 @@ def test_a_restore_of_a_deleted_row_never_overwrites_an_id_inserted_meanwhile(db
     assert c.remove(pending(c, "r1", "delete")).state == "applied"
     c.to_json = hooked(lambda: db.seed("r1", "a newer note", NEW_META))  # after restore saw no row
     out = c.restore(pending(c, "r1", "delete"), originals["r1"])
-    assert out.state == "failed" and "duplicate key" in str(out.why)
+    assert out.state == "unknown" and "duplicate key" in str(out.why)  # raised by the write (§21.1)
     assert db.row("r1") == ("a newer note", NEW_META)
     assert state(c.restore(pending(c, "r1", "delete"), originals["r1"])) == ("not_restored", "the id exists again")
 

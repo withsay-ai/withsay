@@ -94,7 +94,7 @@ from ._strike import (
 )
 from .client import Client
 from .revocation import retrieval_route
-from .unlearn import Item, Original, Outcome, Pending, Scan
+from .unlearn import Item, Original, Outcome, Pending, Read, Scan
 
 TESTED_WITH = "langgraph-checkpoint 4.3.2"
 PAGE_SIZE = 100  # search page size; the store's default (10) is never relied on
@@ -298,51 +298,65 @@ class LangGraphStoreConnector:
         seen = self._located.get(action.locator)
         if seen is None:
             return Outcome("skipped", why="the item was not in the last locate")
-        try:
+        try:  # before the first write: an error here means nothing changed
             now = self.store.get(seen.namespace, seen.key)
             if now is None or now.value != seen.value:
                 return Outcome("skipped", why="changed")
-            if action.act == "delete":
-                if not self._write(seen.namespace, seen.key, seen.raw, None):
-                    return Outcome("skipped", why=_CONFLICT)
-                if self.store.get(seen.namespace, seen.key) is not None:
-                    return Outcome("failed", why="the item is still there after delete")
-                return Outcome("applied")
-            value = {**self._with_text(seen.value, str(action.placeholder)), META_WITHHELD: tag_of(action.placeholder)}
+            value = None
+            if action.act != "delete":
+                value = self._with_text(seen.value, str(action.placeholder))
+                value[META_WITHHELD] = tag_of(action.placeholder)
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        try:  # from the write on, the outcome may be unknown (unlearn.md §21.1)
             if not self._write(seen.namespace, seen.key, seen.raw, value):
                 return Outcome("skipped", why=_CONFLICT)
             back = self.store.get(seen.namespace, seen.key)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
+        if value is None and back is not None:
+            return Outcome("unknown", why="the item is still there after delete")
         return Outcome("applied", readback=None if back is None else self._text(back.value))
 
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put the exact earlier value back, only if the item still holds the placeholder (a deleted item is
-        `put` again under the same key)."""
+        `put` again under the same key). An item that already holds it (an earlier call wrote and was not reported)
+        is `restored` without a write."""
         if self._refuse_writes:
             return Outcome("not_restored", why=_NO_CONDITIONAL)
         try:
             ns, key = _unloc(action.locator)
             now = self.store.get(ns, key)
             if action.act == "delete":
+                value, kept = self._with_text(dict(original.metadata), original.text), None
                 if now is not None:
-                    return Outcome("not_restored", why="the key exists again")
+                    if now.value != value:
+                        return Outcome("not_restored", why="the key exists again")
+                    return Outcome("restored", readback=original.text)
             else:
+                if now is not None and META_WITHHELD not in now.value and self._text(now.value) == original.text:
+                    return Outcome("restored", readback=original.text)
                 tag = None if now is None else now.value.get(META_WITHHELD)
                 if now is None or self._text(now.value) != placeholder_of(tag):
                     return Outcome("not_restored", why="changed since it was withheld" if now else "the item is absent")
                 if action.placeholder not in (None, placeholder_of(tag)):
                     return Outcome("not_restored", why="changed since it was withheld")
-            if action.act == "delete":
-                value, kept = self._with_text(dict(original.metadata), original.text), None
-            else:  # `remove` changed only the text and the flag: any other difference is an edit made during the hold
+                # `remove` changed only the text and the flag: any other difference is an edit made during the hold
                 value, kept = restore_meta(self._with_text(now.value, original.text), original.metadata)
+        except Exception as e:
+            return Outcome("not_restored", why=why(e))
+        try:
             if not self._write(ns, key, now, value):  # `now` is None for a deleted item: the key must be absent
                 return Outcome("not_restored", why=_CONFLICT)
             back = self.store.get(ns, key)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         return Outcome("restored", readback=None if back is None else self._text(back.value), why=kept)
+
+    def read(self, action: Pending) -> Read:
+        """What the store holds at the locator now, for `reconcile`."""
+        now = self.store.get(*_unloc(action.locator))
+        return Read(False) if now is None else Read(True, self._text(now.value))
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""

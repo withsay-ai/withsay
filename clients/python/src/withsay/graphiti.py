@@ -90,7 +90,7 @@ from ._strike import (
 )
 from .client import AsyncClient, fail_open
 from .revocation import retrieval_route
-from .unlearn import Item, Original, Outcome, Pending, Scan
+from .unlearn import Item, Original, Outcome, Pending, Read, Scan
 
 TESTED_WITH = "fakes of graphiti-core 0.32.1 (read from source)"
 PAGE_SIZE = 100  # get_by_group_ids page size
@@ -159,7 +159,7 @@ class GraphitiConnector:
                 continue
             e = found[0]
             after = struck_text(text, found)
-            skipped = await self._write(edge, after, struck_meta(meta, text, found)) if apply else None
+            skipped = await self._try_write(edge, after, struck_meta(meta, text, found)) if apply else None
             changes.append(Change(str(edge.uuid), e.erratum_id, e.receipt, text, after, apply and skipped is None,
                                   skipped))  # fmt: skip
         note = await self._one() if changes else None
@@ -184,7 +184,7 @@ class GraphitiConnector:
             if u.state == "changed":
                 changes.append(Change(str(edge.uuid), eid, receipt, text, text, False, "changed", note))
                 continue
-            skipped = await self._write(edge, u.text, {**meta, **u.flags})
+            skipped = await self._try_write(edge, u.text, {**meta, **u.flags})
             changes.append(Change(str(edge.uuid), eid, receipt, text, u.text, skipped is None, skipped, note))
         return Report(tuple(changes), scanned, complete)
 
@@ -252,23 +252,27 @@ class GraphitiConnector:
         fact = self._located.get(action.locator)
         if fact is None:
             return Outcome("skipped", why="the edge was not in the last locate")
-        try:
+        try:  # before the save: an error here means nothing changed
             edge = await self._edge(action.locator)
-            if edge is None or edge.fact != fact:
-                return Outcome("skipped", why="changed")
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        if edge is None or edge.fact != fact:
+            return Outcome("skipped", why="changed")
+        try:  # `_write` raises from the save on: the outcome may be unknown (unlearn.md §21.1)
             meta = {**_attrs(edge), META_WITHHELD: tag_of(action.placeholder)}
             reason = await self._write(edge, str(action.placeholder), meta)
             if reason is not None:
                 return Outcome("skipped" if reason == "changed" else "failed", why=reason)
             back = await self._edge(action.locator)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         return Outcome("applied", readback=back.fact if back else None)
 
     async def restore(self, action: Pending, original: Original) -> Outcome:
         """Write the original fact back with the edge's current attributes minus `withsay_withheld`, and re-embed,
         only if the edge still holds the placeholder. `remove` changed only the fact and that attribute, so any other
-        difference from `original.metadata` is an edit made during the hold: it is kept and the outcome names it."""
+        difference from `original.metadata` is an edit made during the hold: it is kept and the outcome names it.
+        An edge that already holds the original (an earlier call saved and was not reported) is `restored` as is."""
         if action.act != "placeholder":
             return Outcome("not_restored", why=f"this store does not offer {action.act}")
         try:
@@ -276,16 +280,26 @@ class GraphitiConnector:
             if edge is None:
                 return Outcome("not_restored", why="the edge is absent")
             tag = _attrs(edge).get(META_WITHHELD)
+            if edge.fact == original.text and tag is None:
+                return Outcome("restored", readback=edge.fact)
             if edge.fact != placeholder_of(tag) or action.placeholder not in (None, edge.fact):
                 return Outcome("not_restored", why="changed since it was withheld")
             meta, kept = restore_meta(_attrs(edge), original.metadata)
+        except Exception as e:
+            return Outcome("not_restored", why=why(e))
+        try:
             reason = await self._write(edge, original.text, meta)
             if reason is not None:
-                return Outcome("not_restored" if reason == "changed" else "failed", why=reason)
+                return Outcome("not_restored", why=reason)
             back = await self._edge(action.locator)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         return Outcome("restored", readback=back.fact if back else None, why=kept)
+
+    async def read(self, action: Pending) -> Read:
+        """What the graph holds under the locator's uuid now, for `areconcile`."""
+        edge = await self._edge(action.locator)
+        return Read(False) if edge is None else Read(True, edge.fact)
 
     async def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
@@ -327,7 +341,8 @@ class GraphitiConnector:
 
     async def _write(self, edge: Any, text: str, meta: dict[str, Any]) -> str | None:
         """F38's route, nothing else assigned; `"changed"` when the edge moved since the scan; the error message
-        (≤ 200 chars) when it raises."""
+        (≤ 200 chars) when something before the save raises. An error from the save itself is raised: it may have
+        landed."""
         try:
             read = _fields(edge)
             edge.fact = text
@@ -338,10 +353,17 @@ class GraphitiConnector:
             now = list(await self.graphiti.edges.entity.get_by_uuids([edge.uuid]))
             if len(now) != 1 or _fields(now[0]) != read:
                 return "changed"
-            await edge.save(self.graphiti.driver)
         except Exception as e:
-            return (str(e) or type(e).__name__)[:200]
+            return why(e)
+        await edge.save(self.graphiti.driver)
         return None
+
+    async def _try_write(self, edge: Any, text: str, meta: dict[str, Any]) -> str | None:
+        """`_write` for `strike` and `undo`, which report a failed save as `skipped`."""
+        try:
+            return await self._write(edge, text, meta)
+        except Exception as e:
+            return why(e)
 
     async def _refuse(self, texts: Iterable[Any]) -> None:
         """`_strike.refuse` over `AsyncClient`: an erratum first, then withheld content; a non-`str` text is skipped.
