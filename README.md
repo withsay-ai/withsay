@@ -14,6 +14,9 @@ Withsay checks what an AI agent says it did against what actually happened:<br>i
 
 <a href="https://github.com/withsay-ai/withsay/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/withsay-ai/withsay/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-23408E"></a>
+<img alt="Rust 1.95+" src="https://img.shields.io/badge/Rust-1.95%2B-B7410E?logo=rust&logoColor=white">
+<img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+<img alt="TypeScript, Node 20+" src="https://img.shields.io/badge/TypeScript-Node_20%2B-3178C6?logo=typescript&logoColor=white">
 
 </div>
 
