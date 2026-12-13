@@ -6,6 +6,11 @@ Duck-typed over any `langgraph.store.base.BaseStore` through its sync methods (t
 is (`text_key`: a top-level key, or a dotted path through nested dicts); the four `withsay_*` flags are written at
 the top level of the value. An item matches when the daemon's `reasserts` finds an active erratum in its text.
 
+Versions (frameworks.md §20.1): `put` also sends the value's top-level `source_version`, so a write tagged with a
+withheld source is refused even when its text holds no marker. The match is by tag, across every namespace. A hold
+declared between the check and the write is not refused: under `on_incomplete="stop"` `put` checks again after the write
+and raises, naming the item that was written; under `"proceed"` it is not seen.
+
 Limits:
 0. While an item is struck, its value carries the original claim under `withsay_original` (F39 d): render
    `text_key` to the model, not the whole value, and give an indexed store an explicit field list so the flags
@@ -47,6 +52,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ._proto import WithsayError, WithsayIncomplete
 from ._strike import (
     META_ERRATUM,
     META_ORIGINAL,
@@ -67,12 +73,14 @@ from ._strike import (
     refuse,
     restore_meta,
     route_version,
+    stop_on_incomplete,
     struck_meta,
     struck_text,
     tag_of,
     undo_candidate,
     unsupported,
     version_of,
+    versions_of,
     why,
 )
 from .client import Client
@@ -209,14 +217,37 @@ class LangGraphStoreConnector:
 
     def put(self, namespace: tuple[str, ...], key: str, value: Any, *args: Any, **kwargs: Any) -> None:
         """`store.put(namespace, key, value, *args, **kwargs)`, refused with `WithsayStruck` when the text at
-        `text_key` re-asserts an erratum. The connector's `namespace` and `index` do not apply here.
+        `text_key` re-asserts an erratum or repeats withheld content, or the value's `source_version` is a withheld
+        tag. The connector's `namespace` and `index` do not apply here.
 
-        A daemon failure logs one warning per process and writes anyway, unless `strict`.
+        A daemon failure logs one warning per process and writes anyway, unless `strict`. Under
+        `on_incomplete="stop"` the value is checked again after the write; if a withholding became active in between,
+        `WithsayIncomplete` names the item, which stays written. Under `"proceed"` that window is not seen.
         """
         text = self._text(value)
         texts = [text] if text is not None else []
-        refuse(self.client, texts, self.session, strict=self.strict, on_incomplete=self.on_incomplete)
+        versions, malformed = versions_of(value)
+        stop = stop_on_incomplete(self.client, self.on_incomplete)
+        generation = refuse(
+            self.client, texts, self.session, strict=self.strict, on_incomplete="stop" if stop else "proceed",
+            versions=versions, malformed_version=malformed,
+        )  # fmt: skip
         self.store.put(namespace, key, value, *args, **kwargs)
+        if stop and generation is not None:
+            self._recheck(".".join(namespace) + "/" + key, texts, versions, generation)
+
+    def _recheck(self, item: str, texts: list[str], versions: Sequence[str], generation: int) -> None:
+        """Raise `WithsayIncomplete` if the active set moved during the write and now refuses it (§20.1)."""
+        try:
+            now = self.client.scan_detailed(
+                texts, session=self.session, record=False, site="write_back", versions=versions
+            )
+        except WithsayError as e:
+            raise WithsayIncomplete(f"the write could not be rechecked; {item} was written and needs review") from e
+        if now.generation != generation and (now.hits or now.version_hits or not now.complete):
+            raise WithsayIncomplete(
+                f"a withholding became active during this write; {item} was written and needs review"
+            )
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)
 

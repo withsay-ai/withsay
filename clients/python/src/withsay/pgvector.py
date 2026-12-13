@@ -103,6 +103,7 @@ from ._strike import (
     undo_candidate,
     unsupported,
     version_of,
+    versions_of,
     why,
 )
 from .client import Client
@@ -262,10 +263,19 @@ class PgvectorConnector:
 
     def insert(self, values: dict[str, Any]) -> None:
         """`INSERT INTO T (<keys>) VALUES (%s, …)` and commit, refused with `WithsayStruck` when the text column's value
-        re-asserts an erratum. The vector value is whatever the driver adapts; the connector does not look at it."""
+        re-asserts an erratum or repeats withheld content, or the metadata's `source_version` is a withheld tag. The
+        metadata is read from a dict, a JSON string or a driver wrapper with `.obj` or `.adapted`; anything else leaves
+        the check incomplete. The vector value is whatever the driver adapts; the connector does not look at it."""
         text = values.get(self.text_column)
-        if isinstance(text, str):
-            self.check(text)
+        raw = values.get(self.metadata_column)
+        meta = _meta(getattr(raw, "obj", getattr(raw, "adapted", raw)))  # psycopg 3 Jsonb, psycopg2 Json
+        versions, malformed = ((), True) if meta is None else versions_of(meta)
+        texts = [text] if isinstance(text, str) else []
+        if texts or versions or malformed:
+            refuse(
+                self.client, texts, self.session, strict=self.strict, on_incomplete=self.on_incomplete,
+                versions=versions, malformed_version=malformed,
+            )  # fmt: skip
         self._insert(values)
 
     def _insert(self, values: dict[str, Any]) -> None:

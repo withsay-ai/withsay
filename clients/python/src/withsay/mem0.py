@@ -63,6 +63,7 @@ from ._strike import (
     undo_candidate,
     unsupported,
     version_of,
+    versions_of,
     why,
 )
 from .client import Client
@@ -194,11 +195,16 @@ class Mem0Connector:
         return Mem0Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
 
     def add(self, messages: Any, **kwargs: Any) -> Any:
-        """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum.
+        """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum or
+        repeats withheld content, or `metadata["source_version"]` is a withheld tag.
 
         A daemon failure logs one warning per process and adds anyway, unless `strict`.
         """
-        refuse(self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete)
+        versions, malformed = versions_of(kwargs.get("metadata"))
+        refuse(
+            self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete,
+            versions=versions, malformed_version=malformed,
+        )  # fmt: skip
         return self.memory.add(messages, **kwargs)
 
     # -- withsay.unlearn connector interface (design unlearn.md §10.2)

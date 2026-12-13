@@ -31,6 +31,7 @@ META_CORRECTIONS = "withsay_corrections"  # [{"erratum_id", "receipt"}] in id or
 OnIncomplete = Literal["proceed", "stop"]
 LEGACY_NOTE = "correction line not checked: this daemon cannot return a withdrawn correction"
 ONE_NOTE = "this daemon returns one correction per item"
+MAX_VERSION_BYTES = 512  # what `unlearn_scan` accepts; one longer version fails the whole request
 
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
@@ -272,31 +273,45 @@ def refuse(
     *,
     strict: bool,
     on_incomplete: OnIncomplete | None = None,
-) -> None:
+    versions: Sequence[str] = (),
+    malformed_version: bool = False,
+) -> int | None:
     """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
-    withheld content (`unlearn_scan`). A daemon failure fails open (one warning per process) unless `strict`; a
-    daemon that predates withholdings (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that
-    did not run in full (a daemon error, `unknown_op` for the scan, a cut scan or any guard warning) and found
-    nothing raises `WithsayIncomplete` instead of letting the write go on. `on_incomplete=None` follows the daemon's
-    `health.profile`."""
+    withheld content or a source version in `versions` whose tag is withheld (`unlearn_scan`, frameworks.md §20.1);
+    else return the daemon's generation of the active set, if it sent one. A daemon without `version_guard` is sent no
+    version: that, `malformed_version` and a version over 512 bytes each leave the check incomplete.
+
+    A daemon failure fails open (one warning per process) unless `strict`; a daemon that predates withholdings
+    (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that did not run in full (a daemon error,
+    `unknown_op` for the scan, a cut scan or any guard warning) and found nothing raises `WithsayIncomplete` instead of
+    letting the write go on. `on_incomplete=None` follows the daemon's `health.profile`."""
     stop = stop_on_incomplete(client, on_incomplete)
     hit: Erratum | None = None
-    hits: Sequence[Hit] = ()
-    unresolved: list[str] = []
+    withheld: str | None = None
+    generation: int | None = None
     texts = list(texts)
+    unresolved = ["source_version is not a string"] if malformed_version else []
+    sent = [v for v in versions if len(v.encode("utf-8", "surrogatepass")) <= MAX_VERSION_BYTES]
+    if len(sent) < len(versions):
+        unresolved.append(f"source_version is longer than {MAX_VERSION_BYTES} bytes")
     try:
         for text in texts:
             if (hit := client.reasserts(text, session)) is not None:
                 break
-        if hit is None and texts:
-            try:
-                scan = client.scan_detailed(texts, session=session, site="write_back")  # a refused write: `write_back`
+        if hit is None and (texts or versions):
+            if sent and "version_guard" not in client.capabilities():
+                unresolved.append("the daemon cannot check source versions")
+                sent = []
+            try:  # a refused write is signed as `write_back`
+                scan = client.scan_detailed(texts, session=session, site="write_back", versions=sent)
             except WithsayError as e:
                 if e.code != "unknown_op":
                     raise
                 unresolved.append("the daemon cannot scan for withheld content")
             else:
-                hits = scan.hits
+                held = [h.id for h in scan.hits] + [h.id for h in scan.version_hits]
+                withheld = held[0] if held else None
+                generation = scan.generation
                 unresolved += ["guard scan was cut"] * scan.truncated + [f"guard warning: {w}" for w in scan.warnings]
     except WithsayError as e:
         if stop:
@@ -304,10 +319,20 @@ def refuse(
         fail_open(e, strict=strict)
     if hit is not None:
         raise WithsayStruck(hit)
-    if hits:
-        raise WithsayStruck(withheld_id=hits[0].id)
+    if withheld is not None:
+        raise WithsayStruck(withheld_id=withheld)
     if stop and unresolved:
         raise WithsayIncomplete("; ".join(unresolved))
+    return generation
+
+
+def versions_of(meta: Any) -> tuple[tuple[str, ...], bool]:
+    """What a guarded write sends to `refuse`: the `source_version` of `meta`, and whether the key is there but holds
+    something that is not a non-empty string."""
+    if not isinstance(meta, Mapping) or META_VERSION not in meta:
+        return (), False
+    v = meta[META_VERSION]
+    return ((v,), False) if isinstance(v, str) and v else ((), True)
 
 
 def version_of(meta: Mapping[str, Any]) -> str | None:
@@ -441,6 +466,7 @@ __all__ = [
     "undo_candidate",
     "unsupported",
     "version_of",
+    "versions_of",
     "why",
     "withheld_instruction",
     "withheld_sentence",

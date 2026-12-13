@@ -315,3 +315,88 @@ def test_route_version_sends_no_tag_for_a_held_placeholder() -> None:
     assert core.route_version({core.META_VERSION: tag}) == tag
     assert core.route_version({core.META_VERSION: tag, core.META_WITHHELD: "W-0001#1"}) is None
     assert core.route_version(None) is None
+
+
+# -- §20.1: source versions in `refuse` ------------------------------------------------------------------------------
+
+VERSION_HIT = {"hits": [], "version_hits": [{"version": 0, "id": "W-0042"}], "generation": 7, "reply": "refused"}
+CLEAN = {"hits": [], "generation": 7}
+
+
+@pytest.mark.parametrize(
+    ("meta", "expected"),
+    [
+        ({}, ((), False)),
+        ({"other": 1}, ((), False)),
+        (None, ((), False)),  # not a mapping: a LangGraph `put(value=None)` is a delete
+        ({"source_version": "doc@v1"}, (("doc@v1",), False)),
+        ({"source_version": ""}, ((), True)),
+        ({"source_version": 7}, ((), True)),
+        ({"source_version": None}, ((), True)),
+        ({"source_version": ["doc@v1"]}, ((), True)),
+    ],
+)
+def test_versions_of(meta: Any, expected: tuple[tuple[str, ...], bool]) -> None:
+    assert core.versions_of(meta) == expected
+
+
+def test_a_version_is_sent_with_the_capability_and_its_hit_is_refused_even_with_no_text() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.on("unlearn_scan", VERSION_HIT)
+        with pytest.raises(core.WithsayStruck) as hit:
+            core.refuse(c, [], "s1", strict=False, versions=("doc@v1",))
+        assert hit.value.withheld_id == "W-0042"
+        assert stub.ops("unlearn_scan") == [
+            {"texts": [], "session": "s1", "record": True, "site": "write_back", "versions": ["doc@v1"]}
+        ]
+
+
+def test_refuse_returns_the_generation_and_asks_nothing_new_when_there_is_no_version() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.on("unlearn_scan", CLEAN)
+        assert core.refuse(c, ["a"], None, strict=False, on_incomplete="stop") == 7
+        assert stub.ops("health") == []  # capabilities are read only for a write that carries a version
+        assert core.refuse(c, [], None, strict=False, on_incomplete="stop") is None
+        assert len(stub.ops("unlearn_scan")) == 1
+
+
+@pytest.mark.parametrize("texts", [["a"], []])
+def test_an_old_daemon_is_sent_no_version_and_only_stop_holds_the_write(texts: list[str]) -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.capabilities.remove("version_guard")
+        assert core.refuse(c, texts, None, strict=True, on_incomplete="proceed", versions=("doc@v1",)) is None
+        with pytest.raises(WithsayIncomplete, match="the daemon cannot check source versions"):
+            core.refuse(c, texts, None, strict=False, on_incomplete="stop", versions=("doc@v1",))
+        assert all("versions" not in p for p in stub.ops("unlearn_scan"))
+
+
+def test_a_malformed_version_holds_the_write_only_under_stop() -> None:
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        core.refuse(c, ["a"], None, strict=True, on_incomplete="proceed", malformed_version=True)
+        with pytest.raises(WithsayIncomplete, match="source_version is not a string"):
+            core.refuse(c, ["a"], None, strict=False, on_incomplete="stop", malformed_version=True)
+        with pytest.raises(WithsayIncomplete, match="source_version is not a string"):
+            core.refuse(c, [], None, strict=False, on_incomplete="stop", malformed_version=True)
+
+
+def test_a_version_the_daemon_would_reject_does_not_cost_the_text_check() -> None:
+    """Over 512 bytes the daemon answers `bad_request` for the whole scan, which would fail open (§20.1)."""
+    long = "é" * 257  # 514 bytes
+    with StubServer() as stub, Client(stub.endpoint) as c:
+        stub.on("unlearn_scan", {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 1]}]})
+        with pytest.raises(core.WithsayStruck):
+            core.refuse(c, ["repeats the memo"], None, strict=False, versions=(long,))
+        stub.on("unlearn_scan", CLEAN)
+        core.refuse(c, ["a"], None, strict=False, versions=(long,))
+        with pytest.raises(WithsayIncomplete, match="512 bytes"):
+            core.refuse(c, ["a"], None, strict=False, on_incomplete="stop", versions=(long,))
+        assert all("versions" not in p for p in stub.ops("unlearn_scan"))
+
+
+def test_a_versioned_write_with_the_daemon_down(tmp_path: Path) -> None:
+    down = Client(tmp_path / "serve.json")
+    core.refuse(down, [], None, strict=False, versions=("doc@v1",))  # default: fails open
+    with pytest.raises(WithsayUnavailable):
+        core.refuse(down, [], None, strict=True, versions=("doc@v1",))
+    with pytest.raises(WithsayIncomplete, match="check did not run"):
+        core.refuse(down, [], None, strict=False, on_incomplete="stop", versions=("doc@v1",))
