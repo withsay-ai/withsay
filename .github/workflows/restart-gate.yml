@@ -39,6 +39,9 @@ jobs:
         run: >
           cargo test -p withsay-cli --test restart_gate
           -- --ignored --nocapture
+      # Reconciling an interrupted apply or restore, and two holds on one item (unlearn.md §21.1, §21.2).
+      - name: Reconcile and overlap tests
+        run: cargo test -p withsay-cli --test unlearn_reconcile --test unlearn_overlap
       - name: Keep the directories of failing sequences
         if: failure()
         uses: actions/upload-artifact@v7
