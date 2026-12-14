@@ -30,7 +30,14 @@ Withsay checks what an AI agent says it did against what actually happened:<br>i
 
 ## Try it
 
-Needs Git and Rust 1.95 or newer. No API key.
+Needs Git. No API key. On macOS or Linux, install the [latest release](https://github.com/withsay-ai/withsay/releases/latest):
+
+```sh
+curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.0/install.sh
+sh install.sh --version v0.1.0 --prefix ~/.local
+```
+
+Or build from source with Rust 1.95 or newer:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
@@ -123,7 +130,7 @@ Take a record back out of what your agents can read: a retired price, an old cla
 
 - No model decides a verdict. Checks are fixed rules over recorded evidence.
 - It is built for agents that are mistaken, not agents trying to cheat. An agent with full shell access on the same machine can get around it.
-- This is pre-release software. You build it from source, and the CLI may change before v1.0. [Status and limits](REFERENCE.md#status)
+- This is pre-release software, and the CLI may change before v1.0. [Status and limits](REFERENCE.md#status)
 
 ## Contributing and license
 

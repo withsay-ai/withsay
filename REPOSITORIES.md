@@ -81,7 +81,7 @@ sh scripts/release/dry_run.sh --out "$dist"
 sh scripts/release/clean_install.sh "$dist"/withsay-dry-run-*.tar.gz "$dist"/*.whl "$dist"/*.tgz
 ```
 
-Before switching writers, rehearse going back. `ROOT` is a directory whose `.withsay` journal the old binary wrote, with its keys in `WITHSAY_KEY_DIR`; the script writes to copies only. While no release is published, the old binary is a build of the commit you would go back to.
+Before switching writers, rehearse going back. `ROOT` is a directory whose `.withsay` journal the old binary wrote, with its keys in `WITHSAY_KEY_DIR`; the script writes to copies only. The old binary is the last release, or a build of the commit you would go back to.
 
 ```sh
 WITHSAY_KEY_DIR=KEYS sh scripts/release/rollback_rehearsal.sh NEW_BINARY OLD_BINARY ROOT
@@ -96,6 +96,20 @@ python3 scripts/release/check_candidate.py --dist "$dist" --decision release-dec
 The gate is a consistency check, not an authorization: anyone who can set repository variables can pass it.
 
 A dry run uploads, signs and publishes nothing. What happens when a tag is pushed, and what must be set up before anything is signed or published, is written at the top of [`release.yml`](.github/workflows/release.yml). Only a maintainer pushes a tag.
+
+## Cut a release
+
+`main` changes only through pull requests with green checks, and a release is a `v*` tag on a commit of `main`.
+
+The tag is `v` plus the workspace version in `Cargo.toml`, following [SemVer](https://semver.org/). Before 1.0, a change that breaks the CLI, a client API or a format raises the minor number; anything else raises the patch number. The clients, the protocol and the formats keep their own labels, listed in `versions.policy.json`.
+
+1. In one pull request: set the new version (`Cargo.toml`, `versions.policy.json`, the label table), add its section to [CHANGELOG.md](CHANGELOG.md), set `previous_compatible_release` in `scripts/release/compatibility.json` to the last tag, update the version in the install commands, and pin the companion commits.
+2. Merge it and wait for `ci-ok` on the merge commit.
+3. `git tag -a vX.Y.Z -m vX.Y.Z <merge commit> && git push origin vX.Y.Z`. The Release workflow builds the files and creates the page. Its `gate` job stays failed until a release decision is recorded; nothing is signed or published to a registry without one.
+4. Tag the pinned commits of the companion repositories and create their releases, naming the core tag.
+5. Install from the new page with `install.sh` and run `withsay -V`.
+
+A published tag is never moved or deleted. A bad release gets a new patch version.
 
 ## Check and publish the site
 

@@ -2,12 +2,13 @@
 
 ## Supported versions
 
-withsay is pre-release software. Only the `main` branch is supported: fixes land there and are not backported.
+withsay is pre-release software. Fixes land on `main` and ship in the next release; they are not backported.
 
 | Version | Supported |
 | --- | --- |
 | `main` | yes |
-| anything else | no |
+| latest release | until the next release |
+| older releases | no |
 
 ## Reporting a vulnerability
 
