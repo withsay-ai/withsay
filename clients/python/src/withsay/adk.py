@@ -317,6 +317,7 @@ class WithsayPlugin(BasePlugin):
             )  # fmt: skip
         except WithsayError as e:
             fail_open(e, strict=self.strict)
+            _last.pop(session_key(self.scope, sid), None)  # an earlier result must not be read as this answer's
             return None
         _last[session_key(self.scope, sid)] = result = gated(result, self.withheld)
         key = (sid, turn, agent)

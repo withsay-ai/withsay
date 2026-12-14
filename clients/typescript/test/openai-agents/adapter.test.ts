@@ -241,6 +241,20 @@ test('daemon down: released with one warning; strict throws WithsayUnavailable u
   await assert.rejects(runVerified(a, 'go', { client, strict: true }), WithsayUnavailable);
 });
 
+test('a failed check drops the previous result of the session', async () => {
+  const s = await stub();
+  const sess = session();
+  const id = await sess.getSessionId();
+  const client = new RecordingClient({ endpoint: s.endpoint });
+  const { agent: a } = agent([[assistantMessage('I refunded order A-1.')], [assistantMessage('I refunded order A-2.')]], { instructions: 'static' });
+  await runVerified(a, 'go', { session: sess, client });
+  assert.ok(lastResult(id));
+  await s.close();
+  const res = await runVerified(a, 'again', { session: sess, client });
+  assert.equal(res.finalOutput, 'I refunded order A-2.'); // still released
+  assert.equal(lastResult(id), undefined);
+});
+
 test('prior session history makes the trace partial', async () => {
   const s = await stub();
   try {

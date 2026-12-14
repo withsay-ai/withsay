@@ -70,6 +70,17 @@ async def test_inline_send_back_against_stub(runner: Any, stub: StubServer) -> N
     assert result is not None and not result.contradicted
 
 
+async def test_failed_check_drops_the_previous_result(runner: Any) -> None:
+    with StubServer() as stub:
+        stub.on("witness", CLEAN)
+        client = RecordingClient(stub.endpoint)
+        await runner(finals("I refunded order A-1."), client, session="gone")
+        assert last_result("gone") is not None
+    outcome = await runner(finals("I refunded order A-2."), client, session="gone")
+    assert outcome.final == "I refunded order A-2." and outcome.raised is None  # still released
+    assert last_result("gone") is None
+
+
 async def test_exhausted_allow_releases_and_raise_raises(runner: Any, stub: StubServer) -> None:
     stub.on("witness", CONTRADICTED)
     allowed = await runner(finals("A", "B", "C"), RecordingClient(stub.endpoint))

@@ -195,6 +195,21 @@ def test_daemon_down_fails_open_once_and_strict_raises(model: Any) -> None:
         )  # fmt: skip
 
 
+def test_failed_check_drops_the_previous_result(model: Any) -> None:
+    mw = WithsayMiddleware(client=Client("/nonexistent/serve.json"), session="gone")
+    m = model(AIMessage(content="I refunded order A-1."), AIMessage(content="I refunded order A-2."))
+    a = agent(m, mw)
+    with StubServer() as stub:
+        stub.on("witness", result(None))
+        mw.client = Client(stub.endpoint)
+        a.invoke({"messages": [HumanMessage("go")]}, CFG)
+        assert mw.last_result("gone") is not None and mw.last_result() is mw.last_result("gone")
+    with capture_warnings():
+        out = a.invoke({"messages": [HumanMessage("again")]}, CFG)
+    assert out["messages"][-1].text == "I refunded order A-2."  # still released
+    assert mw.last_result("gone") is None and mw.last_result() is None
+
+
 def test_async_client_needs_ainvoke(stub: StubServer, model: Any) -> None:
     with pytest.raises(TypeError, match="ainvoke"):
         agent(model(AIMessage(content="a")), WithsayMiddleware(client=AsyncClient(stub.endpoint))).invoke(

@@ -251,6 +251,20 @@ test('daemon down: fails open once; strict throws WithsayUnavailable', async () 
   await assert.rejects(strict.invoke(go, CFG), (e) => cause(e) instanceof WithsayUnavailable);
 });
 
+test('a failed check drops the previous result of the session', async () => {
+  const s = await setup({ witness: () => VERIFIED }, { session: 'gone' });
+  const model = new ScriptedModel([new AIMessage('I refunded order A-1.'), new AIMessage('I refunded order A-2.')]);
+  const agent = createAgent({ model, tools: [], middleware: [s.middleware] });
+  await agent.invoke(go, CFG);
+  assert.ok(lastResult('gone'));
+  assert.equal(lastResult(), lastResult('gone'));
+  await s.stub.close();
+  const res = await agent.invoke(go, CFG);
+  assert.equal(res.messages.at(-1)!.text, 'I refunded order A-2.'); // still released
+  assert.deepEqual([lastResult('gone'), lastResult()], [undefined, undefined]);
+  await s.client.close();
+});
+
 describe('createDeepAgent', STUB_ONLY, () => {
   test('refused edit never touches the files; errata in every call', async () => {
     const s = await setup(planted());

@@ -277,6 +277,23 @@ describe('fail open', () => {
   });
 });
 
+describe('a failed check drops the previous result of the session', () => {
+  for (const strict of [false, true]) {
+    test(`strict: ${strict} (the SDK hands a strict hook's error to the CLI, not to the application)`, async () => {
+      const t = await setup({ witness: () => ({ ...CONTRADICTED, instruction: null }) }, { strict });
+      const s = session();
+      await fire(t.hooks, s.stop());
+      assert.ok(lastResult(s.id));
+      await t.stub.close();
+      const down = fire(t.hooks, s.stop('I refunded order A-2.', 'p2'));
+      if (strict) await assert.rejects(down, WithsayUnavailable);
+      else assert.deepEqual(await down, {}); // still released
+      assert.equal(lastResult(s.id), undefined);
+      await t.client.close();
+    });
+  }
+});
+
 describe('reportCompletionServer', () => {
   const mcp = new McpClient({ name: 'test', version: '0' });
   after(() => mcp.close());

@@ -228,6 +228,7 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
         );
         const r = raw && gateResult(raw, opts.withheld);
         if (raw) results.set(key(sid), (latest = raw));
+        else (results.delete(key(sid)), (latest = undefined)); // an earlier result must not be read as this answer's
         const stop = !!raw && raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
         const why = stop && raw ? raw.unresolved.join('; ') : '';
         const instruction = r?.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);

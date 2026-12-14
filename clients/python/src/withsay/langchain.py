@@ -405,6 +405,9 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         if result is not None:
             result = gated(result, self.withheld)
             self._last[session_key(self.scope, sid)] = self._latest = result
+        else:  # no check of this answer: an earlier result must not be read as its result
+            self._last.pop(session_key(self.scope, sid), None)
+            self._latest = None
         why = "; ".join(result.unresolved) if result is not None and stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = None if result is None else result.instruction or (held if why else None)

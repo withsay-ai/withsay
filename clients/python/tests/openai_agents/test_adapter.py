@@ -193,6 +193,21 @@ async def test_daemon_down_fails_open_or_raises_when_strict(tmp_path: Any) -> No
         await run_verified(b, "go", client=absent, strict=True, run_config=OFFLINE)
 
 
+async def test_failed_check_drops_the_previous_result() -> None:
+    session = SQLiteSession(sid())
+    a, _ = agent([assistant_message("I refunded order A-1.")], [assistant_message("I refunded order A-2.")],
+                 instructions="static")  # fmt: skip
+    with StubServer() as stub:
+        stub.on("witness", reply(None))
+        client = RecordingClient(stub.endpoint)
+        await run_verified(a, "go", session=session, client=client, run_config=OFFLINE)
+        assert last_result(session.session_id) is not None
+    with capture_warnings():
+        out = await run_verified(a, "again", session=session, client=client, run_config=OFFLINE)
+    assert out.final_output == "I refunded order A-2."  # still released
+    assert last_result(session.session_id) is None
+
+
 async def test_server_managed_conversation_refused() -> None:
     a, _ = agent([assistant_message("x")])
     for kw in ({"conversation_id": "conv_1"}, {"previous_response_id": "resp_1"}, {"auto_previous_response_id": True}):
