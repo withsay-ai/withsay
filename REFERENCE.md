@@ -58,7 +58,7 @@ A call that names another order is not a match, and the claim is not `VERIFIED`.
 
 ## Status
 
-This is pre-release software. The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI.
+This is an early release (0.x). The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 
 A recursive clone includes the [examples](https://github.com/withsay-ai/withsay-examples), [documentation](https://github.com/withsay-ai/withsay-docs) and [benchmark tools](https://github.com/withsay-ai/withsay-bench). For an existing clone, run `git submodule update --init --recursive` after pulling. See the [repository guide](REPOSITORIES.md) for details.
 
-The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
+[Releases](https://github.com/withsay-ai/withsay/releases) carry the `withsay` binary for macOS and Linux, installed and checked against `SHA256SUMS` with `install.sh --version v0.1.0`, plus the Python wheel and the TypeScript archive. Release files are not signed and there is no Windows binary. Nothing is on crates.io, PyPI or npm. To build from the repository you need Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git

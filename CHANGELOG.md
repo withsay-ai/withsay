@@ -5,7 +5,7 @@ does not release. Version rules are in [REPOSITORIES.md](REPOSITORIES.md#cut-a-r
 
 ## 0.1.0 (2026-12-13)
 
-First tagged release. Pre-release software: the CLI, the client APIs and the formats may change before 1.0.
+First release, early (0.x): the CLI, the client APIs and the formats may change before 1.0.
 
 ### What is in it
 

@@ -130,7 +130,7 @@ Take a record back out of what your agents can read: a retired price, an old cla
 
 - No model decides a verdict. Checks are fixed rules over recorded evidence.
 - It is built for agents that are mistaken, not agents trying to cheat. An agent with full shell access on the same machine can get around it.
-- This is pre-release software, and the CLI may change before v1.0. [Status and limits](REFERENCE.md#status)
+- This is an early release (0.x): the CLI, the client APIs and the formats may change before v1.0. [Status and limits](REFERENCE.md#status)
 
 ## Contributing and license
 

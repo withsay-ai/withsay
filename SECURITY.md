@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-withsay is pre-release software. Fixes land on `main` and ship in the next release; they are not backported.
+withsay is an early release (0.x). Fixes land on `main` and ship in the next release; they are not backported.
 
 | Version | Supported |
 | --- | --- |
