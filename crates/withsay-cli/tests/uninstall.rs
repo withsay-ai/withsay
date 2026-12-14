@@ -194,3 +194,44 @@ fn opencode_hand_copy_in_the_old_directory_is_not_doubled() {
     assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
     assert!(!old.exists());
 }
+
+#[test]
+fn opencode_dry_run_refuses_a_changed_plugin_and_names_the_same_file_as_init() {
+    for dir in ["plugins", "plugin"] {
+        let e = Env::new();
+        let repo = e.fixture();
+        let file = repo.join(format!(".opencode/{dir}/withsay.ts"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "// mine\n").unwrap();
+        let out = e.run(&repo, &[OPENCODE, &["--dry-run"]].concat(), None);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_ne!(out.status.code(), Some(0), "{}", stdout(&out));
+        assert!(!stdout(&out).contains("would write"), "{}", stdout(&out));
+        assert!(
+            err.contains(&format!(
+                "{dir}{}withsay.ts differs",
+                std::path::MAIN_SEPARATOR
+            )),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn opencode_dry_run_does_not_offer_to_write_an_identical_plugin() {
+    for dir in ["plugins", "plugin"] {
+        let e = Env::new();
+        let repo = e.fixture();
+        let file = repo.join(format!(".opencode/{dir}/withsay.ts"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, PLUGIN).unwrap();
+        let out = e.run(&repo, &[OPENCODE, &["--dry-run"]].concat(), None);
+        assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+        assert!(!stdout(&out).contains("would write"), "{}", stdout(&out));
+        assert!(
+            stdout(&out).contains("would not change it"),
+            "{}",
+            stdout(&out)
+        );
+    }
+}

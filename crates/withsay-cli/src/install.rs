@@ -188,27 +188,31 @@ fn ours(path: &Path) -> Result<Option<bool>, String> {
     }
 }
 
-/// Writes the plugin and says where it is. A file that differs is never overwritten.
+/// The file `install_plugin` would act on, and whether the shipped plugin is already there; writes nothing.
+/// A file that differs is an error.
 // shortcut: a plugin shipped by an earlier version also counts as "differs"; keep the old texts once it changes.
-pub fn install_plugin(config_dir: &Path) -> Result<PathBuf, String> {
+pub fn plugin_target(config_dir: &Path) -> Result<(PathBuf, bool), String> {
     let [new, old] = plugin_paths(config_dir);
     // A hand copy in the older directory counts: a second one would load the plugin twice.
     let path = if ours(&old)?.is_some() { old } else { new };
     match ours(&path)? {
-        Some(true) => {}
-        Some(false) => {
-            return Err(format!(
-                "{} differs from the plugin this version ships; left untouched. Move it away and run init again",
-                path.display()
-            ));
-        }
-        None => {
-            let dir = path.parent().ok_or("plugin path has no parent")?;
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            let tmp = dir.join(".withsay-plugin.tmp");
-            std::fs::write(&tmp, OPENCODE_PLUGIN).map_err(|e| e.to_string())?;
-            std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
-        }
+        Some(false) => Err(format!(
+            "{} differs from the plugin this version ships; left untouched. Move it away and run init again",
+            path.display()
+        )),
+        there => Ok((path, there.is_some())),
+    }
+}
+
+/// Writes the plugin and says where it is. A file that differs is never overwritten.
+pub fn install_plugin(config_dir: &Path) -> Result<PathBuf, String> {
+    let (path, there) = plugin_target(config_dir)?;
+    if !there {
+        let dir = path.parent().ok_or("plugin path has no parent")?;
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let tmp = dir.join(".withsay-plugin.tmp");
+        std::fs::write(&tmp, OPENCODE_PLUGIN).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
     }
     Ok(path)
 }
