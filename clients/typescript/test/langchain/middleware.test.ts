@@ -251,6 +251,23 @@ test('daemon down: fails open once; strict throws WithsayUnavailable', async () 
   await assert.rejects(strict.invoke(go, CFG), (e) => cause(e) instanceof WithsayUnavailable);
 });
 
+for (const strict of [false, true]) test(`a failed check drops the previous result of the session (strict: ${strict})`, async () => {
+  const label = `gone-${strict}`;
+  const s = await setup({ witness: () => VERIFIED }, { session: label, strict });
+  const model = new ScriptedModel([new AIMessage('I refunded order A-1.'), new AIMessage('I refunded order A-2.')]);
+  const agent = createAgent({ model, tools: [], middleware: [s.middleware] });
+  await agent.invoke(go, CFG);
+  assert.ok(lastResult(label));
+  assert.equal(lastResult(), lastResult(label));
+  // The daemon stops at the check: were it already gone, a strict errata fetch before the model call would throw.
+  s.stub.handlers.witness = () => (void s.stub.close(), VERIFIED);
+  const down = agent.invoke(go, CFG);
+  if (strict) await assert.rejects(down, (e) => cause(e) instanceof WithsayUnavailable);
+  else assert.equal((await down).messages.at(-1)!.text, 'I refunded order A-2.'); // still released
+  assert.deepEqual([lastResult(label), lastResult()], [undefined, undefined]);
+  await s.client.close();
+});
+
 describe('createDeepAgent', STUB_ONLY, () => {
   test('refused edit never touches the files; errata in every call', async () => {
     const s = await setup(planted());

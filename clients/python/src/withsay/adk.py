@@ -19,7 +19,9 @@ sets `state["withsay_instruction"]` and appends it to the next pass's system pro
 `{withsay_instruction?}` also works). `LoopAgent` emits a `DeprecationWarning` (replaced by `Workflow`); a
 Workflow gate is not built: the inline send-back works without either.
 
-Both paths write `state["withsay_contradicted"]` (bool) and `state["withsay_instruction"]` (str or None).
+Both paths write `state["withsay_contradicted"]` (bool, or None when the last check did not complete) and
+`state["withsay_instruction"]` (str or None). A `strict` raise writes neither (ADK drops the state writes of a
+callback that raised): both keep their earlier values, so treat a raised run as unverified.
 `last_result(session_id)` returns the latest `WitnessResult`.
 
 **Errors.** ADK wraps any exception raised by a plugin callback in `RuntimeError("Error in plugin 'withsay'
@@ -316,6 +318,10 @@ class WithsayPlugin(BasePlugin):
                 agent_id=agent, tiers=self.tiers,
             )  # fmt: skip
         except WithsayError as e:
+            # Before a strict raise: nothing from an earlier check may be read as this answer's.
+            _last.pop(session_key(self.scope, sid), None)
+            callback_context.state[STATE_CONTRADICTED] = None
+            callback_context.state[STATE_INSTRUCTION] = None
             fail_open(e, strict=self.strict)
             return None
         _last[session_key(self.scope, sid)] = result = gated(result, self.withheld)

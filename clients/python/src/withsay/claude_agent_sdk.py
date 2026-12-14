@@ -287,6 +287,8 @@ class _Hooks:
                 harness=HARNESS, session=sid, turn=turn, agent_id=agent, tiers=self.tiers,
             )  # fmt: skip
         except WithsayError as e:
+            # Before `fail_open`: the SDK hands a strict hook's error to the CLI, so the application reads on.
+            _last.pop(session_key(self.scope, sid), None)
             fail_open(e, strict=self.strict)
             return {}
         _last[session_key(self.scope, sid)] = result = gated(result, self.withheld)

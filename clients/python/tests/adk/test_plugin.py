@@ -23,6 +23,7 @@ from withsay import (
     Client,
     TraceRecorder,
     WithsayContradicted,
+    WithsayUnavailable,
 )
 from withsay import adk as adk_adapter
 from withsay._sessions import SessionMap
@@ -68,6 +69,75 @@ async def test_inline_send_back_against_stub(runner: Any, stub: StubServer) -> N
     assert "call withsay_check" in outcome.model_sees[3] and "I refunded order A-17." not in outcome.model_sees[3]
     result = last_result(ctx["session"])
     assert result is not None and not result.contradicted
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_failed_check_drops_the_previous_result(runner: Any, strict: bool) -> None:
+    label = f"gone-{strict}"
+    with StubServer() as stub:
+        stub.on("witness", CLEAN)
+        client = RecordingClient(stub.endpoint)
+        await runner(finals("I refunded order A-1."), client, session=label, strict=strict)
+        assert last_result(label) is not None
+        # The daemon stops at the check: were it already gone, a strict errata fetch before it would raise.
+
+        def dies(_p: dict[str, Any]) -> dict[str, Any]:
+            stub.close()
+            return {}
+
+        stub.on("witness", dies)
+        outcome = await runner(finals("I refunded order A-2."), client, session=label, strict=strict)
+    if strict:
+        assert isinstance(outcome.raised, WithsayUnavailable)
+    else:
+        assert outcome.final == "I refunded order A-2." and outcome.raised is None  # still released
+    assert last_result(label) is None
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_failed_check_and_the_state_keys(builder: Any, strict: bool) -> None:
+    """Default mode clears them. A strict raise cannot: ADK drops the state writes of a callback that raised."""
+    with StubServer() as stub:
+        stub.on("witness", CLEAN)
+        adk_runner = builder(finals("A", "B"), WithsayPlugin(client=Client(stub.endpoint), strict=strict))[0]
+        ids = {"app_name": "withsay_test", "user_id": "u"}
+        sid = (await adk_runner.session_service.create_session(**ids)).id
+
+        async def turn() -> None:
+            message = types.Content(role="user", parts=[types.Part(text="go")])
+            async for _ in adk_runner.run_async(user_id="u", session_id=sid, new_message=message):
+                pass
+
+        async def state() -> dict[str, Any]:
+            return dict((await adk_runner.session_service.get_session(**ids, session_id=sid)).state)
+
+        await turn()
+        assert (await state())["withsay_contradicted"] is False
+
+        def dies(_p: dict[str, Any]) -> dict[str, Any]:
+            stub.close()
+            return {}
+
+        stub.on("witness", dies)
+        with pytest.raises(RuntimeError) if strict else contextlib.nullcontext():
+            await turn()
+    after = await state()
+    assert after["withsay_contradicted"] is (False if strict else None) and after["withsay_instruction"] is None
+
+
+async def test_verified_loop_ends_when_the_check_fails(runner: Any) -> None:
+    with StubServer() as stub:
+
+        def witness(_p: dict[str, Any]) -> dict[str, Any]:
+            if len(stub.ops("witness")) > 1:
+                stub.close()  # the daemon stops at the second pass's check
+            return CONTRADICTED
+
+        stub.on("witness", witness)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            outcome = await runner(finals("A", "B", "C"), RecordingClient(stub.endpoint), loop=True)
+    assert len(outcome.model_sees) == 2 and outcome.final == "B"  # no third pass on the old instruction
 
 
 async def test_exhausted_allow_releases_and_raise_raises(runner: Any, stub: StubServer) -> None:

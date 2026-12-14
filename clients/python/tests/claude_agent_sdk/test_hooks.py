@@ -27,7 +27,7 @@ from withsay.claude_agent_sdk import (
     report_completion_server,
     withsay_hooks,
 )
-from withsay.testing import Daemon, StubServer
+from withsay.testing import Daemon, StubServer, capture_warnings
 
 BASE = {"session_id": "s1", "transcript_path": "/nonexistent", "cwd": "/", "prompt_id": "p1"}
 INSTRUCTION = "withsay: 1 claim in your last message does not match what was observed.\n- ...\nMake it true."
@@ -224,6 +224,22 @@ async def test_daemon_down_fails_open(tmp_path: Path, caplog: pytest.LogCaptureF
     strict = Hooks(withsay_hooks(client=Client(tmp_path / "serve.json"), strict=True))
     with pytest.raises(WithsayUnavailable):
         await strict("Stop", stop_hook_active=False, last_assistant_message="done")
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_failed_check_drops_the_previous_result(strict: bool) -> None:
+    """Under strict too: the SDK hands a hook's error to the CLI, not to the application."""
+    label = f"gone-{strict}"
+    with StubServer() as stub:
+        stub.on("witness", contradicted(None))
+        h = hooks_for(stub, session=label, strict=strict)
+        await h("Stop", stop_hook_active=False, last_assistant_message="I refunded order A-1.")
+        assert last_result(label) is not None
+    out = None
+    with contextlib.suppress(WithsayUnavailable), capture_warnings():
+        out = await h("Stop", prompt_id="p2", stop_hook_active=False, last_assistant_message="I refunded order A-2.")
+    assert out == (None if strict else {})  # default mode: still released
+    assert last_result(label) is None
 
 
 def test_async_client_across_event_loops(stub: StubServer) -> None:
