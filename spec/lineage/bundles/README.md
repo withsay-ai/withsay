@@ -73,7 +73,7 @@ row; empty means no `--key`) and `expected.json` (the `--json` output of the che
 table above, from the committed files and from a fresh build in a temp directory. To rewrite the committed files:
 
 ```
-WITHSAY_WRITE_BUNDLE_FIXTURES=1 cargo test --offline -p withsay-cli --test bundle_check fixtures_are_regenerated
+WITHSAY_WRITE_BUNDLE_FIXTURES=1 cargo test --offline -p withsay --test bundle_check fixtures_are_regenerated
 ```
 
 `verified_at` changes on every run; the test ignores it.

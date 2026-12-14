@@ -5,7 +5,7 @@ Withsay checks what an AI agent says it did against what actually happened: its 
 This crate installs the `withsay` command. It needs Git and Rust 1.95 or newer. No API key.
 
 ```sh
-cargo install withsay-cli --locked
+cargo install withsay --locked
 ```
 
 Then, in any Git repository with a remote:

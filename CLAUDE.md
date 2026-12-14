@@ -22,7 +22,7 @@ agent config. Contract §1.2 in `docs/design/contract.md` has the full rules.
 
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo nextest run --workspace --no-fail-fast -E 'not test(=serve_p95)'`, `cargo test --doc --workspace`.
-- `serve_p95` runs alone (`sync && cargo nextest run -p withsay-cli --test serve_p95 --no-capture`).
+- `serve_p95` runs alone (`sync && cargo nextest run -p withsay --test serve_p95 --no-capture`).
 - Windows CI is build and test only. MSRV is 1.95 (`cargo +1.95 check --workspace`).
 - Snapshots: `cargo xtask golden`, then review every changed `.snap` before committing.
 - Clients and examples need `WITHSAY_BIN` (absolute path to `target/debug/withsay`).

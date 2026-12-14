@@ -171,8 +171,8 @@ class SbomTests(unittest.TestCase):
             self.assertIn("not a reading of the artifact", cargo["scope"])
             self.assertTrue(cargo["not_established"])
             by_name = {p["name"]: p for p in cargo["packages"]}
-            self.assertIn("withsay-cli", by_name)
-            self.assertIsNone(by_name["withsay-cli"]["checksum"])
+            self.assertIn("withsay", by_name)
+            self.assertIsNone(by_name["withsay"]["checksum"])
             self.assertTrue(any(p["checksum"] for p in cargo["packages"]))
             self.assertEqual(json.loads((d / "withsay-0.4.0.tgz.sbom.json").read_text())["lockfile"], "package-lock.json")
             self.assertEqual(json.loads((d / "withsay-0.4.0.tar.gz.sbom.json").read_text())["lockfile"], "uv.lock")

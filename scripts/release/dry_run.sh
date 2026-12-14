@@ -30,7 +30,7 @@ add_skip() { skips="$skips
 $1"; }
 
 echo "== binary ($host)"
-(cd "$root" && cargo build --release -p withsay-cli)
+(cd "$root" && cargo build --release -p withsay)
 bin="${CARGO_TARGET_DIR:-$root/target}/release/withsay"
 name="withsay-$tag-$host"
 mkdir -p "$out/.stage/$name"

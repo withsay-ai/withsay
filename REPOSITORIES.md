@@ -31,7 +31,7 @@ A fact that shows up in more than one place has one owner. Change it there, then
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
 cd withsay
 git submodule status
-cargo build --locked -p withsay-cli
+cargo build --locked -p withsay
 ```
 
 Use Git for the full workspace. A source archive omits submodule contents. For a plain clone or after pulling new pins, run the following from core with your work committed or stashed in each affected repository.

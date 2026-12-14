@@ -77,7 +77,7 @@ This is pre-release software. The name and the withsay.ai domain are not yet cle
 
 ## Install
 
-`cargo install withsay-cli --locked` installs the `withsay` binary from crates.io (Rust 1.95 or newer, and `git` on your `PATH`).
+`cargo install withsay --locked` installs the `withsay` binary from crates.io (Rust 1.95 or newer, and `git` on your `PATH`).
 
 ## Install from source
 

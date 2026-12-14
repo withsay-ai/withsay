@@ -67,7 +67,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 # tests, as CI runs them (the latency test runs alone, see below)
 cargo nextest run --workspace --no-fail-fast -E 'not test(=serve_p95)'
-sync && cargo nextest run -p withsay-cli --test serve_p95 --no-capture   # sync: flush build writes first
+sync && cargo nextest run -p withsay --test serve_p95 --no-capture   # sync: flush build writes first
 cargo test --doc --workspace
 
 # without nextest
@@ -87,7 +87,7 @@ cargo +1.95 check --workspace
 ## Python client (`clients/python`)
 
 ```sh
-cargo build -p withsay-cli
+cargo build -p withsay
 export WITHSAY_BIN="$PWD/target/debug/withsay"
 cd clients/python
 uv run --all-extras ruff check .
@@ -101,7 +101,7 @@ uv run --all-extras pytest -q
 ## TypeScript client (`clients/typescript`)
 
 ```sh
-cargo build -p withsay-cli
+cargo build -p withsay
 export WITHSAY_BIN="$PWD/target/debug/withsay"
 cd clients/typescript
 npm ci
@@ -116,7 +116,7 @@ As in Python, `WITHSAY_BIN` switches the shared tests from the in-language stub 
 Every example runs offline with one command, starts its own daemon in a temporary directory with a temporary `HOME`, checks its own scenarios and exits non-zero if one fails. All of them need `WITHSAY_BIN`:
 
 ```sh
-cargo build -p withsay-cli
+cargo build -p withsay
 export WITHSAY_BIN="$PWD/target/debug/withsay"
 
 # TypeScript examples install the local client, which must be built first

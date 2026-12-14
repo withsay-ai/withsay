@@ -33,7 +33,7 @@ Withsay checks what an AI agent says it did against what actually happened:<br>i
 Needs Git and Rust 1.95 or newer. No API key.
 
 ```sh
-cargo install withsay-cli --locked
+cargo install withsay --locked
 ```
 
 Or build the current source:

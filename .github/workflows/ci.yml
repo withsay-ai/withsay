@@ -67,12 +67,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo test -p withsay-cli --test serve_p95 --no-run
+        run: cargo test -p withsay --test serve_p95 --no-run
       # Flush the build's own writes before measuring (ubuntu p95 80-180 ms without, 23-37 ms with).
       - name: Latency
         run: |
           sync
-          cargo test -p withsay-cli --test serve_p95 -- --nocapture
+          cargo test -p withsay --test serve_p95 -- --nocapture
 
   supply-chain:
     runs-on: ubuntu-latest
@@ -117,7 +117,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
         run: |
-          cargo build -p withsay-cli
+          cargo build -p withsay
           echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v7
       # Type-check once, where every extra installs (mypy needs the framework stubs).
@@ -235,7 +235,7 @@ jobs:
       - name: Rehearse going back
         run: |
           git worktree add --detach "$RUNNER_TEMP/previous" "$PREVIOUS"
-          (cd "$RUNNER_TEMP/previous" && cargo build --locked -p withsay-cli --target-dir "$RUNNER_TEMP/previous-target")
+          (cd "$RUNNER_TEMP/previous" && cargo build --locked --bin withsay --target-dir "$RUNNER_TEMP/previous-target")
           old="$RUNNER_TEMP/previous-target/debug/withsay"
           # a journal the previous build wrote, with no hooks; `check` exits 3 for the unverifiable claim it records
           export WITHSAY_KEY_DIR="$RUNNER_TEMP/keys"
@@ -260,7 +260,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
         run: |
-          cargo build -p withsay-cli
+          cargo build -p withsay
           echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
@@ -340,7 +340,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
         run: |
-          cargo build -p withsay-cli
+          cargo build -p withsay
           echo "WITHSAY_BIN=$GITHUB_WORKSPACE/target/debug/withsay" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v7
       - uses: actions/setup-node@v7

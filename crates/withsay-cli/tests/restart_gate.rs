@@ -2,7 +2,7 @@
 //! ops. It is `#[ignore]` by default; run it with
 //!
 //! ```text
-//! SEQUENCES=1000 SEED=1 cargo test --offline -p withsay-cli --test restart_gate -- --ignored --nocapture
+//! SEQUENCES=1000 SEED=1 cargo test --offline -p withsay --test restart_gate -- --ignored --nocapture
 //! ```
 //!
 //! Each sequence is a run of the caller's program (plan, apply, report, verify, restore, report the restore) against a
@@ -1059,7 +1059,7 @@ fn out_dir() -> PathBuf {
 
 /// The gate itself: `SEQUENCES` (default 1000) sequences. Ignored by default because it takes a long time.
 #[test]
-#[ignore = "long run: SEQUENCES=1000 cargo test --offline -p withsay-cli --test restart_gate -- --ignored --nocapture"]
+#[ignore = "long run: SEQUENCES=1000 cargo test --offline -p withsay --test restart_gate -- --ignored --nocapture"]
 fn restart_sequences_keep_the_receipts_the_states_the_ledger_and_the_vault() {
     let o = gate(
         knob("SEQUENCES", 1000),
