@@ -332,8 +332,8 @@ async def _gate(st: _State, ctx: RunContextWrapper[Any], output: Any) -> Guardra
             tiers=st.tiers, **({"min_evidence": st.min_evidence} if st.min_evidence else {}), **st.context,
         )  # fmt: skip
     except WithsayError as e:
+        _last.pop(st.key, None)  # an earlier result must not be read as this answer's; before a strict raise
         fail_open(e, strict=st.strict)
-        _last.pop(st.key, None)  # an earlier result must not be read as this answer's
         return GuardrailFunctionOutput(output_info=None, tripwire_triggered=False)
     _last[st.key] = result = gated(result, st.withheld)
     if why := await _why(st.client, result, st.on_incomplete):

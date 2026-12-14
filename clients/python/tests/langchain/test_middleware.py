@@ -210,6 +210,33 @@ def test_failed_check_drops_the_previous_result(model: Any) -> None:
     assert mw.last_result("gone") is None and mw.last_result() is None
 
 
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_strict_failed_check_drops_the_previous_result(model: Any, use_async: bool) -> None:
+    label = f"gone-strict-{use_async}"
+    m = model(AIMessage(content="I refunded order A-1."), AIMessage(content="I refunded order A-2."))
+    with StubServer() as stub:
+        stub.on("witness", result(None))
+        mw = WithsayMiddleware(client=Client(stub.endpoint), session=label, strict=True)
+        a = agent(m, mw)
+
+        async def run() -> Any:
+            go: Any = {"messages": [HumanMessage("go")]}
+            return await a.ainvoke(go, CFG) if use_async else a.invoke(go, CFG)
+
+        await run()
+        assert mw.last_result(label) is not None
+        # The daemon stops at the check: were it already gone, the errata fetch before the model call would raise.
+
+        def dies(_p: dict[str, Any]) -> dict[str, Any]:
+            stub.close()
+            return {}
+
+        stub.on("witness", dies)
+        with pytest.raises(WithsayUnavailable):
+            await run()
+    assert mw.last_result(label) is None and mw.last_result() is None
+
+
 def test_async_client_needs_ainvoke(stub: StubServer, model: Any) -> None:
     with pytest.raises(TypeError, match="ainvoke"):
         agent(model(AIMessage(content="a")), WithsayMiddleware(client=AsyncClient(stub.endpoint))).invoke(

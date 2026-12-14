@@ -193,7 +193,8 @@ async def test_daemon_down_fails_open_or_raises_when_strict(tmp_path: Any) -> No
         await run_verified(b, "go", client=absent, strict=True, run_config=OFFLINE)
 
 
-async def test_failed_check_drops_the_previous_result() -> None:
+@pytest.mark.parametrize("strict", [False, True])
+async def test_failed_check_drops_the_previous_result(strict: bool) -> None:
     session = SQLiteSession(sid())
     a, _ = agent([assistant_message("I refunded order A-1.")], [assistant_message("I refunded order A-2.")],
                  instructions="static")  # fmt: skip
@@ -203,8 +204,12 @@ async def test_failed_check_drops_the_previous_result() -> None:
         await run_verified(a, "go", session=session, client=client, run_config=OFFLINE)
         assert last_result(session.session_id) is not None
     with capture_warnings():
-        out = await run_verified(a, "again", session=session, client=client, run_config=OFFLINE)
-    assert out.final_output == "I refunded order A-2."  # still released
+        if strict:
+            with pytest.raises(WithsayUnavailable):
+                await run_verified(a, "again", session=session, client=client, strict=True, run_config=OFFLINE)
+        else:
+            out = await run_verified(a, "again", session=session, client=client, run_config=OFFLINE)
+            assert out.final_output == "I refunded order A-2."  # still released
     assert last_result(session.session_id) is None
 
 

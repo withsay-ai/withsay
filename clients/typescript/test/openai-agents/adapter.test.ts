@@ -241,7 +241,7 @@ test('daemon down: released with one warning; strict throws WithsayUnavailable u
   await assert.rejects(runVerified(a, 'go', { client, strict: true }), WithsayUnavailable);
 });
 
-test('a failed check drops the previous result of the session', async () => {
+for (const strict of [false, true]) test(`a failed check drops the previous result of the session (strict: ${strict})`, async () => {
   const s = await stub();
   const sess = session();
   const id = await sess.getSessionId();
@@ -250,8 +250,9 @@ test('a failed check drops the previous result of the session', async () => {
   await runVerified(a, 'go', { session: sess, client });
   assert.ok(lastResult(id));
   await s.close();
-  const res = await runVerified(a, 'again', { session: sess, client });
-  assert.equal(res.finalOutput, 'I refunded order A-2.'); // still released
+  const down = runVerified(a, 'again', { session: sess, client, strict });
+  if (strict) await assert.rejects(down, WithsayUnavailable);
+  else assert.equal((await down).finalOutput, 'I refunded order A-2.'); // still released
   assert.equal(lastResult(id), undefined);
 });
 

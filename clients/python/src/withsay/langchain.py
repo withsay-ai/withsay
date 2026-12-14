@@ -405,9 +405,8 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         if result is not None:
             result = gated(result, self.withheld)
             self._last[session_key(self.scope, sid)] = self._latest = result
-        else:  # no check of this answer: an earlier result must not be read as its result
-            self._last.pop(session_key(self.scope, sid), None)
-            self._latest = None
+        else:
+            self._forget(state)
         why = "; ".join(result.unresolved) if result is not None and stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = None if result is None else result.instruction or (held if why else None)
@@ -430,6 +429,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self._release(sid, turn)  # the contradiction stays an active erratum
         return None
 
+    def _forget(self, state: WithsayState) -> None:
+        """No check of this answer: an earlier result must not be read as its result."""
+        self._last.pop(session_key(self.scope, state.get("withsay_session") or ""), None)
+        self._latest = None
+
     def _run_over(self, sid: str, turn: str | None) -> None:
         if (rec := self._recorders.get(session_key(self.scope, sid))) is not None:
             rec._end_run(turn)
@@ -445,7 +449,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         last = self._final(state)
         if last is None:
             return None
-        result = self._sync("witness", **self._witness_args(state, last))
+        try:
+            result = self._sync("witness", **self._witness_args(state, last))
+        except WithsayError:  # strict
+            self._forget(state)
+            raise
         stop = result is not None and bool(result.unresolved) and stop_on_incomplete(self.client, self.on_incomplete)
         return self._decide(state, result, stop)
 
@@ -454,7 +462,11 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         last = self._final(state)
         if last is None:
             return None
-        result = await self._async("witness", **self._witness_args(state, last))
+        try:
+            result = await self._async("witness", **self._witness_args(state, last))
+        except WithsayError:  # strict
+            self._forget(state)
+            raise
         stop = result is not None and bool(result.unresolved)
         stop = stop and await astop_on_incomplete(self.client, self.on_incomplete)
         return self._decide(state, result, stop)
