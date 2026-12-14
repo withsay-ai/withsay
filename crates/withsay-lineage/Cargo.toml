@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Claim lineage documents built from the withsay ledger"
 
 [dependencies]
 withsay-core.workspace = true

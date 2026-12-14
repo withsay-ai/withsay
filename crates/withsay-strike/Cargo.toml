@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Plans and applies corrections to unsupported claims, for withsay"
 
 [dependencies]
 withsay-core = { workspace = true }

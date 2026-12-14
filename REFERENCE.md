@@ -58,7 +58,7 @@ A call that names another order is not a match, and the claim is not `VERIFIED`.
 
 ## Status
 
-This is pre-release software. The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI.
+This is pre-release software. The name and the withsay.ai domain are not yet cleared. Minor versions before v1.0 may change the CLI.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
@@ -75,11 +75,15 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 | next (unreleased) | Built since revision `72371f1`. Evidence levels E0 to E4 and `min_evidence`; id match per field, tool contracts, `target_mismatch`, `effect_mismatch`, `pending_in_body`, `duplicate_items`; extractor cues read per clause, a quotation not taken as the agent's claim, `uncovered_text`; `scan_detailed`, guard fields on `WitnessResult` and `on_incomplete="stop"` in the Python and TypeScript adapters and the memory connectors; the memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector) keep one correction per erratum, restore metadata edited during a hold and carry `source_version` through a recheck; `withsay unlearn apply --expect-plan` and `--operation-id` (a replay holds across a daemon restart); a caller-declared `approval` on an apply; `delivery_report`, the host's statement of what it did with a guard reply, signed as declared by the host; `withsay lineage --check-bundle --json` and `--require-key`; `withsay uninstall` and `init --dry-run` | built, each with its limit: no probe produces E4, and E3 from a trace needs a declared contract; `uncovered_text` covers coding claim types only; `on_incomplete` defaults to `"proceed"`, or `"stop"` under `profile = "strict"`, and no default was changed; the daemon checks the plan digest, not who approved, an `approval` is the caller's declaration, a delivery report is the host's word and not observed by Withsay.ai, and an apply without a digest runs in local mode; with keys taken from the bundle the signer is unconfirmed; the connector changes are shown on in-memory doubles (pgvector on `sqlite3`) and not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores; `uninstall` leaves the ledger, key and vault |
 | v0.10+ | Receipt spec v1.0 final; grounding of paraphrases, units other than percent and money, and relative dates; `trace --embeddings`; OS keychain and SSH-key signing, a key rotation command | not started |
 
+## Install
+
+`cargo install withsay-cli --locked` installs the `withsay` binary from crates.io (Rust 1.95 or newer, and `git` on your `PATH`).
+
 ## Install from source
 
 A recursive clone includes the [examples](https://github.com/withsay-ai/withsay-examples), [documentation](https://github.com/withsay-ai/withsay-docs) and [benchmark tools](https://github.com/withsay-ai/withsay-bench). For an existing clone, run `git submodule update --init --recursive` after pulling. See the [repository guide](REPOSITORIES.md) for details.
 
-The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
+The Rust crates are on crates.io. The Python and TypeScript clients are not published: build them from this repository. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git

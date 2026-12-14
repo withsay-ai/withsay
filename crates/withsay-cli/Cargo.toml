@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Command-line tool that checks what a coding agent says it did and records signed receipts"
 
 [[bin]]
 name = "withsay"
