@@ -147,16 +147,23 @@ def test_an_overlapping_write_ends_in_conflict_with_the_newer_value_intact(
     assert barrier.direct == []
 
 
+@pytest.mark.parametrize("enforced", [False, True], ids=["default", "enforced"])
 @pytest.mark.parametrize("barriered", [True, False], ids=["during-the-call", "before-the-call"])
 @pytest.mark.parametrize("act", ["placeholder", "delete"])
 def test_a_delete_and_recreate_with_the_same_value_is_a_conflict(
-    barrier: BarrierStore, client: Client, act: str, barriered: bool
+    barrier: BarrierStore, client: Client, act: str, barriered: bool, enforced: bool
 ) -> None:
     def recreate() -> None:
         barrier.inner.delete(NS, "k1")
         barrier.inner.put(NS, "k1", copy.deepcopy(OLD))
 
-    c = conn(barrier, client)
+    c = (
+        LangGraphStoreConnector.enforced(
+            barrier, compare_and_set=barrier.compare_and_set, namespace=NS, text_key="text", session=None, client=client
+        )
+        if enforced
+        else conn(barrier, client)
+    )
     c.locate()
     if barriered:
         barrier.arm(NS, "k1", recreate)
