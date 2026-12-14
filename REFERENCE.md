@@ -83,7 +83,7 @@ This is an early release (0.x). The name and the withsay.ai domain are not yet c
 
 A recursive clone includes the [examples](https://github.com/withsay-ai/withsay-examples), [documentation](https://github.com/withsay-ai/withsay-docs) and [benchmark tools](https://github.com/withsay-ai/withsay-bench). For an existing clone, run `git submodule update --init --recursive` after pulling. See the [repository guide](REPOSITORIES.md) for details.
 
-[Releases](https://github.com/withsay-ai/withsay/releases) carry the `withsay` binary for macOS and Linux, installed and checked against `SHA256SUMS` with `install.sh --version v0.1.0`, plus the Python wheel and the TypeScript archive. Release files are not signed and there is no Windows binary. The Rust crates are on crates.io (`cargo install withsay --locked`); the Python and TypeScript clients are not on PyPI or npm. To build from the repository you need Rust 1.95 or newer, and `git` on your `PATH`:
+[Releases](https://github.com/withsay-ai/withsay/releases) carry the `withsay` binary for macOS and Linux, installed and checked against `SHA256SUMS` with `install.sh --version v0.1.1`, plus the Python wheel and the TypeScript archive. Release files are not signed and there is no Windows binary. The CLI is on crates.io (`cargo install withsay --locked`), the Python client on PyPI (`pip install withsay`) and the TypeScript client on npm (`npm install withsay`). To build from the repository you need Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
@@ -95,13 +95,13 @@ This installs one binary, `withsay`. Hooks call it by name, so it must be on the
 
 ### Version labels
 
-These are separate labels, and none implies another. Only the workspace label has changed since December 2026, to `0.1.1`.
+From `0.1.1`, the CLI, the Rust crates and both clients carry one product version. The protocol, receipt and lineage labels are separate, because other software depends on them.
 
 | Label | Value | What it versions |
 | --- | --- | --- |
 | Workspace crates | `0.1.1` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
-| Python client | `0.4.0` (`clients/python/pyproject.toml`) | the `withsay` Python package |
-| TypeScript client | `0.4.0` (`clients/typescript/package.json`) | the `withsay` npm package |
+| Python client | `0.1.1` (`clients/python/pyproject.toml`) | the `withsay` Python package |
+| TypeScript client | `0.1.1` (`clients/typescript/package.json`) | the `withsay` npm package |
 | Daemon protocol | `1` | the requests `withsay serve` accepts; another number is answered `unsupported_version` |
 | Receipt format | `https://withsay.ai/receipt/v0.1` (draft) | the `predicateType` of every receipt |
 | Lineage document | `withsay-lineage/1` | the schema of `withsay lineage --format json` |

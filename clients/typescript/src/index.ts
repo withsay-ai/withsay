@@ -52,7 +52,7 @@ export {
   type SettleOptions,
 } from './protected.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.1.1';
 const CONNECT_TIMEOUT_MS = 200;
 
 export interface ClientOptions {

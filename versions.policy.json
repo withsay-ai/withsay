@@ -1,7 +1,7 @@
 {
   "policy_format": "withsay-versions-policy/1",
-  "status": "descriptive",
-  "note": "These are the labels as they stand. The file records them and chooses none. It holds today and stops holding the day a label moves without this file moving with it. The owner decides whether any scheme in docs/design/versioning.md is adopted.",
+  "status": "adopted",
+  "note": "Scheme B of docs/design/versioning.md, adopted by the owner on 2026-12-13: the workspace, the crates and both clients carry one number.",
   "labels": {
     "workspace.version": "0.1.1",
     "crate.withsay": "0.1.1",
@@ -19,10 +19,10 @@
     "crate.withsay-trace": "0.1.1",
     "crate.withsay-unlearn": "0.1.1",
     "crate.xtask": "0.0.0",
-    "python.package": "0.4.0",
-    "python.module": "0.4.0",
-    "typescript.package": "0.4.0",
-    "typescript.module": "0.4.0",
+    "python.package": "0.1.1",
+    "python.module": "0.1.1",
+    "typescript.package": "0.1.1",
+    "typescript.module": "0.1.1",
     "protocol.daemon": "1",
     "protocol.daemon_refusal": "1",
     "protocol.python": "1",
@@ -41,8 +41,8 @@
     "roadmap.first": "v0.1",
     "roadmap.last": "v0.11",
     "readme.workspace": "0.1.1",
-    "readme.python": "0.4.0",
-    "readme.typescript": "0.4.0",
+    "readme.python": "0.1.1",
+    "readme.typescript": "0.1.1",
     "readme.protocol": "1",
     "readme.receipt_format": "https://withsay.ai/receipt/v0.1",
     "readme.lineage": "withsay-lineage/1",
@@ -68,14 +68,10 @@
       "crate.withsay-unlearn",
       "readme.workspace",
       "binary.version",
-      "health.version"
-    ],
-    [
+      "health.version",
       "python.package",
       "python.module",
-      "readme.python"
-    ],
-    [
+      "readme.python",
       "typescript.package",
       "typescript.module",
       "readme.typescript"

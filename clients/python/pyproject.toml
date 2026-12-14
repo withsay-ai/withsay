@@ -1,6 +1,6 @@
 [project]
 name = "withsay"
-version = "0.4.0"
+version = "0.1.1"
 description = "Client for the withsay serve daemon, with agent-framework adapters"
 license = "Apache-2.0"
 readme = "README.md"

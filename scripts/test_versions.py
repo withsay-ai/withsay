@@ -52,14 +52,14 @@ class Today(unittest.TestCase):
     def test_policy_holds_on_this_tree(self):
         code, out, _ = run("--check")
         self.assertEqual(code, 0, out)
-        self.assertIn("status: descriptive", out)
+        self.assertIn("status: adopted", out)
 
     def test_policy_records_the_labels_as_they_are(self):
         pol = json.loads(POLICY.read_text(encoding="utf-8"))
-        self.assertEqual(pol["status"], "descriptive")
+        self.assertEqual(pol["status"], "adopted")
         self.assertEqual(pol["labels"]["workspace.version"], "0.1.1")
-        self.assertEqual(pol["labels"]["python.package"], "0.4.0")
-        self.assertEqual(pol["labels"]["typescript.package"], "0.4.0")
+        self.assertEqual(pol["labels"]["python.package"], "0.1.1")
+        self.assertEqual(pol["labels"]["typescript.package"], "0.1.1")
         self.assertEqual(pol["labels"]["protocol.daemon"], "1")
         self.assertEqual(pol["labels"]["roadmap.last"], "v0.11")
 
@@ -85,7 +85,7 @@ class Drift(Scratch):
         self.assertIn("workspace.version", out)
 
     def test_python_module_and_package_disagree(self):
-        self.edit("clients/python/src/withsay/__init__.py", '__version__ = "0.4.0"', '__version__ = "0.4.1"')
+        self.edit("clients/python/src/withsay/__init__.py", '__version__ = "0.1.1"', '__version__ = "0.1.2"')
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("python.module", out)
@@ -98,7 +98,7 @@ class Drift(Scratch):
         self.assertIn("protocol.typescript", out)
 
     def test_readme_table_disagrees_with_the_manifest(self):
-        self.edit("REFERENCE.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
+        self.edit("REFERENCE.md", "| Python client | `0.1.1`", "| Python client | `0.5.0`")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("readme.python", out)

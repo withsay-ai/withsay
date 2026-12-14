@@ -99,7 +99,7 @@ class StubServer:
             self._srv.listen()
             info = {"transport": "unix", "path": path}
         self.endpoint = self.dir / "serve.json"
-        self.endpoint.write_text(json.dumps({"v": PROTOCOL, **info, "pid": os.getpid(), "version": "0.4.0"}))
+        self.endpoint.write_text(json.dumps({"v": PROTOCOL, **info, "pid": os.getpid(), "version": "0.1.1"}))
         self.endpoint.chmod(0o600)
         threading.Thread(target=self._accept, daemon=True).start()
 
@@ -326,7 +326,7 @@ class StubServer:
         return out
 
     def _health(self, _p: dict[str, Any]) -> dict[str, Any]:
-        out = {"version": "0.4.0", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
+        out = {"version": "0.1.1", "protocol": PROTOCOL, "root": str(self.dir), "origin": "withsay.local/stub",
                "ledger_size": 0, "key_id": "ed25519:stub", "tiers": [0, 1],
                "capabilities": list(self.capabilities)}  # fmt: skip
         return out if self.profile is None else {**out, "profile": self.profile}

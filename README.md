@@ -33,14 +33,21 @@ Withsay checks what an AI agent says it did against what actually happened:<br>i
 Needs Git. No API key. On macOS or Linux, install the [latest release](https://github.com/withsay-ai/withsay/releases/latest):
 
 ```sh
-curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.0/install.sh
-sh install.sh --version v0.1.0 --prefix ~/.local
+curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.1/install.sh
+sh install.sh --version v0.1.1 --prefix ~/.local
 ```
 
 Or install from crates.io with Rust 1.95 or newer:
 
 ```sh
 cargo install withsay --locked
+```
+
+For your own agent code, add the client library. It talks to the installed `withsay`:
+
+```sh
+pip install withsay      # Python 3.10+
+npm install withsay      # TypeScript, Node 20+
 ```
 
 Or build the current source:

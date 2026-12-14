@@ -5,20 +5,16 @@ does not release. Version rules are in [REPOSITORIES.md](REPOSITORIES.md#cut-a-r
 
 ## 0.1.1 (2026-12-13)
 
-- `withsay init --harness opencode` writes the OpenCode plugin itself, so `cargo install withsay` needs no copy from the
-  repository. `--dry-run` shows it and `withsay uninstall` removes it. OpenCode 1.x only.
-- The Rust crates are on crates.io: `cargo install withsay --locked`.
-
-## 0.1.0 (2026-12-13)
-
 First release, early (0.x): the CLI, the client APIs and the formats may change before 1.0.
 
 ### What is in it
 
-- `withsay` binary 0.1.0: check a claim against Git, files, the agent's tool calls or a test re-run; signed receipts in a
+- `withsay` binary: check a claim against Git, files, the agent's tool calls or a test re-run; signed receipts in a
   local append-only ledger; errata; lineage; hooks for Claude Code and Codex; the `serve` daemon (protocol 1).
 - Unlearn: withhold a record from files, prompts, memory stores and tool results, check for it, and restore it.
-- Python client 0.4.0 (wheel and sdist) and TypeScript client 0.4.0 (npm archive), with framework adapters.
+- `withsay init --harness opencode` writes the OpenCode plugin itself. OpenCode 1.x only.
+- Python and TypeScript clients (PyPI `withsay`, npm `withsay`), with framework adapters.
+- One version number for the CLI, the Rust crates and both clients.
 - Receipt format `receipt/v0.1`, lineage format `withsay-lineage/1`.
 
 ### Fixed
@@ -31,16 +27,22 @@ First release, early (0.x): the CLI, the client APIs and the formats may change 
 - A daemon killed in the middle of an append can leave the ledger refusing every write
   ([#13](https://github.com/withsay-ai/withsay/issues/13)).
 - Release files have checksums, not a signature. No release decision is recorded for this version.
-- No Windows binary. Nothing is published to PyPI or npm.
+- No Windows binary.
 - An agent with unrestricted shell access as the same user can defeat any local tool.
 - The full list is at <https://withsay.ai/docs/limitations>.
 
 ### Install
 
 ```sh
-cargo install withsay --locked   # from crates.io, Rust 1.95 or newer
+cargo install withsay --locked   # the CLI, from crates.io (Rust 1.95 or newer)
+pip install withsay              # Python client
+npm install withsay              # TypeScript client
 
-# or the release binary
-curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.0/install.sh
-sh install.sh --version v0.1.0 --prefix ~/.local
+# or the release binary instead of cargo
+curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.1/install.sh
+sh install.sh --version v0.1.1 --prefix ~/.local
 ```
+
+## 0.1.0 (2026-12-13)
+
+Rust crates on crates.io only. No release page, and no Python or TypeScript package.
