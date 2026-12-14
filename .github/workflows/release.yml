@@ -1,46 +1,15 @@
-name: Release
-
-# Built and unused. This runs when a tag starting with v is pushed, and not otherwise. Nothing here runs until the
-# owner pushes one from their own account.
-#
-# Steps that leave the repository are separate jobs and are off until the owner sets them up:
-#   sign            needs the secret RELEASE_GPG_PRIVATE_KEY (and optionally RELEASE_GPG_PASSPHRASE)
-#   publish-crates  needs the repository variable PUBLISH_CRATES = true and the secret CARGO_REGISTRY_TOKEN
-#   publish-pypi    needs the repository variable PUBLISH_PYPI = true and the secret PYPI_API_TOKEN
-#   publish-npm     needs the repository variable PUBLISH_NPM = true and the secret NPM_TOKEN
-# The release page itself is created by the `release` job from the tag, with the CHANGELOG.md section of that tag as its
-# notes. That job refuses a tag that is not v<workspace version>, a commit that is not on main, and a commit without a
-# successful ci-ok check.
-#
-# Signing and publishing also wait for the `gate` job, which needs a release decision about this run's candidate: its
-# commits, file digests and build time. The first run of a tag has none, so `gate` fails and those jobs are skipped.
-# Then:
-#   1. download the `candidate` (candidate.json) and `release-files` artifacts of the run;
-#   2. check out that commit with its submodules and no uncommitted change. In tools/, after `uv sync --frozen`:
-#        .venv/bin/python -m withsay_bench fetch
-#        .venv/bin/python -m withsay_bench run --profile full --out runs/community
-#      extract this host's release archive from `release-files`, then
-#        .venv/bin/python -m support run --bin <extracted withsay> --out runs/support
-#        .venv/bin/python -m support decide --bench-run runs/community --support-run runs/support \
-#          --candidate <candidate.json> --artifact <archive> --out <release-decision.json>
-#      with both JSON files outside the checkout;
-#   3. put the text of release-decision.json in the repository variable RELEASE_DECISION (it is not a secret);
-#   4. "Re-run failed jobs". The files are not built again; "Re-run all jobs" builds new ones and needs a new decision.
-# Only the support run is bound to the archive binary, by digest. The protocol-2 run is bound by core and bench commit
-# ids: it is "built from the candidate commit by the frozen runner; not the archive binary".
-# The gate is a consistency check, not an authorization: anyone who can set repository variables can pass it.
-# The decision carries no signature.
+name: Release rehearsal
 
 on:
   push:
-    tags: ["v*"]
+    branches: [release-rehearsal]
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
-  TAG: ${{ github.ref_name }}
+  TAG: v0.1.0-rehearsal
 
 jobs:
   binaries:
@@ -171,131 +140,3 @@ jobs:
           path: candidate.json
           if-no-files-found: error
 
-  # Fails unless RELEASE_DECISION is a decision about these files that allows them. Signing and publishing need it.
-  gate:
-    needs: candidate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          path: dist
-      # The support profile, which names the mandatory checks, is read from the bench commit this tag pins
-      - run: git submodule update --init --depth 1 tools
-      - name: Check the decision against the candidate
-        env:
-          DECISION: ${{ vars.RELEASE_DECISION }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$DECISION" > release-decision.json
-          python3 scripts/release/check_candidate.py --dist dist --decision release-decision.json
-
-  release:
-    needs: assemble
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      checks: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Check the tag and write the notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 scripts/release/notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=ci-ok" \
-            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
-          [ "$ok" -gt 0 ] || { echo "no successful ci-ok check on $GITHUB_SHA"; exit 1; }
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          path: dist
-      - name: Create the release page and attach the files
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
-            --notes-file "$RUNNER_TEMP/notes.md"
-
-  # Optional. Its steps run only when the owner has set a signing identity in repository secrets.
-  sign:
-    needs: [release, gate]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GPG_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-      GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-    steps:
-      - name: Look for a signing identity
-        id: identity
-        run: echo "present=$([ -n "$GPG_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.identity.outputs.present == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          path: dist
-      - name: Sign SHA256SUMS (detached) and attach the signature
-        if: steps.identity.outputs.present == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          printf '%s\n' "$GPG_KEY" | gpg --batch --import
-          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
-            --armor --detach-sign --output dist/SHA256SUMS.asc dist/SHA256SUMS
-          gh release upload "$TAG" dist/SHA256SUMS.asc --repo "$GITHUB_REPOSITORY"
-
-  # Registry publishing: each job is off until its repository variable is set to true, and runs only after the gate.
-  publish-crates:
-    needs: gate
-    if: ${{ vars.PUBLISH_CRATES == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      # Publishing needs every workspace dependency to carry a version as well as a path. If the manifests do not,
-      # cargo refuses here and nothing is uploaded.
-      - run: cargo publish --workspace --locked
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-
-  publish-pypi:
-    needs: gate
-    if: ${{ vars.PUBLISH_PYPI == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          path: dist
-      - run: mkdir pypi && cp dist/*.whl dist/withsay-[0-9]*.tar.gz pypi/
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: pypi
-          password: ${{ secrets.PYPI_API_TOKEN }}
-
-  publish-npm:
-    needs: gate
-    if: ${{ vars.PUBLISH_NPM == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "20"
-          registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          path: dist
-      - run: npm publish dist/*.tgz --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
