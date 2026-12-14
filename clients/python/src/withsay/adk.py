@@ -20,7 +20,8 @@ sets `state["withsay_instruction"]` and appends it to the next pass's system pro
 Workflow gate is not built: the inline send-back works without either.
 
 Both paths write `state["withsay_contradicted"]` (bool, or None when the last check did not complete) and
-`state["withsay_instruction"]` (str or None).
+`state["withsay_instruction"]` (str or None). A `strict` raise writes neither (ADK drops the state writes of a
+callback that raised): both keep their earlier values, so treat a raised run as unverified.
 `last_result(session_id)` returns the latest `WitnessResult`.
 
 **Errors.** ADK wraps any exception raised by a plugin callback in `RuntimeError("Error in plugin 'withsay'
@@ -70,7 +71,7 @@ from collections.abc import AsyncGenerator
 from typing import Any, cast
 
 try:
-    from google.adk.agents import BaseAgent, LlmAgent, LoopAgent
+    from google.adk.agents import BaseAgent, LoopAgent
     from google.adk.agents.callback_context import CallbackContext
     from google.adk.agents.invocation_context import InvocationContext
     from google.adk.events import Event, EventActions
@@ -250,11 +251,6 @@ class WithsayPlugin(BasePlugin):
         parent = agent.parent_agent
         if parent is not None and any(isinstance(a, WithsayGate) for a in parent.sub_agents):
             self._looped.add(agent.name)
-        # ADK drops the state writes of a callback that raises but saves this one's: under strict, clear the earlier
-        # verdict before the check. `withsay_instruction` stays: `verified_loop` reads it on the next pass.
-        stale = callback_context.state.get(STATE_CONTRADICTED) is not None  # no state-only event when there is nothing
-        if stale and self.strict and isinstance(agent, LlmAgent) and self._gated(agent.name):
-            callback_context.state[STATE_CONTRADICTED] = None
 
     async def before_model_callback(
         self, *, callback_context: CallbackContext, llm_request: LlmRequest

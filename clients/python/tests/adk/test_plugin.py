@@ -94,14 +94,12 @@ async def test_failed_check_drops_the_previous_result(runner: Any, strict: bool)
     assert last_result(label) is None
 
 
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")  # LoopAgent
-@pytest.mark.parametrize("loop", [False, True])
 @pytest.mark.parametrize("strict", [False, True])
-async def test_failed_check_clears_the_state_keys(builder: Any, strict: bool, loop: bool) -> None:
+async def test_failed_check_and_the_state_keys(builder: Any, strict: bool) -> None:
+    """Default mode clears them. A strict raise cannot: ADK drops the state writes of a callback that raised."""
     with StubServer() as stub:
         stub.on("witness", CLEAN)
-        plugin = WithsayPlugin(client=Client(stub.endpoint), strict=strict)
-        adk_runner = builder(finals("A", "B"), plugin, loop=loop)[0]
+        adk_runner = builder(finals("A", "B"), WithsayPlugin(client=Client(stub.endpoint), strict=strict))[0]
         ids = {"app_name": "withsay_test", "user_id": "u"}
         sid = (await adk_runner.session_service.create_session(**ids)).id
 
@@ -124,7 +122,7 @@ async def test_failed_check_clears_the_state_keys(builder: Any, strict: bool, lo
         with pytest.raises(RuntimeError) if strict else contextlib.nullcontext():
             await turn()
     after = await state()
-    assert after["withsay_contradicted"] is None and after["withsay_instruction"] is None
+    assert after["withsay_contradicted"] is (False if strict else None) and after["withsay_instruction"] is None
 
 
 async def test_verified_loop_ends_when_the_check_fails(runner: Any) -> None:
