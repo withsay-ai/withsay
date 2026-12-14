@@ -11,9 +11,11 @@ mod common;
 use common::daemon::*;
 use common::{Env, lines};
 use serde_json::{Value, json};
+use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -736,30 +738,69 @@ fn reference(items: usize, file: bool) -> (Value, usize) {
         .push(((items, file), (shape.clone(), changes)));
     (shape, changes)
 }
-/// One run to its end: how many daemons were killed, or what failed.
-fn run(cfg: Cfg) -> Result<usize, String> {
+/// One run to its end: how many daemons were killed, or what failed. `name` is where a failed run is kept.
+fn run(cfg: Cfg, name: &str) -> Result<usize, String> {
     let (want, _) = reference(cfg.items, cfg.file);
     let c = cfg.clone();
     std::panic::catch_unwind(move || {
         let mut r = Run::new(c);
-        r.drive();
-        let killed = r.killed;
-        let got = r.check();
-        (killed, got)
+        // Caught again in here, while `r` still holds the temp env the evidence is in.
+        let end = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            r.drive();
+            (r.killed, r.check())
+        }));
+        let failure = match end {
+            Ok((killed, got)) if got == want => return Ok(killed),
+            Ok((_, got)) => format!("shown differs at {}", first_diff(&got, &want)),
+            Err(e) => panic_text(&*e),
+        };
+        let keep = std::env::var_os("WITHSAY_TEST_KEEP").map(|d| Path::new(&d).join(name));
+        Err(format!("{failure}\n{}", evidence(&r.root, keep.as_deref())))
     })
-    .map_err(|e| {
-        e.downcast_ref::<String>()
-            .cloned()
-            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-            .unwrap_or_default()
-    })
-    .and_then(|(killed, got)| {
-        if got == want {
-            Ok(killed)
-        } else {
-            Err(format!("shown differs at {}", first_diff(&got, &want)))
+    .unwrap_or_else(|e| Err(panic_text(&*e)))
+}
+
+fn panic_text(e: &(dyn Any + Send)) -> String {
+    e.downcast_ref::<String>()
+        .cloned()
+        .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+        .unwrap_or_default()
+}
+
+/// Issue #13: what a failed run left in the ledger. Must not panic, or it would replace the failure.
+fn evidence(root: &Path, keep: Option<&Path>) -> String {
+    let state = root.join(".withsay");
+    let mut out = match std::fs::read(state.join("log/entries.jsonl")) {
+        Ok(b) => format!(
+            "entries.jsonl: {} bytes, ends with newline: {}, last 200: {}",
+            b.len(),
+            b.ends_with(b"\n"),
+            b[b.len().saturating_sub(200)..].escape_ascii()
+        ),
+        Err(e) => format!("entries.jsonl: {e}"),
+    };
+    if let Some(to) = keep {
+        match copy_tree(&state, to) {
+            Ok(()) => out += &format!("\nkept in {}", to.display()),
+            Err(e) => out += &format!("\nnot kept in {}: {e}", to.display()),
         }
-    })
+    }
+    out
+}
+
+/// Directories and regular files only: a socket cannot be copied.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let (kind, dest) = (e.file_type()?, to.join(e.file_name()));
+        if kind.is_dir() {
+            copy_tree(&e.path(), &dest)?;
+        } else if kind.is_file() {
+            std::fs::copy(e.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 /// Every failure of a sweep fails the test.
@@ -786,6 +827,29 @@ fn plain(items: usize, file: bool, kills: Vec<usize>) -> Cfg {
         spurious_resume: false,
         repeat_report: false,
     }
+}
+
+#[test]
+fn the_evidence_of_a_torn_ledger_is_reported_and_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let log = tmp.path().join(".withsay/log");
+    std::fs::create_dir_all(&log).unwrap();
+    let torn = format!("{}\n{{\"pay", "x".repeat(300));
+    std::fs::write(log.join("entries.jsonl"), &torn).unwrap();
+    let kept = tmp.path().join("kept");
+    assert_eq!(
+        evidence(tmp.path(), Some(&kept)),
+        format!(
+            "entries.jsonl: 306 bytes, ends with newline: false, last 200: {}{}\nkept in {}",
+            "x".repeat(194),
+            r#"\n{\"pay"#,
+            kept.display()
+        )
+    );
+    assert_eq!(
+        std::fs::read_to_string(kept.join("log/entries.jsonl")).unwrap(),
+        torn
+    );
 }
 
 #[test]
@@ -844,7 +908,7 @@ fn killed_at_each_durable_step_the_run_ends_as_an_uninterrupted_one_does() {
     let (_, changes) = reference(2, true);
     let (mut landed, mut failed) = (0, Vec::new());
     for at in 1..=changes {
-        match run(plain(2, true, vec![at])) {
+        match run(plain(2, true, vec![at]), &format!("change-{at}")) {
             Ok(k) => landed += k,
             Err(e) => {
                 landed += 1;
@@ -905,7 +969,7 @@ fn a_hundred_seeded_sequences_keep_the_receipts_the_states_and_the_index() {
                         return;
                     }
                     let cfg = sequence(seed);
-                    match run(cfg.clone()) {
+                    match run(cfg.clone(), &seed.to_string()) {
                         Ok(k) => {
                             killed.fetch_add(k, Ordering::Relaxed);
                         }
