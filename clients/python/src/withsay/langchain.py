@@ -16,11 +16,15 @@ Checked against langchain 1.6.0, langchain-core 1.9.4, langgraph 1.3.2, deepagen
 - Deep Agents does not give user middleware to sub-agents (the general-purpose one, or declarative ones) unless the
   spec is `mode: "fork"` or lists it in its own `middleware`; sub-agent work shows up only as the `task` call.
   A forked sub-agent shares the parent's session and is gated like the parent.
+- So a `task` call is recorded as pending and its trace is sent as partial (frameworks.md §21.9): a claim about
+  delegated work is UNVERIFIABLE. To check it, give the sub-agent its own middleware.
 - Deep Agents' summarisation runs in `wrap_model_call` outside this middleware: errata are appended after it.
 
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a witnessed answer that
 repeats withheld content does (`None` acts as "block"; "off" also drops the notices that are injected beside the
-errata). `withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
+errata). A `write_tools` call whose text holds withheld content is refused too ("report" records the hit and lets
+it run; "off" sends no scan; frameworks.md §21.10).
+`withhold_context=True` sends the text of the request's messages to `unlearn_scan` before each model call
 (site `context`) and puts the placeholder over matched spans, in copies of the messages: the checkpointed state keeps
 what it holds. It also scans the `ToolMessage` a tool returns (site `tool_result`) and returns a copy with the
 placeholder over matched spans, so the state and the next model call hold the placeholder; the trace records what the
@@ -56,8 +60,9 @@ except ImportError as e:  # pragma: no cover
     raise ImportError("withsay.langchain needs the langchain extra: pip install 'withsay[langchain]'") from e
 
 from ._proto import WithsayContradicted, WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text, rewrite_withheld, stop_on_incomplete
+from ._writes import ascan_write, scan_write
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -83,6 +88,11 @@ report_completion: BaseTool = StructuredTool.from_function(
     args_schema=REPORT_COMPLETION_SCHEMA,
 )
 """Only acknowledges: the gate reads this call's arguments from the trace."""
+
+
+def _delegated(call: Any) -> bool:
+    """Deep Agents' `task`: its result says the sub-agent returned, not that the claimed effect happened."""
+    return call["name"] == "task" and "subagent_type" in (call.get("args") or {})
 
 
 class WithsayState(AgentState[Any]):
@@ -113,9 +123,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         withheld: str | None = None,
         withhold_context: bool = False,
         on_incomplete: str | None = None,
+        scope: str | None = None,
     ) -> None:
         super().__init__()
         check_policy(withheld)
+        session_key(scope, "")  # refuse here a scope that cannot partition
+        self.scope = scope  # the application's partition of session labels (§21.4)
         if on_incomplete not in (None, "proceed", "stop"):
             raise ValueError('on_incomplete must be "proceed" or "stop"')
         if on_exhausted not in ("allow", "raise"):
@@ -139,7 +152,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
 
     def last_result(self, session: str | None = None) -> WitnessResult | None:
         """The last gate result of `session` (a thread id or the `session` option), or of any session."""
-        return self._latest if session is None else self._last.get(session)
+        return self._latest if session is None else self._last.get(session_key(self.scope, session))
 
     # -- client calls: fail open (§7.3.6); None means "no opinion"
 
@@ -166,11 +179,12 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         return state.get("withsay_session") if self.errata_scope == "session" else None
 
     def _recorder(self, state: Any) -> TraceRecorder:
-        sid = state.get("withsay_session") or ""
-        rec = self._recorders.get(sid)
+        key = session_key(self.scope, state.get("withsay_session") or "")
+        rec = self._recorders.get(key)
         if rec is None:  # state from before this middleware was attached, or another process
-            rec = self._recorders[sid] = TraceRecorder()
-            rec.mark_partial()
+            new = TraceRecorder()
+            new.mark_partial()
+            rec = self._recorders.setdefault(key, new)  # two threads must get the same recorder
         return rec
 
     # -- once per run: session, turn, retry budget (the counter persists per thread with a checkpointer)
@@ -181,11 +195,18 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         if sid is None:
             sid = "langchain-" + uuid.uuid4().hex
             self._generated.add(sid)
-        if sid not in self._recorders:
-            rec = self._recorders[sid] = TraceRecorder()
+        key = session_key(self.scope, sid)
+        rec = self._recorders.get(key)
+        if rec is None:
+            new = TraceRecorder()
             if any(isinstance(m, (AIMessage, ToolMessage)) for m in state.get("messages", [])):
-                rec.mark_partial()  # history this recorder never saw
-        return {"withsay_retries": 0, "withsay_session": sid, "withsay_turn": uuid.uuid4().hex}
+                new.mark_partial()  # history this recorder never saw
+            rec = self._recorders.setdefault(key, new)
+        turn = uuid.uuid4().hex
+        # shortcut: a run that raises never ends its mark: the label is evicted last, and closing it leaves its
+        # next trace partial until it is closed again (§21.4).
+        rec._begin_run(turn)
+        return {"withsay_retries": 0, "withsay_session": sid, "withsay_turn": turn}
 
     async def abefore_agent(self, state: WithsayState, runtime: Runtime[Any]) -> dict[str, Any] | None:
         return self.before_agent(state, runtime)
@@ -267,16 +288,33 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         rec = self._recorder(request.state)
         rec.start(call_id, call["name"], call.get("args"))
         args = call.get("args") or {}
+        if _delegated(call):
+            rec.mark_partial()  # the sub-agent's own calls are not in this trace (§21.9)
         text = next((args[k] for k in self.write_args if isinstance(args.get(k), str)), None)
         return rec, call_id, text if call["name"] in self.write_tools and text else None
 
     @staticmethod
-    def _refuse(request: ToolCallRequest, rec: TraceRecorder, call_id: str, hit: Any) -> ToolMessage | None:
-        if hit is None:
-            return None
-        rec.end(call_id, error=hit.text)  # refused: the write never happened
+    def _refuse(request: ToolCallRequest, rec: TraceRecorder, call_id: str, notice: str) -> ToolMessage:
+        rec.end(call_id, error=notice)  # refused: the write never happened
         call = request.tool_call
-        return ToolMessage(content=hit.text, tool_call_id=call.get("id") or "", name=call["name"], status="error")
+        return ToolMessage(content=notice, tool_call_id=call.get("id") or "", name=call["name"], status="error")
+
+    def _write_notice(self, request: ToolCallRequest, text: str) -> str | None:
+        """Why this write is refused: a struck claim (`reasserts`), else withheld content (§21.10)."""
+        if (hit := self._sync("reasserts", text, self._scope(request.state))) is not None:
+            return str(hit.text)
+        return scan_write(
+            self.client, text, request.state.get("withsay_session"), withheld=self.withheld,
+            on_incomplete=self.on_incomplete, strict=self.strict,
+        )  # fmt: skip
+
+    async def _awrite_notice(self, request: ToolCallRequest, text: str) -> str | None:
+        if (hit := await self._async("reasserts", text, self._scope(request.state))) is not None:
+            return str(hit.text)
+        return await ascan_write(
+            self.client, text, request.state.get("withsay_session"), withheld=self.withheld,
+            on_incomplete=self.on_incomplete, strict=self.strict,
+        )  # fmt: skip
 
     def _withheld_result(self, out: Any, hits: Any) -> Any:
         return self._withheld_messages([out], self._slots([out]), hits)[0] if hits else out
@@ -286,7 +324,9 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         return self._slots([out]) if self.withhold_context and isinstance(out, ToolMessage) else []
 
     @staticmethod
-    def _end(rec: TraceRecorder, call_id: str, out: ToolMessage | Command[Any]) -> ToolMessage | Command[Any]:
+    def _end(
+        rec: TraceRecorder, call_id: str, out: ToolMessage | Command[Any], pending: bool = False
+    ) -> ToolMessage | Command[Any]:
         if isinstance(out, Command):
             # Deep Agents' task/write_file answer through a ToolMessage inside the update: record that.
             update = out.update
@@ -297,19 +337,19 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
             if msg is None:  # e.g. a parent-graph Command: what it did is unknown here, never "nothing"
                 rec.end(call_id, result={"command": [p[0] for p in pairs if isinstance(p, tuple)]}, pending=True)
                 return out
-            WithsayMiddleware._end(rec, call_id, msg)
+            WithsayMiddleware._end(rec, call_id, msg, pending)
             return out
         failed = out.status == "error"
-        rec.end(call_id, result=None if failed else out.content, error=out.text if failed else None)
+        rec.end(call_id, result=None if failed else out.content, error=out.text if failed else None,
+                pending=pending and not failed)  # fmt: skip
         return out
 
     def wrap_tool_call(
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]]
     ) -> ToolMessage | Command[Any]:
         rec, call_id, text = self._start(request)
-        scope = self._scope(request.state)
-        if text and (refusal := self._refuse(request, rec, call_id, self._sync("reasserts", text, scope))):
-            return refusal
+        if text and (notice := self._write_notice(request, text)) is not None:
+            return self._refuse(request, rec, call_id, notice)
         try:
             out = handler(request)
         except GraphBubbleUp:  # an interrupt: the outcome is unknown, not a failure
@@ -318,7 +358,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        out = self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out, _delegated(request.tool_call))
         if slots := self._tool_slots(out):
             hits = self._sync("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
                               site="tool_result")  # fmt: skip
@@ -329,9 +369,8 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]]
     ) -> ToolMessage | Command[Any]:
         rec, call_id, text = self._start(request)
-        scope = self._scope(request.state)
-        if text and (refusal := self._refuse(request, rec, call_id, await self._async("reasserts", text, scope))):
-            return refusal
+        if text and (notice := await self._awrite_notice(request, text)) is not None:
+            return self._refuse(request, rec, call_id, notice)
         try:
             out = await handler(request)
         except GraphBubbleUp:  # an interrupt: the outcome is unknown, not a failure
@@ -340,7 +379,7 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         except Exception as e:
             rec.end(call_id, error=str(e) or type(e).__name__)
             raise
-        out = self._end(rec, call_id, out)
+        out = self._end(rec, call_id, out, _delegated(request.tool_call))
         if slots := self._tool_slots(out):
             hits = await self._async("scan", [t for _, _, t in slots], session=request.state.get("withsay_session"),
                                      site="tool_result")  # fmt: skip
@@ -362,15 +401,15 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
         }  # fmt: skip
 
     def _decide(self, state: WithsayState, result: WitnessResult | None, stop: bool) -> dict[str, Any] | None:
-        sid = state.get("withsay_session") or ""
+        sid, turn = state.get("withsay_session") or "", state.get("withsay_turn")
         if result is not None:
             result = gated(result, self.withheld)
-            self._last[sid] = self._latest = result
+            self._last[session_key(self.scope, sid)] = self._latest = result
         why = "; ".join(result.unresolved) if result is not None and stop else ""
         held = f"the check of this answer was cut or unavailable: {why}; it is held until the check completes"
         instruction = None if result is None else result.instruction or (held if why else None)
         if result is None or instruction is None:
-            self._release(sid)
+            self._release(sid, turn)
             return None
         n = state.get("withsay_retries", 0)
         if n < self.max_retries:
@@ -380,17 +419,23 @@ class WithsayMiddleware(AgentMiddleware[WithsayState, Any, Any]):
                 "jump_to": "model",
             }
         if why:
-            self._release(sid)
+            self._release(sid, turn)
             raise WithsayIncomplete(why)
         if self.on_exhausted == "raise":
+            self._run_over(sid, turn)
             raise WithsayContradicted(result)
-        self._release(sid)  # the contradiction stays an active erratum
+        self._release(sid, turn)  # the contradiction stays an active erratum
         return None
 
-    def _release(self, sid: str) -> None:
+    def _run_over(self, sid: str, turn: str | None) -> None:
+        if (rec := self._recorders.get(session_key(self.scope, sid))) is not None:
+            rec._end_run(turn)
+
+    def _release(self, sid: str, turn: str | None) -> None:
+        self._run_over(sid, turn)  # first: a label closed mid-run would be remembered as cut
         if sid in self._generated:
             self._generated.discard(sid)
-            self._recorders.pop(sid, None)
+            self._recorders.pop(session_key(self.scope, sid), None)
 
     @hook_config(can_jump_to=["model"])
     def after_model(self, state: WithsayState, runtime: Runtime[Any]) -> dict[str, Any] | None:

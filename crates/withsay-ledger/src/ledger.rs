@@ -1,18 +1,18 @@
 //! The append-only log, its single-writer lock and checkpoints (contract §3.1, §3.6).
 use crate::LedgerError;
 use crate::checkpoint::Checkpoint;
-use crate::dsse::{STATEMENT_TYPE, receipt_hash, seal};
-use crate::index::Index;
+use crate::dsse::{STATEMENT_TYPE, open_unverified, receipt_hash, seal};
+use crate::index::{Index, ReceiptRow};
 use crate::keys::{PublicKey, Signer};
 use crate::merkle::root;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use withsay_core::{
     ErratumAction, LedgerRef, PREDICATE_TYPE, Predicate, PredicateKind, ReceiptBody, Statement,
-    Subject, sha256_hex,
+    Subject, Verdict, sha256_hex,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +114,32 @@ impl Ledger {
 
     pub fn index(&self) -> &Index {
         &self.index
+    }
+
+    /// The verdict rows with these receipt hashes (frameworks.md §21.2 `receipt_get`). A hash that is unknown, or
+    /// that of another kind of receipt, has no row.
+    // shortcut: reads the whole log, newest line first; use an `Index` lookup by `receipt.hash` when there is one.
+    pub fn verdicts_by_receipt(&self, hashes: &[String]) -> Result<Vec<ReceiptRow>, LedgerError> {
+        let mut wanted: HashSet<&str> = hashes.iter().map(String::as_str).collect();
+        let log = std::fs::read(entries_path(&self.dir)).map_err(io)?;
+        let mut rows = Vec::new();
+        for line in log.rsplit(|b| *b == b'\n') {
+            if wanted.is_empty() {
+                break;
+            }
+            let hash = receipt_hash(line);
+            if !wanted.remove(hash.as_str()) {
+                continue;
+            }
+            let claim = open_unverified(line).and_then(|st| st.predicate.claim);
+            if let Some(claim) = claim
+                && let Some(row) = self.index.claim(&claim.id)?
+                && row.hash == hash
+            {
+                rows.push(row);
+            }
+        }
+        Ok(rows)
     }
 
     /// How the last checkpoint stands against the entries held, without checking a signature (`verify` does that).
@@ -219,7 +245,79 @@ impl Drop for Writer<'_> {
     }
 }
 
+/// The protected claims (frameworks.md §21.2) whose newest receipt decided nothing, as far as the log was read.
+#[derive(Default)]
+pub struct Unresolved {
+    lines: usize,
+    /// (operation, claim hash) → when the claim was first left undecided.
+    open: BTreeMap<(String, String), String>,
+}
+
+impl Ledger {
+    /// Reads the entries appended since `seen` was last used: how many operations hold an undecided claim, and
+    /// since when the oldest one has.
+    // shortcut: reads the whole file to find the new lines; keep a byte offset when that costs too much.
+    pub fn unresolved(
+        &self,
+        seen: &mut Unresolved,
+    ) -> Result<(usize, Option<String>), LedgerError> {
+        let log = std::fs::read(entries_path(&self.dir)).map_err(io)?;
+        // Only whole lines: a torn last line is read again once it is finished.
+        let lines = || {
+            log.split_inclusive(|b| *b == b'\n')
+                .filter(|l| l.ends_with(b"\n"))
+        };
+        if lines().count() < seen.lines {
+            *seen = Unresolved::default(); // the log was replaced
+        }
+        for line in lines().skip(seen.lines) {
+            seen.lines += 1;
+            let Some(p) = open_unverified(&line[..line.len() - 1]).map(|s| s.predicate) else {
+                continue;
+            };
+            let (Some(claim), Some(probe), Some(verdict)) = (p.claim, p.probe, p.verdict) else {
+                continue;
+            };
+            // An acknowledgement is UNVERIFIABLE by construction: it says nothing about the claim.
+            let Some(operation) = probe.observed["operation"].as_str() else {
+                continue;
+            };
+            if probe.observed["rule"] == "delivery_acked" {
+                continue;
+            }
+            let key = (operation.to_string(), claim.text_sha256);
+            match verdict {
+                Verdict::Unverifiable | Verdict::Stale => {
+                    seen.open.entry(key).or_insert(probe.started);
+                }
+                Verdict::Verified | Verdict::Contradicted => {
+                    seen.open.remove(&key);
+                }
+            }
+        }
+        let operations: HashSet<&String> = seen.open.keys().map(|(o, _)| o).collect();
+        Ok((operations.len(), seen.open.values().min().cloned()))
+    }
+}
+
 impl Writer<'_> {
+    /// The receipts whose observation names `operation` (frameworks.md §21.2), oldest first: index, hash and body.
+    // shortcut: decodes the whole log; give the index an `operation` column when that costs too much.
+    pub fn of_operation(
+        &self,
+        operation: &str,
+    ) -> Result<Vec<(u64, String, Predicate)>, LedgerError> {
+        let log = std::fs::read(entries_path(&self.ledger.dir)).map_err(io)?;
+        Ok(log
+            .split(|b| *b == b'\n')
+            .filter_map(|line| {
+                let p = open_unverified(line)?.predicate;
+                let named = p.probe.as_ref()?.observed.get("operation")?;
+                (named == operation).then(|| (p.ledger.index, receipt_hash(line), p))
+            })
+            .collect())
+    }
+
     /// fsyncs the log if anything was appended since the last sync.
     pub fn sync(&mut self) -> Result<(), LedgerError> {
         if self.unsynced {

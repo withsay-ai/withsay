@@ -21,7 +21,7 @@ You can expect an acknowledgement, an assessment, and a fix or a mitigation publ
 
 ## Scope
 
-withsay's threat model is in the README section [What it does not defend against](README.md#what-it-does-not-defend-against). It is built for agents that are mistaken or over-confident; an agent with unrestricted shell access as the same user can defeat any local tool, and withsay aims to make such tampering leave evidence rather than prevent it.
+withsay's threat model is in the reference section [What it does not defend against](REFERENCE.md#what-it-does-not-defend-against). It is built for agents that are mistaken or over-confident; an agent with unrestricted shell access as the same user can defeat any local tool, and withsay aims to make such tampering leave evidence rather than prevent it.
 
 Reports we especially want:
 

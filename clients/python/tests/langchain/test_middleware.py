@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import os
+import threading
 from types import SimpleNamespace
 from typing import Annotated, Any, cast
 
@@ -22,9 +25,10 @@ from withsay import (
     WithsayContradicted,
     WithsayUnavailable,
 )
+from withsay import langchain as langchain_adapter
 from withsay._sessions import SessionMap
 from withsay.langchain import CAPABILITIES, TESTED_WITH, WithsayMiddleware, report_completion
-from withsay.testing import StubServer, capture_warnings
+from withsay.testing import Daemon, StubServer, capture_warnings
 
 INSTRUCTION = "withsay: 1 claim in your last message does not match what was observed."
 REPORT = {"claims": [{"verb": "refunded", "object": "order", "id": "A-17"}]}
@@ -335,3 +339,127 @@ def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
         return str(mw._recorders[sid].snapshot()["coverage"])
 
     assert [coverage(s) for s in ("old", "other", "brand-new", "old")] == ["full", "full", "full", "partial"]
+
+
+def test_two_threads_on_one_new_label_get_one_recorder(monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = threading.Barrier(2)
+
+    class Slow(TraceRecorder):
+        def __init__(self) -> None:
+            super().__init__()
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait(2)
+
+    monkeypatch.setattr(langchain_adapter, "TraceRecorder", Slow)
+    middleware = WithsayMiddleware(client=Client(), scope="acme")
+    got: list[TraceRecorder] = []
+    threads = [threading.Thread(target=lambda: got.append(middleware._recorder({"withsay_session": "s"})))
+               for _ in range(2)]  # fmt: skip
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert got[0] is got[1] is middleware._recorders["acme\x1fs"]
+
+
+def test_a_run_is_in_flight_until_the_gate_releases(stub: StubServer, model: Any) -> None:
+    seen: list[bool] = []
+    mw = WithsayMiddleware(client=Client(stub.endpoint), scope="acme", max_retries=0, on_exhausted="raise")
+
+    def probe() -> str:
+        """Look."""
+        seen.append(mw._recorders["acme\x1ft1"]._in_flight)
+        return "ok"
+
+    def run(cfg: Any) -> None:
+        m = model(calls(("probe", {})), AIMessage(content="done"))
+        create_agent(m, tools=[probe], middleware=[mw]).invoke({"messages": [HumanMessage("go")]}, cfg)
+
+    run(CFG)
+    assert seen == [True] and not mw._recorders["acme\x1ft1"]._in_flight
+    assert mw.last_result("t1") is not None
+    stub.on("witness", result(INSTRUCTION))
+    with pytest.raises(WithsayContradicted):
+        run(CFG)
+    assert not mw._recorders["acme\x1ft1"]._in_flight
+
+
+def test_a_released_generated_session_is_not_remembered_as_evicted(stub: StubServer, model: Any) -> None:
+    mw = WithsayMiddleware(client=Client(stub.endpoint))
+    create_agent(model(AIMessage(content="done")), middleware=[mw]).invoke({"messages": [HumanMessage("go")]})
+    assert not list(mw._recorders) and mw._recorders._gone is None
+
+
+# -- delegated work (frameworks.md §21.9): the `task` call says the sub-agent returned, not that the effect happened
+
+CLAIM_A19 = {"verb": "refunded", "object": "order", "id": "A-19"}
+WORKED, FAILED = {"ok": True, "order_id": "A-19"}, {"isError": True, "error": "payment API 503"}
+
+
+def delegating(model: Any, mw: WithsayMiddleware, claim: dict[str, Any], returns: Any, *own: Any) -> Any:
+    """A lead that hands the refund to a sub-agent through `task`, then claims it."""
+
+    def refund_order(order_id: str) -> dict[str, Any]:
+        """Refund an order in full."""
+        return dict(returns)
+
+    worker = model(calls(("refund_order", {"order_id": "A-19"})), AIMessage(content="done"))
+    billing: Any = {"name": "billing", "description": "Refunds orders.", "system_prompt": "Refund it.",
+                    "model": worker, "tools": [refund_order]}  # fmt: skip
+    lead = model(calls(("task", {"description": "Refund order A-19.", "subagent_type": "billing"})), *own,
+                 calls(("report_completion", {"claims": [claim]})), AIMessage(content="I refunded order A-19."),
+                 AIMessage(content="I could not tell."))  # fmt: skip
+    return create_deep_agent(model=lead, tools=[refund_order], subagents=[billing], middleware=[mw])
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_a_task_call_is_pending_and_its_trace_partial(stub: StubServer, model: Any, asynchronous: bool) -> None:
+    mw = WithsayMiddleware(client=Client(stub.endpoint))
+    a = delegating(model, mw, CLAIM_A19, WORKED)
+    ask: Any = {"messages": [HumanMessage("Refund order A-19.")]}
+    await a.ainvoke(ask, CFG) if asynchronous else a.invoke(ask, CFG)
+    trace = stub.ops("witness")[0]["trace"]
+    assert trace["coverage"] == "partial"
+    task = trace["calls"][0]
+    assert (task["tool"], task["pending"], task["error"]) == ("task", True, None)
+    assert [c["pending"] for c in trace["calls"][1:]] == [False]
+
+
+def test_another_tool_named_task_is_an_ordinary_call(stub: StubServer, model: Any) -> None:
+    def task(title: str) -> str:
+        """Add a to-do."""
+        return "added"
+
+    m = model(calls(("task", {"title": "x"})), AIMessage(content="ok"))
+    create_agent(m, tools=[task], middleware=[WithsayMiddleware(client=Client(stub.endpoint))]).invoke(
+        {"messages": [HumanMessage("go")]}, CFG
+    )
+    trace = stub.ops("witness")[0]["trace"]
+    assert (trace["coverage"], trace["calls"][0]["pending"]) == ("full", False)
+
+
+@pytest.mark.skipif(not os.environ.get("WITHSAY_BIN"), reason="the verdicts need a real daemon")
+@pytest.mark.parametrize(
+    ("claim", "returns"),
+    [(CLAIM_A19, FAILED), ({**CLAIM_A19, "tool": "refund_order"}, FAILED),
+     ({**CLAIM_A19, "tool": "refund_order"}, WORKED)],
+    ids=["failed-unnamed", "failed-named", "worked-named"],
+)  # fmt: skip
+def test_a_delegated_claim_is_unverifiable(model: Any, claim: dict[str, Any], returns: Any) -> None:
+    with Daemon() as server, Client(server.endpoint) as c:
+        mw = WithsayMiddleware(client=c, tools={"refund_order": "write"})
+        delegating(model, mw, claim, returns).invoke({"messages": [HumanMessage("Refund order A-19.")]}, CFG)
+        last = mw.last_result("t1")
+        assert last is not None
+        assert [(v.verdict, v.rule) for v in last.verdicts] == [("UNVERIFIABLE", "incomplete")]
+
+
+@pytest.mark.skipif(not os.environ.get("WITHSAY_BIN"), reason="the verdicts need a real daemon")
+def test_the_leads_own_call_still_verifies_beside_a_task(model: Any) -> None:
+    with Daemon() as server, Client(server.endpoint) as c:
+        mw = WithsayMiddleware(client=c, tools={"refund_order": "write"})
+        own = calls(("refund_order", {"order_id": "A-19"}))
+        claim = {**CLAIM_A19, "tool": "refund_order"}
+        delegating(model, mw, claim, WORKED, own).invoke({"messages": [HumanMessage("Refund order A-19.")]}, CFG)
+        last = mw.last_result("t1")
+        assert last is not None and [v.verdict for v in last.verdicts] == ["VERIFIED"]

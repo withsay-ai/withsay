@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Agent, handoff, MemorySession, setTracingDisabled, tool, webSearchTool } from '@openai/agents';
 import { assistantMessage, functionCall, ScriptedModel } from '@openai/agents/testing';
-import { Client, Intent, WithsayContradicted, type Item, type WitnessParams } from 'withsay';
+import { ackDelivery, Client, Intent, MemoryOperations, reconcileEvidence, resolvePending, WithsayContradicted, WithsayError, type Item, type ToolContract, type WitnessParams } from 'withsay';
 import { lastResult, reportCompletion, runProtected, runVerified, toolError } from 'withsay/openai-agents';
 import { Daemon, StubServer } from 'withsay/testing';
+import { CONTRADICTED } from '../fixtures.js';
 
 setTracingDisabled(true);
 
@@ -468,5 +469,244 @@ describe('runProtected holds before the model runs', () => {
     await rejects({}, /handoff agents/, new Agent({ name: 'h', handoffs: [handoff(helper)] }));
     await rejects({}, /MCP servers/, s.agent.clone({ mcpServers: [{ name: 'm' } as never] }));
     await rejects({}, /agents used as tools/, s.agent.clone({ tools: [...s.agent.tools, helper.asTool({ toolName: 'help', toolDescription: 'help' })] }));
+  });
+});
+
+// §21.2 and §21.3 end to end. Each test needs the daemon capability it names and is skipped without it.
+describe('runProtected with the options of §21', { skip: real }, () => {
+  let daemon: Daemon;
+  let client: Client;
+  let capabilities: ReadonlySet<string>;
+  before(async () => {
+    daemon = await Daemon.start();
+    client = new Client({ endpoint: daemon.endpoint, timeout: 30 });
+    capabilities = await client.capabilities();
+  });
+  after(async () => {
+    await client?.close();
+    await daemon?.close();
+  });
+
+  const REFUND: ToolContract = { effect: 'write', id_arg: 'order_id', done: { path: 'status', equals: ['refunded'] } };
+  const intent = (operationId: string, extra: object = {}) => new Intent({ operationId, tool: 'refund_order', target: 'A-17', ...extra });
+  const out = (status: string) => JSON.stringify({ order_id: 'A-17', status });
+  const paid = () => 'Refunded order A-17.';
+
+  /** A refund agent: one call with `args`, its report and a sentence. `seen` collects what the tool received. */
+  function refunds(answer: () => string | Promise<string>, opts: { args?: object; timeoutMs?: number; errorFunction?: typeof toolError } = {}) {
+    const seen: Record<string, unknown>[] = [];
+    const refund = tool({
+      name: 'refund_order',
+      description: 'Refund an order.',
+      parameters: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: true },
+      strict: false,
+      errorFunction: opts.errorFunction ?? toolError,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      execute: async (args: unknown) => {
+        seen.push(args as Record<string, unknown>);
+        return answer();
+      },
+    });
+    const model = new ScriptedModel([
+      [functionCall('refund_order', { order_id: 'A-17', ...opts.args }, { callId: 'c1' })],
+      [functionCall('report_completion', { claims: [{ verb: 'refunded', object: 'order', id: 'A-17', tool: 'refund_order' }] }, { callId: 'r1' })],
+      [assistantMessage('I refunded order A-17.')],
+    ]);
+    return { agent: new Agent({ name: 'service', model, instructions: 'Report completed actions.', tools: [refund, reportCompletion] }), seen };
+  }
+  const run = (agent: Agent<any, any>, intents: Intent[], extra: object = {}, contracts: Record<string, ToolContract> = { refund_order: REFUND }) =>
+    runProtected(agent, 'Refund order A-17.', { client, intents, contracts, render: paid, maxRetries: 0, ...extra });
+
+  test('evidence receipt_required delivers with a receipt; the delivery is signed (receipt_required, delivery_ack)', async (t) => {
+    if (!capabilities.has('receipt_required')) return t.skip('the daemon lacks receipt_required');
+    const s = refunds(() => out('refunded'));
+    const d = await run(s.agent, [intent('op-evidence')], { evidence: 'receipt_required' });
+    assert.deepEqual([d.status, d.reasons, d.evidence, d.policy], ['deliver', [], 'receipt_required', 'verified-action/2']);
+    assert.ok(d.items[0]!.receipt);
+    // A lost reply to `receipt_get` holds; asking again settles it without running anything.
+    const deaf = Object.assign(Object.create(client), { receiptGet: async () => ({ receipts: {} }), witness: client.witness.bind(client), health: client.health.bind(client), capabilities: client.capabilities.bind(client) });
+    const again = refunds(() => out('refunded'));
+    const held = await run(again.agent, [intent('op-evidence-2')], { evidence: 'receipt_required', client: deaf });
+    assert.deepEqual([held.status, held.reasons], ['hold', ['missing_receipt']]);
+    const settled = await reconcileEvidence(client, held, { intents: [intent('op-evidence-2')], contracts: { refund_order: REFUND }, render: paid });
+    assert.deepEqual([settled.status, settled.reasons, settled.text], ['deliver', [], 'Refunded order A-17.']);
+    assert.equal(again.seen.length, 1);
+    if (!capabilities.has('delivery_ack')) return t.diagnostic('delivery_ack not checked: the daemon lacks it');
+    const reply = await ackDelivery(client, d, { sink: 'chat', deliveredSha256: d.responseSha256, outcome: 'delivered' });
+    assert.ok(reply.receipt && Number.isInteger(reply.index), JSON.stringify(reply));
+  });
+
+  test('the approved arguments are enforced and the operation id is sent as the idempotency key; it runs once', async () => {
+    const contracts = { refund_order: { ...REFUND, idempotency_arg: 'key' } };
+    const operations = new MemoryOperations();
+    const approved = () => intent('op-key', { params: { amount: 10 } });
+    const first = refunds(() => out('refunded'), { args: { amount: 10, key: 'the model chose this' } });
+    const d = await run(first.agent, [approved()], { operations }, contracts);
+    assert.deepEqual([d.status, d.replayed, d.policy], ['deliver', false, 'verified-action/2']);
+    assert.deepEqual(first.seen, [{ order_id: 'A-17', amount: 10, key: 'op-key' }]);
+    const second = refunds(() => out('refunded'), { args: { amount: 10 } });
+    const replay = await run(second.agent, [approved()], { operations }, contracts);
+    assert.deepEqual([replay.status, replay.replayed, replay.text, second.seen.length], ['deliver', true, d.text, 0]);
+    for (const args of [{ amount: 1000 }, { amount: 10, extra: 1 }, {}]) {
+      const wrong = refunds(() => out('refunded'), { args });
+      const held = await run(wrong.agent, [approved()], {}, contracts);
+      assert.equal(held.status, 'hold');
+      assert.ok(held.reasons.includes('params_not_authorized'), held.reasons.join());
+      assert.equal(wrong.seen.length, 0);
+    }
+  });
+
+  test('a call that timed out is unknown, whether the SDK cancelled it or the tool threw', async () => {
+    const slow = () => new Promise<string>((ok) => setTimeout(() => ok(out('refunded')), 200));
+    const thrown = () => {
+      throw Object.assign(new Error('the orders service did not answer'), { name: 'TimeoutError' });
+    };
+    for (const s of [refunds(slow, { timeoutMs: 20 }), refunds(thrown)]) {
+      const operations = new MemoryOperations();
+      const d = await run(s.agent, [intent('op-slow')], { operations });
+      assert.deepEqual([d.status, d.items[0]!.state], ['hold', 'unknown'], d.reasons.join());
+      assert.ok(d.reasons.includes('outcome_unknown'), d.reasons.join());
+      // Still in flight: it does not run again.
+      const next = await run(refunds(() => out('refunded')).agent, [intent('op-slow')], { operations });
+      assert.deepEqual([next.status, next.reasons], ['pending', ['operation_in_flight']]);
+    }
+    const rejected = await run(
+      refunds(() => {
+        throw new Error('no such order');
+      }).agent,
+      [intent('op-no', { params: {} })],
+    );
+    assert.equal(rejected.items[0]!.state, 'rejected');
+  });
+
+  test('resolvePending reads until the write is confirmed, or the deadline passes (status_contract)', async (t) => {
+    if (!capabilities.has('status_contract')) return t.skip('the daemon lacks status_contract');
+    const contracts: Record<string, ToolContract> = { refund_order: { ...REFUND, status: { tool: 'get_order', id_arg: 'order_id', done: REFUND.done! } }, get_order: { effect: 'read' } };
+    const intents = [intent('op-pending')];
+    const s = refunds(() => out('processing'));
+    const d = await run(s.agent, intents, {}, contracts);
+    assert.deepEqual([d.status, d.items[0]!.state], ['pending', 'pending'], d.reasons.join());
+    const opts = { intents, contracts, render: paid, intervalS: 0.02 };
+    const late = await resolvePending(client, d, { ...opts, deadlineS: 0.1, observe: async () => out('processing') });
+    assert.equal(late.status, 'pending');
+    assert.ok(late.reasons.includes('deadline_exceeded'), late.reasons.join());
+    let reads = 0;
+    const done = await resolvePending(client, d, { ...opts, deadlineS: 30, observe: async () => out(++reads < 3 ? 'processing' : 'refunded') });
+    assert.deepEqual([done.status, done.reasons, done.text, reads, s.seen.length], ['deliver', [], 'Refunded order A-17.', 3, 1]);
+    await assert.rejects(resolvePending(client, d, { ...opts, contracts: { refund_order: REFUND }, deadlineS: 1, observe: async () => '' }), /status contract/);
+  });
+
+  test('options that cannot hold are refused before anything runs', async () => {
+    const s = refunds(() => out('refunded'));
+    const bad: [object, RegExp][] = [
+      [{ evidence: 'some' }, /evidence must be/],
+      [{ classify: 'every' }, /classify must be/],
+      [{ assurance: 'high' }, /needs classify: "all", evidence: "receipt_required", operations, params/],
+      [{ operations: new MemoryOperations(), intents: [intent('same'), new Intent({ operationId: 'same', tool: 'refund_order', target: 'B-2' })] }, /own operationId/],
+    ];
+    for (const [extra, message] of bad) await assert.rejects(run(s.agent, [intent('op-bad')], extra), message);
+    const undeclared = new Agent({ name: 'a', model: new ScriptedModel([]), tools: [...s.agent.tools, tool({ name: 'other', description: 'x', parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => '' })] });
+    await assert.rejects(run(undeclared, [intent('op-bad')], { classify: 'all' }), /not: other/);
+    assert.equal(s.seen.length, 0);
+  });
+});
+
+// §21.3: a daemon without `status_contract` reads a lost write as failed and asks the model to fix its answer. A model
+// told that does the write again.
+describe('a write that may have happened is not sent back', () => {
+  const contracts: Record<string, ToolContract> = { refund_order: { effect: 'write', id_arg: 'order_id', done: { path: 'status', equals: ['refunded'] } } };
+
+  /** A run whose model does the write once more each time it is sent back; what the provider and the daemon were asked. */
+  async function protect(answer: 'lost' | 'processing', options: object, params?: Record<string, unknown>) {
+    let writes = 0;
+    const refund = tool({
+      name: 'refund_order',
+      description: 'Refund an order.',
+      parameters: { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: true },
+      strict: false,
+      errorFunction: toolError,
+      execute: async () => {
+        writes++;
+        if (answer === 'lost') throw Object.assign(new Error('no reply'), { name: 'TimeoutError' });
+        return JSON.stringify({ order_id: 'A-17', status: 'processing' });
+      },
+    });
+    const steps = [0, 1, 2].flatMap((k) => [
+      [functionCall('refund_order', { order_id: 'A-17' }, { callId: `c${k}` })],
+      [functionCall('report_completion', { claims: [{ verb: 'refunded', object: 'order', id: 'A-17', tool: 'refund_order' }] }, { callId: `r${k}` })],
+      [assistantMessage('I refunded order A-17.')],
+    ]);
+    const stub = await StubServer.start({
+      script: { capabilities: ['tool_contracts', 'min_evidence', 'evidence_levels', 'receipt_required'] },
+      handlers: { witness: () => CONTRADICTED, receipt_get: () => ({ receipts: {}, missing: [] }) },
+    });
+    const client = new Client({ endpoint: stub.endpoint, timeout: 30 });
+    try {
+      const agent = new Agent({ name: 'service', model: new ScriptedModel(steps), tools: [refund, reportCompletion] });
+      const intent = new Intent({ operationId: 'op', tool: 'refund_order', target: 'A-17', params });
+      const d = await runProtected(agent, 'Refund order A-17.', { client, intents: [intent], contracts, render: () => 'done', ...options });
+      return { d, writes, asked: stub.requests.filter((r) => r.op === 'witness').length };
+    } finally {
+      await client.close();
+      await stub.close();
+    }
+  }
+
+  for (const answer of ['lost', 'processing'] as const) {
+    test(`${answer}: with any option of §21.3 the write is done once`, async () => {
+      for (const [options, params] of [[{}, {}], [{ operations: new MemoryOperations() }], [{ evidence: 'receipt_required' }]] as [object, Record<string, unknown>?][]) {
+        const { d, writes, asked } = await protect(answer, options, params);
+        assert.deepEqual([writes, asked, d.status, d.items[0]!.state], [1, 1, 'hold', 'unknown'], d.reasons.join());
+        assert.ok(!d.reasons.includes('exhausted'), d.reasons.join());
+      }
+    });
+  }
+
+  test('without an option the send-back stays as it was', async () => {
+    const { d, writes, asked } = await protect('processing', {});
+    assert.deepEqual([writes, asked], [3, 3]);
+    assert.ok(d.reasons.includes('exhausted'), d.reasons.join());
+  });
+
+  test('a write the guard refused is still sent back', async () => {
+    const { d, writes, asked } = await protect('lost', {}, { reason: 'other' });
+    assert.deepEqual([writes, asked], [0, 3]);
+    assert.ok(d.reasons.includes('params_not_authorized'), d.reasons.join());
+  });
+});
+
+describe('a busy daemon (§21.5)', () => {
+  test('holds with witness_unavailable and says when to try again', async () => {
+    const busy = () => {
+      throw Object.assign(new WithsayError('busy', 'the daemon is busy'), { retryAfterMs: 250 });
+    };
+    const stub = await StubServer.start({ handlers: { witness: busy } });
+    const client = new Client({ endpoint: stub.endpoint, timeout: 30 });
+    try {
+      await assert.rejects(client.witness({ text: 'x' }), (e) => (e as WithsayError).retryAfterMs === 250);
+      const s = scene(DOMAINS[0]!, 0, 'success');
+      const d = await runProtected(s.agent, s.prompt, { client, intents: [new Intent({ operationId: 'o', tool: DOMAINS[0]!.tool, target: s.target })], contracts: { [DOMAINS[0]!.tool]: contract(DOMAINS[0]!.field) }, render });
+      assert.deepEqual([d.status, d.retryAfterMs], ['hold', 250], d.reasons.join());
+      assert.ok(d.reasons.includes('witness_unavailable'), d.reasons.join());
+    } finally {
+      await client.close();
+      await stub.close();
+    }
+  });
+});
+
+describe('runProtected and receipt_required without the capability', () => {
+  test('holds before the model runs', async () => {
+    const stub = await StubServer.start({ script: { capabilities: ['tool_contracts', 'min_evidence', 'evidence_levels'] } });
+    const client = new Client({ endpoint: stub.endpoint, timeout: 30 });
+    try {
+      const agent = new Agent({ name: 'a', model: new ScriptedModel([]), tools: [tool({ name: 'refund_order', description: 'x', parameters: { type: 'object', properties: {}, required: [], additionalProperties: true }, strict: false, execute: async () => '' })] });
+      const contracts = { refund_order: { effect: 'write' as const, id_arg: 'order_id', done: { path: 'status', equals: ['refunded'] } } };
+      const d = await runProtected(agent, 'x', { client, intents: [new Intent({ operationId: 'o', tool: 'refund_order', target: 'A-17' })], contracts, render: () => '', evidence: 'receipt_required' });
+      assert.deepEqual([d.status, d.reasons, d.trace], ['hold', ['capability_missing'], null]);
+    } finally {
+      await client.close();
+      await stub.close();
+    }
   });
 });

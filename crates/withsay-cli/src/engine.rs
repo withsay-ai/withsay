@@ -6,18 +6,22 @@ use crate::pipeline::{self, Witnessed, probe_claim, step, withsay_dir};
 use crate::render::{self, Blocked};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 use withsay_core::{
-    Claim, ClaimEvent, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags, Harness, Loaded,
-    Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, Source, StrikePolicy, Verdict,
-    decide, exit, reason, redact_excerpt, sha256_hex,
+    Claim, ClaimEvent, ClaimObject, ClaimState, ClaimType, Config, Cost, ErratumStatus, Flags,
+    Harness, Loaded, Observation, Observed, Paths, Privacy, ProbeCtx, ProbeRecord, ReceiptBody,
+    Source, StrikePolicy, Verdict, decide, exit, new_id, now_rfc3339, parse_rfc3339, reason,
+    redact_excerpt, sha256_hex,
 };
 use withsay_extract::Extracted;
-use withsay_ledger::{ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, display_id};
+use withsay_ledger::{
+    ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, Unresolved, display_id,
+};
 use withsay_tier0::{
     Effect, Evidence, Extra, KIND, StructuredClaim, ToolDecl, Trace, ground, otel::to_trace, revoke,
 };
@@ -31,6 +35,11 @@ static WAITS: AtomicU64 = AtomicU64::new(0);
 static WAIT_US: AtomicU64 = AtomicU64::new(0);
 static WAIT_MAX_US: AtomicU64 = AtomicU64::new(0);
 
+thread_local! {
+    /// The time this thread's request spent waiting for the ledger lock: `timing.queue_ms` (§21.5).
+    static QUEUED: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+}
+
 pub(crate) fn lock() -> MutexGuard<'static, ()> {
     ACQUIRED.fetch_add(1, Ordering::Relaxed);
     // A handler that panicked under the lock left no partial state the next one depends on.
@@ -41,6 +50,7 @@ pub(crate) fn lock() -> MutexGuard<'static, ()> {
     }
     let from = Instant::now();
     let g = LEDGER.lock().unwrap_or_else(|e| e.into_inner());
+    QUEUED.set(QUEUED.get() + from.elapsed());
     let us = from.elapsed().as_micros() as u64;
     WAITS.fetch_add(1, Ordering::Relaxed);
     WAIT_US.fetch_add(us, Ordering::Relaxed);
@@ -99,6 +109,8 @@ pub struct Engine {
     pub paths: Paths,
     /// §14.4 sinks; None unless `--otel-file` / `--otel-endpoint` was given.
     pub otel: Option<Sinks>,
+    /// What `health.load.unresolved` has read of the ledger so far.
+    unresolved: Mutex<Unresolved>,
 }
 
 #[derive(Deserialize)]
@@ -132,9 +144,37 @@ pub(crate) struct Context {
     pub(crate) session: Option<String>,
     pub(crate) turn: Option<String>,
     pub(crate) agent_id: Option<String>,
+    /// unlearn.md §21.3: the scope the output guard matches under.
+    scope: Option<String>,
+    /// Ask for `timing` in the reply (§21.5).
+    pub(crate) timing: Option<bool>,
     tiers: Option<Vec<u8>>,
     /// "E1" to "E4": a VERIFIED below this level is not a confirmation.
     min_evidence: Option<String>,
+    /// §21.2: "observational" (the default) or "receipt_required".
+    evidence: Option<String>,
+    /// §21.2: the host's name for the run; read under `receipt_required` only.
+    operation: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReceiptGetParams {
+    receipts: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DeliveryAckParams {
+    operation: String,
+    response_sha256: String,
+    sink: String,
+    outcome: String,
+}
+
+/// §21.2: 1 to 64 of `A-Za-z0-9._-`.
+fn operation_ok(o: &str) -> bool {
+    (1..=64).contains(&o.len())
+        && o.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
 #[derive(Deserialize)]
@@ -213,6 +253,7 @@ impl Engine {
                 cwd: ctx.cwd.clone(),
             },
             otel: None,
+            unresolved: Mutex::default(),
         })
     }
 
@@ -255,11 +296,14 @@ impl Engine {
             "strike" => self.strike(p),
             "unstrike" => self.unstrike(p),
             "trace" => self.trace(p),
+            "receipt_get" => self.receipt_get(p),
+            "delivery_ack" => self.delivery_ack(p),
             "health" => self.health(),
             "revocation_check" => self.revocation_check(p),
             "unlearn_plan" => self.unlearn_plan(p),
             "unlearn_apply" => self.unlearn_apply(p),
             "unlearn_report" => self.unlearn_report(p),
+            "unlearn_reconcile" => self.unlearn_reconcile(p),
             "unlearn_verify" => self.unlearn_verify(p),
             "unlearn_restore" => self.unlearn_restore(p),
             "unlearn_show" => self.unlearn_show(p),
@@ -272,6 +316,7 @@ impl Engine {
     // ------------------------------------------------------------ witness (§5.4)
 
     pub fn witness(&self, p: &Value) -> Result<Value, OpError> {
+        QUEUED.set(Duration::ZERO);
         let start = SystemTime::now();
         let (result, span) = self.witness_result(p, start)?;
         if let Some(o) = &self.otel {
@@ -281,11 +326,19 @@ impl Engine {
     }
 
     fn witness_result(&self, p: &Value, start: SystemTime) -> Result<(Value, Span), OpError> {
+        let began = Instant::now();
         let p: WitnessParams = params(p)?;
         if p.claims.is_none() && p.text.is_none() && p.trace.is_none() {
             return Err(bad("params: one of claims, text, trace is required"));
         }
         let cx = p.context.unwrap_or_default();
+        if cx
+            .scope
+            .as_deref()
+            .is_some_and(|s| !(1..=128).contains(&s.len()))
+        {
+            return Err(bad("params.context.scope: 1 to 128 bytes"));
+        }
         let harness = match cx.harness.as_deref() {
             None => Harness::Sdk,
             Some(h) => h
@@ -297,6 +350,19 @@ impl Engine {
             return Err(bad("params.context.tiers: only 0 and 1 exist"));
         }
         let tier1 = tiers.contains(&1);
+        let required = match cx.evidence.as_deref() {
+            None | Some("observational") => false,
+            Some("receipt_required") => true,
+            Some(_) => {
+                return Err(bad(
+                    "params.context.evidence: observational or receipt_required",
+                ));
+            }
+        };
+        let operation = cx.operation.filter(|_| required);
+        if operation.as_deref().is_some_and(|o| !operation_ok(o)) {
+            return Err(bad("params.context.operation: 1 to 64 of A-Za-z0-9._-"));
+        }
         let sources = p.sources.unwrap_or_default();
         if !sources.is_empty() && p.text.is_none() {
             return Err(bad("params.sources: needs params.text"));
@@ -609,7 +675,21 @@ impl Engine {
             }
         }
 
-        let recorded = self.record(&loaded, &source, &mut ws);
+        if let Some(operation) = &operation {
+            for w in &mut ws {
+                if let Some(o) = w.probe.as_mut().and_then(|p| p.observed.as_object_mut()) {
+                    o.insert("operation".into(), json!(operation));
+                }
+            }
+        }
+        let (queued, from) = (QUEUED.get(), Instant::now());
+        // Nothing to record is not a failure to record.
+        let failed = match ws.is_empty() {
+            true => None,
+            false => self.record(&loaded, &source, &mut ws, required).err(),
+        };
+        let recording = from.elapsed().saturating_sub(QUEUED.get() - queued);
+        let recorded = !ws.is_empty() && failed.is_none();
         let blocked: Vec<Blocked> = ws
             .iter()
             .filter(|w| config.policy.block_stop_on.contains(&w.verdict))
@@ -628,6 +708,9 @@ impl Engine {
             "claims_source": claims_source,
             "trace_sha256": trace_sha,
         });
+        if let (true, Some(kind)) = (required, failed) {
+            result["record_error"] = json!(kind);
+        }
         if !uncovered_text.is_empty() {
             result["uncovered_text"] = json!(uncovered_text);
         }
@@ -638,7 +721,16 @@ impl Engine {
             });
         }
         if let Some(text) = p.text.as_deref().or(p.guard_text.as_deref()) {
-            self.witness_guard(&loaded, &source, text, &mut result);
+            self.witness_guard(&loaded, &source, text, cx.scope.as_deref(), &mut result);
+        }
+        if cx.timing == Some(true) {
+            // `check_ms` is everything that was neither waiting for the ledger nor writing it.
+            let queued = QUEUED.get();
+            let check = began.elapsed().saturating_sub(queued + recording);
+            let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+            result["timing"] = json!({
+                "queue_ms": ms(queued), "check_ms": ms(check), "record_ms": ms(recording),
+            });
         }
         let span = Span {
             start,
@@ -653,37 +745,162 @@ impl Engine {
         Ok((result, span))
     }
 
-    /// §5.4 step 5. Any failure (not initialised, lock busy, io) leaves the verdicts unrecorded.
-    fn record(&self, loaded: &Loaded, source: &Source, ws: &mut [Witnessed]) -> bool {
-        if ws.is_empty() {
-            return false;
-        }
-        let Some((dir, signer)) = self.initialised() else {
-            return false;
-        };
-        let res = {
-            let _g = lock();
-            Ledger::open(&dir)
-                .map_err(|e| miette::miette!("{e}"))
-                .and_then(|mut ledger| {
-                    pipeline::record(
-                        &mut ledger,
-                        &signer,
-                        Duration::from_secs(1),
-                        &loaded.config_sha256,
-                        source.session.as_deref(),
-                        ws,
-                        &may_withdraw,
-                    )
-                })
-        };
-        match res {
-            Ok(()) => true,
-            Err(e) => {
+    /// §5.4 step 5. Any failure (not initialised, lock busy, io) leaves the verdicts unrecorded; the error is its
+    /// kind, the reply's `record_error` (§21.2).
+    fn record(
+        &self,
+        loaded: &Loaded,
+        source: &Source,
+        ws: &mut [Witnessed],
+        replay: bool,
+    ) -> Result<(), &'static str> {
+        let dir = withsay_dir(&self.paths).ok_or("not_initialised")?;
+        let signer = Signer::load(&self.paths.key_dir).map_err(|_| "key")?;
+        let _g = lock();
+        Ledger::open(&dir)
+            .and_then(|mut ledger| {
+                pipeline::record(
+                    &mut ledger,
+                    &signer,
+                    Duration::from_secs(1),
+                    &loaded.config_sha256,
+                    source.session.as_deref(),
+                    ws,
+                    &may_withdraw,
+                    replay,
+                )
+            })
+            .map_err(|e| {
                 eprintln!("withsay serve: not recorded: {e}");
-                false
-            }
+                match e {
+                    LedgerError::NotInitialised => "not_initialised",
+                    LedgerError::Locked => "locked",
+                    LedgerError::Corrupt(_) => "corrupt",
+                    LedgerError::Key(_) => "key",
+                    LedgerError::Io(_) => "io",
+                    LedgerError::Index(_) => "index",
+                }
+            })
+    }
+
+    /// §21.2: what each asked-for verdict receipt says.
+    fn receipt_get(&self, p: &Value) -> Result<Value, OpError> {
+        let p: ReceiptGetParams = params(p)?;
+        if p.receipts.len() > MAX_CLAIMS {
+            return Err(bad(format!("params.receipts: more than {MAX_CLAIMS}")));
         }
+        let _g = lock();
+        let (_, ledger) = self.ledger()?;
+        let rows = ledger.verdicts_by_receipt(&p.receipts).map_err(internal)?;
+        let receipts: serde_json::Map<String, Value> = rows
+            .into_iter()
+            .filter_map(|r| {
+                let c = r.claim?;
+                let observed = |k: &str| r.observed.as_ref().and_then(|o| o.get(k));
+                let v = json!({
+                    "index": r.index, "claim_sha256": c.text_sha256, "session": c.source.session,
+                    "operation": observed("operation"), "trace_sha256": c.source.transcript_sha256,
+                    "recorded_at": r.created_at, "verdict": r.verdict, "evidence": observed("evidence"),
+                });
+                Some((r.hash, v))
+            })
+            .collect();
+        let missing: Vec<&String> = p
+            .receipts
+            .iter()
+            .filter(|h| !receipts.contains_key(*h))
+            .collect();
+        Ok(json!({"receipts": receipts, "missing": missing}))
+    }
+
+    /// §21.3: signs what a host reports about the delivery of one `receipt_required` operation.
+    fn delivery_ack(&self, p: &Value) -> Result<Value, OpError> {
+        let p: DeliveryAckParams = params(p)?;
+        if !operation_ok(&p.operation) {
+            return Err(bad("params.operation: 1 to 64 of A-Za-z0-9._-"));
+        }
+        let hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+        if p.response_sha256.len() != 64 || !p.response_sha256.bytes().all(hex) {
+            return Err(bad("params.response_sha256: 64 lowercase hex digits"));
+        }
+        if p.sink.is_empty() || p.sink.chars().count() > 128 {
+            return Err(bad("params.sink: 1 to 128 characters"));
+        }
+        if !["delivered", "failed", "mismatch"].contains(&p.outcome.as_str()) {
+            return Err(bad("params.outcome: delivered, failed or mismatch"));
+        }
+        let loaded = self.config()?;
+        let (_, signer) = self
+            .initialised()
+            .ok_or_else(|| internal("withsay is not initialised here (run withsay init)"))?;
+        let _g = lock();
+        let (_, mut ledger) = self.ledger()?;
+        let mut wr = ledger
+            .writer(&signer, Duration::from_secs(1))
+            .map_err(internal)?;
+        // What makes two acknowledgements the same one.
+        let key = json!([p.operation, p.sink, p.response_sha256, p.outcome]);
+        let key = sha256_hex(key.to_string().as_bytes());
+        let reply = |index: u64, receipt: &str| json!({"receipt": receipt, "index": index, "display": display_id(index)});
+        let signed = wr.of_operation(&p.operation).map_err(internal)?;
+        let same = signed.iter().find(|(_, _, s)| {
+            s.probe
+                .as_ref()
+                .is_some_and(|x| x.observed["rule"] == "delivery_acked")
+                && s.claim.as_ref().is_some_and(|c| c.text_sha256 == key)
+        });
+        if let Some((index, receipt, _)) = same {
+            let mut r = reply(*index, receipt);
+            r["replayed"] = json!(true);
+            return Ok(r);
+        }
+        // As a delivery report does, the receipt takes the probe kind of the one it speaks about.
+        let (earliest, kind) = signed
+            .iter()
+            .find_map(|(_, _, s)| Some((s.claim.as_ref()?, s.probe.as_ref()?.kind.clone())))
+            .ok_or_else(|| {
+                op_err(
+                    "invalid_state",
+                    "no receipt was recorded for this operation",
+                )
+            })?;
+        let privacy = &loaded.config.privacy;
+        let sink = redact_excerpt(&p.sink, privacy);
+        let claim = Claim {
+            id: new_id(),
+            claim_type: earliest.claim_type,
+            text_sha256: key,
+            excerpt: redact_excerpt(&format!("delivery {} to {}", p.outcome, p.sink), privacy),
+            hedged: false,
+            object: ClaimObject::default(),
+            source: earliest.source.clone(),
+            extracted_by: format!("delivery@{}", withsay_core::VERSION),
+            state: step(
+                step(ClaimState::Unwitnessed, ClaimEvent::ProbeStarted),
+                pipeline::event_for(Verdict::Unverifiable),
+            ),
+        };
+        let probe = ProbeRecord {
+            kind,
+            version: format!("withsay {}", withsay_core::VERSION),
+            inputs: json!({"operation": p.operation}),
+            observed: json!({
+                "rule": "delivery_acked", "operation": p.operation, "response_sha256": p.response_sha256,
+                "sink": sink, "outcome": p.outcome, "reported": "by the host; not observed",
+            }),
+            started: now_rfc3339(),
+            duration_ms: 0,
+        };
+        let a = wr
+            .append(&ReceiptBody::Verdict {
+                claim,
+                probe: Some(probe),
+                verdict: Verdict::Unverifiable,
+                reason: "delivery reported by the host; not observed".into(),
+            })
+            .map_err(internal)?;
+        wr.checkpoint(&loaded.config_sha256).map_err(internal)?;
+        Ok(reply(a.index, &a.receipt))
     }
 
     // ------------------------------------------------------------ errata, reasserts
@@ -895,8 +1112,34 @@ impl Engine {
             .initialised()
             .ok_or_else(|| internal("withsay is not initialised here (run withsay init)"))?;
         let profile = self.config()?.config.profile.as_str(); // read before the ledger lock is taken
+        let mut seen = self.unresolved.lock().unwrap_or_else(|e| e.into_inner());
         let _g = lock();
         let (_, ledger) = self.ledger()?;
+        // §21.5: counts and an age, never a name. A decision is unresolved while the newest receipt of one of
+        // the claims of its operation (§21.2) says UNVERIFIABLE.
+        let (unresolved, since) = ledger.unresolved(&mut seen).map_err(internal)?;
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
+        let age = since
+            .and_then(|t| parse_rfc3339(&t))
+            .map(|t| (now - t).max(0));
+        let (connections, pending) = crate::serve::connections();
+        let mut capabilities = vec![
+            "evidence_levels",
+            "tool_contracts",
+            "min_evidence",
+            "reasserts_all",
+            "errata_named",
+            "uncovered_text",
+            "delivery_report",
+            "version_guard",
+            "receipt_required",
+            "status_contract",
+            "delivery_ack",
+            "request_bounds",
+        ];
+        capabilities.extend_from_slice(crate::unlearn::CAPABILITIES);
         Ok(json!({
             "version": withsay_core::VERSION,
             "protocol": 1,
@@ -905,12 +1148,14 @@ impl Engine {
             "ledger_size": ledger.size(),
             "key_id": signer.public().key_id(),
             "tiers": if self.is_git() { vec![0, 1] } else { vec![0] },
-            "capabilities": [
-                "evidence_levels", "tool_contracts", "min_evidence", "reasserts_all",
-                "errata_named", "uncovered_text", "delivery_report", "version_guard",
-            ],
+            "capabilities": capabilities,
             "ledger_wait_ms": ledger_wait(),
             "profile": profile,
+            "load": {
+                "connections": connections,
+                "pending": pending,
+                "unresolved": {"count": unresolved, "oldest_age_s": age},
+            },
         }))
     }
 }
@@ -975,6 +1220,7 @@ fn witnessed(
         appended: None,
         erratum_id: None,
         repeat: false,
+        replayed: false,
         probe,
     }
 }
@@ -1053,6 +1299,9 @@ fn verdict_json((w, h): (&Witnessed, &How)) -> Value {
         "display": a.map(|a| display_id(a.index)),
         "erratum_id": w.erratum_id, "repeat": w.repeat,
     });
+    if w.replayed {
+        v["replayed"] = json!(true);
+    }
     // W2: left out, not null, when there is nothing to say.
     for (k, f) in [
         ("evidence", &h.evidence),

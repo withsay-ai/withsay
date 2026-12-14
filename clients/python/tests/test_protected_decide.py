@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from withsay._proto import WitnessResult
-from withsay.protected import POLICY, Decision, Intent, Item, decide
+from withsay.protected import POLICY, POLICY_2, Decision, Intent, Item, decide, operation_of
 
 ROWS = json.loads(
     (Path(__file__).resolve().parents[3] / "spec" / "conformance" / "clients" / "protected.json").read_text()
@@ -33,14 +33,17 @@ def test_shared_rows(row: dict[str, Any]) -> None:
         with pytest.raises(ValueError, match=row["expect"]["error"]):
             decide([Intent(**i) for i in row["intents"]], row["contracts"], row["trace"], res, render=render)
         return
+    options = {k: row[k] for k in ("evidence", "receipts", "started_at", "session") if k in row}
     d = decide([Intent(**i) for i in row["intents"]], row["contracts"], row["trace"], res, render=render,
-               exhausted=row["exhausted"], refused=[tuple(x) for x in row["refused"]])  # fmt: skip
+               exhausted=row["exhausted"], refused=[tuple(x) for x in row["refused"]], **options)  # fmt: skip
     expect = row["expect"]
     assert (d.status, list(d.reasons)) == (expect["status"], expect["reasons"])
     assert [{"target": i.intent.target, "state": i.state} for i in d.items] == expect["items"]
     assert d.text == (render(d.items) if d.status == "deliver" else FALLBACK)
     assert d.response_sha256 == hashlib.sha256(d.text.encode()).hexdigest()
-    assert d.policy == POLICY and d.result is res
+    opted = "evidence" in row or any("status" in c for c in row["contracts"].values())  # an option of §21
+    assert d.policy == (POLICY_2 if opted else POLICY) and d.result is res
+    assert d.trace is row["trace"] and d.session == row.get("session")
 
 
 def call(tool: str, args: Any, **kw: Any) -> dict[str, Any]:
@@ -123,6 +126,17 @@ def test_options_that_would_weaken_the_gate_are_refused(intents: list[Intent], c
         decide(intents, contracts, {"coverage": "full", "calls": []}, None, render=render)
 
 
+def test_operation_is_the_fixtures() -> None:
+    intent = Intent("op-1", "cancel_order", "#W0000001")
+    assert operation_of([intent]) == "e9ed3fbaefa42c8ab5e98e5f1e037e87"
+
+
+def test_an_unknown_evidence_requirement_is_refused() -> None:
+    with pytest.raises(ValueError, match="evidence"):
+        decide([INTENT], CONTRACTS, {"coverage": "full", "calls": []}, None, render=render,
+               evidence="receipts")  # fmt: skip
+
+
 def test_digest() -> None:
     assert Intent("op", "cancel", "é").digest == hashlib.sha256('["op","cancel","é",null]'.encode()).hexdigest()
 
@@ -182,3 +196,17 @@ def test_a_call_under_a_prefixed_name_is_not_proof(tool: str | None) -> None:
     claim = {k: v for k, v in CLAIM.items() if k != "tool"} if tool is None else CLAIM
     d = run(calls, [claim], result(verified()))
     assert d.status == "hold" and "claim_not_verified" in d.reasons
+
+
+@pytest.mark.parametrize("other", ["#w1", "W1", "w-1"])
+def test_a_lookalike_beside_the_exact_call_is_ambiguous(other: str) -> None:
+    calls = [call("cancel", {"order_id": ID}), call("cancel", {"order_id": other})]
+    d = run(calls, [CLAIM], result(verified()))
+    assert (d.status, d.reasons, d.items[0].state) == ("hold", ("target_ambiguous",), "unknown")
+    alone = run(calls[1:], [CLAIM], result(verified()))  # no byte-equal call: as before
+    assert "no_matching_call" in alone.reasons and "target_ambiguous" not in alone.reasons
+
+
+def test_another_id_or_another_tool_is_not_ambiguous() -> None:
+    calls = [call("cancel", {"order_id": ID}), call("cancel", {"order_id": "#W10"}), call("cancel", {})]
+    assert run([*calls, call("lookup", {"order_id": "#w1"})], [CLAIM], result(verified())).status == "deliver"

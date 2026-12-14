@@ -118,7 +118,7 @@ def test_remove_reports_a_failing_write_and_a_non_object_metadata_row(pg: FakePg
     c.locate()
     pg.fail_ids.add("r1")
     out = c.remove(pending("r1"))
-    assert out.state == "failed" and "simulated failure" in (out.why or "") and pg.row("r1")["text"] == FACT
+    assert out.state == "unknown" and "simulated failure" in (out.why or "") and pg.row("r1")["text"] == FACT
     assert c.remove(pending("r2")) == c.remove(pending("r2")) and c.remove(pending("r2")).why == "metadata"
 
 

@@ -97,3 +97,10 @@ With tier 1 on, text claims are witnessed as before and nothing is listed.
 
 `health` lists `capabilities`: `evidence_levels`, `tool_contracts`, `min_evidence`, `reasserts_all`,
 `errata_named`, `uncovered_text`. A runner that declares `evidence_levels` must pass scenarios 21 and later.
+
+## Scenarios 34 and later
+
+They require `evidence_levels` and `status_contract` (`docs/design/frameworks.md` section 21.3): a tool call may carry
+`pending: true` or `ambiguous: true` (its reply was lost), as the adapter would mark it in the trace, and a contract
+may carry `status`. Only the daemon-level runner replays them.
+

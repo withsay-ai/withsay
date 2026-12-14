@@ -105,7 +105,7 @@ export class StubServer {
       strike: notFound,
       unstrike: notFound,
       trace: notFound,
-      unlearn_scan: () => ({ hits: script.scan.hits ?? [], ...(script.scan.truncated && { truncated: true }), ...(script.scan.warnings?.length && { warnings: script.scan.warnings }) }),
+      unlearn_scan: () => ({ hits: script.scan.hits ?? [], generation: 0, ...(script.scan.truncated && { truncated: true }), ...(script.scan.warnings?.length && { warnings: script.scan.warnings }) }),
       unlearn_plan: (p) => {
         const draft = `P-${plans.size + 1}`;
         const sha = createHash('sha256').update(JSON.stringify(p)).digest('hex');
@@ -217,7 +217,7 @@ export class StubServer {
     try {
       send(id, { ok: true, result: await h(req.params ?? {}, { socket, request: req }) });
     } catch (e) {
-      if (e instanceof WithsayError) fail(id, e.code, e.message);
+      if (e instanceof WithsayError) send(id, { ok: false, error: { code: e.code, message: e.message, ...(e.retryAfterMs !== undefined && { data: { retry_after_ms: e.retryAfterMs } }) } });
       else fail(id, 'internal', String((e as Error)?.message ?? e).slice(0, 200));
     }
   }

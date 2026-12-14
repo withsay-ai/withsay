@@ -20,7 +20,8 @@ PreCompact on the next PostToolUse. A resumed session cannot be detected, so pas
 Withheld content (`withsay.unlearn`): `withheld="block" | "report" | "off" | None` sets what a Stop or SubagentStop
 whose message repeats withheld content does (`None` acts as "block"; "off" also drops the notices injected beside
 the errata). `withhold_context=True` is refused with `ValueError`: no hook of this SDK can rewrite the context a model
-reads (PreCompact cannot inject or edit), so the adapter does not pretend to.
+reads (PreCompact cannot inject or edit), so the adapter does not pretend to. A `write_tools` call whose text holds
+withheld content is denied too ("report" records the hit and lets it run; "off" sends no scan; frameworks.md §21.10).
 
 `on_incomplete="proceed" | "stop"` (default "proceed", or "stop" when the daemon reports `profile: strict`; an explicit
 argument wins): under "stop", a Stop whose `WitnessResult.unresolved` is not
@@ -47,8 +48,9 @@ except ImportError as e:  # pragma: no cover
 
 from . import __version__
 from ._proto import WithsayError, WithsayIncomplete, WitnessResult
-from ._sessions import SessionMap
+from ._sessions import SessionMap, session_key
 from ._strike import astop_on_incomplete, check_policy, gated, injected_text
+from ._writes import ascan_write
 from .claims import (
     REPORT_COMPLETION_DESCRIPTION,
     REPORT_COMPLETION_NAME,
@@ -65,9 +67,9 @@ HARNESS = "claude-agent-sdk"
 _last: SessionMap[WitnessResult] = SessionMap()
 
 
-def last_result(session_id: str) -> WitnessResult | None:
+def last_result(session_id: str, scope: str | None = None) -> WitnessResult | None:
     """The most recent gate result for a session, from any hooks built in this process."""
-    return _last.get(session_id)
+    return _last.get(session_key(scope, session_id))
 
 
 @tool(
@@ -102,9 +104,11 @@ def withsay_hooks(
     withheld: str | None = None,
     withhold_context: bool = False,
     on_incomplete: str | None = None,
+    scope: str | None = None,
 ) -> dict[HookEvent, list[HookMatcher]]:
     """Value for `ClaudeAgentOptions(hooks=...)`. Options as in frameworks.md §7.3."""
     check_policy(withheld)
+    session_key(scope, "")  # refuse here a scope that cannot partition
     if withhold_context:
         raise ValueError("withhold_context: no Claude Agent SDK hook can rewrite the context a model reads")
     if on_exhausted != "allow":
@@ -115,7 +119,7 @@ def withsay_hooks(
         raise ValueError('on_incomplete must be "proceed" or "stop"')
     # 5 s: the default tiers include tier-1 probes (up to 1.5 s) before recording.
     h = _Hooks(client or Client(timeout=5.0), resumed, tiers, session, max_retries, strict, errata_scope,
-               tools, write_tools, write_args, withheld, on_incomplete)  # fmt: skip
+               tools, write_tools, write_args, withheld, on_incomplete, scope)  # fmt: skip
     return {
         "UserPromptSubmit": [HookMatcher(hooks=[h.user_prompt_submit])],
         "PreToolUse": [HookMatcher(hooks=[h.pre_tool_use])],
@@ -125,6 +129,9 @@ def withsay_hooks(
         "Stop": [HookMatcher(hooks=[h.stop])],
         "SubagentStop": [HookMatcher(hooks=[h.stop])],
     }
+
+
+_DELEGATION = ("Agent", "Task")  # the tool that runs a subagent, by its current and its earlier name
 
 
 def _is_report(tool_name: str) -> bool:
@@ -146,7 +153,9 @@ class _Hooks:
         write_args: tuple[str, ...],
         withheld: str | None,
         on_incomplete: str | None,
+        scope: str | None,
     ) -> None:
+        self.scope = scope  # the application's partition of session labels (§21.4)
         self.withheld, self.on_incomplete = withheld, on_incomplete
         self.client, self.resumed, self.tiers, self.session = client, resumed, tiers, session
         self.max_retries, self.strict, self.errata_scope, self.tools = max_retries, strict, errata_scope, tools
@@ -170,11 +179,14 @@ class _Hooks:
         return sid if self.errata_scope == "session" else None
 
     def _recorder(self, sid: str) -> TraceRecorder:
-        if sid not in self.recorders:
-            self.recorders[sid] = rec = TraceRecorder()
+        key = session_key(self.scope, sid)
+        rec = self.recorders.get(key)
+        if rec is None:
+            new = TraceRecorder()
             if self.resumed:
-                rec.mark_partial()
-        return self.recorders[sid]
+                new.mark_partial()
+            rec = self.recorders.setdefault(key, new)  # two threads must get the same recorder
+        return rec
 
     async def _errata(self, sid: str, event: str, *, snapshot: bool = False, force: bool = False) -> HookJSONOutput:
         try:
@@ -190,8 +202,10 @@ class _Hooks:
 
     async def user_prompt_submit(self, input: HookInput, tool_use_id: str | None, ctx: HookContext) -> HookJSONOutput:
         sid = self._sid(cast(dict[str, Any], input))
-        first = sid not in self.recorders
-        self._recorder(sid)
+        first = session_key(self.scope, sid) not in self.recorders
+        # shortcut: a turn that never reaches Stop keeps its mark: the label is evicted last, and closing it leaves
+        # its next trace partial until it is closed again (§21.4).
+        self._recorder(sid)._begin_run(id(self))
         self.prompts[sid] = self.prompts.get(sid, 0) + 1
         force = sid in self.compacted
         self.compacted.discard(sid)
@@ -211,17 +225,28 @@ class _Hooks:
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return {}
-        if hit is None:
+        notice = (
+            hit.text
+            if hit is not None
+            else await ascan_write(
+                self.client, text, sid, withheld=self.withheld, on_incomplete=self.on_incomplete, strict=self.strict
+            )
+        )
+        if notice is None:
             return {}
-        rec.end(call_id, error=hit.text)  # refused: the write never happened
+        rec.end(call_id, error=notice)  # refused: the write never happened
         return cast(HookJSONOutput, {"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": hit.text,
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": notice,
         }})  # fmt: skip
 
     async def post_tool_use(self, input: HookInput, tool_use_id: str | None, ctx: HookContext) -> HookJSONOutput:
         d = cast(dict[str, Any], input)
         sid = self._sid(d)
-        self._recorder(sid).end(tool_use_id or str(d.get("tool_use_id")), result=d.get("tool_response"))
+        self._recorder(sid).end(
+            tool_use_id or str(d.get("tool_use_id")), result=d.get("tool_response"),
+            # A subagent returned, which is not the claimed effect; its own calls reach these hooks (§21.9).
+            pending=d.get("tool_name") in _DELEGATION,
+        )  # fmt: skip
         if sid not in self.compacted:
             return {}
         self.compacted.discard(sid)
@@ -242,6 +267,15 @@ class _Hooks:
     async def stop(self, input: HookInput, tool_use_id: str | None, ctx: HookContext) -> HookJSONOutput:
         """Stop and SubagentStop: gate the final message and send the agent back while retries remain."""
         d = cast(dict[str, Any], input)
+        out: HookJSONOutput = {}
+        try:
+            out = await self._gate(d)
+        finally:  # the turn is over unless the agent is sent back; a subagent's stop never ends it
+            if d.get("hook_event_name") != "SubagentStop" and "decision" not in out:
+                self._recorder(self._sid(d))._end_run(id(self))
+        return out
+
+    async def _gate(self, d: dict[str, Any]) -> HookJSONOutput:
         sid, turn = self._sid(d), d.get("prompt_id")
         agent = d.get("agent_id") if d.get("hook_event_name") == "SubagentStop" else None
         trace = self._recorder(sid).snapshot()
@@ -255,7 +289,7 @@ class _Hooks:
         except WithsayError as e:
             fail_open(e, strict=self.strict)
             return {}
-        _last[sid] = result = gated(result, self.withheld)
+        _last[session_key(self.scope, sid)] = result = gated(result, self.withheld)
         key = (sid, turn or f"#{self.prompts.get(sid, 0)}", agent)
         stop = bool(result.unresolved) and await astop_on_incomplete(self.client, self.on_incomplete)
         why = "; ".join(result.unresolved) if stop else ""

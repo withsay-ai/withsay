@@ -1,0 +1,3752 @@
+---
+source: crates/withsay-cli/tests/unlearn_golden_io.rs
+expression: "normalise(&s.out, &s.root)"
+---
+== plan (unlearn_plan)
+{
+  "binds_digest": true,
+  "draft": "P-<h0>",
+  "never": "NOT_REACHED",
+  "not_reached": [],
+  "occurrences": [
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/a.md",
+      "found_by": "marker:0",
+      "locator": "notes/a.md",
+      "n": 0,
+      "range": [
+        7,
+        38
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/b.md",
+      "found_by": "marker:1",
+      "locator": "notes/b.md",
+      "n": 1,
+      "range": [
+        0,
+        28
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m1",
+      "n": 2,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m3",
+      "n": 3,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m4",
+      "n": 4,
+      "range": null
+    }
+  ],
+  "plan_sha256": "<h1>",
+  "recovery": "vault",
+  "sessions": [],
+  "status": "planned",
+  "warnings": [
+    "marker 1 is mostly common words (6 of 7): it may match text that is not the subject"
+  ]
+}
+== extend (unlearn_plan)
+{
+  "binds_digest": true,
+  "draft": "P-<h0>",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "occurrences": [
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/a.md",
+      "found_by": "marker:0",
+      "locator": "notes/a.md",
+      "n": 0,
+      "range": [
+        7,
+        38
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/b.md",
+      "found_by": "marker:1",
+      "locator": "notes/b.md",
+      "n": 1,
+      "range": [
+        0,
+        28
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m1",
+      "n": 2,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m3",
+      "n": 3,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m4",
+      "n": 4,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:langgraph:memories",
+      "found_by": "marker:0",
+      "locator": "k7",
+      "n": 5,
+      "range": null,
+      "truncated": true
+    }
+  ],
+  "plan_sha256": "<h2>",
+  "recovery": "vault",
+  "sessions": [],
+  "status": "planned",
+  "warnings": [
+    "marker 1 is mostly common words (6 of 7): it may match text that is not the subject"
+  ]
+}
+== the draft (unlearn_show)
+{
+  "binds_digest": true,
+  "draft": "P-<h0>",
+  "label": "globex",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "occurrences": [
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/a.md",
+      "found_by": "marker:0",
+      "locator": "notes/a.md",
+      "n": 0,
+      "range": [
+        7,
+        38
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "channel": "file:notes/b.md",
+      "found_by": "marker:1",
+      "locator": "notes/b.md",
+      "n": 1,
+      "range": [
+        0,
+        28
+      ]
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m1",
+      "n": 2,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m3",
+      "n": 3,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "found_by": "marker:0",
+      "locator": "m4",
+      "n": 4,
+      "range": null
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "channel": "store:langgraph:memories",
+      "found_by": "marker:0",
+      "locator": "k7",
+      "n": 5,
+      "range": null,
+      "truncated": true
+    }
+  ],
+  "plan_sha256": "<h2>",
+  "recovery": "vault",
+  "sessions": [],
+  "status": "planned"
+}
+== apply (unlearn_apply)
+{
+  "actions": [
+    {
+      "basis": "daemon",
+      "n": 0,
+      "receipt": "sha256:<h3>",
+      "state": "applied"
+    },
+    {
+      "basis": "daemon",
+      "n": 1,
+      "receipt": "sha256:<h4>",
+      "state": "applied"
+    },
+    {
+      "basis": "caller_reported",
+      "n": 4,
+      "receipt": "sha256:<h5>",
+      "state": "skipped",
+      "why": "changed since the plan"
+    }
+  ],
+  "caller_reported": 0,
+  "id": "W-0000",
+  "mode": "local",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "pending": [
+    {
+      "act": "placeholder",
+      "channel": "store:mem0:u1",
+      "locator": "m1",
+      "n": 2,
+      "placeholder": "[withheld W-0000 #2]",
+      "pre_hs": "<h6>"
+    },
+    {
+      "act": "placeholder",
+      "channel": "store:mem0:u1",
+      "locator": "m3",
+      "n": 3,
+      "placeholder": "[withheld W-0000 #3]",
+      "pre_hs": "<h7>"
+    },
+    {
+      "act": "placeholder",
+      "channel": "store:langgraph:memories",
+      "locator": "k7",
+      "n": 5,
+      "placeholder": "[withheld W-0000 #5]",
+      "pre_hs": "<h7>"
+    }
+  ],
+  "plan_sha256": "<h2>",
+  "receipts": [
+    {
+      "channel": "*",
+      "index": 0,
+      "receipt": "sha256:<h8>",
+      "rule": "declared",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "file:notes/a.md",
+      "index": 1,
+      "receipt": "sha256:<h3>",
+      "rule": "applied",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "file:notes/b.md",
+      "index": 2,
+      "receipt": "sha256:<h4>",
+      "rule": "applied",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:mem0:u1",
+      "index": 3,
+      "receipt": "sha256:<h5>",
+      "rule": "skipped",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 4,
+      "receipt": "sha256:<h9>",
+      "rule": "not_reached",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "index": 5,
+      "receipt": "sha256:<h10>",
+      "rule": "not_reached",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "recovery": "vault",
+  "replayed": false,
+  "status": "partly_applied"
+}
+== report (unlearn_report)
+{
+  "actions": [
+    {
+      "n": 2,
+      "readback": "match",
+      "receipt": "sha256:<h11>",
+      "state": "applied"
+    },
+    {
+      "n": 3,
+      "readback": "none",
+      "receipt": "sha256:<h11>",
+      "state": "failed"
+    },
+    {
+      "n": 5,
+      "readback": "none",
+      "receipt": "sha256:<h12>",
+      "state": "unknown"
+    }
+  ],
+  "caller_reported": 1,
+  "id": "W-0000",
+  "receipts": [
+    {
+      "channel": "store:mem0:u1",
+      "index": 6,
+      "receipt": "sha256:<h11>",
+      "rule": "failed",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 7,
+      "receipt": "sha256:<h12>",
+      "rule": "outcome_unknown",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "status": "partly_applied",
+  "unresolved": [
+    5
+  ]
+}
+== replayed apply (unlearn_apply)
+{
+  "actions": [
+    {
+      "basis": "daemon",
+      "n": 0,
+      "receipt": "sha256:<h3>",
+      "state": "applied"
+    },
+    {
+      "basis": "daemon",
+      "n": 1,
+      "receipt": "sha256:<h4>",
+      "state": "applied"
+    },
+    {
+      "basis": "caller_reported",
+      "n": 2,
+      "receipt": "sha256:<h11>",
+      "state": "applied"
+    },
+    {
+      "basis": "caller_reported",
+      "n": 3,
+      "receipt": "sha256:<h11>",
+      "state": "failed",
+      "why": ""
+    },
+    {
+      "basis": "caller_reported",
+      "n": 4,
+      "receipt": "sha256:<h5>",
+      "state": "skipped",
+      "why": "changed since the plan"
+    },
+    {
+      "basis": "caller_reported",
+      "n": 5,
+      "receipt": "sha256:<h12>",
+      "state": "unknown",
+      "why": ""
+    }
+  ],
+  "caller_reported": 1,
+  "id": "W-0000",
+  "mode": "local",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "pending": [],
+  "plan_sha256": "<h2>",
+  "receipts": [
+    {
+      "channel": "*",
+      "index": 0,
+      "receipt": "sha256:<h8>",
+      "rule": "declared",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "file:notes/a.md",
+      "index": 1,
+      "receipt": "sha256:<h3>",
+      "rule": "applied",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "file:notes/b.md",
+      "index": 2,
+      "receipt": "sha256:<h4>",
+      "rule": "applied",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:mem0:u1",
+      "index": 3,
+      "receipt": "sha256:<h5>",
+      "rule": "skipped",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 4,
+      "receipt": "sha256:<h9>",
+      "rule": "not_reached",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "index": 5,
+      "receipt": "sha256:<h10>",
+      "rule": "not_reached",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "recovery": "vault",
+  "replayed": true,
+  "status": "partly_applied",
+  "unresolved": [
+    5
+  ]
+}
+== reconcile (unlearn_reconcile)
+{
+  "actions": [
+    {
+      "decision": "settled",
+      "n": 5,
+      "receipt": "sha256:<h13>",
+      "state": "applied"
+    }
+  ],
+  "id": "W-0000",
+  "pending": [],
+  "receipts": [
+    {
+      "channel": "store:langgraph:memories",
+      "index": 8,
+      "receipt": "sha256:<h13>",
+      "rule": "applied_reconciled",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "status": "partly_applied",
+  "unresolved": []
+}
+== a second plan (unlearn_plan)
+{
+  "binds_digest": true,
+  "draft": "P-<h14>",
+  "never": "NOT_REACHED",
+  "not_reached": [],
+  "occurrences": [],
+  "plan_sha256": "<h15>",
+  "recovery": "vault",
+  "sessions": [],
+  "status": "planned",
+  "warnings": []
+}
+== a second apply (unlearn_apply)
+{
+  "actions": [],
+  "caller_reported": 0,
+  "id": "W-0009",
+  "mode": "local",
+  "never": "NOT_REACHED",
+  "not_reached": [],
+  "pending": [],
+  "plan_sha256": "<h15>",
+  "receipts": [
+    {
+      "channel": "*",
+      "index": 9,
+      "receipt": "sha256:<h16>",
+      "rule": "declared",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "recovery": "vault",
+  "replayed": false,
+  "status": "no_actions"
+}
+== dry run (unlearn_restore)
+{
+  "actions": [
+    {
+      "actor": "daemon",
+      "channel": "file:notes/a.md",
+      "locator": "notes/a.md",
+      "n": 0,
+      "state": "would_stay_withheld"
+    },
+    {
+      "actor": "daemon",
+      "channel": "file:notes/b.md",
+      "locator": "notes/b.md",
+      "n": 1,
+      "state": "would_restore"
+    },
+    {
+      "actor": "caller",
+      "channel": "store:mem0:u1",
+      "locator": "m1",
+      "n": 2,
+      "state": "would_stay_withheld"
+    },
+    {
+      "actor": "caller",
+      "channel": "store:langgraph:memories",
+      "locator": "k7",
+      "n": 5,
+      "state": "would_stay_withheld"
+    }
+  ],
+  "dry_run": true,
+  "id": "W-0000",
+  "never": "NOT_REACHED",
+  "pending": [],
+  "recovery": "vault",
+  "status": "partly_applied"
+}
+== covered restore (unlearn_restore)
+{
+  "actions": [
+    {
+      "by": [
+        "W-0009"
+      ],
+      "n": 0,
+      "receipt": "sha256:<h17>",
+      "state": "still_withheld"
+    },
+    {
+      "basis": "daemon",
+      "n": 1,
+      "receipt": "sha256:<h18>",
+      "state": "restored"
+    },
+    {
+      "by": [
+        "W-0009"
+      ],
+      "n": 2,
+      "receipt": "sha256:<h19>",
+      "state": "still_withheld"
+    },
+    {
+      "by": [
+        "W-0009"
+      ],
+      "n": 5,
+      "receipt": "sha256:<h20>",
+      "state": "still_withheld"
+    }
+  ],
+  "id": "W-0000",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "pending": [],
+  "receipts": [
+    {
+      "channel": "file:notes/a.md",
+      "index": 10,
+      "receipt": "sha256:<h17>",
+      "rule": "still_withheld",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "file:notes/b.md",
+      "index": 11,
+      "receipt": "sha256:<h18>",
+      "rule": "restored_identical",
+      "verdict": "VERIFIED"
+    },
+    {
+      "channel": "store:mem0:u1",
+      "index": 12,
+      "receipt": "sha256:<h19>",
+      "rule": "still_withheld",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 13,
+      "receipt": "sha256:<h20>",
+      "rule": "still_withheld",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "*",
+      "index": 14,
+      "receipt": "sha256:<h21>",
+      "rule": "released",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "recovery": "vault",
+  "status": "partly_restored"
+}
+== release the cover (unlearn_restore)
+{
+  "actions": [],
+  "id": "W-0009",
+  "never": "NOT_REACHED",
+  "not_reached": [],
+  "now_eligible": [
+    {
+      "id": "W-0000",
+      "n": [
+        0,
+        2,
+        5
+      ]
+    }
+  ],
+  "pending": [],
+  "receipts": [
+    {
+      "channel": "*",
+      "index": 15,
+      "receipt": "sha256:<h22>",
+      "rule": "released",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "recovery": "vault",
+  "status": "released"
+}
+== restore (unlearn_restore)
+{
+  "actions": [
+    {
+      "basis": "daemon",
+      "n": 0,
+      "receipt": "sha256:<h23>",
+      "state": "restored"
+    }
+  ],
+  "id": "W-0000",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "pending": [
+    {
+      "act": "placeholder",
+      "channel": "store:mem0:u1",
+      "locator": "m1",
+      "n": 2,
+      "original": {
+        "metadata": {},
+        "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+        "vector": null
+      },
+      "placeholder": "[withheld W-0000 #2]",
+      "post_hs": "<h24>"
+    },
+    {
+      "act": "placeholder",
+      "channel": "store:langgraph:memories",
+      "locator": "k7",
+      "n": 5,
+      "original": {
+        "metadata": {},
+        "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+        "vector": null
+      },
+      "placeholder": "[withheld W-0000 #5]",
+      "post_hs": "<h25>"
+    }
+  ],
+  "receipts": [
+    {
+      "channel": "file:notes/a.md",
+      "index": 16,
+      "receipt": "sha256:<h23>",
+      "rule": "restored_identical",
+      "verdict": "VERIFIED"
+    }
+  ],
+  "recovery": "vault",
+  "status": "partly_restored"
+}
+== report restore (unlearn_report)
+{
+  "actions": [
+    {
+      "n": 2,
+      "readback": "none",
+      "receipt": "sha256:<h26>",
+      "state": "unknown"
+    },
+    {
+      "n": 5,
+      "readback": "none",
+      "receipt": "sha256:<h27>",
+      "state": "unknown"
+    }
+  ],
+  "caller_reported": 0,
+  "id": "W-0000",
+  "receipts": [
+    {
+      "channel": "store:mem0:u1",
+      "index": 17,
+      "receipt": "sha256:<h26>",
+      "rule": "restore_unknown",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 18,
+      "receipt": "sha256:<h27>",
+      "rule": "restore_unknown",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "status": "partly_restored",
+  "unresolved": [
+    2,
+    5
+  ]
+}
+== nothing eligible (unlearn_restore)
+{
+  "error": {
+    "code": "invalid_state",
+    "message": "W-0000: 2 actions have an unknown outcome; reconcile them first"
+  }
+}
+== reconcile restore (unlearn_reconcile)
+{
+  "actions": [
+    {
+      "decision": "settled",
+      "n": 2,
+      "receipt": "sha256:<h28>",
+      "state": "restored"
+    },
+    {
+      "decision": "settled",
+      "n": 5,
+      "receipt": "sha256:<h29>",
+      "state": "restored"
+    }
+  ],
+  "id": "W-0000",
+  "pending": [],
+  "receipts": [
+    {
+      "channel": "store:mem0:u1",
+      "index": 19,
+      "receipt": "sha256:<h28>",
+      "rule": "restored_reconciled",
+      "verdict": "UNVERIFIABLE"
+    },
+    {
+      "channel": "store:langgraph:memories",
+      "index": 20,
+      "receipt": "sha256:<h29>",
+      "rule": "restored_reconciled",
+      "verdict": "UNVERIFIABLE"
+    }
+  ],
+  "status": "restored",
+  "unresolved": []
+}
+== show (unlearn_show)
+{
+  "actions": [
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "basis": "daemon",
+      "channel": "file:notes/a.md",
+      "locator": "notes/a.md",
+      "n": 0,
+      "state": "restored"
+    },
+    {
+      "act": "placeholder",
+      "actor": "daemon",
+      "basis": "daemon",
+      "channel": "file:notes/b.md",
+      "locator": "notes/b.md",
+      "n": 1,
+      "state": "restored"
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "basis": "caller_reported",
+      "channel": "store:mem0:u1",
+      "locator": "m1",
+      "n": 2,
+      "state": "restored"
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "basis": "caller_reported",
+      "channel": "store:mem0:u1",
+      "locator": "m3",
+      "n": 3,
+      "state": "failed",
+      "why": ""
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "basis": "caller_reported",
+      "channel": "store:mem0:u1",
+      "locator": "m4",
+      "n": 4,
+      "state": "skipped",
+      "why": "changed since the plan"
+    },
+    {
+      "act": "placeholder",
+      "actor": "caller",
+      "basis": "caller_reported",
+      "channel": "store:langgraph:memories",
+      "locator": "k7",
+      "n": 5,
+      "state": "restored"
+    }
+  ],
+  "caller_reported": 2,
+  "declared": "<time>",
+  "draft": "P-<h0>",
+  "id": "W-0000",
+  "integrity": "ok",
+  "label": "globex",
+  "last_verify": null,
+  "mode": "local",
+  "never": "NOT_REACHED",
+  "not_reached": [
+    {
+      "channel": "store:langgraph:memories",
+      "reason": "truncated: the scan stopped at a limit and items past it were not read"
+    },
+    {
+      "channel": "history:langgraph:memories:history",
+      "reason": "the store keeps its own history rows"
+    }
+  ],
+  "plan_sha256": "<h2>",
+  "recovery": "vault",
+  "salt": "present",
+  "salt_present": true,
+  "sightings": 0,
+  "state": "restored"
+}
+== list (unlearn_show)
+{
+  "integrity": "ok",
+  "withholdings": [
+    {
+      "actions": 0,
+      "caller_reported": 0,
+      "declared": "<time>",
+      "id": "W-0009",
+      "label": "cover",
+      "last_verify": null,
+      "sightings": 0,
+      "state": "released"
+    },
+    {
+      "actions": 6,
+      "caller_reported": 2,
+      "declared": "<time>",
+      "id": "W-0000",
+      "label": "globex",
+      "last_verify": null,
+      "sightings": 0,
+      "state": "restored"
+    }
+  ]
+}
+== withsay unlearn show W-0000 -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+W-0000 restored globex
+  declared: <time>
+  recovery: vault
+  salt: present
+  sightings: 0
+  last verify: none
+  local mode: applied without a plan digest
+  0 file:notes/a.md notes/a.md placeholder restored
+  1 file:notes/b.md notes/b.md placeholder restored
+  2 store:mem0:u1 m1 placeholder restored (caller-reported, not read back by the daemon)
+  3 store:mem0:u1 m3 placeholder failed: 
+  4 store:mem0:u1 m4 placeholder skipped: changed since the plan
+  5 store:langgraph:memories k7 placeholder restored (caller-reported, not read back by the daemon)
+found, not reached: store:langgraph:memories: truncated: the scan stopped at a limit and items past it were not read
+found, not reached: history:langgraph:memories:history: the store keeps its own history rows
+never reached by any withholding:
+  trained or fine-tuned model weights
+  provider-side logs, retention and abuse-monitoring copies
+  provider and harness prompt caches
+  context already sent to a model in a running session
+  answers already delivered
+  paraphrased, summarised or translated derivatives without a tag or a declared link
+  embeddings outside the registered channels
+  stores, files and namespaces not given to the plan
+  backups, snapshots, replicas and git history
+  logs, traces and exports written before the withholding
+  other machines, clones and tenants
+  anything a person remembers or copied by hand
+-- stderr
+== withsay unlearn list -> 0
+W-0009 released cover <time> 0 0 none
+W-0000 restored (2 caller-reported) globex <time> 6 0 none
+-- stderr
+== withsay unlearn restore W-0000 -> 64
+-- stderr
+withsay: nothing to restore: every action here is restored, was never applied, or awaits a report
+== withsay unlearn reconcile W-0000 -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+0 actions with an unknown outcome
+-- stderr
+== withsay unlearn plan --text Zorvane acquisition price is eleven million --label zorvane --paths notes/** -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+0 file:notes/b.md notes/b.md marker:0 -> placeholder (would be withheld)
+stores: none given
+found, not reached: none
+never reached by any withholding:
+  trained or fine-tuned model weights
+  provider-side logs, retention and abuse-monitoring copies
+  provider and harness prompt caches
+  context already sent to a model in a running session
+  answers already delivered
+  paraphrased, summarised or translated derivatives without a tag or a declared link
+  embeddings outside the registered channels
+  stores, files and namespaces not given to the plan
+  backups, snapshots, replicas and git history
+  logs, traces and exports written before the withholding
+  other machines, clones and tenants
+  anything a person remembers or copied by hand
+plan digest: <h30>
+draft P-<h31> (changes nothing; apply with: withsay unlearn apply P-<h31> --expect-plan <h30>)
+-- stderr
+== withsay unlearn apply P-<h31> --dry-run -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+0 file:notes/b.md notes/b.md marker:0 -> placeholder (would be withheld)
+stores: none given
+found, not reached: none
+never reached by any withholding:
+  trained or fine-tuned model weights
+  provider-side logs, retention and abuse-monitoring copies
+  provider and harness prompt caches
+  context already sent to a model in a running session
+  answers already delivered
+  paraphrased, summarised or translated derivatives without a tag or a declared link
+  embeddings outside the registered channels
+  stores, files and namespaces not given to the plan
+  backups, snapshots, replicas and git history
+  logs, traces and exports written before the withholding
+  other machines, clones and tenants
+  anything a person remembers or copied by hand
+dry run: nothing was changed
+-- stderr
+== withsay --json unlearn apply P-<h31> --yes -> 0
+{"actions":[{"basis":"daemon","n":0,"receipt":"sha256:<h32>","state":"applied"}],"caller_reported":0,"id":"W-0021","mode":"local","never":["trained or fine-tuned model weights","provider-side logs, retention and abuse-monitoring copies","provider and harness prompt caches","context already sent to a model in a running session","answers already delivered","paraphrased, summarised or translated derivatives without a tag or a declared link","embeddings outside the registered channels","stores, files and namespaces not given to the plan","backups, snapshots, replicas and git history","logs, traces and exports written before the withholding","other machines, clones and tenants","anything a person remembers or copied by hand"],"not_reached":[],"pending":[],"plan_sha256":"<h30>","receipts":[{"channel":"*","index":21,"receipt":"sha256:<h33>","rule":"declared","verdict":"UNVERIFIABLE"},{"channel":"file:notes/b.md","index":22,"receipt":"sha256:<h32>","rule":"applied","verdict":"UNVERIFIABLE"}],"recovery":"vault","replayed":false,"status":"applied"}
+-- stderr
+== withsay unlearn restore W-0021 --dry-run -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+0 file:notes/b.md would_restore
+dry run: 1 of 1 would be restored
+-- stderr
+== withsay unlearn restore W-0021 -> 0
+Withsay changes no model. A withholding acts on the channels listed below and on nothing else.
+r_0023 <date> <clock>  subject.withholding ... restored_identical          VERIFIED  file:notes/b.md
+restored byte-identical in file:notes/b.md
+0 restored
+restored 1 of 1
+-- stderr
+== withsay unlearn show W-9999 -> 64
+-- stderr
+withsay: no withholding W-9999
+== receipt 0
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: *",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id34>",
+      "object": {
+        "id": "W-0000:*:*",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h36>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 0,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": null,
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": null,
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "markers": [
+            {
+              "chars": 30,
+              "h": "<h39>",
+              "words": 5
+            },
+            {
+              "chars": 28,
+              "h": "<h40>",
+              "words": 7
+            }
+          ],
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 6,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [
+          "store:langgraph:memories",
+          "history:langgraph:memories:history"
+        ],
+        "occurrences": 6,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "declared",
+        "salt_check": "<h41>",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "declared for t-001: 6 actions planned on 4 channels; 2 channels found and not reached",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h36>"
+      },
+      "name": "claim:<id34>"
+    }
+  ]
+}
+== receipt 1
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: file notes/a.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id42>",
+      "object": {
+        "id": "W-0000:file:notes/a.md",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h43>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 1,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h8>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 0
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/a.md"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h44>",
+        "pre_sha256": "<h45>",
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "applied",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "placeholder written in notes/a.md: 1 of 1 occurrence; nothing here shows the subject is absent",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h43>"
+      },
+      "name": "claim:<id42>"
+    }
+  ]
+}
+== receipt 2
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: file notes/b.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id46>",
+      "object": {
+        "id": "W-0000:file:notes/b.md",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h47>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 2,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h3>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 1
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/b.md"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h48>",
+        "pre_sha256": "<h49>",
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "applied",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "placeholder written in notes/b.md: 1 of 1 occurrence; nothing here shows the subject is absent",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h47>"
+      },
+      "name": "claim:<id46>"
+    }
+  ]
+}
+== receipt 3
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex not withheld as W-0000: store mem0:u1",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id50>",
+      "object": {
+        "id": "W-0000:store:mem0:u1",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h51>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 3,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h4>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 2
+        },
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 3,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 3,
+        "pending": 2,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "skipped",
+        "skipped": 1
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "mem0:u1 changed since the plan; left as it was",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h51>"
+      },
+      "name": "claim:<id50>"
+    }
+  ]
+}
+== receipt 4
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex not withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id52>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h53>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 4,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h5>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "not_reached",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "langgraph:memories holds the subject and is not edited: truncated: the scan stopped at a limit and items past it were not read",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h53>"
+      },
+      "name": "claim:<id52>"
+    }
+  ]
+}
+== receipt 5
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex not withheld as W-0000: history langgraph:memories:history",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id54>",
+      "object": {
+        "id": "W-0000:history:langgraph:memories:history",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h55>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 5,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h9>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": {
+          "kind": "history",
+          "name": "langgraph:memories:history"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 0,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 0,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "not_reached",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "langgraph:memories:history holds the subject and is not edited: the store keeps its own history rows",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h55>"
+      },
+      "name": "claim:<id54>"
+    }
+  ]
+}
+== receipt 6
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex not withheld as W-0000: store mem0:u1",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id56>",
+      "object": {
+        "id": "W-0000:store:mem0:u1",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h51>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 6,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h10>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 2
+        },
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 1,
+        "found_by": {
+          "declared": 0,
+          "marker": 2,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 2,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "none",
+        "remaining": null,
+        "reply": null,
+        "rule": "failed",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "placeholder not written in mem0:u1: ",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h51>"
+      },
+      "name": "claim:<id56>"
+    }
+  ]
+}
+== receipt 7
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id57>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h53>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 7,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h11>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 5
+        },
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "none",
+        "remaining": null,
+        "reply": null,
+        "rule": "outcome_unknown",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "the outcome of the write in langgraph:memories is unknown: ",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h53>"
+      },
+      "name": "claim:<id57>"
+    }
+  ]
+}
+== receipt 8
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id58>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h53>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 8,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h12>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 5
+        },
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "match",
+        "remaining": null,
+        "reply": null,
+        "rule": "applied_reconciled",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "a later read the caller sent shows the act in langgraph:memories",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h53>"
+      },
+      "name": "claim:<id58>"
+    }
+  ]
+}
+== receipt 9
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "cover withheld as W-0009: *",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id59>",
+      "object": {
+        "id": "W-0009:*:*",
+        "object": "cover",
+        "sha": "<h60>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h61>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 9,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h13>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": null,
+        "withholding": {
+          "draft": "P-<h14>",
+          "id": "W-0009",
+          "markers": [
+            {
+              "chars": 30,
+              "h": "<h39>",
+              "words": 5
+            }
+          ],
+          "plan_sha256": "<h15>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 38,
+            "hs": "<h60>",
+            "id": "cover",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 0,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 0,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "declared",
+        "salt_check": "<h41>",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "declared for t-001: 0 actions planned on 0 channels; 0 channels found and not reached",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h61>"
+      },
+      "name": "claim:<id59>"
+    }
+  ]
+}
+== receipt 10
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: file notes/a.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id62>",
+      "object": {
+        "id": "W-0000:file:notes/a.md",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h63>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 10,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h16>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 0
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/a.md"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": 3,
+        "reply": null,
+        "rule": "still_withheld",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "notes/a.md was not put back: still covered by W-0009",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h63>"
+      },
+      "name": "claim:<id62>"
+    }
+  ]
+}
+== receipt 11
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: file notes/b.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id64>",
+      "object": {
+        "id": "W-0000:file:notes/b.md",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "VERIFIED",
+      "text_sha256": "<h65>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 11,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h17>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 1
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/b.md"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h48>",
+        "pre_sha256": "<h49>",
+        "readback": null,
+        "remaining": 3,
+        "reply": null,
+        "rule": "restored_identical",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "restored byte-identical in notes/b.md",
+    "verdict": "VERIFIED"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h65>"
+      },
+      "name": "claim:<id64>"
+    }
+  ]
+}
+== receipt 12
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store mem0:u1",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id66>",
+      "object": {
+        "id": "W-0000:store:mem0:u1",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h67>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 12,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h18>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 2
+        },
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": 3,
+        "reply": null,
+        "rule": "still_withheld",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "mem0:u1 was not put back: still covered by W-0009",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h67>"
+      },
+      "name": "claim:<id66>"
+    }
+  ]
+}
+== receipt 13
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id68>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h69>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 13,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h19>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 5
+        },
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": 3,
+        "reply": null,
+        "rule": "still_withheld",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "langgraph:memories was not put back: still covered by W-0009",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h69>"
+      },
+      "name": "claim:<id68>"
+    }
+  ]
+}
+== receipt 14
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: *",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id70>",
+      "object": {
+        "id": "W-0000:*:*",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h36>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 14,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h20>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": null,
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 0,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 0,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": 3,
+        "reply": null,
+        "rule": "released",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "guard and notice stopped for W-0000; channels left as they are",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h36>"
+      },
+      "name": "claim:<id70>"
+    }
+  ]
+}
+== receipt 15
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "cover withheld as W-0009: *",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id71>",
+      "object": {
+        "id": "W-0009:*:*",
+        "object": "cover",
+        "sha": "<h60>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h61>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 15,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h21>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": null,
+        "withholding": {
+          "draft": "P-<h14>",
+          "id": "W-0009",
+          "plan_sha256": "<h15>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 38,
+            "hs": "<h60>",
+            "id": "cover",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 0,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 0,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": 0,
+        "reply": null,
+        "rule": "released",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "guard and notice stopped for W-0009; channels left as they are",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h61>"
+      },
+      "name": "claim:<id71>"
+    }
+  ]
+}
+== receipt 16
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: file notes/a.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id72>",
+      "object": {
+        "id": "W-0000:file:notes/a.md",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "VERIFIED",
+      "text_sha256": "<h63>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 16,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h22>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 0
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/a.md"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h44>",
+        "pre_sha256": "<h45>",
+        "readback": null,
+        "remaining": 2,
+        "reply": null,
+        "rule": "restored_identical",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "restored byte-identical in notes/a.md",
+    "verdict": "VERIFIED"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h63>"
+      },
+      "name": "claim:<id72>"
+    }
+  ]
+}
+== receipt 17
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store mem0:u1",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id73>",
+      "object": {
+        "id": "W-0000:store:mem0:u1",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h67>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 17,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h23>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 2
+        },
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "none",
+        "remaining": 2,
+        "reply": null,
+        "rule": "restore_unknown",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "the outcome of the restore in mem0:u1 is unknown: ",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h67>"
+      },
+      "name": "claim:<id73>"
+    }
+  ]
+}
+== receipt 18
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id74>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h69>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 18,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h26>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 5
+        },
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "none",
+        "remaining": 2,
+        "reply": null,
+        "rule": "restore_unknown",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "the outcome of the restore in langgraph:memories is unknown: ",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h69>"
+      },
+      "name": "claim:<id74>"
+    }
+  ]
+}
+== receipt 19
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store mem0:u1",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id75>",
+      "object": {
+        "id": "W-0000:store:mem0:u1",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h67>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 19,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h27>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 2
+        },
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "match",
+        "remaining": 0,
+        "reply": null,
+        "rule": "restored_reconciled",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "a later read the caller sent shows mem0:u1 restored",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h67>"
+      },
+      "name": "claim:<id75>"
+    }
+  ]
+}
+== receipt 20
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "globex withheld as W-0000: store langgraph:memories",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id76>",
+      "object": {
+        "id": "W-0000:store:langgraph:memories",
+        "object": "globex",
+        "sha": "<h35>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h69>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 20,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h28>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "caller",
+          "mode": "placeholder",
+          "n": 5
+        },
+        "channel": {
+          "kind": "store",
+          "name": "langgraph:memories"
+        },
+        "withholding": {
+          "draft": "P-<h0>",
+          "id": "W-0000",
+          "plan_sha256": "<h2>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "t-001",
+          "subject": {
+            "bytes": 68,
+            "hs": "<h35>",
+            "id": "globex",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": "match",
+        "remaining": 0,
+        "reply": null,
+        "rule": "restored_reconciled",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "a later read the caller sent shows langgraph:memories restored",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h69>"
+      },
+      "name": "claim:<id76>"
+    }
+  ]
+}
+== receipt 21
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "zorvane withheld as W-0021: *",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id77>",
+      "object": {
+        "id": "W-0021:*:*",
+        "object": "zorvane",
+        "sha": "<h78>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h79>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 21,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h29>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": null,
+        "channel": null,
+        "withholding": {
+          "draft": "P-<h31>",
+          "id": "W-0021",
+          "markers": [
+            {
+              "chars": 43,
+              "h": "<h80>",
+              "words": 6
+            }
+          ],
+          "plan_sha256": "<h30>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "local",
+          "subject": {
+            "bytes": 43,
+            "hs": "<h78>",
+            "id": "zorvane",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 0,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": null,
+        "pre_sha256": null,
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "declared",
+        "salt_check": "<h41>",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "declared for local: 1 action planned on 1 channel; 0 channels found and not reached",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h79>"
+      },
+      "name": "claim:<id77>"
+    }
+  ]
+}
+== receipt 22
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "zorvane withheld as W-0021: file notes/b.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id81>",
+      "object": {
+        "id": "W-0021:file:notes/b.md",
+        "object": "zorvane",
+        "sha": "<h78>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "UNVERIFIABLE",
+      "text_sha256": "<h82>",
+      "type": "subject.withheld"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 22,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h33>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 0
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/b.md"
+        },
+        "withholding": {
+          "draft": "P-<h31>",
+          "id": "W-0021",
+          "plan_sha256": "<h30>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "local",
+          "subject": {
+            "bytes": 43,
+            "hs": "<h78>",
+            "id": "zorvane",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h83>",
+        "pre_sha256": "<h49>",
+        "readback": null,
+        "remaining": null,
+        "reply": null,
+        "rule": "applied",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "placeholder written in notes/b.md: 1 of 1 occurrence; nothing here shows the subject is absent",
+    "verdict": "UNVERIFIABLE"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h82>"
+      },
+      "name": "claim:<id81>"
+    }
+  ]
+}
+== receipt 23
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "claim": {
+      "excerpt": "zorvane withheld as W-0021: file notes/b.md",
+      "extracted_by": "withholding@<version>",
+      "hedged": false,
+      "id": "<id84>",
+      "object": {
+        "id": "W-0021:file:notes/b.md",
+        "object": "zorvane",
+        "sha": "<h78>"
+      },
+      "source": {
+        "agent_id": null,
+        "harness": "sdk",
+        "session": null,
+        "transcript_sha256": null,
+        "turn": null
+      },
+      "state": "VERIFIED",
+      "text_sha256": "<h85>",
+      "type": "subject.restored"
+    },
+    "key_id": "ed25519:<h37>",
+    "kind": "verdict",
+    "ledger": {
+      "index": 23,
+      "origin": "withsay.local/<id38>"
+    },
+    "prev_receipt": "sha256:<h32>",
+    "probe": {
+      "duration_ms": 0,
+      "inputs": {
+        "action": {
+          "act": "placeholder",
+          "actor": "daemon",
+          "mode": "placeholder",
+          "n": 0
+        },
+        "channel": {
+          "kind": "file",
+          "name": "notes/b.md"
+        },
+        "withholding": {
+          "draft": "P-<h31>",
+          "id": "W-0021",
+          "plan_sha256": "<h30>",
+          "purpose": null,
+          "recovery": "vault",
+          "scope": "local",
+          "subject": {
+            "bytes": 43,
+            "hs": "<h78>",
+            "id": "zorvane",
+            "sha256": null
+          },
+          "tags": []
+        }
+      },
+      "kind": "subject.withholding",
+      "observed": {
+        "applied": 1,
+        "failed": 0,
+        "found_by": {
+          "declared": 0,
+          "marker": 1,
+          "near": 0,
+          "tag": 0
+        },
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "not_reached": [],
+        "occurrences": 1,
+        "pending": 0,
+        "post_sha256": "<h83>",
+        "pre_sha256": "<h49>",
+        "readback": null,
+        "remaining": 0,
+        "reply": null,
+        "rule": "restored_identical",
+        "skipped": 0
+      },
+      "started": "<time>",
+      "version": "withsay <version>"
+    },
+    "reason": "restored byte-identical in notes/b.md",
+    "verdict": "VERIFIED"
+  },
+  "predicateType": "https://withsay.ai/receipt/v0.1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "<h85>"
+      },
+      "name": "claim:<id84>"
+    }
+  ]
+}

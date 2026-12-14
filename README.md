@@ -45,6 +45,44 @@ git push origin main
 withsay check "pushed to origin/main"   # VERIFIED (exit 0)
 ```
 
+<details>
+<summary>Or try every step in a throwaway folder</summary>
+
+Needs <code>withsay</code> on your <code>PATH</code>. It writes only inside a new temporary folder.
+
+<!-- lab:first-receipt:start -->
+```sh
+(
+  set -eu
+  lab=$(mktemp -d)
+  export WITHSAY_HOME="$lab/home" WITHSAY_KEY_DIR="$lab/keys"
+  cd "$lab"
+  git init -q --bare origin.git
+  git clone -q origin.git work
+  cd work
+  echo hello > README
+  git add README
+  git -c user.name=Demo -c user.email=demo@example.test commit -qm first
+  git branch -M main
+  withsay init --harness none --dry-run
+  withsay init --harness none
+  rc=0
+  withsay check "pushed to origin/main" || rc=$?
+  test "$rc" = 2
+  withsay errata --list
+  git push -q origin main
+  withsay check "pushed to origin/main"
+  withsay verify
+  withsay lineage E-0001 --out lineage.html
+  withsay uninstall --dry-run
+  withsay uninstall
+  echo "Disposable folder $lab"
+)
+```
+<!-- lab:first-receipt:end -->
+
+</details>
+
 Every claim gets one of three verdicts, and your app decides what the user sees:
 
 <picture>

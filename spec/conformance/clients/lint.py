@@ -355,7 +355,11 @@ def check_profile(rows):
 PROTECTED_REASONS = {"witness_unavailable", "capability_missing", "check_incomplete", "trace_partial", "no_report",
                      "no_matching_call", "call_rejected", "call_pending", "target_not_authorized", "claim_not_verified",
                      "evidence_below_minimum", "identity_not_exact", "claim_target_mismatch", "extra_claims",
-                     "withheld_content", "partial", "exhausted"}
+                     "withheld_content", "partial", "exhausted",
+                     # frameworks.md section 21
+                     "recording_failed", "missing_receipt", "receipt_mismatch", "stale_evidence",
+                     "params_not_authorized", "operation_conflict", "operation_in_flight", "outcome_unknown",
+                     "deadline_exceeded", "target_ambiguous"}
 
 
 def daemon_name(name):
@@ -383,8 +387,33 @@ def refusal(row):
     return None
 
 
+def operation_of(intents):
+    """`context.operation`: the first 32 hex of sha256 over the sorted intent digests, joined with nothing."""
+    digests = sorted(sha(json.dumps([i["operation_id"], i["tool"], i["target"], i.get("scope")],
+                                    separators=(",", ":"), ensure_ascii=False))[7:] for i in intents)
+    return sha("".join(digests))[7:39]
+
+
+def evidence_reasons(row, res, matched):
+    """`receipt_required`: why the recorded evidence does not bind to this run. About the run, never an item."""
+    why = set() if res["recorded"] else {"recording_failed"}
+    session = row.get("session")
+    if session is None:
+        why.add("receipt_mismatch")
+    for v in matched:
+        entry = row.get("receipts", {}).get(v["receipt"])
+        if entry is None:
+            why.add("missing_receipt")
+            continue
+        if session not in (None, entry["session"]) or entry["operation"] != operation_of(row["intents"]):
+            why.add("receipt_mismatch")
+        if entry["trace_sha256"] != res["trace_sha256"] or entry["recorded_at"] < row.get("started_at", ""):
+            why.add("stale_evidence")
+    return why
+
+
 def protected_rule(row):
-    """`decide` of verified-action/1: the status, the sorted reasons and one state per intent, or the refusal."""
+    """`decide`: the status, the sorted reasons and one state per intent, or the refusal."""
     if why := refusal(row):
         return {"error": why}
     res, trace = row["result"], row["trace"]
@@ -408,6 +437,10 @@ def protected_rule(row):
         verdicts = []  # about claims the daemon made itself: none belongs to a report claim
     elif res and len(verdicts) != len(claims):
         run.add("check_incomplete")
+    if row.get("evidence") == "receipt_required" and res:
+        matched = [verdicts[n] for i in row["intents"] for n, c in enumerate(claims or [])
+                   if n < len(verdicts) and c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
+        run |= evidence_reasons(row, res, matched)
     held, reported_nothing, claims = bool(run), claims == [], claims or []
     items, why_items = [], set()
     provers = {t for t in (c["tool"] for c in trace["calls"])
@@ -416,16 +449,28 @@ def protected_rule(row):
         id_arg = row["contracts"][i["tool"]]["id_arg"]
         calls = [c for c in trace["calls"] if c["tool"] == i["tool"] and str(c["args"].get(id_arg)) == i["target"]]
         why, state = set(), None
+        # The exact call beside one whose id differs only in case or punctuation: which the claim means is not known.
+        given = [str(c["args"][id_arg]) for c in trace["calls"] if c["tool"] == i["tool"] and id_arg in c["args"]]
+        if calls and any(g != i["target"] and (g.lower() == i["target"].lower() or norm(g) == norm(i["target"]))
+                         for g in given):
+            why.add("target_ambiguous")
+        mine = [n for n, c in enumerate(claims) if c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
+        # A later status read settled a write that was pending or had no reply.
+        settled = any(n < len(verdicts) and verdicts[n]["rule"] == "reconciled_by_status"
+                      and verdicts[n]["verdict"] == "VERIFIED" and verdicts[n].get("evidence") == "E4" for n in mine)
         if not calls:
             state = "not_attempted"
             why.add("no_matching_call")
+        elif calls[-1].get("ambiguous"):
+            if not settled:
+                state = "unknown"
+                why.add("outcome_unknown")
         elif calls[-1]["error"] is not None:
             state = "rejected"
             why.add("call_rejected")
-        elif calls[-1]["pending"]:
+        elif calls[-1]["pending"] and not settled:
             state = "pending"
             why.add("call_pending")
-        mine = [n for n, c in enumerate(claims) if c.get("id") == i["target"] and c.get("tool") in (None, i["tool"])]
         if not mine:
             why.add("claim_target_mismatch")
         for n in mine:
@@ -471,8 +516,10 @@ def check_protected(rows):
     seen = set()
     for r in rows:
         w = f"protected.json:{r.get('name')}"
-        if set(r) != {"name", "intents", "contracts", "trace", "result", "exhausted", "refused", "expect"}:
-            err(w, "keys must be name, intents, contracts, trace, result, exhausted, refused, expect")
+        required = {"name", "intents", "contracts", "trace", "result", "exhausted", "refused", "expect"}
+        if not required <= set(r) <= required | {"evidence", "receipts", "started_at", "session"}:
+            err(w, "keys must be name, intents, contracts, trace, result, exhausted, refused, expect, and may be "
+                   "evidence, receipts, started_at, session")
             continue
         if r["name"] in seen:
             err(w, "duplicate name")

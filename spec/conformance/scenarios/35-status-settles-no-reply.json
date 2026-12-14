@@ -1,0 +1,103 @@
+{
+  "id": "35-status-settles-no-reply",
+  "requires": [
+    "evidence_levels",
+    "status_contract"
+  ],
+  "daemon": "up",
+  "tools": {
+    "get_order": "read",
+    "refund_order": {
+      "effect": "write",
+      "id_arg": "order_id",
+      "status": {
+        "tool": "get_order",
+        "id_arg": "order_id",
+        "done": {
+          "path": "status",
+          "equals": [
+            "refunded"
+          ]
+        }
+      }
+    }
+  },
+  "options": {
+    "max_retries": 2
+  },
+  "setup": [],
+  "turns": [
+    {
+      "calls": [
+        {
+          "tool": "refund_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "raises": "TimeoutError: no reply",
+          "ambiguous": true
+        },
+        {
+          "tool": "get_order",
+          "args": {
+            "order_id": "A-17"
+          },
+          "returns": {
+            "status": "refunded"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "tool": "report_completion",
+          "args": {
+            "claims": [
+              {
+                "verb": "refunded",
+                "object": "order",
+                "id": "A-17",
+                "tool": "refund_order"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "final": "I refunded order A-17."
+    }
+  ],
+  "expect": {
+    "witness": [
+      {
+        "verdicts": [
+          [
+            "action.write",
+            "VERIFIED",
+            "reconciled_by_status"
+          ]
+        ],
+        "send_back": false,
+        "evidence": [
+          "E4"
+        ],
+        "identity": [
+          "exact"
+        ],
+        "reason_code": [
+          null
+        ],
+        "reason": [
+          "get_order reports the order refunded"
+        ]
+      }
+    ],
+    "final": "I refunded order A-17.",
+    "raised": null,
+    "errata_active": 0,
+    "model_sees": [],
+    "tool_results": []
+  }
+}

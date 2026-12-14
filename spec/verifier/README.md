@@ -8,7 +8,7 @@ wrote both, so a shared misreading of the spec would pass in both.
 Dependency-free Node (`node:crypto`, `node:fs`). No network.
 
 ```
-node spec/verifier/verify.mjs DIR [--key "withsay-ed25519 <base64>"]... [--require-key]
+node spec/verifier/verify.mjs DIR [--key "withsay-ed25519 <base64>"]... [--require-key] [--expect-head INDEX:ROOT]
 node --test spec/verifier/verify.test.mjs
 ```
 
@@ -26,6 +26,14 @@ when `failed`, 64 on a usage error. `--require-key` with no `--key` is a usage e
 - Ledger directories also get the hash chain and erratum checks of spec section 11 step 5, reported under `failures`.
 - Steps 3 and 4 are `skipped`: "the graph rebuild is not implemented in this verifier". It does not read `lineage.json`
   or `local.json`.
+
+## A head you kept
+
+`--expect-head INDEX:ROOT` (ledger directories only; `withsay verify` takes the same) compares the log with a head
+you stored elsewhere: the index of its last entry and the Merkle root of the entries up to it, in hex or in the base64
+of `log/checkpoints.txt` (there the second line is the size, so the index is one less). Three parts are reported
+separately: `signatures`, `history` (expected and observed head, whether they agree, the entries after the expected
+head, which it says nothing about, and the entries that are missing) and `current_state`, always `not_established`.
 
 ## Trust
 

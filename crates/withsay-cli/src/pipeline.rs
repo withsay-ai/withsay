@@ -10,7 +10,9 @@ use withsay_core::{
     now_rfc3339, reason, transition,
 };
 use withsay_extract::Extracted;
-use withsay_ledger::{Appended, ErratumRow, Index, Ledger, Signer, Writer};
+use withsay_ledger::{
+    Appended, ErratumRow, Index, Ledger, LedgerError, ReceiptRow, Signer, Writer,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -28,6 +30,8 @@ pub struct Witnessed {
     pub erratum_id: Option<String>,
     /// This session already had a CONTRADICTED receipt for the same (type, text_sha256).
     pub repeat: bool,
+    /// `appended` is an earlier receipt of the same observation; nothing was signed (frameworks.md §21.2).
+    pub replayed: bool,
     /// The receipt's probe record (not in the contract struct; needed to append).
     pub probe: Option<ProbeRecord>,
 }
@@ -104,6 +108,30 @@ pub fn withsay_dir(paths: &Paths) -> Option<std::path::PathBuf> {
     paths.withsay_dir().filter(|d| d.join("log").is_dir())
 }
 
+/// Appends the erratum of a CONTRADICTED verdict (contract D14), citing that verdict's `receipt`.
+pub fn append_erratum(
+    w: &mut Writer,
+    claim: &Claim,
+    receipt: &str,
+    why: &str,
+) -> Result<Appended, LedgerError> {
+    let date = &now_rfc3339()[..10];
+    w.append(&ReceiptBody::Erratum {
+        claim_id: claim.id.clone(),
+        text_sha256: claim.text_sha256.clone(),
+        action: ErratumAction::Create,
+        erratum: Erratum {
+            erratum_id: String::new(),
+            claim_id: claim.id.clone(),
+            receipt: receipt.to_string(),
+            status: ErratumStatus::Active,
+            locations: Vec::new(),
+            text: erratum_text(date, &claim.excerpt, why, receipt),
+        },
+        reason: why.to_string(),
+    })
+}
+
 /// Appends the withdrawal of an active erratum.
 pub fn append_withdraw(
     w: &mut Writer,
@@ -174,6 +202,7 @@ pub fn witness(
             appended: None,
             erratum_id: None,
             repeat: false,
+            replayed: false,
             probe: p.probe,
         });
     }
@@ -201,13 +230,32 @@ pub fn witness(
         source.session.as_deref(),
         &mut out,
         &|_, _, _| true,
-    )?;
+        false,
+    )
+    .map_err(|e| miette!("{e}"))?;
     Ok(out)
+}
+
+/// §21.2: the stored receipt says what this one would say. The verdict and the observation are compared too:
+/// other tools or another minimum can change them for the same trace, and then the old receipt backs nothing.
+fn same_observation(row: &ReceiptRow, w: &Witnessed) -> bool {
+    let (Some(old), Some(probe)) = (&row.claim, &w.probe) else {
+        return false;
+    };
+    let new = &w.extracted.claim;
+    old.text_sha256 == new.text_sha256
+        && old.claim_type == new.claim_type
+        && old.source.transcript_sha256 == new.source.transcript_sha256
+        && row.verdict == Some(w.verdict)
+        && row.reason.as_ref() == Some(&w.reason)
+        && row.observed.as_ref() == Some(&probe.observed)
 }
 
 /// Step 4 of §10.2 under one writer: a verdict receipt per claim; an erratum `Create` for each
 /// CONTRADICTED claim that is not a repeat (a repeat gets the active erratum's id); a `Withdraw`
-/// for each VERIFIED claim whose active erratum `may_withdraw` accepts; one checkpoint.
+/// for each VERIFIED claim whose active erratum `may_withdraw` accepts; one checkpoint. With `replay`, a claim
+/// whose observation this session already signed gets that receipt, and nothing is signed for it (§21.2).
+#[allow(clippy::too_many_arguments)]
 pub fn record(
     ledger: &mut Ledger,
     signer: &Signer,
@@ -216,33 +264,48 @@ pub fn record(
     session: Option<&str>,
     out: &mut [Witnessed],
     may_withdraw: &dyn Fn(&Index, &Witnessed, &ErratumRow) -> bool,
-) -> Result<(), Report> {
-    let mut wr = ledger.writer(signer, wait).map_err(|e| miette!("{e}"))?;
+    replay: bool,
+) -> Result<(), LedgerError> {
+    let mut wr = ledger.writer(signer, wait)?;
     // Read after taking the lock (another writer may have appended) and before this batch appends.
     if let Some(session) = session {
         for w in out.iter_mut() {
             let c = &w.extracted.claim;
             w.repeat = wr
                 .index()
-                .already_contradicted(session, c.claim_type, &c.text_sha256)
-                .map_err(|e| miette!("{e}"))?;
+                .already_contradicted(session, c.claim_type, &c.text_sha256)?;
         }
     }
+    // Read under the writer lock too, so two processes cannot both sign one observation.
+    let signed = match replay {
+        true => wr.index().session_claims(session)?,
+        false => Vec::new(),
+    };
     for w in out.iter_mut() {
+        let same = signed.iter().rev().find(|r| same_observation(r, w));
+        w.replayed = same.is_some();
+        if let Some(old) = same.and_then(|r| r.claim.as_ref()) {
+            // The receipt names the first claim; `trace` and `strike` know no other.
+            w.extracted.claim.id = old.id.clone();
+        }
         let claim = &w.extracted.claim;
-        let active = wr
-            .index()
-            .active_erratum_for_text(claim.claim_type, &claim.text_sha256, session)
-            .map_err(|e| miette!("{e}"))?;
-        let a = wr
-            .append(&ReceiptBody::Verdict {
+        let active =
+            wr.index()
+                .active_erratum_for_text(claim.claim_type, &claim.text_sha256, session)?;
+        let a = match same {
+            Some(r) => Appended {
+                index: r.index,
+                receipt: r.hash.clone(),
+                erratum_id: None,
+            },
+            None => wr.append(&ReceiptBody::Verdict {
                 claim: claim.clone(),
                 probe: w.probe.clone(),
                 verdict: w.verdict,
                 reason: w.reason.clone(),
-            })
-            .map_err(|e| miette!("{e}"))?;
-        if w.verdict == Verdict::Contradicted && w.repeat {
+            })?,
+        };
+        if w.verdict == Verdict::Contradicted && (w.repeat || w.replayed) {
             // Cite only this session's erratum; the lookup falls back to other sessions for withdrawals.
             let own = |r: &&ErratumRow| {
                 wr.index()
@@ -257,34 +320,19 @@ pub fn record(
                 .filter(own)
                 .map(|r| r.erratum.erratum_id.clone());
         } else if w.verdict == Verdict::Contradicted {
-            let date = &now_rfc3339()[..10];
-            let e = wr
-                .append(&ReceiptBody::Erratum {
-                    claim_id: claim.id.clone(),
-                    text_sha256: claim.text_sha256.clone(),
-                    action: ErratumAction::Create,
-                    erratum: Erratum {
-                        erratum_id: String::new(),
-                        claim_id: claim.id.clone(),
-                        receipt: a.receipt.clone(),
-                        status: ErratumStatus::Active,
-                        locations: Vec::new(),
-                        text: erratum_text(date, &claim.excerpt, &w.reason, &a.receipt),
-                    },
-                    reason: w.reason.clone(),
-                })
-                .map_err(|e| miette!("{e}"))?;
-            w.erratum_id = e.erratum_id;
+            w.erratum_id = append_erratum(&mut wr, claim, &a.receipt, &w.reason)?.erratum_id;
         }
         if w.verdict == Verdict::Verified
+            && !w.replayed
             && let Some(row) = active
             && may_withdraw(wr.index(), w, &row)
         {
             let sha = claim.text_sha256.clone();
-            append_withdraw(&mut wr, &row, &sha, format!("verified later: {}", w.reason))?;
+            append_withdraw(&mut wr, &row, &sha, format!("verified later: {}", w.reason))
+                .map_err(|e| LedgerError::Io(e.to_string()))?;
         }
         w.appended = Some(a);
     }
-    wr.checkpoint(config_sha256).map_err(|e| miette!("{e}"))?;
+    wr.checkpoint(config_sha256)?;
     Ok(())
 }

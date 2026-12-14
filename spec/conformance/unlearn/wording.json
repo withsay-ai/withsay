@@ -22,6 +22,13 @@
   "restored_reported",
   "restored_new_id",
   "not_restored",
+  "outcome_unknown",
+  "restore_unknown",
+  "applied_reconciled",
+  "restored_reconciled",
+  "reconciled_declared",
+  "restore_declared",
+  "still_withheld",
   "delivery_reported"
  ],
  "states": [
@@ -245,6 +252,13 @@
   "restored byte-identical in <name>",
   "the caller reported <name> restored",
   "<name> was not restored: <why>",
+  "the outcome of the write in <name> is unknown: <why>",
+  "the outcome of the restore in <name> is unknown: <why>",
+  "a later read the caller sent shows the act in <name>",
+  "a later read the caller sent shows <name> restored",
+  "an operator declared the outcome of the write in <name>; not observed",
+  "an operator declared the outcome of the restore in <name>; not observed",
+  "<name> was not put back: still covered by <why>",
   "the host reported it acted on | did not act on | does not know about the reply <reply> to the sighting at #<n>; not observed by Withsay.ai"
  ],
  "host_voice": {

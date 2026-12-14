@@ -1037,6 +1037,7 @@ fn arb_trace() -> impl Strategy<Value = Trace> {
                     effect,
                     pending,
                     truncated,
+                    ambiguous: false,
                 },
             )
             .collect(),
@@ -1597,4 +1598,153 @@ fn a_contradicted_empty_or_failed_read_never_claims_more_than_e1() {
         assert!(matches!(r.0, EmptyResult | AllFailed), "{calls}");
         assert!(r.1 == "E0" || r.1 == "E1", "{calls}: {}", r.1);
     }
+}
+
+// ---- frameworks.md §21.3: a lost reply and the `status` contract ----
+
+fn status_tools() -> Value {
+    json!({"refund_order": {"effect":"write","id_arg":"order_id",
+           "status":{"tool":"get_order","id_arg":"order_id","done":{"path":"status","equals":["refunded"]}}},
+           "get_order":"read"})
+}
+
+fn pending_refund() -> Value {
+    json!({"seq":0,"tool":"refund_order","args":{"order_id":"A-17"},"result":{"status":"pending"},"pending":true})
+}
+
+fn lost_refund() -> Value {
+    json!({"seq":0,"tool":"refund_order","args":{"order_id":"A-17"},"error":"TimeoutError","ambiguous":true})
+}
+
+fn read_back(seq: u32, id: &str, status: &str) -> Value {
+    json!({"seq":seq,"tool":"get_order","args":{"order_id":id},"result":{"status":status}})
+}
+
+fn settled(calls: Value) -> (TraceRule, String, Option<String>, Option<String>) {
+    full(refund(), "full", calls, status_tools(), Some(Evidence::E3))
+}
+
+#[test]
+fn a_status_read_that_is_done_settles_a_pending_or_lost_write_at_e4() {
+    for write in [pending_refund(), lost_refund()] {
+        let got = settled(json!([write, read_back(1, "A-17", "refunded")]));
+        assert_eq!(
+            got,
+            (ReconciledByStatus, "E4".into(), Some("exact".into()), None)
+        );
+    }
+}
+
+#[test]
+fn only_a_later_done_read_of_that_id_settles_the_write() {
+    let done = |seq| read_back(seq, "A-17", "refunded");
+    for write in [pending_refund(), lost_refund()] {
+        let alone = settled(json!([write]));
+        assert_eq!(alone.0, Weak);
+        let mut raised = done(1);
+        raised["error"] = json!("503");
+        for (name, reads) in [
+            ("another id", json!([read_back(1, "A-18", "refunded")])),
+            ("look-alike id", json!([read_back(1, "a-17", "refunded")])),
+            ("not done", json!([read_back(1, "A-17", "open")])),
+            ("the read raised", json!([raised])),
+            (
+                "a newer read says otherwise",
+                json!([done(1), read_back(2, "A-17", "open")]),
+            ),
+        ] {
+            let mut calls = vec![write.clone()];
+            calls.extend(reads.as_array().unwrap().iter().cloned());
+            assert_eq!(settled(json!(calls)), alone, "{name}");
+        }
+    }
+    // A read made before the write says nothing about it.
+    let mut later = pending_refund();
+    later["seq"] = json!(1);
+    assert_eq!(settled(json!([done(0), later])).0, Weak);
+    // The write went to another record than the claim names.
+    let mut other = pending_refund();
+    other["args"] = json!({"order_id":"a-17"});
+    assert_eq!(settled(json!([other, done(1)])).0, Weak);
+}
+
+#[test]
+fn a_write_with_no_reply_is_neither_failed_nor_done() {
+    let plain = json!({"refund_order": {"effect":"write","id_arg":"order_id"}, "get_order":"read"});
+    // The host said the reply was lost: no `status` contract, so no read settles it.
+    for calls in [
+        json!([lost_refund()]),
+        json!([lost_refund(), read_back(1, "A-17", "refunded")]),
+    ] {
+        let got = full(refund(), "full", calls, plain.clone(), None);
+        assert_eq!(got, (Weak, "E1".into(), Some("exact".into()), None));
+    }
+    let mut lost = lost_refund();
+    lost.as_object_mut().unwrap().remove("error");
+    assert_eq!(full(refund(), "full", json!([lost]), plain, None).0, Weak);
+    // Without `ambiguous` a timeout is a failed call, as before.
+    let mut failed = lost_refund();
+    failed["ambiguous"] = json!(false);
+    assert_eq!(settled(json!([failed])).0, AllFailed);
+}
+
+#[test]
+fn a_status_read_made_after_the_report_still_settles_the_write() {
+    let tools: BTreeMap<String, ToolDecl> = serde_json::from_value(status_tools()).unwrap();
+    let (effects, contracts) = split_tools(tools);
+    let extra = Extra {
+        contracts: &contracts,
+        min_evidence: None,
+        distinct: false,
+    };
+    let t = trace(
+        "full",
+        json!([lost_refund(), read_back(2, "A-17", "refunded")]),
+    );
+    let o = observe_with(&claim(refund()), &t, &effects, &extra, Some(1), false, "h").observed;
+    assert_eq!(rule_of(&o), ReconciledByStatus);
+}
+
+/// frameworks.md §21.3: `evidence` comes only from the calls that carry the reported `identity`.
+#[test]
+fn evidence_and_identity_come_from_the_same_calls() {
+    let tools = json!({"refund_order": {"effect":"write","id_arg":"order_id",
+                       "done":{"path":"status","equals":["refunded"]}}});
+    let on = |seq: u32, id: &str, status: &str| json!({"seq":seq,"tool":"refund_order","args":{"order_id":id},"result":{"status":status}});
+    let run = |calls: Value, min| full(refund(), "full", calls, tools.clone(), min);
+    let is = |rule, evidence: &str, identity: &str, code: Option<&str>| {
+        (
+            rule,
+            evidence.to_string(),
+            Some(identity.to_string()),
+            code.map(String::from),
+        )
+    };
+    let exact_open = on(0, "A-17", "open");
+    let bounded_done = on(1, "A17", "refunded");
+    // The other record's E3 no longer joins this one's `exact`, whichever call came first.
+    for calls in [
+        json!([exact_open, bounded_done]),
+        json!([bounded_done, exact_open]),
+    ] {
+        assert_eq!(run(calls, None), is(Matched, "E2", "exact", None));
+    }
+    assert_eq!(
+        run(json!([exact_open, bounded_done]), Some(Evidence::E3)),
+        is(Weak, "E2", "exact", Some("evidence_below_minimum"))
+    );
+    // One identity: the strongest of its calls, as before.
+    assert_eq!(
+        run(json!([exact_open, on(1, "A-17", "refunded")]), None),
+        is(Matched, "E3", "exact", None)
+    );
+    assert_eq!(
+        run(json!([bounded_done]), None),
+        is(Matched, "E3", "bounded", None)
+    );
+    // Not fixed by the rule: §4.6 ignores case in `exact`, so `a-17` carries the same identity.
+    assert_eq!(
+        run(json!([exact_open, on(1, "a-17", "refunded")]), None),
+        is(Matched, "E3", "exact", None)
+    );
 }

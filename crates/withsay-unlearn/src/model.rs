@@ -49,6 +49,16 @@ pub enum Rule {
     RestoredReported,
     RestoredNewId,
     NotRestored,
+    /// §21.1: a write whose outcome nobody knows, and how it was settled later. The `Restore*` and
+    /// `RestoredReconciled` rules belong to `subject.restored`.
+    OutcomeUnknown,
+    RestoreUnknown,
+    AppliedReconciled,
+    RestoredReconciled,
+    ReconciledDeclared,
+    RestoreDeclared,
+    /// §21.2: a restore left an action as it was because another active hold still covers its original.
+    StillWithheld,
 }
 
 impl Rule {
@@ -77,6 +87,13 @@ impl Rule {
             Rule::RestoredReported => "restored_reported",
             Rule::RestoredNewId => "restored_new_id",
             Rule::NotRestored => "not_restored",
+            Rule::OutcomeUnknown => "outcome_unknown",
+            Rule::RestoreUnknown => "restore_unknown",
+            Rule::AppliedReconciled => "applied_reconciled",
+            Rule::RestoredReconciled => "restored_reconciled",
+            Rule::ReconciledDeclared => "reconciled_declared",
+            Rule::RestoreDeclared => "restore_declared",
+            Rule::StillWithheld => "still_withheld",
         }
     }
 
@@ -87,7 +104,11 @@ impl Rule {
             | Rule::RestoredSpan
             | Rule::RestoredReported
             | Rule::RestoredNewId
-            | Rule::NotRestored => ClaimType::SubjectRestored,
+            | Rule::NotRestored
+            | Rule::RestoreUnknown
+            | Rule::RestoredReconciled
+            | Rule::RestoreDeclared
+            | Rule::StillWithheld => ClaimType::SubjectRestored,
             _ => ClaimType::SubjectWithheld,
         }
     }
@@ -115,6 +136,9 @@ pub struct Subject {
     pub purpose: Option<String>,
     #[serde(default)]
     pub derived: Vec<String>,
+    /// §21.3: the scope of the hold, declared by the host. Only its salted hash is ever kept, so it is never written.
+    #[serde(default, skip_serializing)]
+    pub guard_scope: Option<String>,
 }
 
 /// `h = SHA-256(salt || 0x00 || folded marker)`, lower-case hex; `words` and `chars` count the folded marker.
@@ -259,6 +283,19 @@ pub enum ActionState {
     Restored,
     RestoredNewId,
     NotRestored(String),
+    /// §21.1: the write was sent and nobody knows whether it happened. It counts as held until it is reconciled.
+    Unknown {
+        phase: Phase,
+        why: String,
+    },
+}
+
+/// Which write an unknown outcome belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    Apply,
+    Restore,
 }
 
 /// One act on one occurrence. `placeholder` is `[withheld W-0042 #n]`; `post` is the hash after the write.

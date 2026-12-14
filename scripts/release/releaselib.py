@@ -49,3 +49,43 @@ def labels(root):
         out["python_client"] = tomllib.load(f)["project"]["version"]
     out["typescript_client"] = json.loads((root / "clients/typescript/package.json").read_text())["version"]
     return out
+
+
+def compatibility(root):
+    """What an operator needs before switching: ranges and formats read from the sources, the rest from
+    compatibility.json beside this file."""
+    root = Path(root)
+
+    def one(rel, pattern):
+        found = re.search(pattern, (root / rel).read_text())
+        if not found:
+            raise ValueError(f"{rel} has no match for {pattern!r}")
+        return found.group(1)
+
+    with open(root / "Cargo.toml", "rb") as f:
+        rust = tomllib.load(f)["workspace"]["package"]["rust-version"]
+    with open(root / "clients/python/pyproject.toml", "rb") as f:
+        python = tomllib.load(f)["project"]
+    typescript = json.loads((root / "clients/typescript/package.json").read_text())
+    said = json.loads((Path(__file__).parent / "compatibility.json").read_text())
+    schema = one("crates/withsay-ledger/src/index.rs", r"UPDATE meta SET value = '(\d+)' WHERE key = 'schema'")
+    return {
+        "supported_combinations": {
+            "rust_minimum": rust,
+            "python": python["requires-python"],
+            "python_frameworks": {k: v for k, v in python["optional-dependencies"].items() if k != "dev"},
+            "node": typescript["engines"]["node"],
+            "typescript_frameworks": typescript["peerDependencies"],
+        },
+        "receipt_readers": {
+            "formats": [one("crates/withsay-core/src/lib.rs", r'PREDICATE_TYPE: &str = "([^"]+)"')],
+            "readers": said["receipt_readers"],
+        },
+        "migration_constraints": [
+            f"This release writes index schema {schema}. A root last written with another schema has its index "
+            "rebuilt from the log on first open.",
+            *said["migration_constraints"],
+        ],
+        "known_limits": said["known_limits"],
+        "previous_compatible_release": said["previous_compatible_release"],
+    }

@@ -42,6 +42,12 @@ mypy_path = "src"
 module = ["langchain.*", "langchain_core.*", "deepagents.*", "agents.*", "google.adk.*", "google.genai.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# Installed only for the real-PostgreSQL test (`uv run --with`): Any either way, so both runs type-check alike.
+module = ["psycopg", "psycopg.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"

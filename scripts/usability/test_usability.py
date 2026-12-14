@@ -1,4 +1,4 @@
-"""Tests for the first-receipt timer and the usability scorer.
+"""Tests for the first-receipt timer, the lab block and the usability scorer.
 
     python3 -m unittest scripts/usability/test_usability.py        (from the repository root)
     WITHSAY_BIN=/path/to/withsay python3 -m unittest ...           (also runs the page's commands once)
@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import first_receipt_timer as timer  # noqa: E402
+import lab_block  # noqa: E402
 import score  # noqa: E402
 
 PAGE = timer.PAGE.read_text()
@@ -152,7 +153,8 @@ class Materials(unittest.TestCase):
         words = ["for" + "gotten", "deleted " + "everywhere", "cle" + "an", "sa" + "fe", "compl" + "iant", "compl" + "iance",
                  "go" + "ne", "era" + "sed", "pur" + "ged", "remo" + "ved", "pas" + "sed"]
         regs = ["gd" + "pr", "hi" + "paa", "cc" + "pa", "so" + "x"]
-        files = [timer.PAGE, HERE / "first_receipt_timer.py", HERE / "score.py", Path(__file__)] + sorted((REPO / "docs/usability").iterdir())
+        files = [timer.PAGE, HERE / "first_receipt_timer.py", HERE / "lab_block.py", HERE / "score.py", Path(__file__)]
+        files += sorted((REPO / "docs/usability").iterdir())
         for f in files:
             text = f.read_text()
             for w in words:
@@ -217,7 +219,156 @@ class Timer(unittest.TestCase):
         self.assertEqual(len(d["steps"]), len(timer.parse_page(PAGE)))
         self.assertEqual([s["ran"] for s in d["steps"]].count(False), 1)
         self.assertEqual(d["steps"][0]["n"], 1)  # keyed to the page's heading numbers, install first
+        # task time is kept apart from the install: the install step holds no seconds and the total is the rest
+        self.assertNotIn("seconds", d["steps"][0])
+        self.assertAlmostEqual(d["total_seconds"], sum(s["seconds"] for s in d["steps"][1:]), places=3)
         self.assertNotIn(os.path.expanduser("~"), out.read_text())  # no home directory in the report
+
+
+# The commands of the proposed lab, written the way the page's tag grammar allows: relative paths, one block per exit code.
+LAB_PAGE = """## 1. Install
+
+```sh first-receipt not-run
+cargo install --path crates/withsay-cli
+```
+
+## 2. Run
+
+```sh first-receipt
+git init -q --bare origin.git
+git clone -q origin.git work && cd work
+
+echo hello > README
+withsay init --harness none
+```
+
+```sh first-receipt exit=2
+withsay check "pushed to origin/main"
+```
+
+```sh
+echo untagged
+```
+
+```sh first-receipt
+git push -q origin main
+withsay verify
+```
+"""
+
+LAB_BLOCK = """(
+  set -eu
+  lab=$(mktemp -d)
+  export WITHSAY_HOME="$lab/home" WITHSAY_KEY_DIR="$lab/keys"
+  cd "$lab"
+  git init -q --bare origin.git
+  git clone -q origin.git work
+  cd work
+  echo hello > README
+  withsay init --harness none
+  rc=0
+  withsay check "pushed to origin/main" || rc=$?
+  test "$rc" = 2
+  git push -q origin main
+  withsay verify
+  echo "Disposable folder $lab"
+)
+"""
+
+
+class LabBlock(unittest.TestCase):
+    def cli(self, *argv):
+        return subprocess.run([sys.executable, str(HERE / "lab_block.py"), *argv], capture_output=True, text=True)
+
+    def doc(self, body):
+        p = Path(tempfile.mkdtemp()) / "README.md"
+        p.write_text(f"# x\n\n{body}\nafter\n", encoding="utf-8")
+        return p
+
+    def marked(self, inner):
+        return self.doc(f"{lab_block.START}\n{inner}{lab_block.END}\n")
+
+    def test_emit(self):
+        self.assertEqual(lab_block.emit(LAB_PAGE, CLI), LAB_BLOCK)
+
+    def test_emit_of_the_page_on_disk(self):
+        r = self.cli("--emit")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, lab_block.emit(PAGE, CLI))
+        self.assertIn('test "$rc" = 2\n', r.stdout)
+        self.assertNotIn("cargo install", r.stdout)
+        self.assertEqual(subprocess.run(["sh", "-n", "-c", r.stdout]).returncode, 0)
+
+    def test_emit_refuses_a_page_the_timer_refuses(self):
+        with self.assertRaisesRegex(ValueError, "allowed set"):
+            lab_block.emit(LAB_PAGE.replace("withsay verify", "curl http://example.invalid"), CLI)
+
+    def test_check_equal(self):
+        block = self.cli("--emit").stdout
+        for inner in (f"```sh\n{block}```\n", f"\n```sh\n{block}```\n\n", block):
+            r = self.cli("--check", str(self.marked(inner)))
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_check_different(self):
+        block = self.cli("--emit").stdout
+        for other in (block.replace("set -eu", "set -e"), block.replace("  set -eu\n", ""), block + "echo more\n", ""):
+            r = self.cli("--check", str(self.marked(f"```sh\n{other}```\n")))
+            self.assertEqual(r.returncode, 1, other)
+            self.assertIn("differs", r.stderr)
+
+    def test_check_markers_missing_or_repeated(self):
+        block = self.cli("--emit").stdout
+        start, end = lab_block.START, lab_block.END
+        pair = f"{start}\n{block}{end}\n"
+        for body in (block, f"{start}\n{block}", f"{block}{end}\n", f"{end}\n{block}{start}\n", pair + pair):
+            r = self.cli("--check", str(self.doc(body)))
+            self.assertEqual(r.returncode, 1, body)
+            self.assertIn("marker", r.stderr)
+
+    def test_check_unreadable_file(self):
+        self.assertEqual(self.cli("--check", "/nonexistent/README.md").returncode, 1)
+
+    def stub(self):
+        b = Path(tempfile.mkdtemp()) / "withsay"
+        b.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        b.chmod(0o755)
+        return b
+
+    def test_run_twice_from_two_directories_in_scratch_homes(self):
+        log = Path(tempfile.mkdtemp()) / "log"
+        line = f'echo "$PWD|$HOME|$WITHSAY_SYSTEM_CONFIG|$(mktemp -d)" >> "{log}"\n'
+        self.assertEqual(lab_block.run(line, self.stub()), [])
+        first, second = [ln.split("|") for ln in log.read_text().splitlines()]
+        self.assertNotEqual(first[0], second[0])
+        for cwd, home, system, lab in (first, second):
+            self.assertNotEqual(home, os.environ.get("HOME"))
+            self.assertFalse(Path(system).exists())
+            self.assertEqual(Path(lab).parent, Path(home).parent)  # the block's own folder is inside the run's scratch
+            self.assertFalse(Path(home).parent.exists())  # and goes with it
+
+    def test_run_reports_a_failing_block(self):
+        bad = lab_block.run("echo why; exit 3\n", self.stub())
+        self.assertEqual(len(bad), 2)
+        self.assertIn("exit 3", bad[0])
+        self.assertIn("why", bad[0])
+
+    def test_run_reports_an_entry_in_the_scratch_home(self):
+        for name in (".claude", ".codex", ".config"):
+            bad = lab_block.run(f'mkdir "$HOME/{name}"\n', self.stub())
+            self.assertEqual(len(bad), 2, bad)
+            self.assertIn(name, bad[0])
+
+    def test_run_needs_a_binary(self):
+        env = {k: v for k, v in os.environ.items() if k != "WITHSAY_BIN"}
+        r = subprocess.run([sys.executable, str(HERE / "lab_block.py"), "--run"], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 64, r.stderr)
+
+    def test_run_with_a_built_binary(self):
+        binary = os.environ.get("WITHSAY_BIN")
+        if not binary:
+            self.skipTest("WITHSAY_BIN is not set")
+        r = self.cli("--run", "--bin", binary)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

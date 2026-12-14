@@ -1,0 +1,89 @@
+{
+  "w": "W-0000",
+  "draft": "P-008e3229",
+  "recovery": "vault",
+  "plan": {
+    "draft": "P-008e3229",
+    "plan_sha256": "df6ace6ca6033a44166f519a1b15cbe4db1fdc70b0c9444f48eef0462f8e5f54",
+    "recovery": "vault",
+    "subject_hs": "35103e99bbd0fa2ef0cd316145433ccbf77de60a1ec7cdb2c82f282d04361423",
+    "markers": [
+      {
+        "h": "0dc1463b0fb7ab762e57fc0eae23d61b6ffdee27f23dcca35b5c3b6063b8e52a",
+        "words": 5,
+        "chars": 30
+      }
+    ],
+    "occurrences": [
+      {
+        "n": 0,
+        "channel": {
+          "kind": "file",
+          "name": "notes/acme.md"
+        },
+        "locator": "notes/acme.md",
+        "range": [
+          8,
+          39
+        ],
+        "pre": "5dd9b225d4f95b2eeddc7910244bb8d80423e179f01c35ca33e2ba5535dc2757",
+        "found_by": "marker:0"
+      },
+      {
+        "n": 1,
+        "channel": {
+          "kind": "store",
+          "name": "mem0:u1"
+        },
+        "locator": "m1",
+        "range": null,
+        "pre": "c736a24576a6a8bf0fccfb6fc184e55cb9496b0effc6ba6994185672191cd67a",
+        "found_by": "marker:0"
+      }
+    ],
+    "actions": [
+      {
+        "n": 0,
+        "occurrence": 0,
+        "act": "placeholder",
+        "actor": "daemon",
+        "placeholder": "",
+        "state": "planned",
+        "post": null
+      },
+      {
+        "n": 1,
+        "occurrence": 1,
+        "act": "placeholder",
+        "actor": "caller",
+        "placeholder": "",
+        "state": "planned",
+        "post": null
+      }
+    ],
+    "not_reached": [],
+    "sessions": []
+  },
+  "actions": [
+    {
+      "n": 0,
+      "occurrence": 0,
+      "act": "placeholder",
+      "actor": "daemon",
+      "placeholder": "[withheld W-0000 #0]",
+      "state": "applied",
+      "post": "9c2bf192050fef7ccb1984166570cc806ffdf5429ca31bc8ec075d93b9a4b8a7"
+    },
+    {
+      "n": 1,
+      "occurrence": 1,
+      "act": "placeholder",
+      "actor": "caller",
+      "placeholder": "",
+      "state": "intent",
+      "post": null
+    }
+  ],
+  "mode": "local",
+  "operation_id": "old-1"
+}

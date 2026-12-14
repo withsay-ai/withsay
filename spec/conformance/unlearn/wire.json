@@ -1321,6 +1321,1848 @@
           "message": "params.versions: at most 64 strings of 1 to 4096 bytes"
         }
       }
+    },
+    {
+      "name": "reconcile: two store writes lost their reply and are reported unknown",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0050",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          }
+        ],
+        "unresolved": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "reconcile: a replayed apply lists every action with its state, and what is unresolved",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-50a1b2c3",
+        "resume": false,
+        "items": [
+          {
+            "channel": "store:mem0:u1",
+            "id": "m1",
+            "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "metadata": {},
+            "vector": null
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "id": "k7",
+            "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "metadata": {},
+            "vector": null
+          }
+        ],
+        "expected_plan_sha256": "<computed>",
+        "operation_id": "renewal-2026-12-13-a"
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          },
+          {
+            "n": 1,
+            "state": "unknown",
+            "receipt": "<computed>"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [],
+        "unresolved": [
+          1,
+          2
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "plan_sha256": "<computed>",
+        "mode": "bound",
+        "replayed": true
+      }
+    },
+    {
+      "name": "reconcile: show lists the unresolved actions",
+      "op": "unlearn_show",
+      "request": {
+        "id": "W-0050"
+      },
+      "result": {
+        "id": "W-0050",
+        "draft": "P-50a1b2c3",
+        "label": "globex-pricing",
+        "state": "partly_applied",
+        "declared": "<computed>",
+        "recovery": "vault",
+        "salt_present": true,
+        "sightings": 0,
+        "last_verify": "needs_attention",
+        "actions": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "act": "placeholder",
+            "actor": "daemon",
+            "state": "applied"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "actor": "caller",
+            "state": "unknown"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "actor": "caller",
+            "state": "unknown"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "unresolved": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "reconcile: the placeholder settles one apply, the original sends the other again",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0050",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "[withheld W-0050 #1]"
+          },
+          {
+            "n": 2,
+            "available": true,
+            "present": true,
+            "readback": "Globex gets the 15% loyalty discount for Globex on renewal."
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "applied",
+            "receipt": "<computed>",
+            "decision": "settled"
+          },
+          {
+            "n": 2,
+            "state": "intent",
+            "decision": "pending",
+            "receipt": null
+          }
+        ],
+        "pending": [
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0050 #2]"
+          }
+        ],
+        "unresolved": [],
+        "receipts": [
+          {
+            "index": 31,
+            "receipt": "<computed>",
+            "rule": "applied_reconciled",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:mem0:u1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: the action sent again is reported",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0050",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 2,
+            "state": "applied",
+            "readback": "[withheld W-0050 #2]",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "applied",
+        "actions": [
+          {
+            "n": 2,
+            "state": "applied",
+            "receipt": "<computed>",
+            "readback": "match"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: the same result for a settled action signs nothing",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0050",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "[withheld W-0050 #1]"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "applied",
+            "receipt": "<computed>",
+            "decision": "settled"
+          }
+        ],
+        "pending": [],
+        "unresolved": [],
+        "receipts": [],
+        "replayed": true
+      }
+    },
+    {
+      "name": "reconcile: an action that is not unknown is bad_request",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0042",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "Per the memo we apply the 15% loyalty discount for Globex to this renewal."
+          }
+        ]
+      },
+      "result": {
+        "error": {
+          "code": "bad_request",
+          "message": "params.results: action 1 is not unknown"
+        }
+      }
+    },
+    {
+      "name": "reconcile: three actions reported unknown, one of them a delete",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0051",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0051",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          }
+        ],
+        "unresolved": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "reconcile: another text is skipped, a deleted item is applied, no read-back stays unknown",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0051",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "Someone edited this note after the plan."
+          },
+          {
+            "n": 2,
+            "available": true,
+            "present": false,
+            "readback": null
+          },
+          {
+            "n": 3,
+            "available": false,
+            "present": false,
+            "readback": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0051",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 1,
+            "state": "skipped",
+            "receipt": "<computed>",
+            "decision": "settled"
+          },
+          {
+            "n": 2,
+            "state": "applied",
+            "receipt": "<computed>",
+            "decision": "settled"
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "decision": "unknown",
+            "receipt": null
+          }
+        ],
+        "pending": [],
+        "unresolved": [
+          3
+        ],
+        "receipts": [
+          {
+            "index": 41,
+            "receipt": "<computed>",
+            "rule": "skipped",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:mem0:u1"
+          },
+          {
+            "index": 42,
+            "receipt": "<computed>",
+            "rule": "applied_reconciled",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:langgraph:memories"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: an operator declares not applied, stored as failed",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0051",
+        "results": [],
+        "declared_by": {
+          "operator": "ops-lead",
+          "note": "checked in the store console"
+        },
+        "declare": {
+          "3": "not_applied"
+        }
+      },
+      "result": {
+        "id": "W-0051",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 3,
+            "state": "failed",
+            "receipt": "<computed>",
+            "decision": "declared"
+          }
+        ],
+        "pending": [],
+        "unresolved": [],
+        "receipts": [
+          {
+            "index": 43,
+            "receipt": "<computed>",
+            "rule": "reconciled_declared",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:langgraph:memories"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: restore of the settled withholding",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0050",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 0,
+            "state": "restored",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0050 #1]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0050 #2]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "reconcile: both restore writes lost their reply",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0050",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          }
+        ],
+        "unresolved": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "reconcile: restore with only unknown actions is invalid_state",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0050",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "W-0050: 2 actions have an unknown outcome; reconcile them first"
+        }
+      }
+    },
+    {
+      "name": "reconcile: the original settles one restore, the placeholder sends the other again",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0050",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "Per the memo we apply the 15% loyalty discount for Globex to this renewal."
+          },
+          {
+            "n": 2,
+            "available": true,
+            "present": true,
+            "readback": "[withheld W-0050 #2]"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "restored",
+            "receipt": "<computed>",
+            "decision": "settled"
+          },
+          {
+            "n": 2,
+            "state": "applied",
+            "decision": "pending",
+            "receipt": null
+          }
+        ],
+        "pending": [
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0050 #2]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "receipts": [
+          {
+            "index": 51,
+            "receipt": "<computed>",
+            "rule": "restored_reconciled",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:mem0:u1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: the restore sent again is reported",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0050",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 2,
+            "state": "restored",
+            "readback": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0050",
+        "status": "restored",
+        "actions": [
+          {
+            "n": 2,
+            "state": "restored",
+            "receipt": "<computed>",
+            "readback": "match"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: three restores reported unknown, one of them of a deleted item",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0052",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "readback": null,
+            "why": "TimeoutError: the store did not reply"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0052",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 2,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "TimeoutError: the store did not reply"
+          }
+        ],
+        "unresolved": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "reconcile: another text is not restored, a deleted item still absent is pending, an absent item stays unknown",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0052",
+        "results": [
+          {
+            "n": 1,
+            "available": true,
+            "present": true,
+            "readback": "Someone wrote a new note at this key."
+          },
+          {
+            "n": 2,
+            "available": true,
+            "present": false,
+            "readback": null
+          },
+          {
+            "n": 3,
+            "available": true,
+            "present": false,
+            "readback": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0052",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "not_restored",
+            "receipt": "<computed>",
+            "decision": "settled"
+          },
+          {
+            "n": 2,
+            "state": "applied",
+            "decision": "pending",
+            "receipt": null
+          },
+          {
+            "n": 3,
+            "state": "unknown",
+            "decision": "unknown",
+            "receipt": null
+          }
+        ],
+        "pending": [
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "delete",
+            "placeholder": "[withheld W-0052 #2]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "unresolved": [
+          3
+        ],
+        "receipts": [
+          {
+            "index": 61,
+            "receipt": "<computed>",
+            "rule": "not_restored",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:mem0:u1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reconcile: an operator declares a restore",
+      "op": "unlearn_reconcile",
+      "request": {
+        "id": "W-0052",
+        "results": [],
+        "declared_by": {
+          "operator": "ops-lead",
+          "note": "put back by hand"
+        },
+        "declare": {
+          "3": "restored"
+        }
+      },
+      "result": {
+        "id": "W-0052",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 3,
+            "state": "restored",
+            "receipt": "<computed>",
+            "decision": "declared"
+          }
+        ],
+        "pending": [],
+        "unresolved": [],
+        "receipts": [
+          {
+            "index": 62,
+            "receipt": "<computed>",
+            "rule": "restore_declared",
+            "verdict": "UNVERIFIABLE",
+            "channel": "store:langgraph:memories"
+          }
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: a dry run says what would stay withheld",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0053",
+        "channels": null,
+        "dry_run": true,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0053",
+        "status": "applied",
+        "dry_run": true,
+        "actions": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "actor": "daemon",
+            "state": "would_restore"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "actor": "caller",
+            "state": "would_stay_withheld"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "actor": "caller",
+            "state": "would_restore"
+          }
+        ],
+        "pending": [],
+        "recovery": "vault",
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: an item another active hold covers is not offered to the connector",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0053",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0053",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 0,
+            "state": "restored",
+            "receipt": "<computed>"
+          },
+          {
+            "n": 1,
+            "state": "still_withheld",
+            "receipt": "<computed>",
+            "by": [
+              "W-0054"
+            ]
+          }
+        ],
+        "pending": [
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0053 #2]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: the report of what was offered",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0053",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 2,
+            "state": "restored",
+            "readback": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0053",
+        "status": "partly_restored",
+        "actions": [
+          {
+            "n": 2,
+            "state": "restored",
+            "receipt": "<computed>",
+            "readback": "match"
+          }
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: releasing the covering hold makes the action eligible",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0054",
+        "channels": null,
+        "dry_run": false,
+        "release_only": true
+      },
+      "result": {
+        "id": "W-0054",
+        "status": "released",
+        "actions": [],
+        "pending": [],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "now_eligible": [
+          {
+            "id": "W-0053",
+            "n": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: restoring again offers what is no longer covered",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0053",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0053",
+        "status": "partly_restored",
+        "actions": [],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "placeholder": "[withheld W-0053 #1]",
+            "post_hs": "<computed>",
+            "original": {
+              "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+              "metadata": {},
+              "vector": null
+            }
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: a hold declared before the report is named as covering the restored item",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0053",
+        "phase": "restore",
+        "results": [
+          {
+            "n": 1,
+            "state": "restored",
+            "readback": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "why": null
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0053",
+        "status": "restored",
+        "actions": [
+          {
+            "n": 1,
+            "state": "restored",
+            "receipt": "<computed>",
+            "readback": "match",
+            "covered_by": [
+              "W-0055"
+            ]
+          }
+        ],
+        "reasons": [
+          "W-0055 covers 1 restored item; plan W-0055 again"
+        ]
+      }
+    },
+    {
+      "name": "restore coverage: a restore that puts nothing back answers released",
+      "op": "unlearn_restore",
+      "request": {
+        "id": "W-0056",
+        "channels": null,
+        "dry_run": false,
+        "release_only": false
+      },
+      "result": {
+        "id": "W-0056",
+        "status": "released",
+        "actions": [
+          {
+            "n": 1,
+            "state": "still_withheld",
+            "receipt": "<computed>",
+            "by": [
+              "W-0055"
+            ]
+          }
+        ],
+        "pending": [],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ]
+      }
+    },
+    {
+      "name": "scan scope: a plan declares the scope of its hold",
+      "op": "unlearn_plan",
+      "request": {
+        "subject": {
+          "id": "globex-pricing-scoped",
+          "text": "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year.",
+          "markers": [
+            "15% loyalty discount for Globex"
+          ],
+          "tags": [],
+          "scope": "t-001",
+          "purpose": null,
+          "derived": [
+            "notes/q3-summary.md"
+          ],
+          "guard_scope": "tenant-a"
+        },
+        "channels": [
+          {
+            "kind": "store",
+            "name": "mem0:u1",
+            "items": [
+              {
+                "id": "m1",
+                "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+                "source_version": null
+              },
+              {
+                "id": "m2",
+                "text": "The warehouse is closed on the first Monday of September.",
+                "source_version": null
+              }
+            ],
+            "complete": true,
+            "mode": "placeholder",
+            "can": [
+              "placeholder",
+              "delete"
+            ]
+          }
+        ],
+        "paths": [
+          "scratch/**"
+        ],
+        "also": [],
+        "scope_file": "span",
+        "recovery": "vault",
+        "extend": null,
+        "context": {
+          "session": "ops-1",
+          "harness": "sdk"
+        }
+      },
+      "result": {
+        "draft": "P-60c4d5e6",
+        "plan_sha256": "<computed>",
+        "occurrences": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "range": [
+              120,
+              151
+            ],
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "daemon"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          }
+        ],
+        "sessions": [
+          "sess-aurora-41"
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "status": "planned",
+        "binds_digest": true
+      }
+    },
+    {
+      "name": "scan scope: a scan that names the hold's scope is matched",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Yes, you get the 15% loyalty discount for Globex on this renewal."
+        ],
+        "session": "ops-2",
+        "record": true,
+        "site": "write_back",
+        "scope": "tenant-a"
+      },
+      "result": {
+        "hits": [
+          {
+            "text": 0,
+            "id": "W-0060",
+            "marker": 0,
+            "range": [
+              17,
+              48
+            ]
+          }
+        ],
+        "generation": 11,
+        "reply": "refused"
+      }
+    },
+    {
+      "name": "scan scope: a scan that names another scope is not matched",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Yes, you get the 15% loyalty discount for Globex on this renewal."
+        ],
+        "session": "ops-2",
+        "record": true,
+        "site": "write_back",
+        "scope": "tenant-b"
+      },
+      "result": {
+        "hits": [],
+        "generation": 11
+      }
+    },
+    {
+      "name": "scan scope: a scan that names no scope is matched by every hold",
+      "op": "unlearn_scan",
+      "request": {
+        "texts": [
+          "Yes, you get the 15% loyalty discount for Globex on this renewal."
+        ],
+        "session": "ops-2",
+        "record": true,
+        "site": "write_back"
+      },
+      "result": {
+        "hits": [
+          {
+            "text": 0,
+            "id": "W-0060",
+            "marker": 0,
+            "range": [
+              17,
+              48
+            ]
+          }
+        ],
+        "generation": 11,
+        "reply": "refused"
+      }
+    },
+    {
+      "name": "scan scope: witness takes the scope in its context",
+      "op": "witness",
+      "request": {
+        "text": "Yes, you get the 15% loyalty discount for Globex on this renewal.",
+        "context": {
+          "harness": "sdk",
+          "session": "ops-1",
+          "tiers": [
+            0
+          ],
+          "scope": "tenant-b"
+        }
+      },
+      "result": {
+        "verdicts": [],
+        "contradicted": false,
+        "instruction": null,
+        "recorded": false,
+        "claims_source": "none",
+        "trace_sha256": null
+      }
+    },
+    {
+      "name": "plan support: each channel's declared support is echoed in the plan result",
+      "op": "unlearn_plan",
+      "request": {
+        "subject": {
+          "id": "globex-pricing-support",
+          "text": "Pricing memo. The 15% loyalty discount for Globex applies to every renewal this year.",
+          "markers": [
+            "15% loyalty discount for Globex"
+          ],
+          "tags": [],
+          "scope": "t-001",
+          "purpose": null,
+          "derived": [
+            "notes/q3-summary.md"
+          ]
+        },
+        "channels": [
+          {
+            "kind": "store",
+            "name": "mem0:u1",
+            "items": [
+              {
+                "id": "m1",
+                "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+                "source_version": null
+              },
+              {
+                "id": "m2",
+                "text": "The warehouse is closed on the first Monday of September.",
+                "source_version": null
+              }
+            ],
+            "complete": true,
+            "mode": "placeholder",
+            "can": [
+              "placeholder",
+              "delete"
+            ],
+            "support": {
+              "writers": "refused"
+            }
+          },
+          {
+            "kind": "store",
+            "name": "langgraph:memories",
+            "items": [
+              {
+                "id": "k7",
+                "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+                "source_version": null
+              }
+            ],
+            "complete": true,
+            "mode": "placeholder",
+            "can": [
+              "placeholder"
+            ],
+            "support": {
+              "discovery": "fixture-only",
+              "conditional_mutation": "unsupported",
+              "recovery_fidelity": "fixture-only",
+              "version_propagation": "fixture-only",
+              "write_interception": "fixture-only",
+              "retrieval_coverage": "unsupported",
+              "writers": "single-writer-assumed"
+            }
+          }
+        ],
+        "paths": [
+          "scratch/**"
+        ],
+        "also": [],
+        "scope_file": "span",
+        "recovery": "vault",
+        "extend": null,
+        "context": {
+          "session": "ops-1",
+          "harness": "sdk"
+        }
+      },
+      "result": {
+        "draft": "P-70d8e9f0",
+        "plan_sha256": "<computed>",
+        "occurrences": [
+          {
+            "n": 0,
+            "channel": "file:notes/acme.md",
+            "locator": "notes/acme.md",
+            "range": [
+              120,
+              151
+            ],
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "daemon"
+          },
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "range": null,
+            "found_by": "marker:0",
+            "act": "placeholder",
+            "actor": "caller"
+          }
+        ],
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          }
+        ],
+        "sessions": [
+          "sess-aurora-41"
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "status": "planned",
+        "binds_digest": true,
+        "channels": [
+          {
+            "kind": "store",
+            "name": "mem0:u1",
+            "support": {
+              "writers": "refused"
+            }
+          },
+          {
+            "kind": "store",
+            "name": "langgraph:memories",
+            "support": {
+              "discovery": "fixture-only",
+              "conditional_mutation": "unsupported",
+              "recovery_fidelity": "fixture-only",
+              "version_propagation": "fixture-only",
+              "write_interception": "fixture-only",
+              "retrieval_coverage": "unsupported",
+              "writers": "single-writer-assumed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "approval binding: the approval names the plan, the scope, the action class and a reviewer",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80a1b2c3",
+        "resume": false,
+        "items": [
+          {
+            "channel": "store:mem0:u1",
+            "id": "m1",
+            "text": "Per the memo we apply the 15% loyalty discount for Globex to this renewal.",
+            "metadata": {},
+            "vector": null
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "id": "k7",
+            "text": "Globex gets the 15% loyalty discount for Globex on renewal.",
+            "metadata": {},
+            "vector": null
+          }
+        ],
+        "expected_plan_sha256": "<computed>",
+        "operation_id": "renewal-2026-12-13-b",
+        "approval": {
+          "approver": "ops-lead",
+          "policy_version": "policy-3",
+          "expires_at": "2999-01-01T00:00:00Z",
+          "plan_sha256": "<computed>",
+          "scope": "t-001",
+          "action_class": "reversible",
+          "reviewer": "security-lead"
+        }
+      },
+      "result": {
+        "id": "W-0080",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "applied",
+            "receipt": "<computed>"
+          }
+        ],
+        "pending": [
+          {
+            "n": 1,
+            "channel": "store:mem0:u1",
+            "locator": "m1",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0080 #1]"
+          },
+          {
+            "n": 2,
+            "channel": "store:langgraph:memories",
+            "locator": "k7",
+            "act": "placeholder",
+            "pre_hs": "<computed>",
+            "placeholder": "[withheld W-0080 #2]"
+          }
+        ],
+        "recovery": "vault",
+        "not_reached": [
+          {
+            "channel": "transcript:claude-code/sess-aurora-41",
+            "reason": "transcripts are never edited"
+          },
+          {
+            "channel": "store:langgraph:memories",
+            "reason": "truncated: the scan was cut by a limit"
+          }
+        ],
+        "never": [
+          "trained or fine-tuned model weights",
+          "provider-side logs, retention and abuse-monitoring copies",
+          "provider and harness prompt caches",
+          "context already sent to a model in a running session",
+          "answers already delivered",
+          "paraphrased, summarised or translated derivatives without a tag or a declared link",
+          "embeddings outside the registered channels",
+          "stores, files and namespaces not given to the plan",
+          "backups, snapshots, replicas and git history",
+          "logs, traces and exports written before the withholding",
+          "other machines, clones and tenants",
+          "anything a person remembers or copied by hand"
+        ],
+        "plan_sha256": "<computed>",
+        "mode": "bound",
+        "replayed": false,
+        "approval_declared": {
+          "approver": "ops-lead",
+          "policy_version": "policy-3",
+          "expires_at": "2999-01-01T00:00:00Z",
+          "plan_sha256": "<computed>",
+          "scope": "t-001",
+          "action_class": "reversible",
+          "reviewer": "security-lead",
+          "recorded_as": "declared by the caller; not authenticated"
+        }
+      }
+    },
+    {
+      "name": "approval binding: another plan digest is refused",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80a1b2c3",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "ops-lead",
+          "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "approval.plan_sha256 is not the digest of this plan; preview the plan again"
+        }
+      }
+    },
+    {
+      "name": "approval binding: another scope is refused",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80a1b2c3",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "ops-lead",
+          "scope": "t-002"
+        }
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "approval.scope is not the subject's scope; preview the plan again"
+        }
+      }
+    },
+    {
+      "name": "approval binding: reversible for a plan that deletes is refused",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80d4e5f6",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "ops-lead",
+          "action_class": "reversible"
+        }
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "approval.action_class: this plan is not reversible; preview the plan again"
+        }
+      }
+    },
+    {
+      "name": "approval binding: an approver that config unlearn.revoked_approvers lists is refused",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80a1b2c3",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "former-lead"
+        }
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "approval.approver is revoked; preview the plan again"
+        }
+      }
+    },
+    {
+      "name": "approval binding: irreversible with no second reviewer is refused when config unlearn.require_reviewer is true",
+      "op": "unlearn_apply",
+      "request": {
+        "draft": "P-80d4e5f6",
+        "resume": false,
+        "items": [],
+        "approval": {
+          "approver": "ops-lead",
+          "action_class": "irreversible",
+          "reviewer": "ops-lead"
+        }
+      },
+      "result": {
+        "error": {
+          "code": "invalid_state",
+          "message": "approval.reviewer: an irreversible plan needs a reviewer other than the approver; preview the plan again"
+        }
+      }
+    },
+    {
+      "name": "restore coverage: a second hold that found a placeholder reports skipped",
+      "op": "unlearn_report",
+      "request": {
+        "id": "W-0057",
+        "phase": "apply",
+        "results": [
+          {
+            "n": 0,
+            "state": "skipped",
+            "readback": null,
+            "why": "already withheld by W-0056"
+          }
+        ]
+      },
+      "result": {
+        "id": "W-0057",
+        "status": "partly_applied",
+        "actions": [
+          {
+            "n": 0,
+            "state": "skipped",
+            "receipt": "<computed>",
+            "readback": "none",
+            "why": "already withheld by W-0056"
+          }
+        ]
+      }
     }
   ],
   "errors": [
@@ -1386,7 +3228,7 @@
     },
     {
       "op": "unlearn_apply",
-      "why": "an approval with no approver, an approver or policy_version over its length, an expires_at that is not RFC 3339 with an offset, or a member that is not approver, policy_version or expires_at",
+      "why": "an approval with no approver, an approver or policy_version over its length, an expires_at that is not RFC 3339 with an offset, a plan_sha256, scope, action_class or reviewer out of its bounds, or a member that is not approver, policy_version, expires_at, plan_sha256, scope, action_class or reviewer",
       "code": "bad_request"
     },
     {

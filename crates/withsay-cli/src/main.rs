@@ -128,6 +128,9 @@ pub enum Cmd {
         key: Vec<String>,
         #[arg(long)]
         against: Option<String>,
+        /// A head you kept: the index of its last entry and the root over the entries up to it (hex or base64).
+        #[arg(long, value_name = "INDEX:ROOT")]
+        expect_head: Option<String>,
     },
     /// Internal entry point for harness hooks.
     Hook {

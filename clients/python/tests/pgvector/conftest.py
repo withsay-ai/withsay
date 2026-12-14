@@ -33,10 +33,12 @@ UNCHANGED = (
 )
 SHAPES = {
     "scan": re.compile(
-        rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T}"
+        rf"SELECT {I}, {I}, {I}, {I} IS NULL(?:, CAST\({I} AS text\))? FROM {T}"
         rf"(?: WHERE {I} [=>] %s(?: AND {I} [=>] %s)*)? ORDER BY {I} LIMIT %s"
     ),
-    "get": re.compile(rf"SELECT {I}, {I}, {I}(?:, CAST\({I} AS text\))? FROM {T} WHERE {I} = %s(?: AND {I} = %s)*"),
+    "get": re.compile(
+        rf"SELECT {I}, {I}, {I}, {I} IS NULL(?:, CAST\({I} AS text\))? FROM {T} WHERE {I} = %s(?: AND {I} = %s)*"
+    ),
     "update": re.compile(rf"UPDATE {T} SET {I} = %s, {I} = %s(?:, {I} = %s)?" + UNCHANGED),
     "delete": re.compile(rf"DELETE FROM {T}" + UNCHANGED),
     "insert": re.compile(rf"INSERT INTO {T} \({I}(?:, {I})*\) VALUES \(%s(?:, %s)*\)"),

@@ -1,5 +1,5 @@
-# The full community suite against core main, with the bench revision main pins. The decision is reported, not
-# enforced: the raw control gate is red by design. Publishes nothing.
+# The full community suite and the support profile against core main, with the bench revision main pins. The
+# decisions are reported, not enforced: the raw control gate is red by design. Publishes nothing.
 name: bench-nightly
 
 on:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   full:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_BUILD_JOBS: "3"
@@ -24,6 +24,7 @@ jobs:
         with:
           ref: main
           submodules: recursive
+          fetch-depth: 0 # tools/tests/test_frozen.py reads the blobs of an earlier bench commit
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -34,6 +35,13 @@ jobs:
         run: |
           echo "Core $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           echo "Bench $(git -C tools rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      # Before either run: `decide` rejects a run that started before the candidate was built. The files stay outside
+      # the checkout, which must have no uncommitted change. Parts dry_run.sh cannot build here are left out.
+      - name: Build a candidate
+        run: |
+          sh scripts/release/dry_run.sh --out "$RUNNER_TEMP/dist"
+          python3 scripts/release/check_candidate.py --dist "$RUNNER_TEMP/dist" \
+            --write-candidate "$RUNNER_TEMP/candidate.json"
       - name: Evaluate the community workloads
         working-directory: tools
         run: |
@@ -44,6 +52,21 @@ jobs:
           python -m withsay_bench verify runs/nightly
           python -c 'import json; print("Community result", json.load(open("runs/nightly/scorecard.json"))["decision"])' >> "$GITHUB_STEP_SUMMARY"
           BENCH_TEST_RUN=runs/nightly python -m unittest discover -s tests
+      - name: Support profile and release decision (reported, not enforced)
+        working-directory: tools
+        shell: bash
+        run: |
+          archive=$(echo "$RUNNER_TEMP"/dist/withsay-dry-run-*.tar.gz)
+          mkdir "$RUNNER_TEMP/shipped"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/shipped"
+          {
+            echo '```'
+            .venv/bin/python -m support run --bin "$RUNNER_TEMP/shipped/$(basename "$archive" .tar.gz)/withsay" \
+              --out runs/support
+            .venv/bin/python -m support decide --bench-run runs/nightly --support-run runs/support \
+              --candidate "$RUNNER_TEMP/candidate.json" --artifact "$archive" --out runs/release-decision.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

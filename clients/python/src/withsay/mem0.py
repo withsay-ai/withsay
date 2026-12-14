@@ -25,18 +25,20 @@ Withholding (`withsay.unlearn`): `locate`, `remove`, `restore` and `reprobe` mak
 `store:mem0:<id>`. `remove` writes the daemon's placeholder with `memory.update` and the metadata key
 `withsay_withheld`, or, with `act="delete"`, calls `memory.delete` (this store only). What it cannot reach:
 Mem0's `history` rows keep `old_memory` (the connector never edits them), a consolidation may rewrite the item, and an
-immutable memory is reported `failed`. Compare-and-set is read, compare with what `locate` returned, write, read
-back; a write landing between the read and the write is still lost. `restore` puts the original text back with the
-memory's current metadata minus `withsay_withheld`, so a key a person edited during the hold is kept and the outcome
-names it; OSS `update` merges metadata and cannot drop a key, so `withsay_withheld` stays and the outcome says so.
-A deleted memory is re-added with `infer=False` under a new id (`restored_new_id`). `reprobe` runs `search=` (default
-`memory.search(query, filters=...)`) and never sets `complete`.
+`update` or `delete` that raises (an immutable memory) is reported `unknown`: `reconcile` reads what is there.
+Compare-and-set is read, compare with what `locate` returned, write, read back; a write landing between the read and
+the write is still lost. `restore` puts the original text back with the memory's current metadata minus
+`withsay_withheld`, so a key a person edited during the hold is kept and the outcome names it; OSS `update` merges
+metadata and cannot drop a key, so `withsay_withheld` stays and the outcome says so. A deleted memory is re-added with
+`infer=False` under a new id (`restored_new_id`) with the metadata key `withsay_restored` ("W-0042#3"): an earlier
+restore that was not reported is found by it and nothing is added twice (a scan cut by `limit` can miss it).
+`reprobe` runs `search=` (default `memory.search(query, filters=...)`) and never sets `complete`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ._strike import (
@@ -45,16 +47,20 @@ from ._strike import (
     META_RECEIPT,
     META_STRUCK,
     META_WITHHELD,
+    NO_PRECONDITION,
     OnIncomplete,
     WithsayStruck,
+    check_guard_scope,
     check_on_incomplete,
     decide_undo,
+    held_by_another,
     intact,
     join_notes,
     one_per_item,
     ordered,
     placeholder_of,
     refuse,
+    report_conflicts,
     restore_meta,
     route_version,
     struck_meta,
@@ -68,10 +74,11 @@ from ._strike import (
 )
 from .client import Client
 from .revocation import retrieval_route
-from .unlearn import Item, Original, Outcome, Pending, Scan
+from .unlearn import Item, Original, Outcome, Pending, Read, Scan
 
 TESTED_WITH = "mem0ai 2.2.1"
 PAGE_SIZE = 100  # platform get_all page size
+META_RESTORED = "withsay_restored"  # on a re-added memory: the withholding and action it puts back
 
 
 @dataclass(frozen=True)
@@ -82,7 +89,7 @@ class Mem0Change:
     before: str
     after: str
     applied: bool
-    skipped: str | None  # why the memory was left as it was; None when applied or in a dry run
+    skipped: str | None  # why it was, or in a dry run would be, left as it was
     note: str | None = None  # a limit of the daemon that applies to this line
 
 
@@ -91,6 +98,8 @@ class Mem0Report:
     changes: tuple[Mem0Change, ...]
     scanned: int
     complete: bool  # False when `limit` cut the scan
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # as `withsay._strike.Report`
+    replan: str | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +120,13 @@ class Mem0Connector:
 
     For `withsay.unlearn`: `name` is the channel name (`store:<name>`; default `mem0:<the first value in filters>`)
     and `search` the caller's own retrieval (`query -> results`, each a dict with `id` and `memory`).
+
+    `single_writer=True` assumes that nothing else writes these items between the connector's read and its write: the
+    store offers no atomic precondition. With False, `strike`, `undo` and `remove` are `skipped` and `restore`
+    `not_restored`, and `SUPPORT["writers"]` is `"refused"`; `add` is unchanged (frameworks.md §21.1).
+
+    `guard_scope` is the host's hold scope (unlearn.md §21.3), sent with every guarded write: declared by the host; not
+    authenticated. Take it from trusted configuration, never from user input.
     """
 
     def __init__(
@@ -126,11 +142,15 @@ class Mem0Connector:
         on_incomplete: OnIncomplete | None = None,
         name: str | None = None,
         search: Callable[[str], Iterable[Any]] | None = None,
+        single_writer: bool = True,
+    guard_scope: str | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("limit must be at least 1")
         check_on_incomplete(on_incomplete)
         self.on_incomplete: OnIncomplete | None = on_incomplete
+        check_guard_scope(guard_scope)
+        self.guard_scope = guard_scope
         self.channel = "store:" + (name or f"mem0:{next((str(v) for v in filters.values() if v), 'scope')}")[:100]
         self.can: tuple[str, ...] = ("placeholder", "delete")
         self.not_reached: tuple[str, ...] = (  # what `plan` prints beside this channel (unlearn.md §10.2)
@@ -146,6 +166,8 @@ class Mem0Connector:
         self.platform = type(memory).__module__.startswith("mem0.client") if platform is None else platform
         self.limit = limit
         self.strict = strict
+        self.single_writer = single_writer
+        self.SUPPORT: Mapping[str, str] = {"writers": "single-writer-assumed" if single_writer else "refused"}
 
     def strike(self, *, apply: bool = False) -> Mem0Report:
         """Mark every memory that repeats an active erratum. A dry run (`apply=False`) only reports.
@@ -162,7 +184,9 @@ class Mem0Connector:
                 continue
             e = found[0]
             after = struck_text(it.text, found)
-            skipped = self._update(it.id, after, struck_meta(it.meta, it.text, found)) if apply else None
+            skipped = None if self.single_writer else NO_PRECONDITION  # a dry run names the refusal too
+            if apply:
+                skipped = self._update(it.id, after, struck_meta(it.meta, it.text, found))
             applied = apply and skipped is None
             changes.append(Mem0Change(it.id, e.erratum_id, e.receipt, it.text, after, applied, skipped))
         return self._noted(changes, scanned, complete)
@@ -187,12 +211,13 @@ class Mem0Connector:
                 continue
             skipped = self._update(it.id, u.text, {**it.meta, **u.flags})
             changes.append(Mem0Change(it.id, eid, receipt, it.text, u.text, skipped is None, skipped, note))
-        return Mem0Report(tuple(changes), scanned, complete)
+        return Mem0Report(tuple(changes), scanned, complete, **report_conflicts("undo", changes))
 
     def _noted(self, changes: list[Mem0Change], scanned: int, complete: bool) -> Mem0Report:
         """The report, with the daemon's one-correction limit on every line when it has it."""
         note = one_per_item(self.client) if changes else None
-        return Mem0Report(tuple(replace(c, note=join_notes(c.note, note)) for c in changes), scanned, complete)
+        noted = tuple(replace(c, note=join_notes(c.note, note)) for c in changes)
+        return Mem0Report(noted, scanned, complete, **report_conflicts("strike", changes))
 
     def add(self, messages: Any, **kwargs: Any) -> Any:
         """`memory.add(messages, **kwargs)`, refused with `WithsayStruck` when a message re-asserts an erratum or
@@ -203,7 +228,7 @@ class Mem0Connector:
         versions, malformed = versions_of(kwargs.get("metadata"))
         refuse(
             self.client, _texts(messages), self.session, strict=self.strict, on_incomplete=self.on_incomplete,
-            versions=versions, malformed_version=malformed,
+            versions=versions, malformed_version=malformed, scope=self.guard_scope,
         )  # fmt: skip
         return self.memory.add(messages, **kwargs)
 
@@ -221,40 +246,64 @@ class Mem0Connector:
         returned for it; the outcome carries the text read back after the write."""
         if (refused := unsupported(self.can, action)) is not None:
             return refused
+        if not self.single_writer:
+            return Outcome("skipped", why=NO_PRECONDITION)
         seen = self._located.get(action.locator)
         if seen is None:
             return Outcome("skipped", why="the memory was not in the last locate")
-        try:
+        try:  # before the first write: an error here means nothing changed
             now = self._get(action.locator)
-            if now is None or now.text != seen.text:
-                return Outcome("skipped", why="changed")
+        except Exception as e:
+            return Outcome("failed", why=why(e))
+        if now is None or now.text != seen.text:
+            return Outcome("skipped", why="changed")
+        if (other := held_by_another(now.text, action)) and "restore_coverage" in self.client.capabilities():
+            return Outcome("skipped", why=f"already withheld by {other}")  # §21.2: the first placeholder stays
+        try:  # from the write on, the outcome may be unknown (unlearn.md §21.1)
             if action.act == "delete":
                 self.memory.delete(action.locator)
                 if self._get(action.locator) is not None:
-                    return Outcome("failed", why="the memory is still there after delete")
+                    return Outcome("unknown", why="the memory is still there after delete")
                 return Outcome("applied")
             meta = {**now.meta, META_WITHHELD: tag_of(action.placeholder)}
             self.memory.update(action.locator, text=action.placeholder, metadata=meta)
             back = self._get(action.locator)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         return Outcome("applied", readback=back.text if back else None)
 
     def restore(self, action: Pending, original: Original) -> Outcome:
         """Put `original` back only if the memory still holds exactly the placeholder (a deleted one is re-added with
-        `infer=False` and gets a new id)."""
+        `infer=False` and gets a new id). A memory that already holds the original is `restored` without a write."""
+        if not self.single_writer:
+            return Outcome("not_restored", why=NO_PRECONDITION)
         try:
             now = self._get(action.locator)
             if action.act == "delete":
-                return self._readd(original) if now is None else Outcome("not_restored", why="the id exists again")
-            tag = None if now is None else now.meta.get(META_WITHHELD)
-            if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
-                return Outcome("not_restored", why="changed since it was withheld" if now else "the memory is absent")
-            meta, kept = restore_meta(now.meta, original.metadata)
+                if now is not None:
+                    return Outcome("not_restored", why="the id exists again")
+                tag = tag_of(action.placeholder)  # an earlier restore may have added it and not been reported
+                found = self._scan()[0] if tag else []
+                added = [i for i in found if i.meta.get(META_RESTORED) == tag and i.text == original.text]
+                if added:
+                    return Outcome("restored_new_id", readback=added[0].text, new_id=added[0].id)
+            else:
+                if now is not None and now.text == original.text:  # an earlier call wrote and was not reported
+                    return Outcome("restored", readback=now.text)
+                tag = None if now is None else now.meta.get(META_WITHHELD)
+                if now is None or now.text != placeholder_of(tag) or action.placeholder not in (None, now.text):
+                    why_not = "changed since it was withheld" if now else "the memory is absent"
+                    return Outcome("not_restored", why=why_not)
+                meta, kept = restore_meta(now.meta, original.metadata)
+        except Exception as e:
+            return Outcome("not_restored", why=why(e))
+        try:
+            if action.act == "delete":
+                return self._readd(original, tag_of(action.placeholder))
             self.memory.update(action.locator, text=original.text, metadata=meta)
             back = self._get(action.locator)
         except Exception as e:
-            return Outcome("failed", why=why(e))
+            return Outcome("unknown", why=why(e))
         # OSS `update` merges metadata and cannot drop a key (framework-apis/mem0.md): say so.
         stays = (
             f"{META_WITHHELD} stays in the metadata: this store cannot drop a key"
@@ -262,6 +311,14 @@ class Mem0Connector:
             else None
         )
         return Outcome("restored", readback=back.text if back else None, why=join_notes(kept, stays))
+
+    def read(self, action: Pending) -> Read:
+        """What Mem0 holds under the locator's id now, for `reconcile`."""
+        raw = self._raw(action.locator)
+        if raw is None:
+            return Read(False)
+        text = raw.get("memory")
+        return Read(True, text if isinstance(text, str) else None)
 
     def reprobe(self, queries: Sequence[str]) -> Mapping[str, Any]:
         """A retrieval route from `search`; `complete` is never set (the connector cannot vouch for top-k)."""
@@ -279,26 +336,31 @@ class Mem0Connector:
         return list(res["results"] if isinstance(res, dict) else res)
 
     def _get(self, memory_id: str) -> _Item | None:
+        raw = self._raw(memory_id)
+        found = _items([raw]) if raw is not None else []
+        return found[0] if found else None
+
+    def _raw(self, memory_id: str) -> dict[str, Any] | None:
+        """The memory as Mem0 returns it, or None when there is none."""
         try:
             raw = self.memory.get(memory_id)
         except Exception as e:  # the platform client raises on a missing id (u: which class); OSS returns None
             if "not found" not in str(e).lower() and "notfound" not in type(e).__name__.lower():
                 raise
             return None
-        found = _items([raw]) if isinstance(raw, dict) else []
-        return found[0] if found else None
+        return raw if isinstance(raw, dict) else None
 
-    def _readd(self, original: Original) -> Outcome:
-        """Re-add a deleted memory, verbatim; bypasses the guarded `add` (the text is the one being put back)."""
+    def _readd(self, original: Original, tag: str | None) -> Outcome:
+        """Re-add a deleted memory, verbatim, marked with the action so a retry finds it; bypasses the guarded `add`
+        (the text is the one being put back)."""
         ident = {k: v for k, v in self.filters.items() if k in ("user_id", "agent_id", "run_id") and isinstance(v, str)}
-        res = self.memory.add(
-            [{"role": "user", "content": original.text}], infer=False, metadata=dict(original.metadata), **ident
-        )
+        meta = {**original.metadata, **({META_RESTORED: tag} if tag else {})}
+        res = self.memory.add([{"role": "user", "content": original.text}], infer=False, metadata=meta, **ident)
         results = res.get("results") if isinstance(res, dict) else res
         new_id = str(results[0]["id"]) if isinstance(results, list) and results and "id" in results[0] else None
         back = self._get(new_id) if new_id else None
         if new_id is None or back is None:
-            return Outcome("failed", why="the memory was added but its new id could not be read back")
+            return Outcome("unknown", why="the memory was added but its new id could not be read back")
         return Outcome("restored_new_id", readback=back.text, new_id=new_id)
 
     def _scan(self) -> tuple[list[_Item], int, bool]:
@@ -322,7 +384,10 @@ class Mem0Connector:
             page += 1
 
     def _update(self, memory_id: str, text: str, metadata: dict[str, Any]) -> str | None:
-        """`memory.update`; the error message (≤ 200 chars) when it raises (immutable, deleted, network)."""
+        """`memory.update` for `strike` and `undo`; why nothing was written, or the error message (≤ 200 chars) when it
+        raises (immutable, deleted, network)."""
+        if not self.single_writer:
+            return NO_PRECONDITION
         try:
             self.memory.update(memory_id, text=text, metadata=metadata)
         except Exception as e:

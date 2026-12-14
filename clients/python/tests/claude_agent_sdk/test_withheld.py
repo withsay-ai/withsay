@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from claude_agent_sdk.types import HookContext
 
 from tests.claude_agent_sdk.test_hooks import Hooks, hooks_for
 from withsay import Client
@@ -65,3 +66,47 @@ async def test_a_notice_alone_is_injected(stub: StubServer) -> None:
     h: Hooks = hooks_for(stub)
     assert (await h("UserPromptSubmit", prompt="hi"))["hookSpecificOutput"]["additionalContext"] == NOTICE["text"]
     assert await h("UserPromptSubmit", prompt="again") == {}  # unchanged text is not injected twice
+
+
+# -- a write tool's text against the withholdings (frameworks.md §21.10)
+
+MEMO = "Globex gets the 15% loyalty discount."
+HIT = {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 6]}]}
+CUT = {"hits": [], "truncated": True}
+WRITES = [
+    ({"withheld": None}, HIT, True),
+    ({"withheld": "block"}, HIT, True),
+    ({"withheld": "report"}, HIT, False),
+    ({"withheld": "off"}, HIT, False),
+    ({}, {"hits": []}, False),
+    ({"on_incomplete": "stop"}, CUT, True),
+    ({"on_incomplete": "stop"}, None, True),  # a daemon without `unlearn_scan`
+    ({"on_incomplete": "proceed"}, CUT, False),
+    ({}, None, False),
+]
+
+
+def script(stub: StubServer, scan: dict[str, Any] | None) -> None:
+    stub.refuse("unlearn_scan") if scan is None else stub.on("unlearn_scan", scan)
+
+
+def scanned(stub: StubServer) -> list[list[str]]:
+    return [p["texts"] for p in stub.ops("unlearn_scan") if p.get("site") == "write_back"]
+
+
+@pytest.mark.parametrize(("options", "scan", "refused"), WRITES)
+async def test_a_write_tool_and_a_withholding(
+    stub: StubServer, options: dict[str, Any], scan: Any, refused: bool
+) -> None:
+    script(stub, scan)
+    pre = withsay_hooks(client=Client(stub.endpoint), **options)["PreToolUse"][0].hooks[0]
+    event: Any = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Write",
+                  "tool_input": {"content": MEMO}, "tool_use_id": "w1"}  # fmt: skip
+    out: Any = await pre(event, "w1", HookContext(signal=None))
+    assert scanned(stub) == ([] if options.get("withheld") == "off" else [[MEMO]])
+    if not refused:
+        assert out == {}
+        return
+    reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "not written" in reason and "loyalty" not in reason

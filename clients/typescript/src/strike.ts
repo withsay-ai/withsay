@@ -5,7 +5,7 @@ import { failOpen, stopOnIncomplete, WithsayError, WithsayIncomplete, type Clien
 
 // What the connectors share with the withholding client (unlearn.ts): its connector types and the retrieval route builder.
 export { retrievalRoute } from './revocation.js';
-export type { Connector, Item as StoreItem, Original, Outcome, Pending, Scan } from './unlearn.js';
+export type { Connector, Item as StoreItem, Original, Outcome, Pending, Read, Scan } from './unlearn.js';
 
 export const META = {
   struck: 'withsay_struck',
@@ -65,6 +65,15 @@ export interface Report {
   readonly complete: boolean;
   /** Limits of the daemon that touched this run, present only when there are any. */
   readonly notes?: readonly string[];
+  /** `{ strike: n }` or `{ undo: n }`: items skipped as changed, with `replan`; both present only when there are any. */
+  readonly conflicts?: Readonly<Record<string, number>>;
+  readonly replan?: string;
+}
+
+/** `conflicts` and `replan` for a report (frameworks.md §21.1). */
+export function reportConflicts(verb: 'strike' | 'undo', changes: readonly Change[]): Pick<Report, 'conflicts' | 'replan'> {
+  const n = changes.filter((c) => c.skipped?.startsWith('changed')).length;
+  return n === 0 ? {} : { conflicts: { [verb]: n }, replan: `${n} item(s) changed since they were read; plan again` };
 }
 
 // Python's str.splitlines() terminators; a trailing one adds no empty line.
@@ -159,13 +168,25 @@ export function versionsOf(meta: Readonly<Record<string, unknown>>): [readonly s
 const sendable = (v: string): boolean => v !== '' && Buffer.byteLength(v) <= 4096 && !/\p{Surrogate}/u.test(v);
 
 /** The withholding that holds one of `versions`, asked without the text; null when none does or none can say. */
-async function versionHeld(client: Client, versions: string[], session: string | null): Promise<string | null> {
+async function versionHeld(client: Client, versions: string[], session: string | null, scope: string | null): Promise<string | null> {
   try {
     if (!(await client.capabilities()).has('version_guard')) return null;
-    return (await client.scanDetailed([], { session, site: 'write_back', versions })).versionHits[0]?.id ?? null;
+    return (await client.scanDetailed([], { session, site: 'write_back', versions, scope })).versionHits[0]?.id ?? null;
   } catch (e) {
     if (e instanceof WithsayError) return null;
     throw e;
+  }
+}
+
+const NO_GENERATION = 'the daemon reports no hold generation; the write cannot be rechecked';
+let warnedNoGeneration = false;
+
+/** A scan reply without `generation` (frameworks.md §21.1): incomplete under stop, one warning per process under proceed. */
+function noGeneration(stop: boolean, why: string[]): void {
+  if (stop) why.push(NO_GENERATION);
+  else if (!warnedNoGeneration) {
+    warnedNoGeneration = true;
+    process.emitWarning(NO_GENERATION, { code: 'WITHSAY_NO_GENERATION' });
   }
 }
 
@@ -182,7 +203,7 @@ export async function refuse(
   session: string | null,
   strict: boolean,
   onIncomplete?: OnIncomplete,
-  opts: { versions?: readonly string[]; malformedVersion?: boolean } = {},
+  opts: { versions?: readonly string[]; malformedVersion?: boolean; scope?: string | null } = {},
 ): Promise<number | undefined> {
   const stop = await stopOnIncomplete(client, onIncomplete);
   const all = [...texts]; // read once: callers pass generators
@@ -190,10 +211,16 @@ export async function refuse(
   let hit: Erratum | null = null;
   let withheld: string | null = null;
   let generation: number | undefined;
+  let scope: string | null = null;
   const why: string[] = opts.malformedVersion ? ['source_version is not a string'] : [];
   let sent = versions.filter(sendable).slice(0, 64);
   if (sent.length < versions.length) why.push('source_version not sent: the daemon takes at most 64 of 1 to 4096 bytes');
   try {
+    // §21.3: a daemon that cannot scope holds is scanned unscoped, which only matches more.
+    if (opts.scope != null) {
+      if ((await client.capabilities()).has('hold_scope')) scope = opts.scope;
+      else why.push('the daemon cannot scope holds');
+    }
     for (const text of all) {
       if ((hit = await client.reasserts(text, session)) !== null) break;
     }
@@ -204,9 +231,10 @@ export async function refuse(
         sent = [];
       }
       try {
-        const scan = await client.scanDetailed(all, { session, site: 'write_back', versions: sent }); // a refused write
+        const scan = await client.scanDetailed(all, { session, site: 'write_back', versions: sent, scope }); // a refused write
         withheld = scan.hits[0]?.id ?? scan.versionHits[0]?.id ?? null;
         generation = scan.generation;
+        if (generation === undefined) noGeneration(stop, why);
         if (scan.truncated) why.push('the scan was cut');
         else if (scan.warnings.length > 0) why.push(`scan warning: ${scan.warnings[0]}`);
       } catch (e) {
@@ -218,7 +246,7 @@ export async function refuse(
     // A text too large for one scan (4 MiB) or one request (8 MiB) refuses the whole check: still ask about the
     // versions alone. The text stays unchecked, so this error then stands.
     if (hit === null && all.length > 0 && sent.length > 0 && e instanceof WithsayError && (e.code === 'bad_request' || e.code === 'too_large')) {
-      withheld = await versionHeld(client, sent, session);
+      withheld = await versionHeld(client, sent, session, scope);
     }
     if (withheld === null) {
       if (stop && !strict && e instanceof WithsayError) throw new WithsayIncomplete(`daemon error: ${e.message}`);

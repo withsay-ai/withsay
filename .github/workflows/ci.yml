@@ -112,6 +112,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+          fetch-depth: 0 # tools/tests/test_frozen.py reads the blobs of an earlier bench commit
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build withsay
@@ -153,6 +154,13 @@ jobs:
           python3 -m withsay_bench verify "$RUNNER_TEMP/bench-smoke" --enforce
       - name: Compatibility table check
         run: python3 docs/site/scripts/compat.py --check
+      # PyYAML: without it the release tests that read release.yml skip.
+      - name: README lab block and release script tests
+        if: matrix.python == '3.13'
+        run: |
+          python3 scripts/usability/lab_block.py --check README.md
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/release/test_release.py
       # LangChain, Deep Agents and ADK need Python >= 3.11 (extras carry markers); their tests are skipped on 3.10.
       - name: Tests
         working-directory: clients/python
@@ -161,6 +169,79 @@ jobs:
           skip=""
           if [ "${{ matrix.python }}" = "3.10" ]; then skip="--ignore=tests/langchain --ignore=tests/adk"; fi
           uv run --python ${{ matrix.python }} --all-extras pytest -q $skip
+
+  # PgvectorConnector on a real PostgreSQL with pgvector, two connections (frameworks.md §20.3). The daemon is the
+  # in-language stub, so nothing is built. A skipped case fails the job: it would mean the case was not checked.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        # over TCP, which the server that initialises the database does not listen on
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      # psycopg is added for this run only: in the dev extra it would make the example lock files stale.
+      - name: Tests
+        working-directory: clients/python
+        shell: bash
+        env:
+          WITHSAY_PG_DSN: host=localhost port=5432 user=postgres password=postgres dbname=postgres
+        run: |
+          uv run --python 3.13 --with 'psycopg[binary]' --all-extras pytest -q -rs tests/pgvector/test_postgres_real.py \
+            | tee "$RUNNER_TEMP/postgres.txt"
+          if grep -q '^SKIPPED' "$RUNNER_TEMP/postgres.txt"; then exit 1; fi
+
+  # Install the built binary, wheel and npm archive into scratch prefixes, then rehearse going back (F13.9). The files
+  # are built from this commit; the ones a tag builds in release.yml are not installed by any job.
+  install:
+    runs-on: ubuntu-latest
+    env:
+      # No release is published (scripts/release/compatibility.json), so going back means to this core commit.
+      PREVIOUS: ddb6a9a88d37903374d2346796aa3167f09b12cc
+    steps:
+      - shell: bash
+        run: echo "WITHSAY_HOME=$RUNNER_TEMP/withsay-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # for the previous commit
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # dry_run.sh leaves out the wheel or the npm archive when these are missing; the globs below then fail.
+      - name: Build the files
+        run: |
+          python -m pip install build hatchling
+          (cd clients/typescript && npm ci)
+          sh scripts/release/dry_run.sh --out "$RUNNER_TEMP/dist"
+      - name: Install into scratch prefixes and verify the prior ledger
+        run: >
+          sh scripts/release/clean_install.sh "$RUNNER_TEMP"/dist/withsay-dry-run-*.tar.gz
+          "$RUNNER_TEMP"/dist/*.whl "$RUNNER_TEMP"/dist/*.tgz
+      - name: Rehearse going back
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/previous" "$PREVIOUS"
+          (cd "$RUNNER_TEMP/previous" && cargo build --locked -p withsay-cli --target-dir "$RUNNER_TEMP/previous-target")
+          old="$RUNNER_TEMP/previous-target/debug/withsay"
+          # a journal the previous build wrote, with no hooks; `check` exits 3 for the unverifiable claim it records
+          export WITHSAY_KEY_DIR="$RUNNER_TEMP/keys"
+          git init -q "$RUNNER_TEMP/root"
+          (cd "$RUNNER_TEMP/root" && "$old" init --harness none && { "$old" check "pushed to origin/main" || [ $? -eq 3 ]; })
+          sh scripts/release/rollback_rehearsal.sh "$PWD/target/release/withsay" "$old" "$RUNNER_TEMP/root"
 
   clients-typescript:
     name: clients-typescript (node ${{ matrix.node }})
@@ -190,6 +271,10 @@ jobs:
       - name: Tests
         working-directory: clients/typescript
         run: npm test
+      # Suites marked STUB_ONLY skip while WITHSAY_BIN is set, so run their files once more without it.
+      - name: Tests that need the stub daemon
+        working-directory: clients/typescript/build
+        run: env -u WITHSAY_BIN node --test $(cd ../test && grep -rl STUB_ONLY --include='*.test.ts' . | sed 's/ts$/js/')
       - name: Conformance
         working-directory: clients/typescript
         run: npm run test:conformance

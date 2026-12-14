@@ -51,7 +51,7 @@ describe('unlearn_scan versions: spec/conformance/unlearn/wire.json', () => {
   }
 
   test('no versions, or an empty list, adds no param; an older reply has no hits and no generation', async () => {
-    await withStub({}, async (client, stub) => {
+    await withStub({ unlearn_scan: () => ({ hits: [] }) }, async (client, stub) => {
       const r = await client.scanDetailed(['a'], { versions: [] });
       assert.deepEqual([r.versionHits, r.generation], [[], undefined]);
       assert.ok(!('versions' in scans(stub)[0]!));

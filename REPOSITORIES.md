@@ -13,6 +13,18 @@
 
 The Rust evaluation binary lives alongside the extractor in `crates/withsay-extract/examples/eval.rs`. The examples load the checked-out SDKs, and both the Rust tests and evaluation scripts read design or documentation files.
 
+## Who owns what
+
+A fact that shows up in more than one place has one owner. Change it there, then update the copies.
+
+| Fact | Owned by | Copies and their check |
+| --- | --- | --- |
+| Commands of the first-receipt lab | `docs/site/content/docs/first-receipt.mdx` | the block in `README.md`: `python3 scripts/usability/lab_block.py --check README.md` |
+| Version labels and milestone names | the manifests, and the tables in `REFERENCE.md` | `python3 scripts/versions.py --check`; the generated docs page: `python3 docs/site/scripts/compat.py --check` |
+| Receipt and ledger formats | [`spec/`](spec/README.md) | the Rust writer and the Node verifier, held by their tests |
+| Behaviour of public interfaces | `docs/design/` | code comments and tests cite its sections |
+| Benchmark protocol, cohorts and decisions | `tools/` | core reads them and does not edit them |
+
 ## Get the full workspace
 
 ```sh
@@ -46,7 +58,44 @@ git add examples
 git commit -m "Use reviewed examples revision"
 ```
 
+Before you commit a pin, look at what core reads from that repository. A docs pin can change the first-receipt page, which changes the lab block in `README.md` in the same commit. An examples pin can add or rename an example, which needs the CI matrix and a docs recording. Check again:
+
+```sh
+git submodule status                                    # no line starts with + or -
+python3 scripts/versions.py --check
+python3 scripts/usability/lab_block.py --check README.md
+```
+
 To undo a pin update, revert the core commit and run `git submodule update --init --recursive`. This keeps the companion history intact.
+
+## Release checks
+
+Run these from core at the commit you intend to tag, with its pinned submodules. The dry run builds with cargo. It leaves out the wheel without the `build` and `hatchling` modules, and the npm archive without `node_modules` in `clients/typescript`; the install check needs both.
+
+```sh
+python3 scripts/versions.py --check && python3 scripts/test_versions.py
+python3 scripts/usability/lab_block.py --check README.md
+python3 scripts/release/test_release.py
+dist=$(mktemp -d)
+sh scripts/release/dry_run.sh --out "$dist"
+sh scripts/release/clean_install.sh "$dist"/withsay-dry-run-*.tar.gz "$dist"/*.whl "$dist"/*.tgz
+```
+
+Before switching writers, rehearse going back. `ROOT` is a directory whose `.withsay` journal the old binary wrote, with its keys in `WITHSAY_KEY_DIR`; the script writes to copies only. While no release is published, the old binary is a build of the commit you would go back to.
+
+```sh
+WITHSAY_KEY_DIR=KEYS sh scripts/release/rollback_rehearsal.sh NEW_BINARY OLD_BINARY ROOT
+```
+
+The release gate compares a release decision with the built files, and exits 1 when the decision does not allow them. How to make a decision is written at the top of [`release.yml`](.github/workflows/release.yml).
+
+```sh
+python3 scripts/release/check_candidate.py --dist "$dist" --decision release-decision.json
+```
+
+The gate is a consistency check, not an authorization: anyone who can set repository variables can pass it.
+
+A dry run uploads, signs and publishes nothing. What happens when a tag is pushed, and what must be set up before anything is signed or published, is written at the top of [`release.yml`](.github/workflows/release.yml). Only a maintainer pushes a tag.
 
 ## Check and publish the site
 

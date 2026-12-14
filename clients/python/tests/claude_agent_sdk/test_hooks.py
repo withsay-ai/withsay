@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+import os
+import threading
 import typing
 from pathlib import Path
 from typing import Any, cast
@@ -13,7 +16,8 @@ from claude_agent_sdk import HookMatcher
 from claude_agent_sdk.types import HookContext, HookEvent, HookInput, _hooks_to_internal_format
 
 import withsay.client
-from withsay import REPORT_COMPLETION_SCHEMA, AsyncClient, Client, WithsayUnavailable
+from withsay import REPORT_COMPLETION_SCHEMA, AsyncClient, Client, TraceRecorder, WithsayUnavailable
+from withsay import claude_agent_sdk as claude_adapter
 from withsay._sessions import SessionMap
 from withsay.claude_agent_sdk import (
     CAPABILITIES,
@@ -23,7 +27,7 @@ from withsay.claude_agent_sdk import (
     report_completion_server,
     withsay_hooks,
 )
-from withsay.testing import StubServer
+from withsay.testing import Daemon, StubServer
 
 BASE = {"session_id": "s1", "transcript_path": "/nonexistent", "cwd": "/", "prompt_id": "p1"}
 INSTRUCTION = "withsay: 1 claim in your last message does not match what was observed.\n- ...\nMake it true."
@@ -246,3 +250,74 @@ def test_an_evicted_session_comes_back_partial_and_a_new_one_full() -> None:
     hooks.recorders = SessionMap(maxsize=1)
     got = [hooks._recorder(s).snapshot()["coverage"] for s in ("old", "other", "brand-new", "old")]
     assert got == ["full", "full", "full", "partial"]
+
+
+def test_two_threads_on_one_new_label_get_one_recorder(monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = threading.Barrier(2)
+
+    class Slow(TraceRecorder):
+        def __init__(self) -> None:
+            super().__init__()
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait(2)
+
+    monkeypatch.setattr(claude_adapter, "TraceRecorder", Slow)
+    hooks: Any = withsay_hooks(client=Client(), scope="acme")["Stop"][0].hooks[0]
+    got: list[TraceRecorder] = []
+    threads = [threading.Thread(target=lambda: got.append(hooks.__self__._recorder("s"))) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert got[0] is got[1] is hooks.__self__.recorders["acme\x1fs"]
+
+
+async def test_a_turn_is_in_flight_until_its_stop_is_let_through(stub: StubServer) -> None:
+    stub.on("witness", [contradicted(), contradicted(None), contradicted(None)])
+    registered = withsay_hooks(client=Client(stub.endpoint), scope="acme")
+    owner: Any = registered["Stop"][0].hooks[0]
+    h = Hooks(registered, session_id="scoped-2")
+
+    def running() -> bool:
+        return bool(owner.__self__.recorders["acme\x1fscoped-2"]._in_flight)
+
+    await h("UserPromptSubmit", prompt="go")
+    assert running()
+    assert (await h("Stop", last_assistant_message="a"))["decision"] == "block" and running()
+    await h("SubagentStop", agent_id="sub", last_assistant_message="b")
+    assert running()
+    await h("Stop", last_assistant_message="c")
+    assert not running()
+    assert last_result("scoped-2", scope="acme") is not None and last_result("scoped-2") is None
+
+
+DELEGATE = {"description": "Refund order A-19.", "prompt": "Refund order A-19.", "subagent_type": "billing"}
+
+
+@pytest.mark.parametrize("name", ["Agent", "Task"])
+async def test_a_delegation_is_pending_and_the_subagents_calls_are_kept(stub: StubServer, name: str) -> None:
+    """§21.9: the subagent returning is not the work done; its own calls reach these hooks, so the trace stays full."""
+    h = hooks_for(stub)
+    await h("PreToolUse", tool_name=name, tool_input=DELEGATE, tool_use_id="t")
+    await h.tool("w", "refund_order", {"order_id": "A-19"}, error="payment API 503", agent_id="sub")
+    await h("PostToolUse", tool_name=name, tool_input=DELEGATE, tool_use_id="t", tool_response="I refunded it.")
+    await h("Stop", stop_hook_active=False)
+    trace = stub.ops("witness")[0]["trace"]
+    assert trace["coverage"] == "full"
+    assert [(c["tool"], c["pending"]) for c in trace["calls"]] == [(name, True), ("refund_order", False)]
+
+
+@pytest.mark.skipif(not os.environ.get("WITHSAY_BIN"), reason="the verdicts need a real daemon")
+@pytest.mark.parametrize(("worked", "verdict"), [(False, "UNVERIFIABLE"), (True, "VERIFIED")])
+async def test_a_delegated_claim_that_names_no_tool_rests_on_the_subagents_call(worked: bool, verdict: str) -> None:
+    with Daemon() as server, Client(server.endpoint) as c:
+        h = Hooks(withsay_hooks(client=c, tools={"refund_order": "write"}), session_id=f"deleg-{worked}")
+        await h("PreToolUse", tool_name="Agent", tool_input=DELEGATE, tool_use_id="t")
+        outcome: dict[str, Any] = {"response": {"ok": True}} if worked else {"error": "payment API 503"}
+        await h.tool("w", "refund_order", {"order_id": "A-19"}, agent_id="sub", **outcome)
+        await h("PostToolUse", tool_name="Agent", tool_input=DELEGATE, tool_use_id="t", tool_response="I refunded it.")
+        claim = {"verb": "refunded", "object": "order", "id": "A-19"}
+        await h.tool("r", "mcp__withsay__report_completion", {"claims": [claim]}, response="recorded")
+        await h("Stop", stop_hook_active=False, last_assistant_message="I refunded order A-19.")
+        last = last_result(f"deleg-{worked}")
+        assert last is not None and [v.verdict for v in last.verdicts] == [verdict]

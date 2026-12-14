@@ -196,3 +196,56 @@ def test_a_failed_scan_leaves_the_tool_message_as_it_is(make_model: Any) -> None
     mw = WithsayMiddleware(client=Client("/nonexistent"), withhold_context=True)
     out = tool_agent(make_model(CALL, AIMessage(content="ok")), mw).invoke({"messages": [HumanMessage("go")]}, CFG)
     assert SECRET in returned(out).text
+
+
+# -- a write tool's text against the withholdings (frameworks.md §21.10)
+
+MEMO = "Globex gets the 15% loyalty discount."
+HIT = {"hits": [{"text": 0, "id": "W-0042", "marker": 0, "range": [0, 6]}]}
+CUT = {"hits": [], "truncated": True}
+WRITES = [
+    ({"withheld": None}, HIT, True),
+    ({"withheld": "block"}, HIT, True),
+    ({"withheld": "report"}, HIT, False),
+    ({"withheld": "off"}, HIT, False),
+    ({}, {"hits": []}, False),
+    ({"on_incomplete": "stop"}, CUT, True),
+    ({"on_incomplete": "stop"}, None, True),  # a daemon without `unlearn_scan`
+    ({"on_incomplete": "proceed"}, CUT, False),
+    ({}, None, False),
+]
+
+
+def script(stub: StubServer, scan: dict[str, Any] | None) -> None:
+    stub.refuse("unlearn_scan") if scan is None else stub.on("unlearn_scan", scan)
+
+
+def scanned(stub: StubServer) -> list[list[str]]:
+    return [p["texts"] for p in stub.ops("unlearn_scan") if p.get("site") == "write_back"]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize(("options", "scan", "refused"), WRITES)
+async def test_a_write_tool_and_a_withholding(
+    stub: StubServer, make_model: Any, options: dict[str, Any], scan: Any, refused: bool, asynchronous: bool
+) -> None:
+    script(stub, scan)
+    written: list[str] = []
+
+    def write_file(content: str) -> str:
+        """Write a file."""
+        written.append(content)
+        return "ok"
+
+    call = {"name": "write_file", "args": {"content": MEMO}, "id": "w1", "type": "tool_call"}
+    model = make_model(AIMessage(content="", tool_calls=[call]), AIMessage(content="done"))
+    mw = WithsayMiddleware(client=Client(stub.endpoint), **options)
+    agent = create_agent(model, tools=[write_file], middleware=[mw])
+    ask: Any = {"messages": [HumanMessage("go")]}
+    out = await agent.ainvoke(ask, CFG) if asynchronous else agent.invoke(ask, CFG)
+    reply = next(m for m in out["messages"] if isinstance(m, ToolMessage))
+    assert written == ([] if refused else [MEMO])
+    assert scanned(stub) == ([] if options.get("withheld") == "off" else [[MEMO]])
+    if refused:
+        assert reply.status == "error" and "not written" in reply.text and "loyalty" not in reply.text
+        assert stub.ops("witness")[0]["trace"]["calls"][0]["error"] == reply.text

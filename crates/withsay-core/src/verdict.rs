@@ -164,6 +164,9 @@ pub enum Observed {
         /// Why a `weak` row is weak, or what changed a count: see `reason`.
         #[serde(skip_serializing_if = "Option::is_none")]
         reason_code: Option<String>,
+        /// A `weak` row whose write got no reply: it words the reason and is never stored.
+        #[serde(skip)]
+        no_reply: bool,
     },
     /// Source grounding (frameworks.md §16.5): a stated value checked against the supplied
     /// documents. Normalised values and sentence indices only; never source text.
@@ -194,6 +197,8 @@ pub enum TraceRule {
     CountShort,
     Matched,
     CountMet,
+    /// frameworks.md §21.3: a later status read says the pending or unanswered write is done.
+    ReconciledByStatus,
     Weak,
     Incomplete,
     Uncovered,
@@ -206,7 +211,7 @@ impl TraceRule {
             NoCalls | ToolNotCalled | ReadOnly | AllFailed | EmptyResult | CountShort => {
                 Verdict::Contradicted
             }
-            Matched | CountMet => Verdict::Verified,
+            Matched | CountMet | ReconciledByStatus => Verdict::Verified,
             Weak | Incomplete | Uncovered => Verdict::Unverifiable,
         }
     }
@@ -221,6 +226,7 @@ impl TraceRule {
             CountShort => "count_short",
             Matched => "matched",
             CountMet => "count_met",
+            ReconciledByStatus => "reconciled_by_status",
             Weak => "weak",
             Incomplete => "incomplete",
             Uncovered => "uncovered",
@@ -464,6 +470,7 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                 error,
                 evidence,
                 reason_code,
+                no_reply,
                 ..
             },
             _,
@@ -494,6 +501,11 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                     format!("claimed {}, trace shows at most {}", n(claimed), n(counted))
                 }
                 TraceRule::Matched => format!("trace shows {tool} succeeded"),
+                TraceRule::ReconciledByStatus => format!(
+                    "{tool} reports the {} {}",
+                    claim.object.noun.as_deref().unwrap_or("work"),
+                    claim.object.verb.as_deref().unwrap_or("done")
+                ),
                 TraceRule::CountMet => format!("trace shows {} items read", n(counted)),
                 TraceRule::Weak => match reason_code.as_deref() {
                     Some("target_mismatch") => {
@@ -510,6 +522,7 @@ pub fn reason(claim: &Claim, obs: &Observation, verdict: Verdict) -> String {
                         "the evidence is {}, below the minimum asked for",
                         evidence.as_deref().unwrap_or("E0")
                     ),
+                    _ if *no_reply => "the write call has no reply".into(),
                     _ => "a write call exists but none matches this claim".into(),
                 },
                 TraceRule::Incomplete => "the tool trace is incomplete".into(),
@@ -1276,6 +1289,7 @@ mod tests {
             evidence: None,
             identity: None,
             reason_code: None,
+            no_reply: false,
         };
         let rows = [
             (NoCalls, C, "no tool was called in this run"),
@@ -1344,6 +1358,7 @@ mod tests {
             evidence: evidence.map(Into::into),
             identity: None,
             reason_code: code.map(Into::into),
+            no_reply: false,
         };
         for (rule, code, ev, want) in [
             (

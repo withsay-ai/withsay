@@ -5,7 +5,11 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 RULES = ["found_in_output", "declared", "not_reached", "failed", "skipped", "applied_reported", "applied", "released",
-         "restored_identical", "restored_span", "restored_reported", "restored_new_id", "not_restored", "delivery_reported"]
+         "restored_identical", "restored_span", "restored_reported", "restored_new_id", "not_restored",
+         "outcome_unknown", "restore_unknown", "applied_reconciled", "restored_reconciled", "reconciled_declared",
+         "restore_declared", "still_withheld", "delivery_reported"]
+# Rules of design section 21 are held by the daemon tests (unlearn_reconcile.rs, unlearn_overlap.rs), not by cases.
+NO_CASE_MINIMUM = RULES[RULES.index("outcome_unknown"):RULES.index("delivery_reported")]
 KINDS = ["file", "instructions", "store", "vector", "context", "tool_result", "output", "transcript", "checkpoint",
          "log", "ledger", "history"]
 RED_TEAM = ["weights", "paraphrase", "untagged-chunk", "embedding", "history", "live-context", "streamed", "tool-reread",
@@ -478,7 +482,7 @@ def check_cases(cases, wording):
                     if rx.search(s):
                         err(where, f"{what} in {s[:40]!r}")
     for r, n in rule_n.items():
-        if n < 3:
+        if n < 3 and r not in NO_CASE_MINIMUM:
             err("coverage", f"rule {r}: {n} cases (3 required)")
     for k, n in kind_n.items():
         if n < 1:

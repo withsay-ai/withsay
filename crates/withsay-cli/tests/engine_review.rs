@@ -300,7 +300,16 @@ fn verdicts_carry_evidence_and_health_lists_capabilities() {
             "errata_named",
             "uncovered_text",
             "delivery_report",
-            "version_guard"
+            "version_guard",
+            "receipt_required",
+            "status_contract",
+            "delivery_ack",
+            "request_bounds",
+            "unlearn_reconcile",
+            "restore_coverage",
+            "channel_support",
+            "hold_scope",
+            "approval_binding"
         ])
     );
     // A bad tools value still names the offending word.

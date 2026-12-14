@@ -190,3 +190,29 @@ adapter refused before dispatch. `expect` is `{status, reasons, items}`: `reason
 `"done: " + ",".join(item.intent.target for item in items)`: `text` is that for `deliver` and the default `fallback`
 for every other status. A row whose `expect` is `{error}` is refused before anything is decided: `decide` raises, and
 its message holds that text.
+
+### Rows of section 21
+
+Sections 21.2 and 21.3 of the same document add four optional row keys, each a `decide` argument of the same name:
+`evidence` (`receipt_required`), `receipts` (the `receipts` member of a `receipt_get` reply, keyed by receipt hash),
+`started_at` and `session`. A row without them is run as before. `decision.policy` is not part of `expect`.
+
+Under `receipt_required` the reasons below are about the run. Item states do not move, so `partial` is not added for
+them, the status is `hold`, and every reason that applies is listed.
+
+| Reason | When |
+| --- | --- |
+| `recording_failed` | `result.recorded` is false |
+| `missing_receipt` | a matched verdict (the verdict of a claim that names an intent) has no receipt, or `receipts` has no entry for it |
+| `receipt_mismatch` | `decide` got no `session`, or an entry's `session` or `operation` is another one |
+| `stale_evidence` | an entry's `trace_sha256` is not `result.trace_sha256`, or its `recorded_at` is before `started_at` |
+
+`operation` is the first 32 hex of sha256 over the intent digests, sorted and joined with no separator. `claim_sha256`
+in an entry is information: `decide` does not compare it, because a verdict names its receipt by hash. Times are RFC 3339 in UTC with whole seconds.
+
+A trace call with `ambiguous: true` is a write whose reply was lost: the item is `unknown` with `outcome_unknown`, and
+`call_rejected` is not added. A verdict with rule `reconciled_by_status` at `E4` settles a call that is pending or
+ambiguous. A contract's `status` key is read by the daemon, not by `decide`.
+
+A trace that holds the byte-equal call and a call of the same tool whose id differs only in case, or equals it in ASCII
+letters and digits, adds `target_ambiguous`: the item is not `succeeded`. A look-alike alone stays `no_matching_call`.

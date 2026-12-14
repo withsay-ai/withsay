@@ -259,7 +259,7 @@ def check_scan_write(h: Harness, case: dict[str, Any], mode: str) -> None:
         err = WithsayError(reply["error"]["code"], reply["error"]["message"])
         h.stub.on("unlearn_scan", lambda _p: (_ for _ in ()).throw(err))
     else:
-        h.stub.on("unlearn_scan", reply)
+        h.stub.on("unlearn_scan", {"generation": 0, **reply})  # every daemon with the op sends it (§20.1)
     conn, writes = h.make(on_incomplete=mode), h.writes()
     if case["write"][mode] == "allowed":
         h.add(conn, "a fact")
@@ -281,7 +281,7 @@ def check_profile_write(h: Harness, case: dict[str, Any]) -> None:
         h.stub.on("health", lambda _p: (_ for _ in ()).throw(err))
     else:
         h.stub.on("health", health)
-    h.stub.on("unlearn_scan", {"hits": [], "truncated": True})
+    h.stub.on("unlearn_scan", {"hits": [], "truncated": True, "generation": 0})
     conn, writes = h.make(**({} if case["argument"] is None else {"on_incomplete": case["argument"]})), h.writes()
     for n in (1, 2):
         if case["expect"]["write"] == "allowed":
@@ -364,7 +364,7 @@ def test_refuse_returns_the_generation_and_asks_nothing_new_when_there_is_no_ver
 def test_an_old_daemon_is_sent_no_version_and_only_stop_holds_the_write(texts: list[str]) -> None:
     with StubServer() as stub, Client(stub.endpoint) as c:
         stub.capabilities.remove("version_guard")
-        assert core.refuse(c, texts, None, strict=True, on_incomplete="proceed", versions=("doc@v1",)) is None
+        assert core.refuse(c, texts, None, strict=True, on_incomplete="proceed", versions=("doc@v1",)) == 0
         with pytest.raises(WithsayIncomplete, match="the daemon cannot check source versions"):
             core.refuse(c, texts, None, strict=False, on_incomplete="stop", versions=("doc@v1",))
         assert all("versions" not in p for p in stub.ops("unlearn_scan"))

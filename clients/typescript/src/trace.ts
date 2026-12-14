@@ -17,6 +17,8 @@ export interface Call {
   truncated: boolean;
   agent: string | null;
   id: string | null;
+  /** The call got no reply: whether it happened is not known (frameworks.md §21.3). Present only when true. */
+  ambiguous?: boolean;
 }
 
 export interface Trace {
@@ -71,6 +73,34 @@ export class TraceRecorder {
   readonly #maxCalls: number;
   readonly #maxBytes: number;
 
+  /** Set by the session map that counts these bytes (§21.4). */
+  resized?: () => void;
+  /** The runs under way that record here. */
+  readonly #runs = new Set<unknown>();
+
+  /** The JSON bytes of the calls held. */
+  get bytes(): number {
+    return this.#bytes;
+  }
+
+  get inFlight(): boolean {
+    return this.#runs.size > 0;
+  }
+
+  /** While a run is marked here, a session map does not evict this recorder to stay within its limits. */
+  beginRun(run: unknown): void {
+    this.#runs.add(run);
+  }
+
+  endRun(run: unknown): void {
+    this.#runs.delete(run);
+  }
+
+  /** Drops the oldest calls until at most `maxBytes` are held. */
+  shed(maxBytes: number): void {
+    while (this.#calls.size > 0 && this.#bytes > maxBytes) this.#dropOne();
+  }
+
   /** Over either bound the oldest call that is not pending is dropped as calls arrive (§20.4). */
   constructor(maxCalls: number = MAX_CALLS, maxBytes: number = MAX_BYTES) {
     this.#maxCalls = maxCalls;
@@ -95,6 +125,7 @@ export class TraceRecorder {
     };
     this.#calls.set(key, call);
     this.#account(key, callId, call);
+    this.resized?.();
   }
 
   /** The id a new call with `callId` is recorded under. */
@@ -120,6 +151,7 @@ export class TraceRecorder {
       this.#account(id, callId, copy);
     }
     this.#partial ||= other.#partial;
+    this.resized?.();
   }
 
   #account(key: string, callId: string, call: Call): void {
@@ -162,10 +194,24 @@ export class TraceRecorder {
     c.truncated = hit.hit;
     c.pending = opts.pending ?? false;
     this.#account(c.id!, callId, c);
+    this.resized?.();
   }
 
   markPartial(): void {
     this.#partial = true;
+  }
+
+  /** The latest call with `callId` got no reply (§21.3). */
+  markAmbiguous(callId: string): void {
+    const key = this.#keys.get(callId)?.at(-1);
+    const c = key === undefined ? undefined : this.#calls.get(key);
+    if (c === undefined) {
+      this.#partial = true;
+      return;
+    }
+    c.ambiguous = true;
+    this.#account(key!, callId, c);
+    this.resized?.();
   }
 
   get size(): number {

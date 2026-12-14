@@ -12,14 +12,15 @@ import contextlib
 import dataclasses
 import hashlib
 import inspect
+import logging
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ._proto import Errata, Erratum, Hit, WithsayError, WithsayIncomplete, WitnessResult
 from .client import Client, fail_open
-from .unlearn import Outcome, Pending, withhold_spans
+from .unlearn import Outcome, Pending, conflict_fields, is_conflict, withhold_spans
 
 META_STRUCK, META_ERRATUM, META_RECEIPT, META_ORIGINAL = (
     "withsay_struck",
@@ -38,6 +39,9 @@ MAX_VERSIONS, MAX_VERSION_BYTES = 64, 4096
 
 META_VERSION = "source_version"  # a store's own version tag: `Item.source_version` when it is a string
 META_WITHHELD = "withsay_withheld"  # "W-0042#3": the withholding and the action that wrote the placeholder
+NO_SCOPES = "the daemon cannot scope holds"
+NO_GENERATION = "the daemon reports no hold generation; the write cannot be rechecked"
+NO_PRECONDITION = "this store offers no atomic precondition; use a controlled writer"
 META_VECTOR = "withsay_vector"  # pgvector only: the saved vector travels in `Item.metadata`, which has no vector field
 _PLACEHOLDER = re.compile(r"\[withheld (W-\d{4,}) #(\d+)\]")
 
@@ -78,6 +82,14 @@ class Report:
     changes: tuple[Change, ...]
     scanned: int
     complete: bool  # False when `limit` cut the scan
+    conflicts: Mapping[str, int] = field(default_factory=dict)  # {"strike": n} or {"undo": n} (frameworks.md §21.1)
+    replan: str | None = None  # what to do about `conflicts`
+
+
+def report_conflicts(verb: str, changes: Iterable[Any]) -> dict[str, Any]:
+    """`conflicts` and `replan` of a report: the items `strike` or `undo` left because they had changed."""
+    n = sum(1 for c in changes if is_conflict(c.skipped))
+    return conflict_fields({verb: n} if n else {})
 
 
 def ordered(e: Erratum | Iterable[Erratum]) -> list[Erratum]:
@@ -247,6 +259,27 @@ def check_on_incomplete(value: str | None) -> None:
         raise ValueError('on_incomplete must be "proceed" or "stop"')
 
 
+def check_guard_scope(value: str | None) -> None:
+    """A scope the daemon would answer with `bad_request` is refused here: a connector that fails open would let every
+    write through unchecked."""
+    if value is not None and not 0 < len(value.encode("utf-8", "surrogatepass")) <= 128:
+        raise ValueError("guard_scope must be 1 to 128 bytes")
+
+
+_warned_no_generation = False
+
+
+def note_no_generation(stop: bool, unresolved: list[str]) -> None:
+    """A scan reply without `generation` (frameworks.md §21.1): incomplete under stop, one warning per process under
+    proceed."""
+    global _warned_no_generation
+    if stop:
+        unresolved.append(NO_GENERATION)
+    elif not _warned_no_generation:
+        _warned_no_generation = True
+        logging.getLogger("withsay").warning("withsay: %s", NO_GENERATION)
+
+
 def stop_on_incomplete(client: Any, value: str | None) -> bool:
     """Whether an incomplete check holds the write or the answer. An explicit `value` wins; `None` follows the
     daemon's `health.profile` (`strict` means stop), read once per connection. A client without `profile` is
@@ -277,6 +310,7 @@ def refuse(
     on_incomplete: OnIncomplete | None = None,
     versions: Sequence[str] = (),
     malformed_version: bool = False,
+    scope: str | None = None,
 ) -> int | None:
     """Raise `WithsayStruck` for the first text that re-asserts an active erratum, else for one that repeats
     withheld content or a source version in `versions` whose tag is withheld (`unlearn_scan`, frameworks.md §20.1);
@@ -286,7 +320,10 @@ def refuse(
     A daemon failure fails open (one warning per process) unless `strict`; a daemon that predates withholdings
     (`unknown_op`) has none to check. Under `on_incomplete="stop"`, a check that did not run in full (a daemon error,
     `unknown_op` for the scan, a cut scan or any guard warning) and found nothing raises `WithsayIncomplete` instead of
-    letting the write go on. `on_incomplete=None` follows the daemon's `health.profile`."""
+    letting the write go on. `on_incomplete=None` follows the daemon's `health.profile`.
+
+    `scope` is the host's hold scope (unlearn.md §21.3). A daemon without `hold_scope` is scanned unscoped, which
+    every hold matches, and the check counts as incomplete."""
     stop = stop_on_incomplete(client, on_incomplete)
     hit: Erratum | None = None
     withheld: str | None = None
@@ -306,8 +343,11 @@ def refuse(
             if sent and "version_guard" not in client.capabilities():
                 unresolved.append("the daemon cannot check source versions")
                 sent = []
+            if scope is not None and "hold_scope" not in client.capabilities():
+                unresolved.append(NO_SCOPES)
+                scope = None
             try:  # a refused write is signed as `write_back`
-                scan = client.scan_detailed(texts, session=session, site="write_back", versions=sent)
+                scan = client.scan_detailed(texts, session=session, site="write_back", versions=sent, scope=scope)
             except WithsayError as e:
                 if e.code != "unknown_op":
                     raise
@@ -316,12 +356,14 @@ def refuse(
                 held = [h.id for h in scan.hits] + [h.id for h in scan.version_hits]
                 withheld = held[0] if held else None
                 generation = scan.generation
+                if generation is None:
+                    note_no_generation(stop, unresolved)
                 unresolved += ["guard scan was cut"] * scan.truncated + [f"guard warning: {w}" for w in scan.warnings]
     except WithsayError as e:
         # A text too large for one scan (4 MiB) or one request (8 MiB) refuses the whole check: still ask about the
         # versions alone. The text stays unchecked, so this error then stands.
         if hit is None and texts and sent and e.code in ("bad_request", "too_large"):
-            withheld = _version_held(client, sent, session)
+            withheld = _version_held(client, sent, session, scope)
         if withheld is None:
             if stop:
                 raise WithsayIncomplete(f"check did not run: {why(e)}") from e
@@ -335,11 +377,13 @@ def refuse(
     return generation
 
 
-def _version_held(client: Client, versions: Sequence[str], session: str | None) -> str | None:
+def _version_held(client: Client, versions: Sequence[str], session: str | None, scope: str | None) -> str | None:
     """The withholding that holds one of `versions`, asked without the text; None when none does or none can say."""
     with contextlib.suppress(WithsayError):
         if "version_guard" in client.capabilities():
-            hits = client.scan_detailed([], session=session, site="write_back", versions=versions).version_hits
+            hits = client.scan_detailed(
+                [], session=session, site="write_back", versions=versions, scope=scope
+            ).version_hits
             return hits[0].id if hits else None
     return None
 
@@ -377,6 +421,14 @@ def tag_of(placeholder: str | None) -> str | None:
     """`[withheld W-0042 #3]` -> `W-0042#3`, else None."""
     m = _PLACEHOLDER.fullmatch(placeholder or "")
     return f"{m[1]}#{m[2]}" if m else None
+
+
+def held_by_another(text: str | None, action: Any) -> str | None:
+    """§21.2: the id of the hold whose placeholder `text` is, unless it is the hold of `action`. Judged by the text
+    alone: a `withsay_withheld` flag left beside rewritten text (Mem0 OSS) is not a placeholder."""
+    held = _PLACEHOLDER.fullmatch(text or "")
+    own = _PLACEHOLDER.fullmatch(action.placeholder or "")
+    return None if held is None or (own is not None and own[1] == held[1]) else held[1]
 
 
 def placeholder_of(tag: Any) -> str | None:
