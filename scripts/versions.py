@@ -4,17 +4,13 @@
 Standard library only (Python 3.11 or newer, for tomllib). Every value is read from the file named beside it; none is
 typed here. The script records and compares labels. It does not choose a number and it changes no file.
 
-The readme.* and roadmap.* labels are kept in versions.labels.json. While README.md has the heading '### Version labels'
-they are read from the README as well, and any difference between the two exits 1, with or without --check.
-
     python3 scripts/versions.py                      print the table
     python3 scripts/versions.py --policy FILE        also print what differs from FILE
     python3 scripts/versions.py --check              same, and exit 1 when anything differs (default FILE: versions.policy.json)
     python3 scripts/versions.py --bin PATH           also read `PATH -V` (runs the binary; nothing else)
     python3 scripts/versions.py --health FILE        also read a saved `health` reply from the daemon (JSON)
 
-Exit codes: 0 the labels match the policy, 1 they differ (from the policy, or between the README and
-versions.labels.json), 2 a label could not be read, 64 bad usage.
+Exit codes: 0 the labels match the policy, 1 they differ, 2 a label could not be read, 64 bad usage.
 """
 
 from __future__ import annotations
@@ -36,16 +32,8 @@ SOURCE_GLOBS = [
     "clients/typescript/package.json", "clients/typescript/src/index.ts", "clients/typescript/src/proto.ts",
     "crates/withsay-cli/src/engine.rs", "crates/withsay-cli/src/serve.rs", "crates/withsay-core/src/lib.rs",
     "crates/withsay-lineage/src/model.rs",
-    "spec/schemas/*.json", "spec/lineage/graph.schema.json", "spec/receipt-*.md", "README.md", "versions.labels.json",
+    "spec/schemas/*.json", "spec/lineage/graph.schema.json", "spec/receipt-*.md", "REFERENCE.md",
 ]
-
-LABELS = "versions.labels.json"
-
-# Row name in the version-label table -> label id. The 'Roadmap rows' row gives two more.
-TABLE_ROWS = {
-    "Workspace crates": "readme.workspace", "Python client": "readme.python", "TypeScript client": "readme.typescript",
-    "Daemon protocol": "readme.protocol", "Receipt format": "readme.receipt_format", "Lineage document": "readme.lineage",
-}
 
 
 class LabelError(Exception):
@@ -81,12 +69,12 @@ def _toml(root: Path, rel: str):
 
 
 def _readme_table(root: Path) -> dict[str, str]:
-    """Rows of the README 'Version labels' table: label name -> the Value cell."""
+    """Rows of the REFERENCE.md 'Version labels' table: label name -> the Value cell."""
     out: dict[str, str] = {}
-    start = re.search(r"^### Version labels$", _text(root, "README.md"), re.M)
+    start = re.search(r"^### Version labels$", _text(root, "REFERENCE.md"), re.M)
     if not start:
-        raise LabelError("README.md has no 'Version labels' heading")
-    for line in _text(root, "README.md")[start.end():].splitlines():
+        raise LabelError("REFERENCE.md has no 'Version labels' heading")
+    for line in _text(root, "REFERENCE.md")[start.end():].splitlines():
         if line.startswith("## "):
             break
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -96,48 +84,15 @@ def _readme_table(root: Path) -> dict[str, str]:
 
 
 def _roadmap_rows(root: Path) -> list[str]:
-    """First column of the README milestone table, rows named exactly vN.M (a row such as v0.10+ is a plan, not a row)."""
+    """First column of the REFERENCE.md milestone table, rows named exactly vN.M (a row such as v0.10+ is a plan, not a row)."""
     rows = []
-    for line in _text(root, "README.md").splitlines():
+    for line in _text(root, "REFERENCE.md").splitlines():
         m = re.match(r"\|\s*(v\d+\.\d+)\s*\|", line)
         if m:
             rows.append(m.group(1))
     if not rows:
-        raise LabelError("README.md has no milestone rows")
+        raise LabelError("REFERENCE.md has no milestone rows")
     return rows
-
-
-def _readme_has_tables(root: Path) -> bool:
-    return bool(re.search(r"^### Version labels$", _text(root, "README.md"), re.M))
-
-
-def _labels_file(root: Path) -> tuple[dict[str, str], list[str]]:
-    """versions.labels.json: (row name -> Value cell, milestone names)."""
-    doc = _json(root, LABELS)
-    doc = doc if isinstance(doc, dict) else {}
-    table, rows = doc.get("labels"), doc.get("milestones")
-    if not (isinstance(table, dict) and all(isinstance(v, str) for v in table.values())):
-        raise LabelError(f"{LABELS} has no 'labels' object of strings")
-    if not (isinstance(rows, list) and rows and all(isinstance(r, str) and re.fullmatch(r"v\d+\.\d+", r) for r in rows)):
-        raise LabelError(f"{LABELS} has no 'milestones' list of vN.M names")
-    return table, rows
-
-
-def split_sources(root: Path) -> list[str]:
-    """While README.md has the tables, each difference between them and versions.labels.json."""
-    if not _readme_has_tables(root):
-        return []
-    table, rows = _labels_file(root)
-    readme, readme_rows = _readme_table(root), _roadmap_rows(root)
-    ids = {**TABLE_ROWS, "Roadmap rows": "readme.roadmap_first, readme.roadmap_last"}
-    found = [
-        f"{ids.get(name, 'no label id')}: row {name!r} is {readme.get(name)!r} in README.md and {table.get(name)!r} in {LABELS}"
-        for name in sorted(readme.keys() | table.keys())
-        if readme.get(name) != table.get(name)
-    ]
-    if readme_rows != rows:
-        found.append(f"roadmap.rows: README.md has {','.join(readme_rows)!r}, {LABELS} has {','.join(rows)!r}")
-    return found
 
 
 def read_labels(root: Path) -> dict[str, tuple[str, str]]:
@@ -189,29 +144,28 @@ def read_labels(root: Path) -> dict[str, tuple[str, str]]:
     put("lineage.schema_enum", ",".join(_json(root, "spec/lineage/graph.schema.json")["properties"]["schema"]["enum"]),
         "spec/lineage/graph.schema.json")
 
-    if _readme_has_tables(root):
-        table, rows = _readme_table(root), _roadmap_rows(root)
-        rows_source, table_name, table_source = "README.md", "README.md 'Version labels' table", "README.md (Version labels table)"
-    else:
-        table, rows = _labels_file(root)
-        rows_source = table_name = table_source = LABELS
-    put("roadmap.rows", ",".join(rows), rows_source)
+    rows = _roadmap_rows(root)
+    put("roadmap.rows", ",".join(rows), "REFERENCE.md")
     key = lambda r: tuple(int(n) for n in r[1:].split("."))  # noqa: E731
-    put("roadmap.first", min(rows, key=key), rows_source)
-    put("roadmap.last", max(rows, key=key), rows_source)
+    put("roadmap.first", min(rows, key=key), "REFERENCE.md")
+    put("roadmap.last", max(rows, key=key), "REFERENCE.md")
 
-    for name, key_id in TABLE_ROWS.items():
+    table = _readme_table(root)
+    for name, key_id in [
+        ("Workspace crates", "readme.workspace"), ("Python client", "readme.python"), ("TypeScript client", "readme.typescript"),
+        ("Daemon protocol", "readme.protocol"), ("Receipt format", "readme.receipt_format"), ("Lineage document", "readme.lineage"),
+    ]:
         if name not in table:
-            raise LabelError(f"{table_name} has no row {name!r}")
+            raise LabelError(f"REFERENCE.md 'Version labels' table has no row {name!r}")
         m = re.search(r"`([^`]+)`", table[name])
         if not m:
-            raise LabelError(f"{table_name} row {name!r} has no backticked value")
-        put(key_id, m.group(1), table_source)
+            raise LabelError(f"REFERENCE.md 'Version labels' row {name!r} has no backticked value")
+        put(key_id, m.group(1), "REFERENCE.md (Version labels table)")
     m = re.fullmatch(r"`(v\d+\.\d+)` to `(v\d+\.\d+)`", table.get("Roadmap rows", ""))
     if not m:
-        raise LabelError(f"{table_name} has no row 'Roadmap rows' of the form `vA` to `vB`")
-    put("readme.roadmap_first", m.group(1), table_source)
-    put("readme.roadmap_last", m.group(2), table_source)
+        raise LabelError("REFERENCE.md 'Version labels' table has no row 'Roadmap rows' of the form `vA` to `vB`")
+    put("readme.roadmap_first", m.group(1), "REFERENCE.md (Version labels table)")
+    put("readme.roadmap_last", m.group(2), "REFERENCE.md (Version labels table)")
     return L
 
 
@@ -279,18 +233,15 @@ def main(argv: list[str]) -> int:
         if a.health:
             live.update(read_health(a.health))
         labels.update(live)
-        split = split_sources(root)
         print(table(labels))
         if not (a.policy or a.check):
-            for f in split:
-                print(f"differs: {f}")
-            return 1 if split else 0
+            return 0
         policy_path = Path(a.policy) if a.policy else root / "versions.policy.json"
         try:
             policy = json.loads(policy_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
             raise LabelError(f"cannot read the policy {policy_path}: {e}") from e
-        findings = split + compare(labels, policy, set(live))
+        findings = compare(labels, policy, set(live))
     except LabelError as e:
         print(f"versions: {e}", file=sys.stderr)
         return 2
@@ -300,8 +251,8 @@ def main(argv: list[str]) -> int:
         return 0
     for f in findings:
         print(f"differs: {f}")
-    print(f"versions: {len(findings)} difference(s)")
-    return 1 if split or a.check else 0
+    print(f"versions: {len(findings)} difference(s) from the policy")
+    return 1 if a.check else 0
 
 
 if __name__ == "__main__":

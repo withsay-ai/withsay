@@ -18,7 +18,6 @@ import versions  # noqa: E402
 
 REPO = versions.REPO
 POLICY = REPO / "versions.policy.json"
-LABELS = REPO / "versions.labels.json"
 
 
 def run(*argv):
@@ -26,15 +25,6 @@ def run(*argv):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = versions.main(list(argv))
     return code, out.getvalue(), err.getvalue()
-
-
-def readme_with_tables():
-    """A README holding the two tables as versions.labels.json records them, so no test depends on the real README."""
-    d = json.loads(LABELS.read_text(encoding="utf-8"))
-    rows = "".join(f"| {name} | {value} | x |\n" for name, value in d["labels"].items())
-    marks = "".join(f"| {m} | x |\n" for m in d["milestones"])
-    return (f"### Version labels\n\n| Label | Value | What it versions |\n| --- | --- | --- |\n{rows}\n"
-            f"## Status\n\n| Milestone | Scope |\n| --- | --- |\n{marks}| v0.10+ | a plan |\n")
 
 
 class Scratch(unittest.TestCase):
@@ -47,7 +37,6 @@ class Scratch(unittest.TestCase):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(f, dst)
         shutil.copy(POLICY, self.tmp / "versions.policy.json")
-        (self.tmp / "README.md").write_text(readme_with_tables(), encoding="utf-8")
 
     def edit(self, rel, old, new):
         p = self.tmp / rel
@@ -79,9 +68,6 @@ class Today(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("workspace.version", out)
 
-    def test_both_sources_agree_on_this_tree(self):
-        self.assertEqual(versions.split_sources(REPO), [])
-
     def test_every_crate_is_read(self):
         n = len(list((REPO / "crates").glob("*/Cargo.toml")))
         labels = versions.read_labels(REPO)
@@ -112,13 +98,13 @@ class Drift(Scratch):
         self.assertIn("protocol.typescript", out)
 
     def test_readme_table_disagrees_with_the_manifest(self):
-        self.edit("README.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
+        self.edit("REFERENCE.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("readme.python", out)
 
     def test_new_roadmap_row_is_a_difference(self):
-        self.edit("README.md", "| v0.11 |", "| v0.12 |")
+        self.edit("REFERENCE.md", "| v0.11 |", "| v0.12 |")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("roadmap.last", out)
@@ -156,88 +142,6 @@ class Drift(Scratch):
 
     def test_missing_policy_exits_two(self):
         (self.tmp / "versions.policy.json").unlink()
-        self.assertEqual(self.check()[0], 2)
-
-
-class Sources(Scratch):
-    """README.md and versions.labels.json: both read while the README has the heading, the file alone without it."""
-
-    def drop_heading(self):
-        (self.tmp / "README.md").write_text("# Withsay\n", encoding="utf-8")
-
-    def edit_file(self, change):
-        p = self.tmp / "versions.labels.json"
-        d = json.loads(p.read_text(encoding="utf-8"))
-        change(d)
-        p.write_text(json.dumps(d), encoding="utf-8")
-
-    def test_both_sources_give_the_same_values(self):
-        values = lambda out: [line.split()[:2] for line in out.splitlines()]  # noqa: E731
-        code, both, _ = run("--root", str(self.tmp))
-        self.assertEqual(code, 0)
-        self.drop_heading()
-        code, alone, _ = run("--root", str(self.tmp))
-        self.assertEqual(code, 0)
-        self.assertEqual(values(alone), values(both))
-        self.assertNotIn("versions.labels.json", both)
-        self.assertIn("versions.labels.json", alone)
-        self.assertNotIn("README.md", alone)
-        self.assertEqual(self.check()[0], 0)
-
-    def test_label_row_missing_from_the_file(self):
-        self.edit_file(lambda d: d["labels"].pop("Python client"))
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("readme.python", out)
-        self.drop_heading()
-        code, _, err = self.check()
-        self.assertEqual(code, 2)
-        self.assertIn("Python client", err)
-
-    def test_milestone_row_missing_from_the_file(self):
-        self.edit_file(lambda d: d["milestones"].remove("v0.5"))
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("roadmap.rows", out)
-        self.drop_heading()
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("roadmap.rows", out)
-
-    def test_value_changed_in_the_file(self):
-        self.edit_file(lambda d: d["labels"].update({"Python client": "`0.5.0`"}))
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("readme.python", out)
-        self.drop_heading()
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("readme.python", out)
-
-    def test_label_that_breaks_the_policy(self):
-        self.edit_file(lambda d: d["labels"].update({"Daemon protocol": "`2`"}))
-        self.edit("README.md", "| Daemon protocol | `1`", "| Daemon protocol | `2`")
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("the policy records '1'", out)
-        self.assertNotIn("in README.md and", out)
-        self.drop_heading()
-        code, out, _ = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("the policy records '1'", out)
-
-    def test_difference_between_the_sources_fails_without_check(self):
-        self.edit("README.md", "(`clients/python/pyproject.toml`)", "(another place)")
-        code, out, _ = run("--root", str(self.tmp))
-        self.assertEqual(code, 1)
-        self.assertIn("readme.python", out)
-
-    def test_file_that_cannot_be_read_exits_two(self):
-        for broken in ['{"labels": {}}', '{"labels": [], "milestones": ["v0.1"]}',
-                       '{"labels": {}, "milestones": ["next"]}', "[]", "not json"]:
-            (self.tmp / "versions.labels.json").write_text(broken, encoding="utf-8")
-            self.assertEqual(self.check()[0], 2, broken)
-        (self.tmp / "versions.labels.json").unlink()
         self.assertEqual(self.check()[0], 2)
 
 
@@ -280,7 +184,7 @@ class Wording(unittest.TestCase):
     )
 
     def test_new_files_use_none_of_the_banned_words(self):
-        paths = [REPO / "scripts/versions.py", REPO / "scripts/test_versions.py", POLICY, LABELS,
+        paths = [REPO / "scripts/versions.py", REPO / "scripts/test_versions.py", POLICY,
                  REPO / "docs/design/versioning.md", REPO / "docs/site/content/docs/versions.mdx",
                  REPO / ".github/workflows/versions.yml"]
         for p in paths:

@@ -20,7 +20,7 @@ A fact that shows up in more than one place has one owner. Change it there, then
 | Fact | Owned by | Copies and their check |
 | --- | --- | --- |
 | Commands of the first-receipt lab | `docs/site/content/docs/first-receipt.mdx` | the block in `README.md`: `python3 scripts/usability/lab_block.py --check README.md` |
-| Version labels and milestone names | the manifests, and `versions.labels.json` | `python3 scripts/versions.py --check`; the generated docs page: `python3 docs/site/scripts/compat.py --check` |
+| Version labels and milestone names | the manifests, and the tables in `REFERENCE.md` | `python3 scripts/versions.py --check`; the generated docs page: `python3 docs/site/scripts/compat.py --check` |
 | Receipt and ledger formats | [`spec/`](spec/README.md) | the Rust writer and the Node verifier, held by their tests |
 | Behaviour of public interfaces | `docs/design/` | code comments and tests cite its sections |
 | Benchmark protocol, cohorts and decisions | `tools/` | core reads them and does not edit them |

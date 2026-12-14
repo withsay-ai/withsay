@@ -13,9 +13,8 @@ on:
       - crates/withsay-core/src/lib.rs
       - crates/withsay-lineage/src/model.rs
       - spec/**
-      - README.md
+      - REFERENCE.md
       - versions.policy.json
-      - versions.labels.json
       - scripts/versions.py
       - scripts/test_versions.py
       - .github/workflows/versions.yml

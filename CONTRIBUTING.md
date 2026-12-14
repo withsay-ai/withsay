@@ -160,7 +160,7 @@ Bug fixes and changes that keep every documented behaviour do not need a design 
 
 ## Contributor License Agreement
 
-Contributions are accepted under the [Contributor License Agreement](CLA.md). You keep the copyright in your contribution; the CLA grants the project owner a copyright and patent licence that includes the right to relicense it, including under commercial terms. The code in this repository stays Apache-2.0; the CLA is what lets the project also offer separately licensed products later (see the License section of the [README](README.md#license)).
+Contributions are accepted under the [Contributor License Agreement](CLA.md). You keep the copyright in your contribution; the CLA grants the project owner a copyright and patent licence that includes the right to relicense it, including under commercial terms. The code in this repository stays Apache-2.0; the CLA is what lets the project also offer separately licensed products later (see the License section of the [README](README.md#contributing-and-license)).
 
 You agree to the CLA by ticking its checkbox in the pull request description. A pull request without that box ticked cannot be merged. If you contribute for an employer, make sure you are allowed to agree to it on their behalf.
 
