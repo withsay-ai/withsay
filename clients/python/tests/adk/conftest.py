@@ -164,3 +164,8 @@ Runner = Callable[..., Awaitable["Outcome"]]
 @pytest.fixture
 def runner() -> Runner:
     return run_scenario
+
+
+@pytest.fixture
+def builder() -> Callable[..., Any]:
+    return build

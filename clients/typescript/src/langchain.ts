@@ -116,6 +116,8 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
       return null;
     }
   };
+  /** No check of this answer: an earlier result must not be read as its result. */
+  const forget = (sid: string) => (results.delete(key(sid)), (latest = undefined));
   const runOver = (sid: string, turn: string | undefined) => recorders.get(key(sid))?.endRun(turn);
   const release = (sid: string, turn: string | undefined) => {
     runOver(sid, turn); // first: a label deleted mid-run would be remembered as cut
@@ -225,9 +227,13 @@ export function withsayMiddleware(opts: Options = {}): AgentMiddleware {
             turn: s._withsay_turn ?? null,
             tiers: opts.tiers ?? [0],
           }),
-        );
+        ).catch((e) => {
+          forget(sid); // strict
+          throw e;
+        });
         const r = raw && gateResult(raw, opts.withheld);
         if (raw) results.set(key(sid), (latest = raw));
+        else forget(sid);
         const stop = !!raw && raw.unresolved.length > 0 && (await stopOnIncomplete(client, opts.onIncomplete));
         const why = stop && raw ? raw.unresolved.join('; ') : '';
         const instruction = r?.instruction ?? (why ? `the check of this answer was cut or unavailable: ${why}; it is held until the check completes` : null);

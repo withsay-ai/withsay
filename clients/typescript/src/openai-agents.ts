@@ -312,6 +312,7 @@ async function gate(st: State, agent: unknown, output: unknown, items: readonly 
       held.add(result);
     }
   } catch (e) {
+    results.delete(st.key); // an earlier result must not be read as this answer's; before a strict throw
     failOpen(e, st.strict);
     return PASS;
   }

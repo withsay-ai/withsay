@@ -3,7 +3,7 @@
 One section per release, newest first. The release page is written from the section of its tag, so a tag without one
 does not release. Version rules are in [REPOSITORIES.md](REPOSITORIES.md#cut-a-release).
 
-## 0.1.1 (2026-12-13)
+## 0.1.1 (2026-12-14)
 
 First release, early (0.x): the CLI, the client APIs and the formats may change before 1.0.
 
@@ -24,8 +24,9 @@ First release, early (0.x): the CLI, the client APIs and the formats may change 
 
 ### Known limits
 
-- A daemon killed in the middle of an append can leave the ledger refusing every write
-  ([#13](https://github.com/withsay-ai/withsay/issues/13)).
+- A daemon killed in the middle of an append can leave the ledger refusing every write. `withsay verify` then exits 4
+  with `incomplete last line at byte N` (it still reports how many entries verified before it), hooks let the agent
+  continue without recording, and no command repairs it ([#13](https://github.com/withsay-ai/withsay/issues/13)).
 - Release files have checksums, not a signature. No release decision is recorded for this version.
 - No Windows binary.
 - An agent with unrestricted shell access as the same user can defeat any local tool.
