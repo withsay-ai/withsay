@@ -3,8 +3,10 @@ name = "withsay-lineage-view"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# The embedded fonts are under the SIL Open Font License (assets/fonts/OFL-*.txt).
+license = "Apache-2.0 AND OFL-1.1"
 repository.workspace = true
+description = "HTML and SVG viewer for withsay claim lineage"
 
 [dependencies]
 withsay-lineage.workspace = true

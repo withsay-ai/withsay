@@ -58,7 +58,7 @@ A call that names another order is not a match, and the claim is not `VERIFIED`.
 
 ## Status
 
-This is pre-release software. The name, the withsay.ai domain and the crates.io name are not yet cleared. Minor versions before v1.0 may change the CLI.
+This is an early release (0.x). The name and the withsay.ai domain are not yet cleared. Minor versions before v1.0 may change the CLI.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
@@ -72,14 +72,18 @@ This is pre-release software. The name, the withsay.ai domain and the crates.io 
 | v0.8 | Checkpoint anchoring to a git remote and to Rekor v2 (`withsay anchor`, `verify --against`; off by default), `withsay watch`, `withsay export --redact`, receipt spec v1.0 release candidate | built; Rekor is tested only against a local fake, so submission to the real log is unconfirmed; `watch` handles Ctrl-C and SIGTERM on Unix only |
 | v0.9 | Source revocation checks (pilot): declare a source version withdrawn for one tenant, then look for it in what a retrieval route returned and in a saved checkpoint, with a control fact and signed receipts (`withsay revocation-check`, `withsay.revocation`, `withsay/revocation`) | built as a pilot: finds literal copies and version-tagged items only, never reports a pass (absence is UNVERIFIABLE and lists the routes not tested), and has a documented list of encodings it misses; the daemon op does not refuse a repeated key in the request |
 | v0.11 | `withsay unlearn`: withhold a subject from files, prompts, memory stores and tool results, send back answers that repeat it, verify on the routes you give, restore it byte-identical from a local vault. Application layer only: no model is changed. | built; acts on literal copies, tagged items and declared derivatives, and lists every channel it found and did not reach; the CLI acts on files and reaches no store, so stores need a client library; `verify` never exits 0 (`not_observed` is not evidence of absence); `withsay lineage W-0042` and `withsay unlearn lineage W-0042` draw the same withholding |
-| next (unreleased) | Built since revision `72371f1`. Evidence levels E0 to E4 and `min_evidence`; id match per field, tool contracts, `target_mismatch`, `effect_mismatch`, `pending_in_body`, `duplicate_items`; extractor cues read per clause, a quotation not taken as the agent's claim, `uncovered_text`; `scan_detailed`, guard fields on `WitnessResult` and `on_incomplete="stop"` in the Python and TypeScript adapters and the memory connectors; the memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector) keep one correction per erratum, restore metadata edited during a hold and carry `source_version` through a recheck; `withsay unlearn apply --expect-plan` and `--operation-id` (a replay holds across a daemon restart); a caller-declared `approval` on an apply; `delivery_report`, the host's statement of what it did with a guard reply, signed as declared by the host; `withsay lineage --check-bundle --json` and `--require-key`; `withsay uninstall` and `init --dry-run` | built, each with its limit: no probe produces E4, and E3 from a trace needs a declared contract; `uncovered_text` covers coding claim types only; `on_incomplete` defaults to `"proceed"`, or `"stop"` under `profile = "strict"`, and no default was changed; the daemon checks the plan digest, not who approved, an `approval` is the caller's declaration, a delivery report is the host's word and not observed by Withsay.ai, and an apply without a digest runs in local mode; with keys taken from the bundle the signer is unconfirmed; the connector changes are shown on in-memory doubles (pgvector on `sqlite3`) and not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores; `uninstall` leaves the ledger, key and vault |
+| release 0.1.1 | Built since revision `72371f1`. Evidence levels E0 to E4 and `min_evidence`; id match per field, tool contracts, `target_mismatch`, `effect_mismatch`, `pending_in_body`, `duplicate_items`; extractor cues read per clause, a quotation not taken as the agent's claim, `uncovered_text`; `scan_detailed`, guard fields on `WitnessResult` and `on_incomplete="stop"` in the Python and TypeScript adapters and the memory connectors; the memory connectors (Mem0 in Python and TypeScript, LangGraph Store, Graphiti, pgvector) keep one correction per erratum, restore metadata edited during a hold and carry `source_version` through a recheck; `withsay unlearn apply --expect-plan` and `--operation-id` (a replay holds across a daemon restart); a caller-declared `approval` on an apply; `delivery_report`, the host's statement of what it did with a guard reply, signed as declared by the host; `withsay lineage --check-bundle --json` and `--require-key`; `withsay uninstall` and `init --dry-run` | built, each with its limit: no probe produces E4, and E3 from a trace needs a declared contract; `uncovered_text` covers coding claim types only; `on_incomplete` defaults to `"proceed"`, or `"stop"` under `profile = "strict"`, and no default was changed; the daemon checks the plan digest, not who approved, an `approval` is the caller's declaration, a delivery report is the host's word and not observed by Withsay.ai, and an apply without a digest runs in local mode; with keys taken from the bundle the signer is unconfirmed; the connector changes are shown on in-memory doubles (pgvector on `sqlite3`) and not run against live Mem0, LangGraph, Graphiti or PostgreSQL stores; `uninstall` leaves the ledger, key and vault |
 | v0.10+ | Receipt spec v1.0 final; grounding of paraphrases, units other than percent and money, and relative dates; `trace --embeddings`; OS keychain and SSH-key signing, a key rotation command | not started |
+
+## Install
+
+`cargo install withsay --locked` installs the `withsay` binary from crates.io (Rust 1.95 or newer, and `git` on your `PATH`).
 
 ## Install from source
 
 A recursive clone includes the [examples](https://github.com/withsay-ai/withsay-examples), [documentation](https://github.com/withsay-ai/withsay-docs) and [benchmark tools](https://github.com/withsay-ai/withsay-bench). For an existing clone, run `git submodule update --init --recursive` after pulling. See the [repository guide](REPOSITORIES.md) for details.
 
-The crate is not published, and neither are the Python and TypeScript clients: building from this repository is the one install path that exists. Packaged binaries are not published. A release pipeline (`.github/workflows/release.yml`), a local dry run (`scripts/release/dry_run.sh`) and a checksum-verifying `install.sh` are built. The workflow has not been run: it starts only when the owner pushes a tag. The dry run and the installer were exercised on one machine, for the host target, against a local file server. Details are in the install page. Rust 1.95 or newer, and `git` on your `PATH`:
+[Releases](https://github.com/withsay-ai/withsay/releases) carry the `withsay` binary for macOS and Linux, installed and checked against `SHA256SUMS` with `install.sh --version v0.1.1`, plus the Python wheel and the TypeScript archive. Release files are not signed and there is no Windows binary. The CLI is on crates.io (`cargo install withsay --locked`), the Python client on PyPI (`pip install withsay`) and the TypeScript client on npm (`npm install withsay`). To build from the repository you need Rust 1.95 or newer, and `git` on your `PATH`:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
@@ -91,13 +95,13 @@ This installs one binary, `withsay`. Hooks call it by name, so it must be on the
 
 ### Version labels
 
-These are separate labels, and none implies another. None was changed in the December 2026 round.
+From `0.1.1`, the CLI, the Rust crates and both clients carry one product version. The protocol, receipt and lineage labels are separate, because other software depends on them.
 
 | Label | Value | What it versions |
 | --- | --- | --- |
-| Workspace crates | `0.1.0` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
-| Python client | `0.4.0` (`clients/python/pyproject.toml`) | the `withsay` Python package |
-| TypeScript client | `0.4.0` (`clients/typescript/package.json`) | the `withsay` npm package |
+| Workspace crates | `0.1.1` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
+| Python client | `0.1.1` (`clients/python/pyproject.toml`) | the `withsay` Python package |
+| TypeScript client | `0.1.1` (`clients/typescript/package.json`) | the `withsay` npm package |
 | Daemon protocol | `1` | the requests `withsay serve` accepts; another number is answered `unsupported_version` |
 | Receipt format | `https://withsay.ai/receipt/v0.1` (draft) | the `predicateType` of every receipt |
 | Lineage document | `withsay-lineage/1` | the schema of `withsay lineage --format json` |
@@ -105,7 +109,7 @@ These are separate labels, and none implies another. None was changed in the Dec
 
 ## Quick start in a throwaway repository
 
-`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. `withsay init --dry-run` prints the hook entries and the file they would go in, and writes nothing. `withsay uninstall` takes out the hook entries `init` wrote (Claude Code and Codex) and nothing else; `--dry-run` shows them first, and a hooks file that held nothing else goes with them. The ledger, the signing key and the vault stay where they are; the command prints their paths. A hand-copied OpenCode plugin is not touched.
+`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. `withsay init --dry-run` prints the hook entries and the file they would go in, and writes nothing. `withsay init --harness opencode` writes the OpenCode plugin to `<repo>/.opencode/plugins/withsay.ts`, or to `~/.config/opencode/plugins/` with `--scope user`; OpenCode 1.x loads it and 2.x does not run it yet. `withsay uninstall` takes out the hook entries and the plugin `init` wrote and nothing else; `--dry-run` shows them first, and a hooks file that held nothing else goes with them. The ledger, the signing key and the vault stay where they are; the command prints their paths. A plugin file that differs from the shipped one is never overwritten or removed.
 
 ```sh
 # a scratch remote and a clone with one commit that is not pushed

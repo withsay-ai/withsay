@@ -491,7 +491,7 @@ fn the_page_draws_a_report_as_the_hosts_word_and_drops_the_gap_only_when_the_hos
 }
 
 /// The claim in the proposal about an older reader, run against a build that does not know the rule:
-/// `WITHSAY_OLD_BIN=<a build of the base commit> cargo test -p withsay-cli --test unlearn_delivery`.
+/// `WITHSAY_OLD_BIN=<a build of the base commit> cargo test -p withsay --test unlearn_delivery`.
 /// Skipped when it is not set.
 #[test]
 fn an_older_reader_files_the_report_as_an_act_and_keeps_the_status() {

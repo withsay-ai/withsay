@@ -16,6 +16,7 @@ allow = [
     "BSL-1.0",
     "CDLA-Permissive-2.0",
 ]
+exceptions = [{ allow = ["OFL-1.1"], crate = "withsay-lineage-view" }]
 
 [licenses.private]
 # Unpublished workspace crates (e.g. xtask) need no licence check.

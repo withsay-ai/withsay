@@ -22,7 +22,7 @@ from .claims import (
 from .client import AsyncClient, Client
 from .trace import TraceRecorder
 
-__version__ = "0.4.0"
+__version__ = "0.1.1"
 __all__ = [
     "REPORT_COMPLETION_ACK",
     "REPORT_COMPLETION_DESCRIPTION",

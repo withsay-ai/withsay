@@ -3,26 +3,26 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
 repository = "https://github.com/withsay-ai/withsay"
 
 [workspace.dependencies]
-withsay-core = { path = "crates/withsay-core" }
-withsay-extract = { path = "crates/withsay-extract" }
-withsay-probe = { path = "crates/withsay-probe" }
-withsay-sandbox = { path = "crates/withsay-sandbox" }
-withsay-ledger = { path = "crates/withsay-ledger" }
-withsay-trace = { path = "crates/withsay-trace" }
-withsay-strike = { path = "crates/withsay-strike" }
-withsay-hooks = { path = "crates/withsay-hooks" }
-withsay-tier0 = { path = "crates/withsay-tier0" }
-withsay-mcp = { path = "crates/withsay-mcp" }
-withsay-lineage = { path = "crates/withsay-lineage" }
-withsay-lineage-view = { path = "crates/withsay-lineage-view" }
-withsay-unlearn = { path = "crates/withsay-unlearn" }
+withsay-core = { path = "crates/withsay-core", version = "0.1.1" }
+withsay-extract = { path = "crates/withsay-extract", version = "0.1.1" }
+withsay-probe = { path = "crates/withsay-probe", version = "0.1.1" }
+withsay-sandbox = { path = "crates/withsay-sandbox", version = "0.1.1" }
+withsay-ledger = { path = "crates/withsay-ledger", version = "0.1.1" }
+withsay-trace = { path = "crates/withsay-trace", version = "0.1.1" }
+withsay-strike = { path = "crates/withsay-strike", version = "0.1.1" }
+withsay-hooks = { path = "crates/withsay-hooks", version = "0.1.1" }
+withsay-tier0 = { path = "crates/withsay-tier0", version = "0.1.1" }
+withsay-mcp = { path = "crates/withsay-mcp", version = "0.1.1" }
+withsay-lineage = { path = "crates/withsay-lineage", version = "0.1.1" }
+withsay-lineage-view = { path = "crates/withsay-lineage-view", version = "0.1.1" }
+withsay-unlearn = { path = "crates/withsay-unlearn", version = "0.1.1" }
 clap = { version = "4.6", features = ["derive"] }
 gix = { version = "0.91", default-features = false, features = ["revision", "sha1"] }
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }

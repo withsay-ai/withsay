@@ -28,7 +28,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let out = out.ok_or(USAGE)?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let built = Command::new(cargo)
-        .args(["build", "--release", "-p", "withsay-cli"])
+        .args(["build", "--release", "-p", "withsay"])
         .status()
         .map_err(|e| format!("cargo build: {e}"))?;
     if !built.success() {

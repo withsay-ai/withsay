@@ -37,11 +37,11 @@ jobs:
           SEED: ${{ github.event.inputs.seed || '1' }}
           RESTART_GATE_OUT: ${{ runner.temp }}/restart-gate
         run: >
-          cargo test -p withsay-cli --test restart_gate
+          cargo test -p withsay --test restart_gate
           -- --ignored --nocapture
       # Reconciling an interrupted apply or restore, and two holds on one item (unlearn.md §21.1, §21.2).
       - name: Reconcile and overlap tests
-        run: cargo test -p withsay-cli --test unlearn_reconcile --test unlearn_overlap
+        run: cargo test -p withsay --test unlearn_reconcile --test unlearn_overlap
       - name: Keep the directories of failing sequences
         if: failure()
         uses: actions/upload-artifact@v7

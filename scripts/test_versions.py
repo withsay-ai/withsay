@@ -52,14 +52,14 @@ class Today(unittest.TestCase):
     def test_policy_holds_on_this_tree(self):
         code, out, _ = run("--check")
         self.assertEqual(code, 0, out)
-        self.assertIn("status: descriptive", out)
+        self.assertIn("status: adopted", out)
 
     def test_policy_records_the_labels_as_they_are(self):
         pol = json.loads(POLICY.read_text(encoding="utf-8"))
-        self.assertEqual(pol["status"], "descriptive")
-        self.assertEqual(pol["labels"]["workspace.version"], "0.1.0")
-        self.assertEqual(pol["labels"]["python.package"], "0.4.0")
-        self.assertEqual(pol["labels"]["typescript.package"], "0.4.0")
+        self.assertEqual(pol["status"], "adopted")
+        self.assertEqual(pol["labels"]["workspace.version"], "0.1.1")
+        self.assertEqual(pol["labels"]["python.package"], "0.1.1")
+        self.assertEqual(pol["labels"]["typescript.package"], "0.1.1")
         self.assertEqual(pol["labels"]["protocol.daemon"], "1")
         self.assertEqual(pol["labels"]["roadmap.last"], "v0.11")
 
@@ -79,13 +79,13 @@ class Drift(Scratch):
         self.assertEqual(self.check()[0], 0)
 
     def test_workspace_version_moved_without_the_policy(self):
-        self.edit("Cargo.toml", 'version = "0.1.0"', 'version = "0.1.1"')
+        self.edit("Cargo.toml", 'version = "0.1.1"', 'version = "0.1.2"')
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("workspace.version", out)
 
     def test_python_module_and_package_disagree(self):
-        self.edit("clients/python/src/withsay/__init__.py", '__version__ = "0.4.0"', '__version__ = "0.4.1"')
+        self.edit("clients/python/src/withsay/__init__.py", '__version__ = "0.1.1"', '__version__ = "0.1.2"')
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("python.module", out)
@@ -98,7 +98,7 @@ class Drift(Scratch):
         self.assertIn("protocol.typescript", out)
 
     def test_readme_table_disagrees_with_the_manifest(self):
-        self.edit("REFERENCE.md", "| Python client | `0.4.0`", "| Python client | `0.5.0`")
+        self.edit("REFERENCE.md", "| Python client | `0.1.1`", "| Python client | `0.5.0`")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("readme.python", out)
@@ -110,7 +110,7 @@ class Drift(Scratch):
         self.assertIn("roadmap.last", out)
 
     def test_policy_alone_reports_but_does_not_fail(self):
-        self.edit("Cargo.toml", 'version = "0.1.0"', 'version = "0.1.1"')
+        self.edit("Cargo.toml", 'version = "0.1.1"', 'version = "0.1.2"')
         code, out, _ = run("--root", str(self.tmp), "--policy", str(self.tmp / "versions.policy.json"))
         self.assertEqual(code, 0)
         self.assertIn("differs:", out)
@@ -148,12 +148,12 @@ class Drift(Scratch):
 class Live(Scratch):
     def test_health_reply_that_agrees(self):
         f = self.tmp / "health.json"
-        f.write_text(json.dumps({"result": {"version": "0.1.0", "protocol": 1}}), encoding="utf-8")
+        f.write_text(json.dumps({"result": {"version": "0.1.1", "protocol": 1}}), encoding="utf-8")
         self.assertEqual(self.check("--health", str(f))[0], 0)
 
     def test_health_reply_with_another_protocol(self):
         f = self.tmp / "health.json"
-        f.write_text(json.dumps({"version": "0.1.0", "protocol": 2}), encoding="utf-8")
+        f.write_text(json.dumps({"version": "0.1.1", "protocol": 2}), encoding="utf-8")
         code, out, _ = self.check("--health", str(f))
         self.assertEqual(code, 1)
         self.assertIn("health.protocol", out)
@@ -173,7 +173,7 @@ class Live(Scratch):
 
     def test_binary_version_that_agrees(self):
         b = self.tmp / "fake"
-        b.write_text("#!/bin/sh\necho 'withsay 0.1.0'\n", encoding="utf-8")
+        b.write_text("#!/bin/sh\necho 'withsay 0.1.1'\n", encoding="utf-8")
         b.chmod(0o755)
         self.assertEqual(self.check("--bin", str(b))[0], 0)
 

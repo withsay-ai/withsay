@@ -1,8 +1,10 @@
 {
   "name": "withsay",
-  "version": "0.4.0",
+  "version": "0.1.1",
   "description": "Client for the withsay serve daemon, with agent framework adapters.",
   "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/withsay-ai/withsay.git", "directory": "clients/typescript" },
+  "homepage": "https://withsay.ai/docs/",
   "type": "module",
   "engines": {
     "node": ">=20"

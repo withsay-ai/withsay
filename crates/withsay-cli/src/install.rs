@@ -1,7 +1,7 @@
 //! Hook installation for `withsay init` (contract §7.3).
 
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The TSD Claude Code hooks block, verbatim.
 pub const CLAUDE_HOOKS: &str = r#"{"hooks":{
@@ -168,6 +168,66 @@ pub fn uninstall(path: &Path, ours: &str, dry_run: bool) -> Result<Option<(usize
         }
     }
     Ok(Some((n, empty)))
+}
+
+/// A copy of `plugins/opencode/withsay.ts`, kept inside the crate so the published binary carries it.
+pub const OPENCODE_PLUGIN: &str = include_str!("../assets/opencode-withsay.ts");
+pub const OPENCODE_NOTE: &str = "OpenCode 1.x loads this plugin; OpenCode 2.x does not run it yet.";
+
+/// The two places OpenCode 1.x reads plugins from under a config directory: current, then older.
+pub fn plugin_paths(config_dir: &Path) -> [PathBuf; 2] {
+    ["plugins", "plugin"].map(|d| config_dir.join(d).join("withsay.ts"))
+}
+
+/// `None` when there is no file, else whether it is exactly the plugin this binary ships.
+fn ours(path: &Path) -> Result<Option<bool>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(s) => Ok(Some(s == OPENCODE_PLUGIN)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+/// Writes the plugin and says where it is. A file that differs is never overwritten.
+// shortcut: a plugin shipped by an earlier version also counts as "differs"; keep the old texts once it changes.
+pub fn install_plugin(config_dir: &Path) -> Result<PathBuf, String> {
+    let [new, old] = plugin_paths(config_dir);
+    // A hand copy in the older directory counts: a second one would load the plugin twice.
+    let path = if ours(&old)?.is_some() { old } else { new };
+    match ours(&path)? {
+        Some(true) => {}
+        Some(false) => {
+            return Err(format!(
+                "{} differs from the plugin this version ships; left untouched. Move it away and run init again",
+                path.display()
+            ));
+        }
+        None => {
+            let dir = path.parent().ok_or("plugin path has no parent")?;
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            let tmp = dir.join(".withsay-plugin.tmp");
+            std::fs::write(&tmp, OPENCODE_PLUGIN).map_err(|e| e.to_string())?;
+            std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(path)
+}
+
+/// Removes the plugin at `path` if it is the one shipped; `false` when there is no file.
+pub fn uninstall_plugin(path: &Path, dry_run: bool) -> Result<bool, String> {
+    match ours(path)? {
+        None => Ok(false),
+        Some(false) => Err(format!(
+            "{} differs from the plugin this version ships; left in place",
+            path.display()
+        )),
+        Some(true) => {
+            if !dry_run {
+                std::fs::remove_file(path).map_err(|e| e.to_string())?;
+            }
+            Ok(true)
+        }
+    }
 }
 
 #[cfg(test)]

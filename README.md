@@ -30,7 +30,27 @@ Withsay checks what an AI agent says it did against what actually happened:<br>i
 
 ## Try it
 
-Needs Git and Rust 1.95 or newer. No API key.
+Needs Git. No API key. On macOS or Linux, install the [latest release](https://github.com/withsay-ai/withsay/releases/latest):
+
+```sh
+curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.1/install.sh
+sh install.sh --version v0.1.1 --prefix ~/.local
+```
+
+Or install from crates.io with Rust 1.95 or newer:
+
+```sh
+cargo install withsay --locked
+```
+
+For your own agent code, add the client library. It talks to the installed `withsay`:
+
+```sh
+pip install withsay      # Python 3.10+
+npm install withsay      # TypeScript, Node 20+
+```
+
+Or build the current source:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git
@@ -97,7 +117,7 @@ Withsay never guesses. If nothing it can check settles a claim, the verdict is U
 
 | Your agent runs in | Start here |
 | --- | --- |
-| Claude Code or Codex | `withsay init` adds hooks that check the agent's claims when it stops. OpenCode has a [plugin](plugins/opencode). |
+| Claude Code or Codex | `withsay init` adds hooks that check the agent's claims when it stops. For OpenCode 1.x, `withsay init --harness opencode` adds a [plugin](plugins/opencode). |
 | OpenAI Agents SDK | [Guide](https://withsay.ai/docs/frameworks/openai-agents/): hold a false "done" before your user sees it |
 | Claude Agent SDK | [Guide](https://withsay.ai/docs/frameworks/claude-agent-sdk/) |
 | LangChain and Deep Agents | [Guide](https://withsay.ai/docs/frameworks/langchain/) |
@@ -123,7 +143,7 @@ Take a record back out of what your agents can read: a retired price, an old cla
 
 - No model decides a verdict. Checks are fixed rules over recorded evidence.
 - It is built for agents that are mistaken, not agents trying to cheat. An agent with full shell access on the same machine can get around it.
-- This is pre-release software. You build it from source, and the CLI may change before v1.0. [Status and limits](REFERENCE.md#status)
+- This is an early release (0.x): the CLI, the client APIs and the formats may change before v1.0. [Status and limits](REFERENCE.md#status)
 
 ## Contributing and license
 
