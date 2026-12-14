@@ -3,7 +3,7 @@
 One section per release, newest first. The release page is written from the section of its tag, so a tag without one
 does not release. Version rules are in [REPOSITORIES.md](REPOSITORIES.md#cut-a-release).
 
-## 0.1.0 (2026-12-13)
+## 0.1.0 (2026-12-14)
 
 First release, early (0.x): the CLI, the client APIs and the formats may change before 1.0.
 
