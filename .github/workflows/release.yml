@@ -8,7 +8,9 @@ name: Release
 #   publish-crates  needs the repository variable PUBLISH_CRATES = true and the secret CARGO_REGISTRY_TOKEN
 #   publish-pypi    needs the repository variable PUBLISH_PYPI = true and the secret PYPI_API_TOKEN
 #   publish-npm     needs the repository variable PUBLISH_NPM = true and the secret NPM_TOKEN
-# The release page itself is created by the `release` job from the tag.
+# The release page itself is created by the `release` job from the tag, with the CHANGELOG.md section of that tag as its
+# notes. That job refuses a tag that is not v<workspace version>, a commit that is not on main, and a commit without a
+# successful ci-ok check.
 #
 # Signing and publishing also wait for the `gate` job, which needs a release decision about this run's candidate: its
 # commits, file digests and build time. The first run of a tag has none, so `gate` fails and those jobs are skipped.
@@ -48,9 +50,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { os: macos-14, target: aarch64-apple-darwin, musl: false }
+          - { os: macos-15, target: aarch64-apple-darwin, musl: false }
           # Built on the arm runner with the x86_64 target; the archive is not run in this job.
-          - { os: macos-14, target: x86_64-apple-darwin, musl: false }
+          - { os: macos-15, target: x86_64-apple-darwin, musl: false }
           - { os: ubuntu-latest, target: x86_64-unknown-linux, musl: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux, musl: true }
     steps:
@@ -197,7 +199,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      checks: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the tag and write the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=ci-ok" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          [ "$ok" -gt 0 ] || { echo "no successful ci-ok check on $GITHUB_SHA"; exit 1; }
       - uses: actions/download-artifact@v4
         with:
           name: release-files
@@ -207,7 +223,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
-            --notes "Files, SHA256SUMS and release-manifest.json for $TAG. Check a download against SHA256SUMS before use."
+            --notes-file "$RUNNER_TEMP/notes.md"
 
   # Optional. Its steps run only when the owner has set a signing identity in repository secrets.
   sign:

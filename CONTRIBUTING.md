@@ -152,6 +152,7 @@ Bug fixes and changes that keep every documented behaviour do not need a design 
 
 ## Commits and pull requests
 
+- `main` is protected: work on a branch and open a pull request. It merges when `ci-ok` and `versions` pass. Releases are described in [REPOSITORIES.md](REPOSITORIES.md#cut-a-release).
 - Keep each pull request to one change. Split unrelated fixes.
 - Commit subjects follow the existing history: a short area prefix, a colon, and a plain summary, for example `tests: accept Python 3.12+'s longer json non-finite message`, `clients: shared strike core ...` or `CI: print serve_p95 percentiles`. Use the body to say why.
 - Every new non-trivial branch gets a test. Bug fixes come with a test that fails without the fix.

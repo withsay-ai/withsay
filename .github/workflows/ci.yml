@@ -2,7 +2,16 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Each commit on main keeps its own run.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -359,3 +368,16 @@ jobs:
           if [ -f run.sh ]; then sh run.sh
           elif [ -f package.json ]; then npm ci && npm start
           else uv run --locked main.py; fi
+
+  # The one check branch protection asks for, so that adding a matrix entry needs no settings change.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [test, latency, supply-chain, msrv, clients-python, postgres, install, clients-typescript, examples]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ]; done

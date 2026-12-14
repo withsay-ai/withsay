@@ -28,6 +28,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 import check_candidate  # noqa: E402
+import notes  # noqa: E402
 import releaselib  # noqa: E402
 import sbom  # noqa: E402
 import verify_manifest  # noqa: E402
@@ -562,6 +563,26 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(self.sh("clean_install.sh", self.writes).returncode, 2)
 
 
+class NotesTests(unittest.TestCase):
+    LOG = "# Changelog\n\n## 0.2.0 (2027-01-01)\n\nnew\n\n## 0.1.0 (2026-12-13)\n\nfirst\n"
+
+    def test_takes_only_the_section_of_the_tag(self):
+        self.assertEqual(notes.section("v0.2.0", self.LOG, "0.2.0"), "new\n")
+        self.assertEqual(notes.section("v0.1.0", self.LOG, "0.1.0"), "first\n")
+
+    def test_refuses_a_tag_that_is_not_the_workspace_version(self):
+        with self.assertRaisesRegex(ValueError, "not v0.2.0"):
+            notes.section("v0.1.0", self.LOG, "0.2.0")
+
+    def test_refuses_a_version_without_a_section(self):
+        with self.assertRaisesRegex(ValueError, "no section"):
+            notes.section("v0.3.0", self.LOG, "0.3.0")
+
+    def test_this_repository_has_notes_for_its_version(self):
+        version = releaselib.labels(ROOT)["workspace_crates"]
+        self.assertTrue(notes.section(f"v{version}", (ROOT / "CHANGELOG.md").read_text(), version))
+
+
 class WorkflowTests(unittest.TestCase):
     PATH = ROOT / ".github/workflows/release.yml"
 
@@ -651,7 +672,7 @@ class ProseTests(unittest.TestCase):
     FILES = [
         ".github/workflows/release.yml", "install.sh",
         "scripts/release/dry_run.sh", "scripts/release/releaselib.py", "scripts/release/sbom.py",
-        "scripts/release/test_release.py", "scripts/release/verify_manifest.py", "scripts/release/write_manifest.py",
+        "scripts/release/test_release.py", "scripts/release/notes.py", "scripts/release/verify_manifest.py", "scripts/release/write_manifest.py",
         "scripts/release/check_candidate.py", "scripts/release/clean_install.sh", "scripts/release/rollback_rehearsal.sh",
         "scripts/release/compatibility.json",
     ]
