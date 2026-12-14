@@ -10,7 +10,7 @@
 //! `SEED` (default 1) and `ROUNDS` (default 150, per fixture and per file) fix the random cases. Failing cases are
 //! written under `target/mutation-failures/`.
 //!
-//!     ROUNDS=1500 SEED=7 cargo test --offline -p withsay-cli --test mutation_bundle -- --nocapture
+//!     ROUNDS=1500 SEED=7 cargo test --offline -p withsay --test mutation_bundle -- --nocapture
 
 mod common;
 #[path = "../../withsay-ledger/tests/mutation_support/mod.rs"]

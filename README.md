@@ -37,7 +37,13 @@ curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.0/install.sh
 sh install.sh --version v0.1.0 --prefix ~/.local
 ```
 
-Or build from source with Rust 1.95 or newer:
+Or install from crates.io with Rust 1.95 or newer:
+
+```sh
+cargo install withsay --locked
+```
+
+Or build the current source:
 
 ```sh
 git clone --recurse-submodules https://github.com/withsay-ai/withsay.git

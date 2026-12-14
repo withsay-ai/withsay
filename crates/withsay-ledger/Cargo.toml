@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Signed, hash-chained receipt ledger for withsay"
 
 [features]
 # Reserved (contract D9): OS-keychain key store. Not implemented.

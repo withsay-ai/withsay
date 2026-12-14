@@ -1337,7 +1337,7 @@ fn t12_the_scanner_finds_what_it_should() {
 
 /// A 100,000-entry ledger: one hot claim with 5,000 occurrences and 3,000 repeats in other
 /// sessions (30 of them contradicted), 700 other contradicted claims, and verified filler.
-/// Run in release: `cargo test --release -p withsay-cli --test lineage -- --ignored scale`.
+/// Run in release: `cargo test --release -p withsay --test lineage -- --ignored scale`.
 fn scale_ledger(e: &Env, total: usize) -> (PathBuf, String) {
     use withsay_core::{
         ArtifactKind, Claim, ClaimObject, ClaimState, ClaimType, Erratum, ErratumAction,

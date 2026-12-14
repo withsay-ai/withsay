@@ -26,13 +26,16 @@ First release, early (0.x): the CLI, the client APIs and the formats may change 
   with `incomplete last line at byte N` (it still reports how many entries verified before it), hooks let the agent
   continue without recording, and no command repairs it ([#13](https://github.com/withsay-ai/withsay/issues/13)).
 - Release files have checksums, not a signature. No release decision is recorded for this version.
-- No Windows binary. Nothing is published to crates.io, PyPI or npm.
+- No Windows binary. Nothing is published to PyPI or npm.
 - An agent with unrestricted shell access as the same user can defeat any local tool.
 - The full list is at <https://withsay.ai/docs/limitations>.
 
 ### Install
 
 ```sh
+cargo install withsay --locked   # from crates.io, Rust 1.95 or newer
+
+# or the release binary
 curl -fsSLO https://github.com/withsay-ai/withsay/raw/v0.1.0/install.sh
 sh install.sh --version v0.1.0 --prefix ~/.local
 ```

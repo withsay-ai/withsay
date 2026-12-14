@@ -3105,7 +3105,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "withsay-cli"
+name = "withsay"
 version = "0.1.0"
 dependencies = [
  "base64",

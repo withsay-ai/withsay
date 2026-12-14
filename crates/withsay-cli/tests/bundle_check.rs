@@ -4,7 +4,7 @@
 //! The fixtures are real bundles written by the binary over real ledgers in a temp environment.
 //! `fixtures_are_regenerated_and_check` builds them again in a temp directory and applies the same
 //! table as `committed_fixtures_check`. To rewrite the committed files run
-//! `WITHSAY_WRITE_BUNDLE_FIXTURES=1 cargo test -p withsay-cli --test bundle_check fixtures_are_regenerated`.
+//! `WITHSAY_WRITE_BUNDLE_FIXTURES=1 cargo test -p withsay --test bundle_check fixtures_are_regenerated`.
 
 mod common;
 

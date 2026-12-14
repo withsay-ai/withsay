@@ -68,15 +68,15 @@ jobs:
             # musl where it builds. If it does not (the bundled SQLite needs a musl C compiler for the target),
             # the glibc target is built instead and the archive name says which one it is.
             rustup target add "$t-musl" "$t-gnu"
-            if cargo build --release --locked -p withsay-cli --target "$t-musl"; then
+            if cargo build --release --locked -p withsay --target "$t-musl"; then
               t="$t-musl"
             else
-              cargo build --release --locked -p withsay-cli --target "$t-gnu"
+              cargo build --release --locked -p withsay --target "$t-gnu"
               t="$t-gnu"
             fi
           else
             rustup target add "$t"
-            cargo build --release --locked -p withsay-cli --target "$t"
+            cargo build --release --locked -p withsay --target "$t"
           fi
           name="withsay-$TAG-$t"
           mkdir -p "stage/$name" out

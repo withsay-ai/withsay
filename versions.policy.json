@@ -4,7 +4,7 @@
   "note": "These are the labels as they stand. The file records them and chooses none. It holds today and stops holding the day a label moves without this file moving with it. The owner decides whether any scheme in docs/design/versioning.md is adopted.",
   "labels": {
     "workspace.version": "0.1.0",
-    "crate.withsay-cli": "0.1.0",
+    "crate.withsay": "0.1.0",
     "crate.withsay-core": "0.1.0",
     "crate.withsay-extract": "0.1.0",
     "crate.withsay-hooks": "0.1.0",
@@ -52,7 +52,7 @@
   "agree": [
     [
       "workspace.version",
-      "crate.withsay-cli",
+      "crate.withsay",
       "crate.withsay-core",
       "crate.withsay-extract",
       "crate.withsay-hooks",
