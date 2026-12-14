@@ -3106,7 +3106,7 @@ dependencies = [
 
 [[package]]
 name = "withsay"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "clap",
@@ -3134,7 +3134,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3148,7 +3148,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-extract"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pulldown-cmark",
  "withsay-core",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-hooks"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "serde",
@@ -3167,7 +3167,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-ledger"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -3185,7 +3185,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-lineage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "proptest",
@@ -3199,7 +3199,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-lineage-view"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "insta",
@@ -3210,7 +3210,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "serde_json",
@@ -3219,7 +3219,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-probe"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "gix",
@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-sandbox"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -3242,7 +3242,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-strike"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "proptest",
@@ -3255,7 +3255,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-tier0"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "proptest",
@@ -3266,7 +3266,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-trace"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "pulldown-cmark",
@@ -3276,7 +3276,7 @@ dependencies = [
 
 [[package]]
 name = "withsay-unlearn"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "chacha20poly1305",

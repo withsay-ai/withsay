@@ -95,11 +95,11 @@ This installs one binary, `withsay`. Hooks call it by name, so it must be on the
 
 ### Version labels
 
-These are separate labels, and none implies another. None was changed in the December 2026 round.
+These are separate labels, and none implies another. Only the workspace label has changed since December 2026, to `0.1.1`.
 
 | Label | Value | What it versions |
 | --- | --- | --- |
-| Workspace crates | `0.1.0` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
+| Workspace crates | `0.1.1` (`Cargo.toml`, `withsay -V`) | the `withsay` binary |
 | Python client | `0.4.0` (`clients/python/pyproject.toml`) | the `withsay` Python package |
 | TypeScript client | `0.4.0` (`clients/typescript/package.json`) | the `withsay` npm package |
 | Daemon protocol | `1` | the requests `withsay serve` accepts; another number is answered `unsupported_version` |
@@ -109,7 +109,7 @@ These are separate labels, and none implies another. None was changed in the Dec
 
 ## Quick start in a throwaway repository
 
-`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. `withsay init --dry-run` prints the hook entries and the file they would go in, and writes nothing. `withsay uninstall` takes out the hook entries `init` wrote (Claude Code and Codex) and nothing else; `--dry-run` shows them first, and a hooks file that held nothing else goes with them. The ledger, the signing key and the vault stay where they are; the command prints their paths. A hand-copied OpenCode plugin is not touched.
+`withsay init` installs hooks into Claude Code settings. With the default `--scope project` it writes `<repo>/.claude/settings.json`; with `--scope user` it writes `~/.claude/settings.json`. It also creates a signing key outside the repository, in `~/.config/withsay/` unless `WITHSAY_HOME` or `WITHSAY_KEY_DIR` is set. Try it in a scratch repository first. `withsay init --dry-run` prints the hook entries and the file they would go in, and writes nothing. `withsay init --harness opencode` writes the OpenCode plugin to `<repo>/.opencode/plugins/withsay.ts`, or to `~/.config/opencode/plugins/` with `--scope user`; OpenCode 1.x loads it and 2.x does not run it yet. `withsay uninstall` takes out the hook entries and the plugin `init` wrote and nothing else; `--dry-run` shows them first, and a hooks file that held nothing else goes with them. The ledger, the signing key and the vault stay where they are; the command prints their paths. A plugin file that differs from the shipped one is never overwritten or removed.
 
 ```sh
 # a scratch remote and a clone with one commit that is not pushed

@@ -218,6 +218,22 @@ fn hook_file(
     Some((if scope == Scope::User { user } else { project }, hooks))
 }
 
+/// OpenCode's config directory: `.opencode` in the repository, else the XDG one it reads for every project.
+fn opencode_dir(ctx: &Ctx, scope: Scope, repo: &Path) -> Result<PathBuf, Fail> {
+    if scope == Scope::Project {
+        return Ok(repo.join(".opencode"));
+    }
+    let var = |k: &str| ctx.env.get(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    var("XDG_CONFIG_HOME")
+        .or_else(|| {
+            var("HOME")
+                .or_else(|| var("USERPROFILE").filter(|_| cfg!(windows)))
+                .map(|h| h.join(".config"))
+        })
+        .map(|d| d.join("opencode"))
+        .ok_or_else(|| usage("cannot find a home directory: set HOME"))
+}
+
 fn uninstall(ctx: &Ctx, scope: Scope, dry_run: bool) -> Out {
     let paths = ctx.paths()?;
     let repo = match (&paths.repo_root, scope) {
@@ -249,6 +265,24 @@ fn uninstall(ctx: &Ctx, scope: Scope, dry_run: bool) -> Out {
                     "{verb} {n} handler(s) in {}{rest}",
                     file.display()
                 ));
+            }
+            Err(e) => {
+                eprintln!("withsay: {e}");
+                code = exit::INTERNAL;
+            }
+        }
+    }
+    for file in install::plugin_paths(&opencode_dir(ctx, scope, &repo)?) {
+        match install::uninstall_plugin(&file, dry_run) {
+            Ok(false) => {}
+            Ok(true) => {
+                found = true;
+                let verb = if dry_run {
+                    "would take out"
+                } else {
+                    "took out"
+                };
+                ctx.say(&format!("{verb} the OpenCode plugin {}", file.display()));
             }
             Err(e) => {
                 eprintln!("withsay: {e}");
@@ -366,9 +400,16 @@ fn init(
                     }
                 }
             }
-            Harness::OpenCode => ctx.say(
-                "OpenCode: copy plugins/opencode/withsay.ts into .opencode/plugin/ (or ~/.config/opencode/plugin/).",
-            ),
+            Harness::OpenCode => match install::install_plugin(&opencode_dir(ctx, scope, &repo)?) {
+                Ok(file) => {
+                    ctx.say(&format!("plugin installed in {}", file.display()));
+                    ctx.say(install::OPENCODE_NOTE);
+                }
+                Err(e) => {
+                    eprintln!("withsay: {e}");
+                    code = exit::INTERNAL;
+                }
+            },
             Harness::Cli => return Err(usage("cli is not a harness")),
             h => return Err(usage(format!("{} has no hooks to install", h.as_str()))),
         }
@@ -390,6 +431,15 @@ fn init_preview(
 ) -> Out {
     let mut code = exit::OK;
     for &h in harnesses {
+        if h == Harness::OpenCode {
+            let [file, _] = install::plugin_paths(&opencode_dir(ctx, scope, repo)?);
+            ctx.say(&format!(
+                "would write {}:\n{}",
+                file.display(),
+                install::OPENCODE_PLUGIN
+            ));
+            continue;
+        }
         let Some((file, hooks)) = hook_file(h, scope, repo, paths) else {
             continue;
         };

@@ -110,7 +110,7 @@ Withsay never guesses. If nothing it can check settles a claim, the verdict is U
 
 | Your agent runs in | Start here |
 | --- | --- |
-| Claude Code or Codex | `withsay init` adds hooks that check the agent's claims when it stops. OpenCode has a [plugin](plugins/opencode). |
+| Claude Code or Codex | `withsay init` adds hooks that check the agent's claims when it stops. For OpenCode 1.x, `withsay init --harness opencode` adds a [plugin](plugins/opencode). |
 | OpenAI Agents SDK | [Guide](https://withsay.ai/docs/frameworks/openai-agents/): hold a false "done" before your user sees it |
 | Claude Agent SDK | [Guide](https://withsay.ai/docs/frameworks/claude-agent-sdk/) |
 | LangChain and Deep Agents | [Guide](https://withsay.ai/docs/frameworks/langchain/) |
