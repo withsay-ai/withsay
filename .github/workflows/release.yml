@@ -19,9 +19,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { os: macos-14, target: aarch64-apple-darwin, musl: false }
+          - { os: macos-15, target: aarch64-apple-darwin, musl: false }
           # Built on the arm runner with the x86_64 target; the archive is not run in this job.
-          - { os: macos-14, target: x86_64-apple-darwin, musl: false }
+          - { os: macos-15, target: x86_64-apple-darwin, musl: false }
           - { os: ubuntu-latest, target: x86_64-unknown-linux, musl: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux, musl: true }
     steps:
