@@ -209,9 +209,15 @@ fn kill_tree(child: &mut std::process::Child) {
     // The child leads its own process group (process_group(0)), so -pid names the whole tree.
     // shortcut: a grandchild that calls setsid escapes the group, upgrade to cgroups/job objects if that matters.
     let _ = Command::new("/bin/kill")
-        .args(["-KILL", &format!("-{}", child.id())])
+        .args(kill_group_args(child.id()))
         .stderr(Stdio::null())
         .status();
+}
+
+#[cfg(unix)]
+fn kill_group_args(pid: u32) -> Vec<String> {
+    // `--` ends the options: without it procps-ng reads `-12345` as the pid -1 and kills all the user's processes.
+    vec!["-KILL".into(), "--".into(), format!("-{pid}")]
 }
 
 #[cfg(not(unix))]
@@ -279,6 +285,13 @@ mod tests {
             String::from_utf8_lossy(&out.stderr)
         );
         assert!(!Path::new("/tmp").join(&name).exists());
+    }
+
+    /// Without `--`, procps-ng before 4.0.5 reads `-12345` as the pid -1: every process of the user.
+    #[cfg(unix)]
+    #[test]
+    fn group_kill_ends_options_before_the_negative_pid() {
+        assert_eq!(kill_group_args(12345), ["-KILL", "--", "-12345"]);
     }
 
     #[test]
