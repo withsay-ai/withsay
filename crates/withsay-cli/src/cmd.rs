@@ -432,12 +432,21 @@ fn init_preview(
     let mut code = exit::OK;
     for &h in harnesses {
         if h == Harness::OpenCode {
-            let [file, _] = install::plugin_paths(&opencode_dir(ctx, scope, repo)?);
-            ctx.say(&format!(
-                "would write {}:\n{}",
-                file.display(),
-                install::OPENCODE_PLUGIN
-            ));
+            match install::plugin_target(&opencode_dir(ctx, scope, repo)?) {
+                Ok((file, false)) => ctx.say(&format!(
+                    "would write {}:\n{}",
+                    file.display(),
+                    install::OPENCODE_PLUGIN
+                )),
+                Ok((file, true)) => ctx.say(&format!(
+                    "{} is already the plugin this version ships; would not change it",
+                    file.display()
+                )),
+                Err(e) => {
+                    eprintln!("withsay: {e}");
+                    code = exit::INTERNAL;
+                }
+            }
             continue;
         }
         let Some((file, hooks)) = hook_file(h, scope, repo, paths) else {
