@@ -70,7 +70,7 @@ from collections.abc import AsyncGenerator
 from typing import Any, cast
 
 try:
-    from google.adk.agents import BaseAgent, LoopAgent
+    from google.adk.agents import BaseAgent, LlmAgent, LoopAgent
     from google.adk.agents.callback_context import CallbackContext
     from google.adk.agents.invocation_context import InvocationContext
     from google.adk.events import Event, EventActions
@@ -250,6 +250,11 @@ class WithsayPlugin(BasePlugin):
         parent = agent.parent_agent
         if parent is not None and any(isinstance(a, WithsayGate) for a in parent.sub_agents):
             self._looped.add(agent.name)
+        # ADK drops the state writes of a callback that raises but saves this one's: under strict, clear the earlier
+        # verdict before the check. `withsay_instruction` stays: `verified_loop` reads it on the next pass.
+        stale = callback_context.state.get(STATE_CONTRADICTED) is not None  # no state-only event when there is nothing
+        if stale and self.strict and isinstance(agent, LlmAgent) and self._gated(agent.name):
+            callback_context.state[STATE_CONTRADICTED] = None
 
     async def before_model_callback(
         self, *, callback_context: CallbackContext, llm_request: LlmRequest

@@ -94,22 +94,37 @@ async def test_failed_check_drops_the_previous_result(runner: Any, strict: bool)
     assert last_result(label) is None
 
 
-async def test_failed_check_clears_the_state_keys(builder: Any) -> None:
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")  # LoopAgent
+@pytest.mark.parametrize("loop", [False, True])
+@pytest.mark.parametrize("strict", [False, True])
+async def test_failed_check_clears_the_state_keys(builder: Any, strict: bool, loop: bool) -> None:
     with StubServer() as stub:
         stub.on("witness", CLEAN)
-        adk_runner = builder(finals("A", "B"), WithsayPlugin(client=Client(stub.endpoint)))[0]
+        plugin = WithsayPlugin(client=Client(stub.endpoint), strict=strict)
+        adk_runner = builder(finals("A", "B"), plugin, loop=loop)[0]
         ids = {"app_name": "withsay_test", "user_id": "u"}
         sid = (await adk_runner.session_service.create_session(**ids)).id
 
-        async def turn() -> dict[str, Any]:
+        async def turn() -> None:
             message = types.Content(role="user", parts=[types.Part(text="go")])
             async for _ in adk_runner.run_async(user_id="u", session_id=sid, new_message=message):
                 pass
+
+        async def state() -> dict[str, Any]:
             return dict((await adk_runner.session_service.get_session(**ids, session_id=sid)).state)
 
-        assert (await turn())["withsay_contradicted"] is False
-    state = await turn()  # the daemon is gone
-    assert state["withsay_contradicted"] is None and state["withsay_instruction"] is None
+        await turn()
+        assert (await state())["withsay_contradicted"] is False
+
+        def dies(_p: dict[str, Any]) -> dict[str, Any]:
+            stub.close()
+            return {}
+
+        stub.on("witness", dies)
+        with pytest.raises(RuntimeError) if strict else contextlib.nullcontext():
+            await turn()
+    after = await state()
+    assert after["withsay_contradicted"] is None and after["withsay_instruction"] is None
 
 
 async def test_verified_loop_ends_when_the_check_fails(runner: Any) -> None:
